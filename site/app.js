@@ -100,6 +100,8 @@ const nextDate = (day, from = today()) => { let d = from; while (dow(d) !== day)
 
 const m9 = v => String(v || '').replace(/\D/g, '').slice(-9);
 const efcFor = f => uniq([m9(f.mobile), m9(f.mobile2)].filter(Boolean)).flatMap(k => S._efc9[k] || []);
+const ghlOn = () => !DB.demo && !!(S.ghl && S.ghl.location_id);
+const ghlSends = () => ghlOn() && !!S.ghl.send_on;
 const ghlFor = f => uniq([m9(f.mobile), m9(f.mobile2)].filter(Boolean)).flatMap(k => S._ghl9[k] || []);
 const famBy9 = k => S.families.find(f => [m9(f.mobile), m9(f.mobile2)].includes(k));
 function efcFlags(m) {
@@ -125,8 +127,8 @@ function modal(title, html, opts = {}) {
 }
 function closeModal() { const m = $('#modal'); if (m) m.remove(); }
 const chip = (t, k = '') => `<span class="chip ${k}">${esc(t)}</span>`;
-const STATUS = { active: 'ok', trial: 'brand', lead: '', hold: 'warn', cancelling: 'err', past: '', sent: 'warn', signed: 'brand', done: 'ok', ended: '', withdrawn: '', booked: 'brand', attended: 'ok', no_show: 'err', joined: 'ok', not_joining: '', recorded: '', queued: 'warn', skipped: '' };
-const LABEL = { sent: 'Waiting to sign', signed: 'Signed', no_show: 'No show', not_joining: 'Not joining', queued: 'Ready to send', recorded: 'Record only', booked: 'Pass booked' };
+const STATUS = { failed: 'err', active: 'ok', trial: 'brand', lead: '', hold: 'warn', cancelling: 'err', past: '', sent: 'warn', signed: 'brand', done: 'ok', ended: '', withdrawn: '', booked: 'brand', attended: 'ok', no_show: 'err', joined: 'ok', not_joining: '', recorded: '', queued: 'warn', skipped: '' };
+const LABEL = { failed: 'Failed', sent: 'Waiting to sign', signed: 'Signed', no_show: 'No show', not_joining: 'Not joining', queued: 'Ready to send', recorded: 'Record only', booked: 'Pass booked' };
 const st = s => chip(LABEL[s] || (s[0].toUpperCase() + s.slice(1)), STATUS[s] || '');
 const opt = (v, t, sel) => `<option value="${esc(v)}" ${String(sel) === String(v) ? 'selected' : ''}>${esc(t)}</option>`;
 const field = (label, input, cls = '') => `<label class="f ${cls}">${esc(label)}${input}</label>`;
@@ -223,6 +225,7 @@ async function sweep() {
       if (m.status === 'owed' && m.expires_on < t) { await DB.update('makeups', m.id, { status: 'expired' }); dirty = true; }
       if (m.status === 'owed' && m.missed_date === addDays(t, -1)) { const s = S._students[m.student_id]; if (s) await queue('makeup_owed', fam(s.family_id), vars(fam(s.family_id), [s]), 'makeup_owed:' + m.student_id + ':' + m.missed_date); }
     }
+    if (!DB.demo && S.ghl && S.ghl.send_on && S.outbox.some(o => o.status === 'queued')) { try { await DB.fn('ghl', { act: 'send' }); } catch (e) { console.error('ghl send', e); } }
     await load(dirty ? undefined : ['outbox']);
   } catch (e) { console.error('sweep', e); }
   sweeping = false;
@@ -375,7 +378,7 @@ SCREENS.family = (id) => {
   const tasks = S.tasks.filter(x => x.family_id === id && !x.done);
   const passes = S.trials.filter(x => x.family_id === id);
   return head(esc(fname(f)), `${f.mobile ? `<a href="tel:${esc(f.mobile)}">${esc(f.mobile)}</a>` : ''}${f.email ? ` · <a href="mailto:${esc(f.email)}">${esc(f.email)}</a>` : ''}${f.suburb ? ' · ' + esc(f.suburb) : ''} · ${st(f.status)}`,
-    `<button class="btn" data-act="family-edit" data-id="${id}">Edit details</button><button class="btn" data-act="student-new" data-id="${id}">Add child</button>`) +
+    `<button class="btn" data-act="family-edit" data-id="${id}">Edit details</button><button class="btn" data-act="student-new" data-id="${id}">Add child</button>${ghlOn() && f.mobile ? `<button class="btn pri" data-act="text-family" data-id="${id}">Send a text</button>` : ''}`) +
   `<div class="grid two"><div class="stack">${ks.map(s => studentCard(s)).join('') || '<div class="card"><p class="empty">No children yet.</p></div>'}
     ${passes.length ? `<section class="card"><h2>Class passes</h2><div class="list">${passes.map(x => passItem(x, true)).join('')}</div></section>` : ''}</div>
   <div class="stack">
@@ -485,9 +488,10 @@ SCREENS.messages = () => {
   const rows = S.outbox.filter(o => o.status === tab);
   const n = k => S.outbox.filter(o => o.status === k).length;
   return head('Messages', 'Every text and email the hub prepares. Nothing reaches a family until a flow is switched to Send in Automations.') +
-    `<div class="tabs">${[['queued', 'Ready to send'], ['recorded', 'Record only'], ['sent', 'Sent'], ['skipped', 'Skipped']].map(([k, l]) => `<button data-act="msg-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l} (${n(k)})</button>`).join('')}</div>
+    `<div class="tabs">${[['queued', 'Ready to send'], ['recorded', 'Record only'], ['sent', 'Sent'], ['failed', 'Failed'], ['skipped', 'Skipped']].map(([k, l]) => `<button data-act="msg-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l} (${n(k)})</button>`).join('')}</div>
     ${tab === 'recorded' ? '<p class="muted small">Record only: what the hub would have sent while a flow is being checked. Compare these with what actually went out before switching the flow on.</p>' : ''}
-    ${tab === 'queued' ? '<p class="muted small">Open each message on the studio phone or email to send it, then tap "Mark sent". (Connect an SMS provider later to send these automatically.)</p>' : ''}
+    ${tab === 'queued' ? `<p class="muted small">${ghlSends() ? 'Sending through GHL is on: approved flows go out by themselves between 8am and 8pm. You can also send one now.' : 'Send each one through GHL, or open it on the studio phone or email and tap "Mark sent". Switch on automatic sending in Settings → GHL.'}</p>` : ''}
+    ${tab === 'failed' ? '<p class="muted small">GHL could not send these. Fix the cause (usually the number), then send again.</p>' : ''}
     <div class="grid">${rows.map(o => {
       const f = o.family_id && fam(o.family_id);
       const sms = o.to_addr ? `sms:${encodeURIComponent(o.to_addr.replace(/\s/g, ''))}?&body=${encodeURIComponent(o.body)}` : '';
@@ -496,8 +500,10 @@ SCREENS.messages = () => {
         <h3 style="margin-top:8px">${esc((S._auto[o.automation] || {}).name || 'Message')}</h3>
         <div class="small muted">To ${esc(o.to_name || '')} ${o.to_addr ? '· ' + esc(o.to_addr) : chip('No ' + (o.channel === 'sms' ? 'mobile' : 'email') + ' on file', 'err')}${f ? ` · <a href="#/family/${f.id}">family</a>` : ''}</div>
         ${o.subject ? `<div class="subj"><b>Subject:</b> ${esc(o.subject)}</div>` : ''}<pre>${esc(o.body)}</pre>
-        ${o.status === 'queued' ? `<div class="row" style="margin-top:10px">${o.to_addr ? `<a class="btn sm" href="${o.channel === 'sms' ? sms : mail}">Open in ${o.channel === 'sms' ? 'Messages' : 'Mail'}</a>` : ''}<button class="btn sm" data-act="msg-copy" data-id="${o.id}">Copy</button><button class="btn sm pri" data-act="msg-set" data-v="sent" data-id="${o.id}">Mark sent</button><button class="btn sm" data-act="msg-set" data-v="skipped" data-id="${o.id}">Skip</button></div>` : ''}
-        ${o.sent_at ? `<p class="muted tiny">Sent ${fmtTS(o.sent_at)}${o.sent_by ? ' by ' + esc((S._staff[o.sent_by] || {}).name) : ''}</p>` : ''}</article>`;
+        ${o.error ? `<p class="small" style="color:var(--err)">${esc(o.error)}</p>` : ''}
+        ${o.status === 'failed' ? `<div class="row" style="margin-top:10px">${ghlOn() ? `<button class="btn sm pri" data-act="msg-ghl" data-id="${o.id}">Send again through GHL</button>` : ''}<button class="btn sm" data-act="msg-set" data-v="queued" data-id="${o.id}">Back to Ready</button><button class="btn sm" data-act="msg-set" data-v="skipped" data-id="${o.id}">Skip</button></div>` : ''}
+        ${o.status === 'queued' ? `<div class="row" style="margin-top:10px">${ghlOn() && o.to_addr ? `<button class="btn sm pri" data-act="msg-ghl" data-id="${o.id}">Send through GHL</button>` : ''}${o.to_addr ? `<a class="btn sm" href="${o.channel === 'sms' ? sms : mail}">Open in ${o.channel === 'sms' ? 'Messages' : 'Mail'}</a>` : ''}<button class="btn sm" data-act="msg-copy" data-id="${o.id}">Copy</button><button class="btn sm" data-act="msg-set" data-v="sent" data-id="${o.id}">Mark sent</button><button class="btn sm" data-act="msg-set" data-v="skipped" data-id="${o.id}">Skip</button></div>` : ''}
+        ${o.sent_at ? `<p class="muted tiny">Sent ${fmtTS(o.sent_at)}${o.sent_by ? ' by ' + esc((S._staff[o.sent_by] || {}).name) : ' automatically'}${o.ghl_id ? ' through GHL' : ''}</p>` : ''}</article>`;
     }).join('') || '<div class="card"><p class="empty">Nothing here.</p></div>'}</div>`;
 };
 
@@ -548,6 +554,7 @@ SCREENS.settings = () => {
     const leads = (S.ghl_contacts || []).filter(c => !(c.mobile9 && famBy9(c.mobile9)) && (!since || (c.added_at || '') >= since)).sort((a, b) => (b.added_at || '').localeCompare(a.added_at || ''));
     body = `<div class="card"><div class="row between"><div><h2 style="margin:0">GoHighLevel</h2><p class="muted small" style="margin:4px 0 0">${S.ghl && S.ghl.last_pull ? `${S.ghl.contacts} contacts · pulled ${fmtTS(S.ghl.last_pull)}` : 'Not pulled yet. Add the GHL_TOKEN secret in Supabase (Edge Functions → Secrets) and the location ID below, then check the connection.'}</p></div>
       <div class="row"><button class="btn" data-act="ghl-check">Check connection</button><button class="btn pri" data-act="ghl-pull">Pull contacts from GHL</button></div></div><p id="ghlMsg" class="small"></p>
+      <div class="item" style="margin:10px 0"><div class="grow"><div class="t">Send messages through GHL ${S.ghl && S.ghl.send_on ? chip('On', 'ok') : chip('Off')}</div><div class="s">When on, messages from flows set to Send (and approved in Automations) go out by themselves from GHL, 8am to 8pm. Record-only flows never send.</div></div>${isAdmin() ? `<button class="btn sm ${S.ghl && S.ghl.send_on ? 'danger' : 'pri'}" data-act="ghl-send-on" data-v="${S.ghl && S.ghl.send_on ? '' : '1'}">${S.ghl && S.ghl.send_on ? 'Turn off' : 'Turn on'}</button>` : ''}</div>
       <form class="form" data-form="ghl-loc">${field('GHL location ID', inp('location_id', (S.ghl || {}).location_id || '', 'text', 'required'))}<div class="full"><button class="btn">Save location ID</button></div></form>
       <p class="muted small">Read only: the hub never changes anything in GHL. The token stays in Supabase and is never shown here.</p></div>
       ${(S.ghl_contacts || []).length ? `<h3 style="margin:16px 0 8px">Enquiries not in the hub yet</h3><div class="row" style="margin-bottom:10px"><div class="seg">${[['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['all', 'All']].map(([k, l]) => `<button data-act="ghl-f" data-v="${k}" class="${(UI.ghlF || '30') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
@@ -703,6 +710,9 @@ const ACT = {
   'auto-edit': d => autoForm(S._auto[d.k]),
   'efc-f': d => { UI.efcF = d.v; draw(); },
   'ghl-f': d => { UI.ghlF = d.v; draw(); },
+  'ghl-send-on': d => guard(async () => { if (d.v && !confirm('Turn on sending? Approved flows will start texting and emailing families from GHL.')) return; await DB.upsert('settings', { key: 'ghl', value: Object.assign({}, S.ghl, { send_on: !!d.v }) }, 'key'); await refresh(['settings']); toast(d.v ? 'Sending through GHL is on' : 'Sending through GHL is off'); }),
+  'msg-ghl': (d, b) => guard(async () => { b.disabled = true; const r = await DB.fn('ghl', { act: 'send-one', id: d.id }); await refresh(['outbox']); toast(r.ok ? 'Sent through GHL' : 'Not sent: ' + r.error); }),
+  'text-family': d => { const f = S._families[d.id]; modal('Text ' + esc(fname(f)), `<form class="form" data-form="text-family" data-id="${d.id}"><p class="muted small full">To ${esc(f.mobile)}, from the studio's GHL number. No emoji.</p>${field('Message', `<textarea name="text" rows="5" maxlength="640" required></textarea>`, 'full')}<div class="full"><button class="btn pri">Send text</button></div></form>`); },
   'ghl-pass': d => { const c = (S.ghl_contacts || []).find(x => x.id === d.id) || {}, n = String(c.name || '').trim().split(/\s+/); passForm({ parent_first: n[0] || '', parent_last: n.slice(1).join(' '), mobile: c.phone || '', email: c.email || '' }); },
   'ghl-check': () => guard(async () => { const m = $('#ghlMsg'); m.textContent = 'Checking…'; const r = await DB.fn('ghl', { act: 'check' }); m.textContent = r.ok ? `Connected to GHL: ${r.contacts} contacts in this location.` : r.error; }),
   'ghl-pull': (d, b) => guard(async () => {
@@ -768,6 +778,7 @@ function autoPreview() {
 // ---------- form submits ----------
 const data = form => { const o = {}; new FormData(form).forEach((v, k) => { if (o[k] !== undefined) o[k] = [].concat(o[k], v); else o[k] = v; }); return o; };
 const blank = v => v === '' || v === undefined ? null : v;
+FORMS['text-family'] = async (f, v) => { if (/\p{Extended_Pictographic}/u.test(v.text)) throw new Error('Texts can\'t contain emoji.'); const r = await DB.fn('ghl', { act: 'text', family_id: f.dataset.id, text: v.text }); await refresh(['outbox']); if (!r.ok) throw new Error(r.error); closeModal(); toast('Text sent'); };
 FORMS['ghl-loc'] = async (f, v) => { await DB.upsert('settings', { key: 'ghl', value: Object.assign({}, S.ghl, { location_id: v.location_id.trim() }) }, 'key'); await refresh(['settings']); toast('Saved'); };
 FORMS.studio = async (f, v) => { await DB.upsert('settings', { key: 'studio', value: Object.assign({}, S.studio, v, { makeup_weeks: Number(v.makeup_weeks) || 8 }) }, 'key'); await refresh(['settings']); toast('Saved'); };
 FORMS.staff = async (f, v) => { await DB.insert('staff', { name: v.name.trim(), email: v.email.trim().toLowerCase(), mobile: blank(v.mobile), role: v.role }); f.reset(); await refresh(['staff']); toast('Added. They can sign in with that email.'); };
