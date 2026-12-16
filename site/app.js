@@ -1,0 +1,861 @@
+// Ascendance Hub: staff app. One file, no build step.
+(() => {
+'use strict';
+// ---------- helpers ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const p2 = n => String(n).padStart(2, '0');
+const iso = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+const parse = s => { const [y, m, d] = s.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
+const today = () => iso(new Date());
+const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
+const addMonths = (s, n) => { const d = parse(s); const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return iso(d); };
+const dow = s => (parse(s).getDay() + 6) % 7; // Monday = 0
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const fmtD = s => s ? `${DAYS[dow(s)].slice(0, 3)} ${parse(s).getDate()} ${MONTHS[parse(s).getMonth()].slice(0, 3)}` : '';
+const fmtLong = s => s ? `${DAYS[dow(s)]} ${parse(s).getDate()} ${MONTHS[parse(s).getMonth()]} ${parse(s).getFullYear()}` : '';
+const fmtT = t => { if (!t) return ''; let [h, m] = t.split(':').map(Number); const ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12; return `${h}:${p2(m)}${ap}`; };
+const fmtTS = ts => { if (!ts) return ''; const d = new Date(ts); return `${fmtD(iso(d))}, ${fmtT(p2(d.getHours()) + ':' + p2(d.getMinutes()))}`; };
+const nowHM = () => { const d = new Date(); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+const money = n => '$' + Number(n || 0).toFixed(Number(n) % 1 ? 2 : 0);
+const initials = s => (s.first[0] + (s.last[0] || '')).toUpperCase();
+const listNames = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+const uniq = a => [...new Set(a)];
+const ICON = {
+  today: '<path d="M4 6h16M4 12h16M4 18h10"/>', timetable: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
+  families: '<circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9.5" r="2.4"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M14.5 20c0-2.6 1.1-4.7 3.5-4.7S21 17.4 21 20"/>',
+  passes: '<path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 6v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-6z"/><path d="M14 5v14" stroke-dasharray="2 2"/>',
+  memberships: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/>',
+  progress: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.1 1.2 6L12 16.5 6.6 19.4l1.2-6L3.3 9.3l6.1-.7z"/>',
+  messages: '<path d="M4 5h16v11H8l-4 4z"/>', automations: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+  settings: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', kiosk: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M10 18h4"/>'
+};
+const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[k] || ''}</svg>`;
+const STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 17l-5.8 3.3 1.4-6.4L2.7 9.5l6.5-.7z"/></svg>';
+
+// ---------- state ----------
+const S = { me: null };
+const TABLES = ['staff', 'settings', 'age_groups', 'programs', 'classes', 'plans', 'families', 'students', 'memberships', 'enrolments',
+  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes'];
+async function load(list) {
+  list = list || TABLES.concat(['attendance', 'outbox']);
+  await Promise.all(list.map(async t => {
+    if (t === 'attendance') S.attendance = await DB.all('attendance', { gte: { date: addDays(today(), -120) } });
+    else if (t === 'outbox') S.outbox = await DB.all('outbox', { order: 'created_at.desc', limit: 500 });
+    else S[t] = await DB.all(t);
+  }));
+  index();
+}
+function index() {
+  const by = t => Object.fromEntries((S[t] || []).map(r => [r.id, r]));
+  ['staff', 'programs', 'classes', 'plans', 'families', 'students'].forEach(t => S['_' + t] = by(t));
+  S._age = Object.fromEntries((S.age_groups || []).map(a => [a.id, a]));
+  S._auto = Object.fromEntries((S.automations || []).map(a => [a.key, a]));
+  S.studio = Object.assign({ name: 'Ascendance Academy', phone: '', email: '', makeup_weeks: 8 }, ((S.settings || []).find(s => s.key === 'studio') || {}).value);
+  S.classes.sort((a, b) => a.day - b.day || a.start_time.localeCompare(b.start_time) || a.name.localeCompare(b.name));
+  S.plans.sort((a, b) => a.sort - b.sort || a.weekly_price - b.weekly_price);
+  S.skills.sort((a, b) => a.sort - b.sort);
+  S.automations.sort((a, b) => a.sort - b.sort);
+}
+const isAdmin = () => S.me && ['owner', 'admin'].includes(S.me.role);
+const fam = id => S._families[id] || {};
+const kids = fid => S.students.filter(s => s.family_id === fid).sort((a, b) => a.first.localeCompare(b.first));
+const sname = s => s ? `${s.first} ${s.last}` : '';
+const fname = f => f ? `${f.parent_first} ${f.parent_last}` : '';
+const cls = id => S._classes[id];
+const progOf = c => S._programs[c && c.program_id] || {};
+const classLabel = c => c ? `${c.name} · ${DAYS[c.day].slice(0, 3)} ${fmtT(c.start_time)} · ${(S._age[c.age_group] || {}).name || ''}` : '';
+const activeEnrol = (sid, d = today()) => S.enrolments.filter(e => e.student_id === sid && e.start_date <= d && (!e.end_date || e.end_date >= d));
+const membership = sid => S.memberships.filter(m => m.student_id === sid && m.status !== 'ended').sort((a, b) => b.start_date.localeCompare(a.start_date))[0];
+const holdOn = (sid, d) => S.holds.find(h => h.student_ids.includes(sid) && ['signed', 'active', 'sent'].includes(h.status) && h.start_date <= d && h.end_date > d);
+const YEARS = ['Pre', 'K', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
+const yearLabel = y => y === 'Pre' ? 'Preschool' : y === 'K' ? 'Kindergarten' : y ? 'Year ' + y : '';
+function groupsFor(y) {
+  if (!y) return null;
+  if (y === 'Pre') return ['tiny'];
+  if (['K', '1', '2'].includes(y)) return ['shooting', 'open'];
+  const n = Number(y);
+  if (n <= 5) return ['shining', 'y3to12', 'open'];
+  if (n <= 8) return ['future', 'futureall', 'y3to12', 'open'];
+  return ['all', 'futureall', 'y3to12', 'open'];
+}
+const starGroup = y => { const g = groupsFor(y); return g ? S._age[g[0]] : null; };
+const eligible = (s, c) => { const g = groupsFor(s.school_year); return !g || g.includes(c.age_group) || c.age_group === 'star'; };
+function roster(cid, d) {
+  const c = cls(cid); const out = new Map();
+  S.enrolments.filter(e => e.class_id === cid && e.start_date <= d && (!e.end_date || e.end_date >= d)).forEach(e => {
+    const s = S._students[e.student_id]; if (s && ['active', 'cancelling', 'hold'].includes(s.status) && !holdOn(s.id, d)) out.set(s.id, { s, kind: 'regular' });
+  });
+  S.trials.filter(t => t.first_class_id === cid && t.pass_start === d && !['not_joining'].includes(t.status)).forEach(t => { const s = S._students[t.student_id]; if (s && !out.has(s.id)) out.set(s.id, { s, kind: 'pass' }); });
+  S.attendance.filter(a => a.class_id === cid && a.date === d).forEach(a => { const s = S._students[a.student_id]; if (s && !out.has(s.id)) out.set(s.id, { s, kind: a.status === 'trial' ? 'pass' : 'makeup' }); });
+  return [...out.values()].sort((a, b) => a.s.first.localeCompare(b.s.first));
+}
+const regularCount = cid => S.enrolments.filter(e => e.class_id === cid && (!e.end_date || e.end_date >= today())).filter(e => { const s = S._students[e.student_id]; return s && s.status !== 'past'; }).length;
+const nextDate = (day, from = today()) => { let d = from; while (dow(d) !== day) d = addDays(d, 1); return d; };
+
+// ---------- UI primitives ----------
+function toast(t) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 2600); }
+function modal(title, html, opts = {}) {
+  closeModal();
+  const m = document.createElement('div'); m.className = 'modal'; m.id = 'modal';
+  m.innerHTML = `<div class="box ${opts.wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="top"><h2 style="margin:0">${esc(title)}</h2><button class="x" data-act="close" aria-label="Close">×</button></div>${html}</div>`;
+  m.addEventListener('mousedown', e => { if (e.target === m) closeModal(); });
+  document.body.appendChild(m);
+  const f = m.querySelector('input:not([type=hidden]),select,textarea'); if (f && !opts.nofocus) f.focus();
+}
+function closeModal() { const m = $('#modal'); if (m) m.remove(); }
+const chip = (t, k = '') => `<span class="chip ${k}">${esc(t)}</span>`;
+const STATUS = { active: 'ok', trial: 'brand', lead: '', hold: 'warn', cancelling: 'err', past: '', sent: 'warn', signed: 'brand', done: 'ok', ended: '', withdrawn: '', booked: 'brand', attended: 'ok', no_show: 'err', joined: 'ok', not_joining: '', recorded: '', queued: 'warn', skipped: '' };
+const LABEL = { sent: 'Waiting to sign', signed: 'Signed', no_show: 'No show', not_joining: 'Not joining', queued: 'Ready to send', recorded: 'Record only', booked: 'Pass booked' };
+const st = s => chip(LABEL[s] || (s[0].toUpperCase() + s.slice(1)), STATUS[s] || '');
+const opt = (v, t, sel) => `<option value="${esc(v)}" ${String(sel) === String(v) ? 'selected' : ''}>${esc(t)}</option>`;
+const field = (label, input, cls = '') => `<label class="f ${cls}">${esc(label)}${input}</label>`;
+const inp = (name, val = '', type = 'text', extra = '') => `<input name="${name}" type="${type}" value="${esc(val)}" ${extra}>`;
+function classOptions(sel, filter = () => true) {
+  return DAYS.slice(0, 6).map((d, i) => {
+    const cs = S.classes.filter(c => c.active && c.day === i && filter(c));
+    return cs.length ? `<optgroup label="${d}">${cs.map(c => opt(c.id, `${fmtT(c.start_time)} ${c.name} (${(S._age[c.age_group] || {}).name})`, sel)).join('')}</optgroup>` : '';
+  }).join('');
+}
+function audit(action, detail) { DB.insert('audit', { action, detail }).catch(() => {}); }
+async function guard(fn, okMsg) {
+  try { await fn(); if (okMsg) toast(okMsg); } catch (e) { console.error(e); toast('Something went wrong: ' + e.message); }
+}
+
+// ---------- automations ----------
+const SAMPLE = { parent: 'Jane', students: 'Leo', studio: 'Ascendance Academy', phone: '0432 997 949', ref: 'HLD-0123', link: 'https://hub.example/sign/?t=abc123',
+  start: 'Monday 11 January 2027', end: 'Monday 8 February 2027', back: 'Monday 8 February 2027', notice_start: 'Monday 4 January 2027',
+  last_payment: 'Wednesday 3 February 2027', last_class: 'Wednesday 3 February 2027', plan: '1 class a week', effective: 'Monday 11 January 2027',
+  pass_start: 'Mon 11 Jan', pass_end: 'Sun 17 Jan', first_class: 'Acro, Mon 11 Jan at 4:40pm', reason: 'Timing', staff: 'Sarah' };
+const render = (tpl, v) => String(tpl || '').replace(/\{(\w+)\}/g, (m, k) => v[k] != null ? v[k] : m);
+const hasEmoji = s => /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}]/u.test(s);
+function vars(f, studs, extra) {
+  return Object.assign({ parent: f.parent_first, students: listNames(studs.map(s => s.first)), studio: S.studio.name, phone: S.studio.phone, staff: (S.me && S.me.name || '').split(' ')[0] }, extra || {});
+}
+async function queue(key, f, v, related) {
+  const a = S._auto[key]; if (!a || a.mode === 'off') return null;
+  let to_name, to_addr;
+  if (a.audience === 'staff') { const o = S.staff.find(s => s.role === 'owner' && s.active) || {}; to_name = o.name; to_addr = a.channel === 'sms' ? o.mobile : o.email; }
+  else { to_name = fname(f); to_addr = a.channel === 'sms' ? f.mobile : f.email; }
+  const row = { automation: key, family_id: a.audience === 'family' ? f.id : null, channel: a.channel, to_name, to_addr: to_addr || null,
+    subject: a.subject ? render(a.subject, v) : null, body: render(a.body, v), status: a.mode === 'send' ? 'queued' : 'recorded', related: related || null };
+  try { return await DB.insert('outbox', row); } catch (e) { if (/outbox_related_once|duplicate/i.test(e.message)) return null; throw e; }
+}
+function signUrl(token) {
+  const base = S.studio.sign_base || new URL('sign/', location.href.split('#')[0].split('?')[0]).href;
+  return base + (base.includes('?') ? '&' : '?') + 't=' + token + (DB.demo ? '&demo=1' : '');
+}
+
+// ---------- daily sweep: status changes and timed messages (idempotent; safe from any device) ----------
+let sweeping = false;
+async function sweep() {
+  if (sweeping) return; sweeping = true;
+  const t = today(); const recent = d => d >= addDays(t, -3); let dirty = false;
+  try {
+    for (const h of S.holds) {
+      const f = fam(h.family_id), ss = h.student_ids.map(id => S._students[id]).filter(Boolean);
+      const v = vars(f, ss, { ref: h.ref, start: fmtLong(h.start_date), back: fmtLong(h.end_date), end: fmtLong(h.end_date) });
+      if (['signed', 'sent'].includes(h.status) && h.start_date <= t && h.end_date > t && h.status === 'signed') {
+        await DB.update('holds', h.id, { status: 'active' });
+        for (const s of ss) { await DB.update('students', s.id, { status: 'hold' }); const m = membership(s.id); if (m) await DB.update('memberships', m.id, { status: 'hold' }); }
+        dirty = true;
+      }
+      if (['signed', 'active'].includes(h.status) && h.start_date <= t && recent(h.start_date)) await queue('hold_start', f, v, 'hold_start:' + h.id);
+      if (['signed', 'active'].includes(h.status) && addDays(h.end_date, -5) <= t && h.end_date > t) await queue('hold_back', f, v, 'hold_back:' + h.id);
+      if (h.status === 'active' && h.end_date <= t) {
+        await DB.update('holds', h.id, { status: 'ended' });
+        for (const s of ss) { if (s.status === 'hold') await DB.update('students', s.id, { status: 'active' }); const m = membership(s.id); if (m && m.status === 'hold') await DB.update('memberships', m.id, { status: 'active' }); }
+        dirty = true;
+      }
+    }
+    for (const r of S.sign_requests.filter(r => r.status === 'signed')) {
+      const rec = (r.kind === 'hold' ? S.holds : r.kind === 'cancel' ? S.cancellations : S.changes).find(x => x.id === r.record_id); if (!rec) continue;
+      const f = fam(r.family_id), ss = (rec.student_ids || [rec.student_id]).map(id => S._students[id]).filter(Boolean);
+      const v = vars(f, ss, { ref: rec.ref, start: fmtLong(rec.start_date), back: fmtLong(rec.end_date), notice_start: fmtLong(rec.notice_start), last_payment: fmtLong(rec.last_payment), last_class: fmtLong(rec.last_class) });
+      if (S._auto[r.kind + '_signed']) await queue(r.kind + '_signed', f, v, r.kind + '_signed:' + rec.id);
+    }
+    for (const c of S.cancellations) {
+      const f = fam(c.family_id), ss = c.student_ids.map(id => S._students[id]).filter(Boolean);
+      const v = vars(f, ss, { ref: c.ref, last_class: fmtLong(c.last_class), reason: c.reason });
+      if (['sent', 'signed'].includes(c.status) && addDays(c.last_class, -2) <= t && c.last_class >= t) await queue('cancel_sendoff', f, v, 'cancel_sendoff:' + c.id);
+      if (['sent', 'signed'].includes(c.status) && c.last_class < t) {
+        await DB.update('cancellations', c.id, { status: 'done' });
+        for (const s of ss) {
+          await DB.update('students', s.id, { status: 'past' });
+          for (const e of activeEnrol(s.id)) await DB.update('enrolments', e.id, { end_date: c.last_class });
+          const m = membership(s.id); if (m) await DB.update('memberships', m.id, { status: 'ended', end_date: c.last_payment });
+        }
+        if (kids(f.id).every(s => s.status === 'past' || ss.includes(s))) await DB.update('families', f.id, { status: 'past' });
+        dirty = true;
+      }
+      if (['sent', 'signed', 'done'].includes(c.status) && c.last_class < t && recent(addDays(c.last_class, 1))) await queue('cancel_survey', f, v, 'cancel_survey:' + c.id);
+    }
+    for (const tr of S.trials) {
+      const f = fam(tr.family_id), s = S._students[tr.student_id]; if (!s) continue;
+      const v = vars(f, [s], { pass_start: fmtD(tr.pass_start), pass_end: fmtD(tr.pass_end) });
+      const visits = S.attendance.filter(a => a.student_id === s.id && a.date >= tr.pass_start && a.date <= tr.pass_end);
+      if (tr.status === 'booked' && visits.length) { await DB.update('trials', tr.id, { status: 'attended' }); dirty = true; }
+      if (tr.status === 'booked' && !visits.length && tr.pass_end < t) { await DB.update('trials', tr.id, { status: 'no_show' }); dirty = true; }
+      if (['booked', 'attended'].includes(tr.status) && addDays(tr.pass_start, 3) <= t && tr.pass_end >= t) await queue('pass_midway', f, v, 'pass_midway:' + tr.id);
+      if (tr.status === 'attended' && tr.pass_end < t && recent(addDays(tr.pass_end, 1))) await queue('pass_end', f, v, 'pass_end:' + tr.id);
+    }
+    for (const m of S.makeups) {
+      if (m.status === 'owed' && m.expires_on < t) { await DB.update('makeups', m.id, { status: 'expired' }); dirty = true; }
+      if (m.status === 'owed' && m.missed_date === addDays(t, -1)) { const s = S._students[m.student_id]; if (s) await queue('makeup_owed', fam(s.family_id), vars(fam(s.family_id), [s]), 'makeup_owed:' + m.student_id + ':' + m.missed_date); }
+    }
+    await load(dirty ? undefined : ['outbox']);
+  } catch (e) { console.error('sweep', e); }
+  sweeping = false;
+}
+
+// ---------- shell & router ----------
+const NAV = [['today', 'My Day', 'Today'], ['timetable', 'Timetable', 'Classes'], ['families', 'Families', 'Families'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['progress', 'Progress', 'Progress'], ['messages', 'Messages', 'Messages'], ['sep'], ['automations', 'Automations', 'Auto'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in']];
+function route() { const h = location.hash.replace(/^#\/?/, '').split('/'); return { name: h[0] || 'today', args: h.slice(1).map(decodeURIComponent) }; }
+function counts() {
+  const t = today();
+  return {
+    passes: S.trials.filter(x => ['booked', 'attended', 'no_show'].includes(x.status) && x.pass_end < t).length,
+    memberships: S.holds.filter(h => h.status === 'sent').length + S.cancellations.filter(c => c.status === 'sent').length + S.changes.filter(c => c.status === 'signed').length,
+    messages: S.outbox.filter(o => o.status === 'queued').length
+  };
+}
+function shell(inner) {
+  const r = route(), n = counts();
+  return `${DB.demo ? `<div class="demo">Demo: sample families stored in this browser only. Nothing is sent. <button data-act="demo-reset">Reset demo</button></div>` : ''}
+  <div class="shell"><aside class="side"><div class="logo"><img src="img/logo.png" alt="Ascendance Academy"></div><nav class="nav">
+  ${NAV.map(([k, t, sh]) => k === 'sep' ? '<div class="sep"></div>' : (k === 'settings' && !isAdmin()) ? '' :
+    `<a href="#/${k}" class="${r.name === k || (k === 'families' && r.name === 'family') || (k === 'timetable' && r.name === 'class') ? 'on' : ''}">${icon(k)}<span class="l">${t}</span><span class="sh">${sh}</span>${n[k] ? `<span class="count">${n[k]}</span>` : ''}</a>`).join('')}
+  </nav><div class="me"><div class="b">${esc(S.me.name)}</div><div class="muted tiny">${esc(S.me.role)}</div>${DB.demo ? '' : '<button class="btn sm" style="margin-top:8px" data-act="signout">Sign out</button>'}</div></aside>
+  <main class="main" id="main">${inner}</main></div>`;
+}
+function head(title, sub, right = '') { return `<div class="head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div class="row">${right}</div></div>`; }
+const UI = { tab: {} };
+function draw() {
+  const r = route();
+  if (r.name === 'kiosk') { $('#app').innerHTML = kiosk(r.args); return; }
+  const fn = SCREENS[r.name] || SCREENS.today;
+  let html; try { html = fn(...r.args); } catch (e) { console.error(e); html = `<div class="card">This screen hit a problem: ${esc(e.message)}</div>`; }
+  const y = window.scrollY, focus = document.activeElement && document.activeElement.id;
+  $('#app').innerHTML = shell(html);
+  if (UI.keepScroll) window.scrollTo(0, y); UI.keepScroll = false;
+  if (focus && document.getElementById(focus)) { const el = document.getElementById(focus); el.focus(); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); }
+}
+async function refresh(tables) { await load(tables); UI.keepScroll = true; draw(); }
+const SCREENS = {};
+
+// ---------- My Day ----------
+SCREENS.today = () => {
+  const t = today(), d = dow(t), wk = addDays(t, 7);
+  const todays = d < 6 ? S.classes.filter(c => c.active && c.day === d) : [];
+  const studentsActive = S.students.filter(s => ['active', 'cancelling', 'hold'].includes(s.status)).length;
+  const running = S.trials.filter(x => ['booked', 'attended'].includes(x.status) && x.pass_start <= t && x.pass_end >= t);
+  const followUp = S.trials.filter(x => ['booked', 'attended', 'no_show'].includes(x.status) && x.pass_end < t);
+  const monthStart = t.slice(0, 8) + '01';
+  const joined = S.trials.filter(x => x.status === 'joined' && (x.created_at || '').slice(0, 10) >= addDays(monthStart, -7)).length;
+  const holdsSoon = S.holds.filter(h => ['sent', 'signed', 'active'].includes(h.status) && ((h.start_date >= t && h.start_date <= wk) || (h.end_date >= t && h.end_date <= wk)));
+  const lastClasses = S.cancellations.filter(c => ['sent', 'signed'].includes(c.status) && c.last_class >= t && c.last_class <= wk);
+  const chase = S.sign_requests.filter(r => r.status === 'open' && (r.created_at || '').slice(0, 10) <= addDays(t, -2));
+  const tasks = S.tasks.filter(x => !x.done && x.due <= wk).sort((a, b) => a.due.localeCompare(b.due));
+  const bdays = S.students.filter(s => s.dob && s.status !== 'past' && [0, 1, 2, 3, 4, 5, 6].some(i => addDays(t, i).slice(5) === s.dob.slice(5)));
+  const now = nowHM();
+  const greet = new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening';
+  return head(`${greet}, ${esc(S.me.name.split(' ')[0])}`, fmtLong(t), `<a class="btn" href="#/kiosk">${icon('kiosk')} Open check-in</a><button class="btn pri" data-act="pass-new">Book a class pass</button>`) +
+  `<div class="kpis">
+    <div class="kpi"><b>${studentsActive}</b><span>students training</span></div>
+    <div class="kpi"><b>${running.length}</b><span>class passes running</span></div>
+    <div class="kpi"><b>${joined}</b><span>joined from a pass this month</span></div>
+    <div class="kpi"><b>${S.students.filter(s => s.status === 'hold').length}</b><span>on hold</span></div>
+    <div class="kpi"><b>${S.students.filter(s => s.status === 'cancelling').length}</b><span>finishing up</span></div>
+    <div class="kpi"><b>${S.outbox.filter(o => o.status === 'queued').length}</b><span>messages ready to send</span></div>
+  </div>
+  <div class="grid two">
+    <section class="card"><h2>Today's classes</h2>${todays.length ? `<div class="list">${todays.map(c => {
+      const n = roster(c.id, t).length, done = S.attendance.filter(a => a.class_id === c.id && a.date === t).length, live = c.start_time.slice(0, 5) <= now && c.end_time.slice(0, 5) > now;
+      return `<a class="item" style="text-decoration:none;color:inherit" href="#/class/${c.id}/${t}"><span class="bar" style="background:${esc(progOf(c).colour)}"></span><div class="grow"><div class="t">${fmtT(c.start_time)} ${esc(c.name)} ${live ? chip('On now', 'ok') : ''}</div><div class="s">${esc((S._age[c.age_group] || {}).name)} · ${n} expected${done ? ` · ${done} marked` : ''}</div></div><span class="muted small">${done >= n && n ? 'Roll done' : 'Roll'}</span></a>`;
+    }).join('')}</div>` : `<p class="empty">No classes today. The studio runs Monday to Saturday.</p>`}</section>
+    <section class="card"><h2>Class passes to follow up</h2>${followUp.length ? `<div class="list">${followUp.slice(0, 8).map(x => passItem(x)).join('')}</div>${followUp.length > 8 ? `<a href="#/passes">All ${followUp.length}</a>` : ''}` : '<p class="empty">Nobody to follow up. Every finished pass has an outcome.</p>'}
+      ${running.length ? `<h3 style="margin-top:14px">Running now</h3><div class="list">${running.map(x => passItem(x)).join('')}</div>` : ''}</section>
+    <section class="card"><h2>Holds and last classes this week</h2>${holdsSoon.length + lastClasses.length + chase.length ? `<div class="list">
+      ${holdsSoon.map(h => `<div class="item"><div class="grow"><div class="t">${esc(listNames(h.student_ids.map(id => (S._students[id] || {}).first)))} ${h.start_date >= t ? 'starts a hold' : 'is back'} ${fmtD(h.start_date >= t ? h.start_date : h.end_date)}</div><div class="s">${esc(h.ref)} · ${esc(fname(fam(h.family_id)))}</div></div><a class="btn sm" href="#/family/${h.family_id}">Family</a></div>`).join('')}
+      ${lastClasses.map(c => `<div class="item"><div class="grow"><div class="t">${esc(listNames(c.student_ids.map(id => (S._students[id] || {}).first)))}: last class ${fmtD(c.last_class)}</div><div class="s">${esc(c.ref)} · give them a send-off</div></div><a class="btn sm" href="#/family/${c.family_id}">Family</a></div>`).join('')}
+      ${chase.map(r => `<div class="item"><div class="grow"><div class="t">Not signed yet: ${esc(r.title)}</div><div class="s">${esc(fname(fam(r.family_id)))} · sent ${fmtD(r.created_at.slice(0, 10))}</div></div><button class="btn sm" data-act="copy-link" data-token="${r.token}">Copy link</button></div>`).join('')}
+    </div>` : '<p class="empty">Nothing starting or ending in the next 7 days.</p>'}</section>
+    <section class="card"><div class="row between"><h2>To do</h2><button class="btn sm" data-act="task-new">Add</button></div>${tasks.length ? `<div class="list">${tasks.map(x => taskItem(x)).join('')}</div>` : '<p class="empty">All clear.</p>'}
+      ${bdays.length ? `<h3 style="margin-top:14px">Birthdays this week</h3><div class="list">${bdays.map(s => `<a class="item" style="text-decoration:none;color:inherit" href="#/family/${s.family_id}"><span class="av">${esc(initials(s))}</span><div class="grow"><div class="t">${esc(sname(s))}</div><div class="s">turns ${parse(today()).getFullYear() - parse(s.dob).getFullYear() + (s.dob.slice(5) < today().slice(5) ? 1 : 0)} on ${fmtD(today().slice(0, 4) + s.dob.slice(4))}</div></div></a>`).join('')}</div>` : ''}</section>
+  </div>`;
+};
+function taskItem(x) {
+  const f = x.family_id && fam(x.family_id);
+  return `<div class="item"><input type="checkbox" style="width:auto" data-act="task-done" data-id="${x.id}" ${x.done ? 'checked' : ''} aria-label="Done"><div class="grow"><div class="t">${esc(x.title)}</div><div class="s">${x.due < today() ? chip('Overdue', 'err') + ' ' : ''}${fmtD(x.due)}${f ? ` · <a href="#/family/${f.id}">${esc(fname(f))}</a>` : ''}${x.assigned_to ? ' · ' + esc((S._staff[x.assigned_to] || {}).name) : ''}</div></div></div>`;
+}
+
+// ---------- Timetable ----------
+SCREENS.timetable = () => {
+  const ag = UI.ttAge || 'all-groups', ds = UI.ttDisc || 'all';
+  const groups = [['all-groups', 'All'], ['tiny', 'Tiny Stars'], ['shooting', 'Shooting Stars'], ['shining', 'Shining Stars'], ['future', 'Future Stars'], ['all', 'All Stars']];
+  const show = c => c.active && (ag === 'all-groups' || (groupsFor(ag === 'tiny' ? 'Pre' : ag === 'shooting' ? '1' : ag === 'shining' ? '4' : ag === 'future' ? '7' : '10') || []).includes(c.age_group) || (c.age_group === 'star' && ag !== 'tiny')) && (ds === 'all' || progOf(c).discipline === ds);
+  const td = dow(today());
+  return head('Timetable', `${S.classes.filter(c => c.active).length} classes a week. Tap a class to take the roll.`, isAdmin() ? '<button class="btn" data-act="class-new">Add class</button>' : '') +
+    `<div class="row" style="margin-bottom:14px"><div class="seg">${groups.map(([k, t]) => `<button data-act="tt-age" data-v="${k}" class="${ag === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+     <div class="seg">${[['all', 'Everything'], ['dance', 'Dance'], ['acro', 'Acro'], ['circus', 'Circus'], ['mixed', 'Tiny & Star']].map(([k, t]) => `<button data-act="tt-disc" data-v="${k}" class="${ds === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
+    <div class="tt">${DAYS.slice(0, 6).map((d, i) => `<div class="day"><h3 class="${i === td ? 'today' : ''}">${d}${i === td ? ' · today' : ''}</h3>${S.classes.filter(c => c.day === i && show(c)).map(c => {
+      const n = regularCount(c.id), pct = Math.min(100, Math.round(100 * n / (c.capacity || 1)));
+      return `<button class="cls" style="--c:${esc(progOf(c).colour)}" data-act="class-open" data-id="${c.id}"><div class="n">${esc(c.name)}</div><div class="m">${fmtT(c.start_time)}–${fmtT(c.end_time)} · ${esc((S._age[c.age_group] || {}).name)}</div><div class="m">${n}/${c.capacity}${c.teacher_id ? ' · ' + esc((S._staff[c.teacher_id] || {}).name || '') : ''}</div><div class="fill ${n >= c.capacity ? 'full' : ''}"><i style="width:${pct}%"></i></div></button>`;
+    }).join('') || '<p class="muted small">No classes</p>'}</div>`).join('')}</div>`;
+};
+
+// ---------- Class roll ----------
+SCREENS.class = (id, d) => {
+  const c = cls(id); if (!c) return '<p>Class not found.</p>';
+  d = d || nextDate(c.day);
+  const rs = roster(c.id, d), att = Object.fromEntries(S.attendance.filter(a => a.class_id === c.id && a.date === d).map(a => [a.student_id, a]));
+  const present = rs.filter(r => att[r.s.id] && att[r.s.id].status !== 'absent').length;
+  const onHold = S.enrolments.filter(e => e.class_id === c.id && (!e.end_date || e.end_date >= d)).map(e => S._students[e.student_id]).filter(s => s && holdOn(s.id, d));
+  return head(esc(c.name), `${DAYS[c.day]} ${fmtT(c.start_time)}–${fmtT(c.end_time)} · ${esc((S._age[c.age_group] || {}).name)} (${esc((S._age[c.age_group] || {}).label)})${c.teacher_id ? ' · ' + esc((S._staff[c.teacher_id] || {}).name) : ''}`,
+    `<a class="btn" href="#/class/${c.id}/${addDays(d, -7)}">‹ ${fmtD(addDays(d, -7))}</a><span class="b">${fmtLong(d)}</span><a class="btn" href="#/class/${c.id}/${addDays(d, 7)}">${fmtD(addDays(d, 7))} ›</a>`) +
+  `<div class="grid two"><section class="card roll"><div class="row between"><h2>Roll · ${present} of ${rs.length} here</h2><div class="row"><button class="btn sm" data-act="roll-all" data-id="${c.id}" data-d="${d}">Mark the rest here</button><button class="btn sm" data-act="roll-add" data-id="${c.id}" data-d="${d}">Add a student</button></div></div>
+    ${rs.length ? `<div class="list">${rs.map(({ s, kind }) => {
+      const a = att[s.id], m = membership(s.id), f = fam(s.family_id);
+      return `<div class="item"><span class="av">${esc(initials(s))}</span><div class="grow"><div class="t"><a href="#/family/${s.family_id}" style="color:inherit">${esc(sname(s))}</a> ${kind === 'pass' ? chip('Class pass', 'brand') : kind === 'makeup' ? chip('Make-up', 'warn') : ''} ${s.status === 'cancelling' ? chip('Finishing up', 'err') : ''}</div>
+        <div class="s">${esc(yearLabel(s.school_year))}${s.medical ? ' · ' + chip('Medical: ' + s.medical, 'err') : ''}${!s.media_ok ? ' · ' + chip('No photos', 'warn') : ''}${f.mobile ? ' · ' + esc(f.mobile) : ''}${m ? '' : ''}</div></div>
+        <div class="mark"><button class="p ${a && a.status !== 'absent' ? 'on' : ''}" data-act="roll" data-v="present" data-s="${s.id}" data-id="${c.id}" data-d="${d}" data-k="${kind}">Here</button><button class="a ${a && a.status === 'absent' ? 'on' : ''}" data-act="roll" data-v="absent" data-s="${s.id}" data-id="${c.id}" data-d="${d}" data-k="${kind}">Away</button></div></div>`;
+    }).join('')}</div>` : '<p class="empty">Nobody booked in yet. Use "Add a student" for make-ups and class passes.</p>'}
+    ${onHold.length ? `<p class="muted small">On hold: ${esc(listNames(onHold.map(sname)))}</p>` : ''}
+    <p class="muted small">Marking someone Away gives them a free make-up for the next ${esc(S.studio.makeup_weeks)} weeks.</p></section>
+    <section class="card"><h2>Class details</h2><div class="list">
+      <div class="item"><div class="grow">Regular students</div><b>${regularCount(c.id)} of ${c.capacity}</b></div>
+      <div class="item"><div class="grow">Program</div><span>${chip(progOf(c).name || '', 'brand')}</span></div>
+      <div class="item"><div class="grow">Room</div><span>${esc(c.room || '—')}</span></div></div>
+      ${isAdmin() ? `<button class="btn" style="margin-top:12px" data-act="class-edit" data-id="${c.id}">Edit class</button>` : ''}
+      <h3 style="margin-top:16px">Progress</h3><p class="muted small">Tick off skills for this class on the <a href="#/progress/${c.id}">Progress</a> screen.</p></section></div>`;
+};
+
+// ---------- Families ----------
+SCREENS.families = () => {
+  const q = (UI.famQ || '').toLowerCase().trim(), tab = UI.famTab || 'current';
+  let fs = S.families.slice();
+  if (tab === 'current') fs = fs.filter(f => ['active', 'trial'].includes(f.status)); else if (tab !== 'everyone') fs = fs.filter(f => f.status === tab);
+  if (q) fs = S.families.filter(f => [fname(f), f.email, f.mobile, ...kids(f.id).map(sname)].join(' ').toLowerCase().includes(q) || (f.mobile || '').replace(/\D/g, '').includes(q.replace(/\D/g, '') || '§'));
+  fs.sort((a, b) => a.parent_last.localeCompare(b.parent_last) || a.parent_first.localeCompare(b.parent_first));
+  return head('Families', `${S.families.filter(f => f.status === 'active').length} active families · ${S.students.filter(s => s.status !== 'past').length} students`, '<button class="btn pri" data-act="family-new">Add family</button>') +
+    `<div class="row" style="margin-bottom:12px"><input id="famQ" class="search" placeholder="Search parent, child, phone or email" value="${esc(UI.famQ || '')}" data-input="famQ" aria-label="Search families">
+     <div class="tabs" style="margin:0;border:0">${[['current', 'Current'], ['lead', 'Leads'], ['past', 'Past'], ['everyone', 'Everyone']].map(([k, t]) => `<button data-act="fam-tab" data-v="${k}" class="${tab === k && !q ? 'on' : ''}">${t}</button>`).join('')}</div></div>
+    <div class="card"><div class="list">${fs.slice(0, 300).map(f => {
+      const ks = kids(f.id);
+      return `<a class="item" href="#/family/${f.id}" style="text-decoration:none;color:inherit"><div class="grow"><div class="t">${esc(fname(f))}</div><div class="s">${ks.map(s => esc(s.first) + (s.school_year ? ` (${esc(s.school_year === 'Pre' ? 'Pre' : s.school_year === 'K' ? 'K' : 'Y' + s.school_year)})` : '')).join(', ') || 'No students yet'} · ${esc(f.mobile || f.email || '')}</div></div>${uniq(ks.map(s => s.status)).filter(x => x !== 'active').map(st).join(' ')} ${st(f.status)}</a>`;
+    }).join('') || '<p class="empty">No families match.</p>'}</div></div>`;
+};
+
+SCREENS.family = (id) => {
+  const f = S._families[id]; if (!f) return '<p>Family not found.</p>';
+  const ks = kids(f.id);
+  const recs = [...S.holds.filter(h => h.family_id === id).map(r => ({ r, k: 'hold' })), ...S.cancellations.filter(c => c.family_id === id).map(r => ({ r, k: 'cancel' })), ...S.changes.filter(c => c.family_id === id).map(r => ({ r, k: 'change' }))].sort((a, b) => (b.r.created_at || '').localeCompare(a.r.created_at || ''));
+  const msgs = S.outbox.filter(o => o.family_id === id);
+  const notes = S.notes.filter(n => n.family_id === id).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const tasks = S.tasks.filter(x => x.family_id === id && !x.done);
+  const passes = S.trials.filter(x => x.family_id === id);
+  return head(esc(fname(f)), `${f.mobile ? `<a href="tel:${esc(f.mobile)}">${esc(f.mobile)}</a>` : ''}${f.email ? ` · <a href="mailto:${esc(f.email)}">${esc(f.email)}</a>` : ''}${f.suburb ? ' · ' + esc(f.suburb) : ''} · ${st(f.status)}`,
+    `<button class="btn" data-act="family-edit" data-id="${id}">Edit details</button><button class="btn" data-act="student-new" data-id="${id}">Add child</button>`) +
+  `<div class="grid two"><div class="stack">${ks.map(s => studentCard(s)).join('') || '<div class="card"><p class="empty">No children yet.</p></div>'}
+    ${passes.length ? `<section class="card"><h2>Class passes</h2><div class="list">${passes.map(x => passItem(x, true)).join('')}</div></section>` : ''}</div>
+  <div class="stack">
+    <section class="card"><div class="row between"><h2>Holds, cancellations and changes</h2><div class="row"><button class="btn sm" data-act="hold-new" data-f="${id}">Hold</button><button class="btn sm" data-act="cancel-new" data-f="${id}">Cancel</button><button class="btn sm" data-act="change-new" data-f="${id}">Change plan</button></div></div>
+      ${recs.length ? `<div class="list">${recs.map(({ r, k }) => recordItem(r, k)).join('')}</div>` : '<p class="empty">None yet.</p>'}</section>
+    <section class="card"><div class="row between"><h2>Notes</h2></div>
+      <form data-form="note" data-f="${id}" class="row" style="margin-bottom:6px"><input name="body" class="grow" placeholder="Add a note or call log" required aria-label="Note"><button class="btn sm pri">Save</button></form>
+      ${f.notes ? `<p class="small" style="white-space:pre-wrap">${esc(f.notes)}</p>` : ''}
+      <div class="list">${notes.map(n => `<div class="item"><div class="grow"><div style="white-space:pre-wrap">${esc(n.body)}</div><div class="s">${esc((S._staff[n.by] || {}).name || '')} · ${fmtTS(n.created_at)}</div></div></div>`).join('')}</div>
+      ${tasks.length ? `<h3 style="margin-top:10px">To do</h3><div class="list">${tasks.map(taskItem).join('')}</div>` : ''}
+      <button class="btn sm" style="margin-top:8px" data-act="task-new" data-f="${id}">Add a to-do</button></section>
+    <section class="card"><h2>Messages</h2>${msgs.length ? `<div class="list">${msgs.slice(0, 12).map(o => `<div class="item"><div class="grow"><div class="t">${esc((S._auto[o.automation] || {}).name || o.subject || 'Message')}</div><div class="s">${o.channel === 'sms' ? 'Text' : 'Email'} · ${fmtTS(o.created_at)}</div></div>${st(o.status)}</div>`).join('')}</div>` : '<p class="empty">No messages yet.</p>'}</section>
+  </div></div>`;
+};
+function studentCard(s) {
+  const en = activeEnrol(s.id).map(e => ({ e, c: cls(e.class_id) })).filter(x => x.c).sort((a, b) => a.c.day - b.c.day || a.c.start_time.localeCompare(b.c.start_time));
+  const m = membership(s.id), plan = m && S._plans[m.plan_id];
+  const owed = S.makeups.filter(x => x.student_id === s.id && x.status === 'owed');
+  const done = S.student_skills.filter(x => x.student_id === s.id).length;
+  const last = S.attendance.filter(a => a.student_id === s.id && a.status !== 'absent').sort((a, b) => b.date.localeCompare(a.date))[0];
+  const g = starGroup(s.school_year);
+  return `<section class="card"><div class="row between"><div class="row"><span class="av">${esc(initials(s))}</span><div><h2 style="margin:0">${esc(sname(s))}</h2><div class="muted small">${esc(yearLabel(s.school_year))}${g ? ' · ' + esc(g.name) : ''}${s.dob ? ' · born ' + fmtD(s.dob) + ' ' + s.dob.slice(0, 4) : ''}</div></div></div><div class="row">${st(s.status)}<button class="btn sm" data-act="student-edit" data-id="${s.id}">Edit</button></div></div>
+    ${s.medical ? `<p class="small" style="margin:10px 0 0">${chip('Medical', 'err')} ${esc(s.medical)}</p>` : ''}
+    <div class="list" style="margin-top:8px">
+      <div class="item"><div class="grow"><div class="s">Membership</div><div class="t">${plan ? `${esc(plan.name)} · ${money(plan.weekly_price)}/wk` : 'No membership'}</div></div>${m ? '' : `<button class="btn sm" data-act="join" data-s="${s.id}">Start membership</button>`}</div>
+      <div class="item"><div class="grow"><div class="s">Regular classes</div>${en.length ? en.map(({ e, c }) => `<div class="row between"><span>${DAYS[c.day].slice(0, 3)} ${fmtT(c.start_time)} · ${esc(c.name)} <span class="muted small">${esc((S._age[c.age_group] || {}).name)}</span></span><button class="btn sm" data-act="enrol-end" data-id="${e.id}" title="Remove from this class">Remove</button></div>`).join('') : '<div class="muted">None. Classes are flexible: they can also just check in.</div>'}</div></div>
+      <div class="item"><div class="grow small">${owed.length ? chip(owed.length + ' make-up' + (owed.length > 1 ? 's' : '') + ' owed', 'warn') + ' ' : ''}${last ? 'Last in class ' + fmtD(last.date) : 'Not in class yet'} · <a href="#/progress/s/${s.id}">${done} skill${done === 1 ? '' : 's'} achieved</a></div><button class="btn sm" data-act="enrol-add" data-s="${s.id}">Add class</button></div>
+    </div></section>`;
+}
+function recordItem(r, k) {
+  const sr = S.sign_requests.find(x => x.record_id === r.id && x.status !== 'void');
+  const who = listNames((r.student_ids || [r.student_id]).map(id => (S._students[id] || {}).first));
+  const what = k === 'hold' ? `Hold ${fmtD(r.start_date)} to ${fmtD(r.end_date)} (${r.reason})` : k === 'cancel' ? `Cancelling · last class ${fmtD(r.last_class)} · paying to ${fmtD(r.last_payment)}` : `Change to ${esc((S._plans[r.to_plan] || {}).name)} from ${fmtD(r.effective)}`;
+  const open = ['sent', 'signed'].includes(r.status) || (k === 'hold' && r.status === 'active');
+  return `<div class="item"><div class="grow"><div class="t">${esc(r.ref)} · ${esc(who)}</div><div class="s">${what}${sr && sr.signed_at ? ` · signed by ${esc(sr.signed_name)} ${fmtTS(sr.signed_at)}` : ''}</div>
+    ${open ? `<div class="row" style="margin-top:6px">${sr && sr.status === 'open' ? `<button class="btn sm" data-act="copy-link" data-token="${sr.token}">Copy sign link</button><button class="btn sm" data-act="paper-signed" data-k="${k}" data-id="${r.id}">Signed on paper</button>` : ''}
+      ${k === 'change' && r.status === 'signed' ? `<button class="btn sm pri" data-act="change-apply" data-id="${r.id}">Apply change</button>` : ''}
+      ${k === 'hold' && r.status === 'active' ? `<button class="btn sm" data-act="hold-endnow" data-id="${r.id}">Back early</button>` : ''}
+      ${r.status !== 'active' ? `<button class="btn sm danger" data-act="withdraw" data-k="${k}" data-id="${r.id}">Withdraw</button>` : ''}</div>` : ''}</div>${st(r.status)}</div>`;
+}
+
+// ---------- Class passes ----------
+function passItem(x, compact) {
+  const s = S._students[x.student_id] || {}, f = fam(x.family_id), c = cls(x.first_class_id);
+  const visits = S.attendance.filter(a => a.student_id === x.student_id && a.date >= x.pass_start && a.date <= x.pass_end && a.status !== 'absent');
+  const open = ['booked', 'attended', 'no_show'].includes(x.status);
+  return `<div class="item"><span class="av">${esc(s.first ? initials(s) : '?')}</span><div class="grow"><div class="t">${compact ? esc(sname(s)) : `<a href="#/family/${f.id}" style="color:inherit">${esc(sname(s))}</a>`} ${st(x.status)}</div>
+    <div class="s">${compact ? '' : esc(fname(f)) + (f.mobile ? ` · <a href="tel:${esc(f.mobile)}">${esc(f.mobile)}</a>` : '') + ' · '}${fmtD(x.pass_start)} to ${fmtD(x.pass_end)} · ${visits.length} visit${visits.length === 1 ? '' : 's'}${c ? ' · first: ' + esc(c.name) + ' ' + fmtT(c.start_time) : ''}${x.outcome_note ? ' · ' + esc(x.outcome_note) : ''}</div></div>
+    ${open ? `<div class="row"><button class="btn sm pri" data-act="join" data-s="${x.student_id}" data-t="${x.id}">Joined</button><button class="btn sm" data-act="pass-no" data-id="${x.id}">Not joining</button></div>` : ''}</div>`;
+}
+SCREENS.passes = () => {
+  const t = today(), tab = UI.passTab || 'running';
+  const sets = {
+    running: S.trials.filter(x => ['booked', 'attended'].includes(x.status) && x.pass_end >= t),
+    follow: S.trials.filter(x => ['booked', 'attended', 'no_show'].includes(x.status) && x.pass_end < t),
+    joined: S.trials.filter(x => x.status === 'joined'),
+    no: S.trials.filter(x => x.status === 'not_joining')
+  };
+  const all = S.trials.filter(x => x.pass_start >= addDays(t, -90)), conv = all.filter(x => x.status === 'joined').length, closed = all.filter(x => ['joined', 'not_joining'].includes(x.status)).length;
+  const list = sets[tab].sort((a, b) => tab === 'running' ? a.pass_start.localeCompare(b.pass_start) : b.pass_end.localeCompare(a.pass_end));
+  return head('Class passes', '7-day Unlimited Class Pass: try every age-appropriate class for a week.', '<button class="btn pri" data-act="pass-new">Book a class pass</button>') +
+    `<div class="kpis"><div class="kpi"><b>${sets.running.length}</b><span>running now</span></div><div class="kpi"><b>${sets.follow.length}</b><span>to follow up</span></div><div class="kpi"><b>${closed ? Math.round(100 * conv / closed) : 0}%</b><span>joined (last 90 days, ${conv} of ${closed})</span></div></div>
+    <div class="tabs">${[['running', 'Running'], ['follow', 'Follow up'], ['joined', 'Joined'], ['no', 'Not joining']].map(([k, l]) => `<button data-act="pass-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l} (${sets[k].length})</button>`).join('')}</div>
+    <div class="card">${list.length ? `<div class="list">${list.map(x => passItem(x)).join('')}</div>` : '<p class="empty">Nothing here.</p>'}</div>`;
+};
+
+// ---------- Holds & cancellations ----------
+SCREENS.memberships = () => {
+  const tab = UI.memTab || 'holds', hist = UI.memHist;
+  const conf = { holds: [S.holds, 'hold', ['sent', 'signed', 'active']], cancels: [S.cancellations, 'cancel', ['sent', 'signed']], changes: [S.changes, 'change', ['sent', 'signed']] }[tab];
+  const rows = conf[0].filter(r => hist ? !conf[2].includes(r.status) : conf[2].includes(r.status)).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+  return head('Holds & cancels', `Every hold, cancellation and plan change is signed online by the parent. Notice period: ${esc(S.studio.notice || '1 month')}.`,
+    `<button class="btn" data-act="pick-family" data-then="hold-new">New hold</button><button class="btn" data-act="pick-family" data-then="cancel-new">New cancellation</button><button class="btn" data-act="pick-family" data-then="change-new">New plan change</button>`) +
+    `<div class="row between"><div class="tabs">${[['holds', 'Holds'], ['cancels', 'Cancellations'], ['changes', 'Plan changes']].map(([k, l]) => `<button data-act="mem-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="seg"><button data-act="mem-hist" data-v="" class="${hist ? '' : 'on'}">Open</button><button data-act="mem-hist" data-v="1" class="${hist ? 'on' : ''}">History</button></div></div>
+    <div class="card">${rows.length ? `<div class="list">${rows.map(r => `<div><div class="muted tiny" style="margin-top:8px"><a href="#/family/${r.family_id}">${esc(fname(fam(r.family_id)))}</a></div>${recordItem(r, conf[1])}</div>`).join('')}</div>` : '<p class="empty">Nothing here.</p>'}</div>`;
+};
+
+// ---------- Progress ----------
+SCREENS.progress = (a, b) => {
+  let studs, title, disc = UI.progDisc;
+  if (a === 's') { const s = S._students[b]; studs = s ? [s] : []; title = s ? sname(s) : ''; disc = disc || 'acro'; }
+  else {
+    const c = cls(a) || S.classes.find(c => c.active && c.day === dow(today())) || S.classes[0];
+    UI.progClass = c && c.id; studs = c ? roster(c.id, nextDate(c.day)).map(r => r.s) : []; title = c ? classLabel(c) : '';
+    disc = disc || (c && (c.age_group === 'tiny' ? 'tiny' : ['acro', 'circus', 'dance'].includes(progOf(c).discipline) ? progOf(c).discipline : 'dance'));
+  }
+  const sk = S.skills.filter(x => x.discipline === disc);
+  const levels = uniq(sk.map(x => x.level));
+  const has = new Set(S.student_skills.map(x => x.student_id + ':' + x.skill_id));
+  return head('Progress', 'Level pathway: tap a star when a student shows the skill. Informal gradings move them up when they are ready.',
+    a === 's' ? `<a class="btn" href="#/family/${(studs[0] || {}).family_id}">Back to family</a>` : `<select data-input="progClass" id="progClass" aria-label="Class" style="max-width:340px">${classOptions(UI.progClass)}</select>`) +
+    `<div class="row between" style="margin-bottom:12px"><h2 style="margin:0">${esc(title)}</h2><div class="seg">${[['dance', 'Dance'], ['acro', 'Acro'], ['circus', 'Circus'], ['tiny', 'Tiny Stars']].map(([k, l]) => `<button data-act="prog-disc" data-v="${k}" class="${disc === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    ${!studs.length ? '<div class="card"><p class="empty">No students in this class yet.</p></div>' : `<div class="matrix"><table><thead><tr><th>Student</th>${levels.map(l => sk.filter(x => x.level === l).map((x, i) => `<th class="sk" title="${esc(l)}">${i === 0 ? `<b>${esc(l)}</b> · ` : ''}${esc(x.name)}</th>`).join('')).join('')}<th>Level</th></tr></thead><tbody>
+    ${studs.map(s => {
+      const lvl = levels.filter(l => sk.filter(x => x.level === l).every(x => has.has(s.id + ':' + x.id))).pop();
+      return `<tr><td><b>${esc(sname(s))}</b></td>${sk.map(x => `<td><button class="star ${has.has(s.id + ':' + x.id) ? 'on' : ''}" data-act="skill" data-s="${s.id}" data-k="${x.id}" aria-label="${esc(x.name)} for ${esc(s.first)}" aria-pressed="${has.has(s.id + ':' + x.id)}">${STAR}</button></td>`).join('')}<td>${lvl ? chip(lvl + ' complete', 'warn') : '<span class="muted small">—</span>'}</td></tr>`;
+    }).join('')}</tbody></table></div>`}
+    ${isAdmin() ? '<p class="muted small">Edit the skills list in Settings → Skills.</p>' : ''}`;
+};
+
+// ---------- Messages ----------
+SCREENS.messages = () => {
+  const tab = UI.msgTab || 'queued';
+  const rows = S.outbox.filter(o => o.status === tab);
+  const n = k => S.outbox.filter(o => o.status === k).length;
+  return head('Messages', 'Every text and email the hub prepares. Nothing reaches a family until a flow is switched to Send in Automations.') +
+    `<div class="tabs">${[['queued', 'Ready to send'], ['recorded', 'Record only'], ['sent', 'Sent'], ['skipped', 'Skipped']].map(([k, l]) => `<button data-act="msg-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l} (${n(k)})</button>`).join('')}</div>
+    ${tab === 'recorded' ? '<p class="muted small">Record only: what the hub would have sent while a flow is being checked. Compare these with what actually went out before switching the flow on.</p>' : ''}
+    ${tab === 'queued' ? '<p class="muted small">Open each message on the studio phone or email to send it, then tap "Mark sent". (Connect an SMS provider later to send these automatically.)</p>' : ''}
+    <div class="grid">${rows.map(o => {
+      const f = o.family_id && fam(o.family_id);
+      const sms = o.to_addr ? `sms:${encodeURIComponent(o.to_addr.replace(/\s/g, ''))}?&body=${encodeURIComponent(o.body)}` : '';
+      const mail = o.to_addr ? `mailto:${encodeURIComponent(o.to_addr)}?subject=${encodeURIComponent(o.subject || '')}&body=${encodeURIComponent(o.body)}` : '';
+      return `<article class="card msg ${o.status}"><div class="row between"><span class="chip ${o.channel === 'sms' ? 'brand' : ''}">${o.channel === 'sms' ? 'Text' : 'Email'}</span><span class="muted tiny">${fmtTS(o.created_at)}</span></div>
+        <h3 style="margin-top:8px">${esc((S._auto[o.automation] || {}).name || 'Message')}</h3>
+        <div class="small muted">To ${esc(o.to_name || '')} ${o.to_addr ? '· ' + esc(o.to_addr) : chip('No ' + (o.channel === 'sms' ? 'mobile' : 'email') + ' on file', 'err')}${f ? ` · <a href="#/family/${f.id}">family</a>` : ''}</div>
+        ${o.subject ? `<div class="subj"><b>Subject:</b> ${esc(o.subject)}</div>` : ''}<pre>${esc(o.body)}</pre>
+        ${o.status === 'queued' ? `<div class="row" style="margin-top:10px">${o.to_addr ? `<a class="btn sm" href="${o.channel === 'sms' ? sms : mail}">Open in ${o.channel === 'sms' ? 'Messages' : 'Mail'}</a>` : ''}<button class="btn sm" data-act="msg-copy" data-id="${o.id}">Copy</button><button class="btn sm pri" data-act="msg-set" data-v="sent" data-id="${o.id}">Mark sent</button><button class="btn sm" data-act="msg-set" data-v="skipped" data-id="${o.id}">Skip</button></div>` : ''}
+        ${o.sent_at ? `<p class="muted tiny">Sent ${fmtTS(o.sent_at)}${o.sent_by ? ' by ' + esc((S._staff[o.sent_by] || {}).name) : ''}</p>` : ''}</article>`;
+    }).join('') || '<div class="card"><p class="empty">Nothing here.</p></div>'}</div>`;
+};
+
+// ---------- Automations ----------
+SCREENS.automations = () => {
+  const flows = [['pass', 'Class passes'], ['hold', 'Holds'], ['cancel', 'Cancellations'], ['change', 'Plan changes'], ['makeup', 'Make-ups']];
+  return head('Automations', 'One owner per message: each flow is Off, Record only (prepared but never sent) or Send. Wording must be approved before a flow can send. No emoji in texts.') +
+    flows.map(([k, l]) => `<h2 style="margin-top:18px">${l}</h2><div class="grid">${S.automations.filter(a => a.flow === k).map(a => `<article class="card"><div class="row between"><span class="chip ${a.channel === 'sms' ? 'brand' : ''}">${a.channel === 'sms' ? 'Text' : 'Email'}${a.audience === 'staff' ? ' to staff' : ''}</span>${a.approved_at ? chip('Approved ' + fmtD(a.approved_at.slice(0, 10)), 'ok') : chip('Not approved', 'warn')}</div>
+      <h3 style="margin-top:8px">${esc(a.name)}</h3><p class="muted small" style="margin:2px 0 10px">${esc(a.description)}</p>
+      <div class="row between"><div class="seg">${[['off', 'Off'], ['record', 'Record only'], ['send', 'Send']].map(([m, t]) => `<button data-act="auto-mode" data-k="${a.key}" data-v="${m}" class="${a.mode === m ? 'on' : ''}" ${isAdmin() ? '' : 'disabled'}>${t}</button>`).join('')}</div><button class="btn sm" data-act="auto-edit" data-k="${a.key}">${isAdmin() ? 'Edit wording' : 'View'}</button></div></article>`).join('')}</div>`).join('');
+};
+
+// ---------- Settings ----------
+SCREENS.settings = () => {
+  if (!isAdmin()) return '<p>Only the owner and admins can change settings.</p>';
+  const tab = UI.setTab || 'studio';
+  const tabs = `<div class="tabs">${[['studio', 'Studio'], ['staff', 'Staff'], ['plans', 'Membership plans'], ['classes', 'Classes'], ['skills', 'Skills']].map(([k, l]) => `<button data-act="set-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  let body = '';
+  if (tab === 'studio') {
+    const s = S.studio;
+    body = `<form class="card form" data-form="studio">${field('Studio name', inp('name', s.name))}${field('Phone', inp('phone', s.phone))}${field('Email', inp('email', s.email, 'email'))}${field('Address', inp('address', s.address), 'full')}
+      ${field('Notice period (shown to families)', inp('notice', s.notice || '1 month'))}${field('Make-ups can be used for (weeks)', inp('makeup_weeks', s.makeup_weeks || 8, 'number', 'min="1" max="52"'))}
+      ${field('Signing page address (leave blank to use this site)', inp('sign_base', s.sign_base, 'url', 'placeholder="https://hub.ascendanceacademy.com.au/sign/"'), 'full')}
+      <div class="full"><button class="btn pri">Save</button></div></form>`;
+  } else if (tab === 'staff') {
+    body = `<div class="card"><p class="muted small">Add each staff member with the email they will sign in with. Owners and admins can change settings and message wording; desk staff and teachers run classes, families and passes.</p><div class="list">${S.staff.map(p => `<div class="item"><div class="grow"><div class="t">${esc(p.name)} ${p.user_id ? '' : chip('Not signed in yet')}</div><div class="s">${esc(p.email)}${p.mobile ? ' · ' + esc(p.mobile) : ''}</div></div>
+      <select data-input="staff-role" data-id="${p.id}" style="width:auto" aria-label="Role" ${p.id === S.me.id ? 'disabled' : ''}>${['owner', 'admin', 'desk', 'teacher'].map(r => opt(r, r[0].toUpperCase() + r.slice(1), p.role)).join('')}</select>
+      <button class="btn sm" data-act="staff-active" data-id="${p.id}" ${p.id === S.me.id ? 'disabled' : ''}>${p.active ? 'Turn off' : 'Turn on'}</button></div>`).join('')}</div>
+      <form class="form" data-form="staff" style="margin-top:14px">${field('Name', inp('name', '', 'text', 'required'))}${field('Email', inp('email', '', 'email', 'required'))}${field('Mobile', inp('mobile'))}${field('Role', `<select name="role">${['teacher', 'desk', 'admin', 'owner'].map(r => opt(r, r[0].toUpperCase() + r.slice(1))).join('')}</select>`)}<div class="full"><button class="btn pri">Add staff member</button></div></form></div>`;
+  } else if (tab === 'plans') {
+    body = `<div class="card"><p class="muted small">All-inclusive weekly memberships. Changing a price here does not change what families already pay.</p><div class="list">${S.plans.map(p => `<form class="item" data-form="plan" data-id="${p.id}"><input name="name" value="${esc(p.name)}" aria-label="Plan name" class="grow"><input name="classes_per_week" type="number" min="1" value="${esc(p.classes_per_week ?? '')}" placeholder="Unlimited" style="width:110px" aria-label="Classes a week"><input name="weekly_price" type="number" step="0.01" value="${esc(p.weekly_price)}" style="width:100px" aria-label="Price a week"><label class="check"><input type="checkbox" name="active" ${p.active ? 'checked' : ''}> On sale</label><button class="btn sm">Save</button></form>`).join('')}</div>
+      <form class="form" data-form="plan" style="margin-top:14px">${field('New plan name', inp('name', '', 'text', 'required placeholder="2 classes a week"'))}${field('Classes a week (blank = unlimited)', inp('classes_per_week', '', 'number', 'min="1"'))}${field('Price a week ($)', inp('weekly_price', '', 'number', 'step="0.01" required'))}<div class="full"><button class="btn pri">Add plan</button></div></form></div>`;
+  } else if (tab === 'classes') {
+    body = `<div class="card"><div class="row between"><p class="muted small" style="margin:0">${S.classes.length} classes. Turned-off classes are hidden from the timetable and keep their history.</p><button class="btn" data-act="class-new">Add class</button></div><div class="list">${S.classes.map(c => `<div class="item"><span class="bar" style="background:${esc(progOf(c).colour)}"></span><div class="grow"><div class="t">${DAYS[c.day].slice(0, 3)} ${fmtT(c.start_time)} · ${esc(c.name)} ${c.active ? '' : chip('Off')}</div><div class="s">${esc((S._age[c.age_group] || {}).name)} · capacity ${c.capacity}${c.teacher_id ? ' · ' + esc((S._staff[c.teacher_id] || {}).name) : ''}${c.room ? ' · ' + esc(c.room) : ''}</div></div><button class="btn sm" data-act="class-edit" data-id="${c.id}">Edit</button></div>`).join('')}</div></div>`;
+  } else {
+    body = `<div class="card"><p class="muted small">These skills drive the Progress stars. The starter list is a placeholder: replace it with the studio's own level pathway.</p>
+      ${uniq(S.skills.map(x => x.discipline)).map(d => `<h3 style="margin-top:12px;text-transform:capitalize">${esc(d)}</h3><div class="list">${S.skills.filter(x => x.discipline === d).map(x => `<div class="item"><div class="grow">${esc(x.level)} · ${esc(x.name)}</div><button class="btn sm danger" data-act="skill-del" data-id="${x.id}">Remove</button></div>`).join('')}</div>`).join('')}
+      <form class="form" data-form="skill" style="margin-top:14px">${field('Program', `<select name="discipline">${['dance', 'acro', 'circus', 'tiny'].map(d => opt(d, d)).join('')}</select>`)}${field('Level', inp('level', 'Level 1', 'text', 'required'))}${field('Skill', inp('name', '', 'text', 'required'), 'full')}<div class="full"><button class="btn pri">Add skill</button></div></form></div>`;
+  }
+  return head('Settings', esc(S.studio.name)) + tabs + body;
+};
+
+// ---------- Check-in kiosk ----------
+function kiosk([cid]) {
+  const t = today(), d = dow(t), now = nowHM();
+  let cs = d < 6 ? S.classes.filter(c => c.active && c.day === d) : [];
+  const soon = cs.filter(c => c.end_time.slice(0, 5) >= now && c.start_time.slice(0, 5) <= addMin(now, 90));
+  cs = soon.length ? soon : cs;
+  const c = cid && cls(cid);
+  const q = (UI.kq || '').toLowerCase().trim();
+  let list = [];
+  if (c) {
+    const rs = roster(c.id, t).map(r => r.s);
+    const others = q.length > 1 ? S.students.filter(s => s.status !== 'past' && !rs.includes(s) && sname(s).toLowerCase().includes(q)) : [];
+    list = rs.filter(s => !q || sname(s).toLowerCase().includes(q)).concat(others);
+  }
+  const here = new Set(S.attendance.filter(a => c && a.class_id === c.id && a.date === t && a.status !== 'absent').map(a => a.student_id));
+  return `<div class="kiosk"><div class="row between"><div><img src="img/logo.png" alt="Ascendance Academy" style="height:40px;background:#fff;border-radius:10px;padding:4px 8px"><h1 style="margin-top:14px">${c ? esc(c.name) + ' · ' + fmtT(c.start_time) : 'Welcome! Tap your class'}</h1><p class="muted">${c ? 'Tap your name to check in. Coming to a make-up? Search your name.' : fmtLong(t)}</p></div>
+    <div class="row">${c ? '<a class="btn" href="#/kiosk">All classes</a>' : ''}<a class="btn" href="#/today">Exit</a></div></div>
+    ${c ? `<input id="kq" data-input="kq" placeholder="Search your name" value="${esc(UI.kq || '')}" style="margin-top:18px;max-width:520px" aria-label="Search your name">
+      <div class="tiles">${list.map(s => `<button class="tile ${here.has(s.id) ? 'on' : ''}" data-act="checkin" data-s="${s.id}" data-c="${c.id}">${esc(s.first)} ${esc(s.last[0] || '')}.<small>${here.has(s.id) ? 'Checked in. Have fun!' : esc(yearLabel(s.school_year))}</small></button>`).join('') || '<p>No names match.</p>'}</div>`
+    : `<div class="tiles">${cs.map(x => `<a class="tile" style="text-decoration:none" href="#/kiosk/${x.id}">${esc(x.name)}<small>${fmtT(x.start_time)} · ${esc((S._age[x.age_group] || {}).name)}</small></a>`).join('') || '<p>No classes today.</p>'}</div>`}</div>`;
+}
+function addMin(hm, n) { const [h, m] = hm.split(':').map(Number); const x = Math.min(23 * 60 + 59, h * 60 + m + n); return p2(Math.floor(x / 60)) + ':' + p2(x % 60); }
+
+// ---------- writes ----------
+async function markAttendance(sid, cid, d, v, kind) {
+  const s = S._students[sid]; const ex = S.attendance.find(a => a.student_id === sid && a.class_id === cid && a.date === d);
+  const status = v === 'absent' ? 'absent' : kind === 'pass' || s.status === 'trial' ? 'trial' : kind === 'makeup' ? 'makeup' : 'present';
+  const owedHere = S.makeups.find(m => m.student_id === sid && m.missed_class_id === cid && m.missed_date === d);
+  if (ex && ex.status === status) { // tap again = undo
+    await DB.del('attendance', ex.id);
+    if (status === 'absent' && owedHere && owedHere.status === 'owed') await DB.del('makeups', owedHere.id);
+    if (status === 'makeup') { const used = S.makeups.find(m => m.student_id === sid && m.booked_class_id === cid && m.booked_date === d); if (used) await DB.update('makeups', used.id, { status: 'owed', booked_class_id: null, booked_date: null }); }
+    return;
+  }
+  if (ex) await DB.update('attendance', ex.id, { status, at: new Date().toISOString(), by: S.me.id });
+  else await DB.insert('attendance', { student_id: sid, class_id: cid, date: d, status, by: S.me.id });
+  if (status === 'absent' && kind === 'regular' && !owedHere) await DB.insert('makeups', { student_id: sid, missed_class_id: cid, missed_date: d, expires_on: addDays(d, 7 * (Number(S.studio.makeup_weeks) || 8)), status: 'owed' });
+  if (status !== 'absent' && owedHere && owedHere.status === 'owed') await DB.del('makeups', owedHere.id);
+  if (status === 'makeup') { const m = S.makeups.filter(m => m.student_id === sid && m.status === 'owed').sort((a, b) => a.missed_date.localeCompare(b.missed_date))[0]; if (m) await DB.update('makeups', m.id, { status: 'used', booked_class_id: cid, booked_date: d }); }
+}
+async function createRecord(kind, f, rec, lines, terms, autoKey, extraVars) {
+  const tbl = { hold: 'holds', cancel: 'cancellations', change: 'changes' }[kind];
+  const r = await DB.insert(tbl, Object.assign({ family_id: f.id, taken_by: S.me.id, status: 'sent' }, rec));
+  const ss = (r.student_ids || [r.student_id]).map(id => S._students[id]);
+  const title = { hold: 'Membership hold', cancel: 'Membership cancellation', change: 'Membership change' }[kind] + ' (' + r.ref + ')';
+  const sr = await DB.insert('sign_requests', { kind, record_id: r.id, family_id: f.id, title, lines, terms });
+  const v = vars(f, ss, Object.assign({ ref: r.ref, link: signUrl(sr.token) }, extraVars));
+  await queue(autoKey, f, v, autoKey + ':' + r.id);
+  if (kind === 'cancel') await queue('cancel_staff', f, v, 'cancel_staff:' + r.id);
+  audit(kind + '_taken', { ref: r.ref, family: f.id });
+  return { r, sr };
+}
+function signedModal(sr) {
+  const url = signUrl(sr.token);
+  modal('Sent for signing', `<p>The parent signs at this link. ${S._auto[{ hold: 'hold_sign', cancel: 'cancel_sign', change: 'change_sign' }[sr.kind]] ? 'The message with the link is in Messages.' : ''}</p><input readonly value="${esc(url)}" onclick="this.select()" aria-label="Sign link"><div class="row" style="margin-top:12px"><button class="btn pri" data-act="copy-link" data-token="${sr.token}">Copy link</button><a class="btn" target="_blank" rel="noopener" href="${esc(url)}">Preview signing page</a></div>`);
+}
+function studentChecks(f, filter = s => ['active', 'cancelling', 'hold'].includes(s.status)) {
+  const ks = kids(f.id).filter(filter);
+  return ks.length ? ks.map((s, i) => `<label class="check"><input type="checkbox" name="sid" value="${s.id}" ${i === 0 ? 'checked' : ''}> ${esc(sname(s))}</label>`).join('') : '<p class="muted">No students with an active membership.</p>';
+}
+const FORMS = {};
+const ACT = {
+  close: closeModal,
+  signout: async () => { await DB.auth.out(); location.reload(); },
+  'demo-reset': async () => { DB.reset(); await load(); await sweep(); draw(); toast('Demo reset'); },
+  'tt-age': d => { UI.ttAge = d.v; draw(); }, 'tt-disc': d => { UI.ttDisc = d.v; draw(); },
+  'fam-tab': d => { UI.famTab = d.v; UI.famQ = ''; draw(); }, 'pass-tab': d => { UI.passTab = d.v; draw(); },
+  'mem-tab': d => { UI.memTab = d.v; draw(); }, 'mem-hist': d => { UI.memHist = d.v; draw(); },
+  'msg-tab': d => { UI.msgTab = d.v; draw(); }, 'set-tab': d => { UI.setTab = d.v; draw(); }, 'prog-disc': d => { UI.progDisc = d.v; draw(); },
+  'class-open': d => { const c = cls(d.id); location.hash = `#/class/${c.id}/${nextDate(c.day)}`; },
+  roll: d => guard(async () => { await markAttendance(d.s, d.id, d.d, d.v, d.k); await refresh(['attendance', 'makeups']); }),
+  'roll-all': d => guard(async () => { for (const { s, kind } of roster(d.id, d.d)) if (!S.attendance.find(a => a.student_id === s.id && a.class_id === d.id && a.date === d.d)) await markAttendance(s.id, d.id, d.d, 'present', kind); await refresh(['attendance', 'makeups']); }),
+  'roll-add': d => {
+    UI.rollAdd = { cid: d.id, date: d.d };
+    modal('Add a student to this class', `<input id="rollq" data-input="rollq" placeholder="Type a name" aria-label="Student name"><div id="rollres" class="list" style="margin-top:8px"></div>`);
+  },
+  'roll-pick': d => guard(async () => { const s = S._students[d.s]; await markAttendance(d.s, UI.rollAdd.cid, UI.rollAdd.date, 'present', s.status === 'trial' ? 'pass' : 'makeup'); closeModal(); await refresh(['attendance', 'makeups']); }, 'Added'),
+  checkin: d => guard(async () => {
+    const s = S._students[d.s]; const reg = roster(d.c, today()).find(r => r.s.id === s.id);
+    const ex = S.attendance.find(a => a.student_id === s.id && a.class_id === d.c && a.date === today() && a.status !== 'absent');
+    if (!ex) await markAttendance(s.id, d.c, today(), 'present', reg ? reg.kind : (s.status === 'trial' ? 'pass' : 'makeup'));
+    UI.kq = ''; await load(['attendance', 'makeups']); draw(); toast(`Welcome, ${s.first}!`);
+  }),
+  'copy-link': d => { navigator.clipboard.writeText(signUrl(d.token)).then(() => toast('Link copied'), () => prompt('Copy this link', signUrl(d.token))); },
+  'task-new': d => modal('Add a to-do', `<form class="form" data-form="task" data-f="${d.f || ''}">${field('What needs doing', inp('title', '', 'text', 'required'), 'full')}${field('Due', inp('due', today(), 'date'))}${field('For', `<select name="assigned_to">${opt('', 'Anyone')}${S.staff.filter(s => s.active).map(s => opt(s.id, s.name)).join('')}</select>`)}<div class="full"><button class="btn pri">Add</button></div></form>`),
+  'task-done': (d, el) => guard(async () => { await DB.update('tasks', d.id, { done: el.checked, done_at: el.checked ? new Date().toISOString() : null }); await refresh(['tasks']); }),
+  'family-new': () => familyForm(),
+  'family-edit': d => familyForm(fam(d.id)),
+  'student-new': d => studentForm({ family_id: d.id, last: fam(d.id).parent_last }),
+  'student-edit': d => studentForm(S._students[d.id]),
+  'pass-new': () => passForm(),
+  'pass-no': d => modal('Not joining', `<form class="form" data-form="pass-no" data-id="${d.id}">${field('Why not? (helps us improve)', `<select name="why">${['Timing does not suit', 'Cost', 'Child not keen', 'Chose another activity', 'No reply after 3 tries', 'Other'].map(x => opt(x, x)).join('')}</select>`, 'full')}${field('Note', inp('note'), 'full')}<div class="full"><button class="btn pri">Save</button></div></form>`),
+  join: d => joinForm(d.s, d.t),
+  'enrol-add': d => { const s = S._students[d.s]; modal('Add a regular class for ' + s.first, `<form class="form" data-form="enrol" data-s="${s.id}">${field('Class', `<select name="class_id" required>${classOptions('', c => eligible(s, c))}</select>`, 'full')}${field('From', inp('start_date', today(), 'date'))}<div class="full"><button class="btn pri">Add</button></div></form>`); },
+  'enrol-end': d => guard(async () => { await DB.update('enrolments', d.id, { end_date: addDays(today(), -1) }); await refresh(['enrolments']); }, 'Removed from class'),
+  'pick-family': d => { UI.pickThen = d.then; modal('Which family?', `<input id="pickq" data-input="pickq" placeholder="Search parent or child" aria-label="Search families"><div id="pickres" class="list" style="margin-top:8px"></div>`); },
+  'pick-go': d => { closeModal(); ACT[UI.pickThen]({ f: d.f }); },
+  'hold-new': d => { const f = fam(d.f); modal('Hold: ' + fname(f), `<form class="form" data-form="hold" data-f="${f.id}"><div class="full">${studentChecks(f)}</div>
+      ${field('Reason', `<select name="reason">${opt('travel', 'Going away')}${opt('medical', 'Injury or illness')}${opt('other', 'Other')}</select>`)}${field('Hold starts', inp('start_date', today(), 'date', 'required'))}${field('Back, and billing restarts', inp('end_date', addDays(today(), 28), 'date', 'required'))}
+      <label class="check full"><input type="checkbox" name="cert_needed"> Medical certificate to follow</label>${field('Note', inp('reason_note'), 'full')}<div class="full"><button class="btn pri">Send for signing</button></div></form>`); },
+  'cancel-new': d => { const f = fam(d.f), t = today(); modal('Cancellation: ' + fname(f), `<p class="muted small">Before you finish: could a hold, fewer classes a week, or a different class time solve it?</p><form class="form" data-form="cancel" data-f="${f.id}"><div class="full">${studentChecks(f)}</div>
+      ${field('Reason', `<select name="reason">${['Timing', 'Cost / money', 'Moved / too far', 'Injury or illness', 'Lost interest', 'Going away', 'Other'].map(x => opt(x, x)).join('')}</select>`)}${field('Notice given on', inp('notice_start', t, 'date', 'required data-notice'))}${field('Payments continue until', inp('last_payment', addDays(addMonths(t, 1), -1), 'date', 'required'))}${field('Last class', inp('last_class', addDays(addMonths(t, 1), -1), 'date', 'required'))}
+      ${field('What they said', inp('reason_note'), 'full')}<div class="full"><button class="btn pri">Send for signing</button></div></form>`); },
+  'change-new': d => { const f = fam(d.f); const ks = kids(f.id).filter(s => ['active', 'cancelling', 'hold'].includes(s.status)); modal('Plan change: ' + fname(f), ks.length ? `<form class="form" data-form="change" data-f="${f.id}">${field('Student', `<select name="student_id">${ks.map(s => opt(s.id, sname(s) + ' (now ' + ((S._plans[(membership(s.id) || {}).plan_id] || {}).name || 'no plan') + ')')).join('')}</select>`, 'full')}${field('New plan', `<select name="to_plan">${S.plans.filter(p => p.active).map(p => opt(p.id, `${p.name} · ${money(p.weekly_price)}/wk`)).join('')}</select>`)}${field('From', inp('effective', nextDate(0, addDays(today(), 1)), 'date', 'required'))}<div class="full"><button class="btn pri">Send for signing</button></div></form>` : '<p>No students with a membership.</p>'); },
+  'paper-signed': d => guard(async () => {
+    const tbl = { hold: 'holds', cancel: 'cancellations', change: 'changes' }[d.k];
+    await DB.update(tbl, d.id, { status: 'signed' });
+    const sr = S.sign_requests.find(x => x.record_id === d.id && x.status === 'open'); if (sr) await DB.update('sign_requests', sr.id, { status: 'signed', signed_name: 'Paper form (' + S.me.name + ')', signed_at: new Date().toISOString() });
+    audit('paper_signed', { kind: d.k, id: d.id }); await load(); await sweep(); draw();
+  }, 'Marked as signed'),
+  withdraw: d => { if (!confirm('Withdraw this? The sign link stops working.')) return; guard(async () => {
+    const tbl = { hold: 'holds', cancel: 'cancellations', change: 'changes' }[d.k];
+    const r = S[tbl].find(x => x.id === d.id);
+    await DB.update(tbl, d.id, { status: 'withdrawn' });
+    for (const sr of S.sign_requests.filter(x => x.record_id === d.id && x.status === 'open')) await DB.update('sign_requests', sr.id, { status: 'void' });
+    if (d.k === 'cancel') for (const id of r.student_ids) if ((S._students[id] || {}).status === 'cancelling') { const back = holdOn(id, today()) ? 'hold' : 'active'; await DB.update('students', id, { status: back }); const m = membership(id); if (m) await DB.update('memberships', m.id, { status: back }); }
+    audit('withdrawn', { kind: d.k, ref: r.ref }); await refresh();
+  }, 'Withdrawn'); },
+  'hold-endnow': d => guard(async () => { await DB.update('holds', d.id, { end_date: today() }); await load(); await sweep(); draw(); }, 'Welcome back'),
+  'change-apply': d => guard(async () => {
+    const c = S.changes.find(x => x.id === d.id), m = membership(c.student_id);
+    if (m) await DB.update('memberships', m.id, { plan_id: c.to_plan }); else await DB.insert('memberships', { student_id: c.student_id, plan_id: c.to_plan, start_date: c.effective });
+    await DB.update('changes', c.id, { status: 'done' }); audit('change_applied', { ref: c.ref }); await refresh();
+  }, 'Plan changed'),
+  skill: d => guard(async () => {
+    const ex = S.student_skills.find(x => x.student_id === d.s && x.skill_id === d.k);
+    if (ex) await DB.del('student_skills', { student_id: d.s, skill_id: d.k }); else await DB.insert('student_skills', { student_id: d.s, skill_id: d.k, by: S.me.id, achieved_on: today() });
+    await refresh(['student_skills']);
+  }),
+  'skill-del': d => { if (confirm('Remove this skill? Stars already given for it are removed too.')) guard(async () => { await DB.del('skills', d.id); await refresh(['skills', 'student_skills']); }); },
+  'staff-active': d => guard(async () => { const p = S._staff[d.id]; await DB.update('staff', d.id, { active: !p.active }); await refresh(['staff']); }),
+  'class-new': () => classForm({ day: 0, start_time: '16:00', end_time: '16:40', capacity: 14, active: true }),
+  'class-edit': d => classForm(cls(d.id)),
+  'msg-copy': d => { const o = S.outbox.find(x => x.id === d.id); navigator.clipboard.writeText((o.subject ? o.subject + '\n\n' : '') + o.body).then(() => toast('Copied')); },
+  'msg-set': d => guard(async () => { await DB.update('outbox', d.id, d.v === 'sent' ? { status: 'sent', sent_at: new Date().toISOString(), sent_by: S.me.id } : { status: d.v }); await refresh(['outbox']); }),
+  'auto-mode': d => guard(async () => {
+    const a = S._auto[d.k];
+    if (d.v === 'send' && !a.approved_at) { toast('Approve the wording first (Edit wording)'); return; }
+    await DB.update('automations', { key: d.k }, { mode: d.v }); audit('automation_mode', { key: d.k, mode: d.v }); await refresh(['automations']);
+  }),
+  'auto-edit': d => autoForm(S._auto[d.k]),
+  'auto-approve': d => guard(async () => { await DB.update('automations', { key: d.k }, { approved_by: S.me.id, approved_at: new Date().toISOString() }); audit('automation_approved', { key: d.k }); closeModal(); await refresh(['automations']); }, 'Approved')
+};
+
+// ---------- form builders ----------
+const yearSelect = (v, name = 'school_year') => `<select name="${name}">${opt('', 'Not set')}${YEARS.map(y => opt(y, yearLabel(y) + (y === 'Pre' ? ' (Tiny Stars)' : ''), v)).join('')}</select>`;
+function familyForm(f = {}) {
+  modal(f.id ? 'Edit family' : 'Add family', `<form class="form" data-form="family" data-id="${f.id || ''}">${field('Parent first name', inp('parent_first', f.parent_first, 'text', 'required'))}${field('Parent last name', inp('parent_last', f.parent_last, 'text', 'required'))}
+    ${field('Mobile', inp('mobile', f.mobile, 'tel'))}${field('Email', inp('email', f.email, 'email'))}${field('Second mobile', inp('mobile2', f.mobile2, 'tel'))}${field('Suburb', inp('suburb', f.suburb))}
+    ${field('How did they hear about us?', inp('source', f.source))}${f.id ? field('Status', `<select name="status">${['lead', 'trial', 'active', 'past'].map(s => opt(s, s, f.status)).join('')}</select>`) : ''}${field('Family notes', `<textarea name="notes">${esc(f.notes || '')}</textarea>`, 'full')}<div class="full"><button class="btn pri">Save</button></div></form>`);
+}
+function studentForm(s) {
+  modal(s.id ? 'Edit ' + s.first : 'Add a child', `<form class="form" data-form="student" data-id="${s.id || ''}" data-f="${s.family_id}">${field('First name', inp('first', s.first, 'text', 'required'))}${field('Last name', inp('last', s.last, 'text', 'required'))}
+    ${field('School year', yearSelect(s.school_year))}${field('Date of birth', inp('dob', s.dob, 'date'))}${s.id ? field('Status', `<select name="status">${['trial', 'active', 'hold', 'cancelling', 'past'].map(x => opt(x, x, s.status)).join('')}</select>`) : ''}
+    ${field('Medical or allergies', inp('medical', s.medical), 'full')}<label class="check full"><input type="checkbox" name="media_ok" ${s.media_ok === false ? '' : 'checked'}> OK to appear in photos and videos</label><div class="full"><button class="btn pri">Save</button></div></form>`);
+}
+function passForm() {
+  modal('Book a 7-day Unlimited Class Pass', `<form class="form" data-form="pass"><h3 class="full">Parent</h3>${field('First name', inp('parent_first', '', 'text', 'required'))}${field('Last name', inp('parent_last', '', 'text', 'required'))}${field('Mobile', inp('mobile', '', 'tel', 'required'))}${field('Email', inp('email', '', 'email'))}${field('Suburb', inp('suburb'))}${field('How did they hear about us?', `<select name="source">${['Google', 'Instagram', 'Facebook', 'Friend or family', 'Drove past', 'School flyer', 'Birthday party', 'Other'].map(x => opt(x, x)).join('')}</select>`)}
+    <h3 class="full" style="margin-top:6px">Child</h3>${field('First name', inp('first', '', 'text', 'required'))}${field('Last name', inp('last', '', 'text', 'placeholder="Same as parent"'))}${field('School year', yearSelect('', 'school_year').replace('<select', '<select required data-pass-year'))}${field('Date of birth', inp('dob', '', 'date'))}${field('Medical or allergies', inp('medical'), 'full')}
+    <h3 class="full" style="margin-top:6px">Pass</h3>${field('Pass starts', inp('pass_start', today(), 'date', 'required'))}${field('First class', `<select name="first_class_id" id="passClass">${opt('', 'Pick a school year first')}</select>`)}
+    <p class="muted small full">The pass covers every age-appropriate class for 7 days. If this mobile is already on file, the child is added to that family.</p><div class="full"><button class="btn pri">Book pass</button></div></form>`);
+}
+function joinForm(sid, tid) {
+  const s = S._students[sid];
+  modal('Start membership: ' + sname(s), `<form class="form" data-form="join" data-s="${sid}" data-t="${tid || ''}">${field('Plan', `<select name="plan_id" required>${S.plans.filter(p => p.active).map(p => opt(p.id, `${p.name} · ${money(p.weekly_price)}/wk`)).join('')}</select>`)}${field('Starts', inp('start_date', today(), 'date', 'required'))}
+    <div class="full"><div class="f" style="font-size:13px;font-weight:500;color:var(--ink-2)">Regular classes (optional: members can change times and days whenever they like)</div><div style="max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:4px">
+    ${S.classes.filter(c => c.active && eligible(s, c) && c.age_group !== 'star').map(c => `<label class="check"><input type="checkbox" name="class_id" value="${c.id}"> ${DAYS[c.day].slice(0, 3)} ${fmtT(c.start_time)} · ${esc(c.name)} <span class="muted small">${regularCount(c.id)}/${c.capacity}</span></label>`).join('')}</div></div>
+    <div class="full"><button class="btn pri">Start membership</button></div></form>`);
+}
+function classForm(c) {
+  modal(c.id ? 'Edit class' : 'Add class', `<form class="form" data-form="class" data-id="${c.id || ''}">${field('Name', inp('name', c.name, 'text', 'required'))}${field('Program', `<select name="program_id">${S.programs.map(p => opt(p.id, p.name, c.program_id)).join('')}</select>`)}
+    ${field('Age group', `<select name="age_group">${S.age_groups.map(a => opt(a.id, a.name + ' (' + a.label + ')', c.age_group)).join('')}</select>`)}${field('Day', `<select name="day">${DAYS.slice(0, 6).map((d, i) => opt(i, d, c.day)).join('')}</select>`)}
+    ${field('Starts', inp('start_time', (c.start_time || '').slice(0, 5), 'time', 'required'))}${field('Ends', inp('end_time', (c.end_time || '').slice(0, 5), 'time', 'required'))}${field('Capacity', inp('capacity', c.capacity, 'number', 'min="1"'))}${field('Room', inp('room', c.room))}
+    ${field('Teacher', `<select name="teacher_id">${opt('', 'Not set')}${S.staff.filter(s => s.active).map(s => opt(s.id, s.name, c.teacher_id)).join('')}</select>`)}<label class="check"><input type="checkbox" name="active" ${c.active !== false ? 'checked' : ''}> On the timetable</label><div class="full"><button class="btn pri">Save</button></div></form>`);
+}
+function autoForm(a) {
+  const ro = isAdmin() ? '' : 'readonly';
+  modal(a.name, `<form class="form" data-form="auto" data-k="${a.key}">${a.channel === 'email' ? field('Subject', inp('subject', a.subject, 'text', ro + ' data-preview'), 'full') : ''}${field(a.channel === 'sms' ? 'Text' : 'Email', `<textarea name="body" rows="10" ${ro} data-preview style="min-height:${a.channel === 'sms' ? 120 : 260}px">${esc(a.body)}</textarea>`, 'full')}
+    <p class="muted small full">Fill-ins: ${Object.keys(SAMPLE).map(k => `<code>{${k}}</code>`).join(' ')}</p>
+    <div class="full"><h3>Preview with the Sample family</h3><div class="card flat msg" style="margin-top:6px" id="autoPrev"></div></div>
+    ${isAdmin() ? `<div class="full row"><button class="btn pri">Save wording</button>${a.approved_at ? '' : `<button type="button" class="btn" data-act="auto-approve" data-k="${a.key}">Approve as is</button>`}</div><p class="muted small full">Saving new wording clears the approval: approve it again before the flow can send.</p>` : ''}</form>`, { wide: true, nofocus: true });
+  autoPreview();
+}
+function autoPreview() {
+  const f = document.querySelector('[data-form=auto]'); if (!f) return;
+  const a = S._auto[f.dataset.k], subj = f.subject ? f.subject.value : '', body = f.body.value;
+  const out = render(body, SAMPLE), warn = a.channel === 'sms' && hasEmoji(body) ? '<p class="small" style="color:var(--err)">Texts must not contain emoji.</p>' : '';
+  $('#autoPrev').innerHTML = `${subj ? `<div class="subj"><b>Subject:</b> ${esc(render(subj, SAMPLE))}</div>` : ''}<pre>${esc(out)}</pre>${a.channel === 'sms' ? `<p class="muted tiny">${out.length} characters · ${Math.ceil(out.length / 153)} SMS part${out.length > 160 ? 's' : ''}</p>` : ''}${warn}`;
+}
+
+// ---------- form submits ----------
+const data = form => { const o = {}; new FormData(form).forEach((v, k) => { if (o[k] !== undefined) o[k] = [].concat(o[k], v); else o[k] = v; }); return o; };
+const blank = v => v === '' || v === undefined ? null : v;
+FORMS.studio = async (f, v) => { await DB.upsert('settings', { key: 'studio', value: Object.assign({}, S.studio, v, { makeup_weeks: Number(v.makeup_weeks) || 8 }) }, 'key'); await refresh(['settings']); toast('Saved'); };
+FORMS.staff = async (f, v) => { await DB.insert('staff', { name: v.name.trim(), email: v.email.trim().toLowerCase(), mobile: blank(v.mobile), role: v.role }); f.reset(); await refresh(['staff']); toast('Added. They can sign in with that email.'); };
+FORMS.plan = async (f, v) => { const row = { name: v.name, classes_per_week: v.classes_per_week ? Number(v.classes_per_week) : null, weekly_price: Number(v.weekly_price) }; if (f.dataset.id) await DB.update('plans', f.dataset.id, Object.assign(row, { active: !!v.active })); else await DB.insert('plans', Object.assign(row, { sort: S.plans.length + 1 })); await refresh(['plans']); toast('Saved'); };
+FORMS.skill = async (f, v) => { await DB.insert('skills', { discipline: v.discipline, level: v.level, name: v.name, sort: S.skills.length + 1 }); await refresh(['skills']); toast('Added'); };
+FORMS.task = async (f, v) => { await DB.insert('tasks', { title: v.title, due: v.due || today(), assigned_to: blank(v.assigned_to), family_id: blank(f.dataset.f), created_by: S.me.id }); closeModal(); await refresh(['tasks']); };
+FORMS.note = async (f, v) => { await DB.insert('notes', { family_id: f.dataset.f, body: v.body, by: S.me.id }); await refresh(['notes']); };
+FORMS.family = async (f, v) => {
+  const row = { parent_first: v.parent_first.trim(), parent_last: v.parent_last.trim(), mobile: blank(v.mobile), email: blank(v.email), mobile2: blank(v.mobile2), suburb: blank(v.suburb), source: blank(v.source), notes: blank(v.notes) };
+  if (v.status) row.status = v.status;
+  let id = f.dataset.id; if (id) await DB.update('families', id, row); else id = (await DB.insert('families', row)).id;
+  closeModal(); await refresh(['families']); location.hash = '#/family/' + id;
+};
+FORMS.student = async (f, v) => {
+  const row = { first: v.first.trim(), last: v.last.trim(), school_year: blank(v.school_year), dob: blank(v.dob), medical: blank(v.medical), media_ok: !!v.media_ok };
+  if (v.status) row.status = v.status;
+  if (f.dataset.id) await DB.update('students', f.dataset.id, row); else await DB.insert('students', Object.assign(row, { family_id: f.dataset.f, status: 'trial' }));
+  closeModal(); await refresh(['students']);
+};
+FORMS.pass = async (f, v) => {
+  const mob = (v.mobile || '').replace(/\D/g, '');
+  let fm = mob && S.families.find(x => (x.mobile || '').replace(/\D/g, '') === mob);
+  if (!fm) fm = await DB.insert('families', { parent_first: v.parent_first.trim(), parent_last: v.parent_last.trim(), mobile: v.mobile, email: blank(v.email), suburb: blank(v.suburb), source: v.source, status: 'trial' });
+  else if (fm.status !== 'active') await DB.update('families', fm.id, { status: 'trial' });
+  const s = await DB.insert('students', { family_id: fm.id, first: v.first.trim(), last: (v.last || v.parent_last).trim(), school_year: v.school_year, dob: blank(v.dob), medical: blank(v.medical), status: 'trial' });
+  const tr = await DB.insert('trials', { family_id: fm.id, student_id: s.id, first_class_id: blank(v.first_class_id), pass_start: v.pass_start, pass_end: addDays(v.pass_start, 6), created_by: S.me.id });
+  await load();
+  const c = cls(tr.first_class_id);
+  await queue('pass_welcome', fm, vars(fm, [s], { pass_start: fmtD(tr.pass_start), pass_end: fmtD(tr.pass_end), first_class: c ? `${c.name}, ${fmtD(nextDate(c.day, tr.pass_start))} at ${fmtT(c.start_time)}` : 'any class that suits' }), 'pass_welcome:' + tr.id);
+  audit('pass_booked', { trial: tr.id }); closeModal(); await refresh(); toast('Class pass booked for ' + s.first);
+};
+FORMS['pass-no'] = async (f, v) => { await DB.update('trials', f.dataset.id, { status: 'not_joining', outcome_note: v.why + (v.note ? ': ' + v.note : '') }); const tr = S.trials.find(x => x.id === f.dataset.id); await DB.update('students', tr.student_id, { status: 'past' }); if (kids(tr.family_id).every(s => s.id === tr.student_id || s.status === 'past')) await DB.update('families', tr.family_id, { status: 'lead' }); closeModal(); await refresh(); };
+FORMS.join = async (f, v) => {
+  const s = S._students[f.dataset.s];
+  await DB.insert('memberships', { student_id: s.id, plan_id: v.plan_id, start_date: v.start_date });
+  const ids = [].concat(v.class_id || []); if (ids.length) await DB.insert('enrolments', ids.map(id => ({ student_id: s.id, class_id: id, start_date: v.start_date })));
+  await DB.update('students', s.id, { status: 'active' }); await DB.update('families', s.family_id, { status: 'active' });
+  for (const t of S.trials.filter(x => x.student_id === s.id && ['booked', 'attended', 'no_show'].includes(x.status))) await DB.update('trials', t.id, { status: 'joined' });
+  audit('joined', { student: s.id, plan: v.plan_id }); closeModal(); await refresh(); toast(s.first + ' is a member. Welcome to Ascendance!');
+};
+FORMS.enrol = async (f, v) => { await DB.insert('enrolments', { student_id: f.dataset.s, class_id: v.class_id, start_date: v.start_date || today() }); closeModal(); await refresh(['enrolments']); };
+FORMS.class = async (f, v) => {
+  const row = { name: v.name, program_id: v.program_id, age_group: v.age_group, day: Number(v.day), start_time: v.start_time, end_time: v.end_time, capacity: Number(v.capacity) || 12, room: blank(v.room), teacher_id: blank(v.teacher_id), active: !!v.active };
+  if (f.dataset.id) await DB.update('classes', f.dataset.id, row); else await DB.insert('classes', row);
+  closeModal(); await refresh(['classes']); toast('Saved');
+};
+FORMS.auto = async (f, v) => { if (S._auto[f.dataset.k].channel === 'sms' && hasEmoji(v.body)) { toast('Remove the emoji first'); return; } await DB.update('automations', { key: f.dataset.k }, { subject: blank(v.subject), body: v.body, approved_at: null, approved_by: null, mode: S._auto[f.dataset.k].mode === 'send' ? 'record' : S._auto[f.dataset.k].mode }); closeModal(); await refresh(['automations']); toast('Saved. Approve it before switching to Send.'); };
+const SIG = {
+  hold: 'I ask Ascendance Academy to pause the membership above for the dates shown. Billing pauses from the start date and restarts automatically on the end date. The student\'s place is kept while they are away.',
+  cancel: 'I give Ascendance Academy notice to cancel the membership above, as per the terms and conditions. Payments continue during the notice period, until the date shown. The student is welcome in class until the last class date.',
+  change: 'I agree to change the membership above to the new plan from the date shown. The new weekly amount applies from that date.'
+};
+FORMS.hold = async (f, v) => {
+  const fm = fam(f.dataset.f), sids = [].concat(v.sid || []); if (!sids.length) { toast('Pick at least one student'); return; }
+  if (v.end_date <= v.start_date) { toast('The back date must be after the start date'); return; }
+  const ss = sids.map(id => S._students[id]);
+  const { sr } = await createRecord('hold', fm, { student_ids: sids, reason: v.reason, reason_note: blank(v.reason_note), start_date: v.start_date, end_date: v.end_date, cert_needed: !!v.cert_needed },
+    [['Student' + (ss.length > 1 ? 's' : ''), listNames(ss.map(sname))], ['Hold starts', fmtLong(v.start_date)], ['Back, and billing restarts', fmtLong(v.end_date)], ['Reason', { travel: 'Going away', medical: 'Injury or illness', other: 'Other' }[v.reason]]].concat(v.cert_needed ? [['Medical certificate', 'To be sent before the hold starts']] : []),
+    SIG.hold, 'hold_sign', { start: fmtLong(v.start_date), back: fmtLong(v.end_date), end: fmtLong(v.end_date) });
+  await refresh(); signedModal(sr);
+};
+FORMS.cancel = async (f, v) => {
+  const fm = fam(f.dataset.f), sids = [].concat(v.sid || []); if (!sids.length) { toast('Pick at least one student'); return; }
+  const ss = sids.map(id => S._students[id]);
+  const { sr } = await createRecord('cancel', fm, { student_ids: sids, reason: v.reason, reason_note: blank(v.reason_note), notice_start: v.notice_start, last_payment: v.last_payment, last_class: v.last_class },
+    [['Student' + (ss.length > 1 ? 's' : ''), listNames(ss.map(sname))], ['Notice given', fmtLong(v.notice_start)], ['Payments continue until', fmtLong(v.last_payment)], ['Last class', fmtLong(v.last_class)]],
+    SIG.cancel, 'cancel_sign', { notice_start: fmtLong(v.notice_start), last_payment: fmtLong(v.last_payment), last_class: fmtLong(v.last_class), reason: v.reason + (v.reason_note ? ': "' + v.reason_note + '"' : '') });
+  for (const s of ss) { await DB.update('students', s.id, { status: 'cancelling' }); const m = membership(s.id); if (m) await DB.update('memberships', m.id, { status: 'cancelling' }); }
+  await refresh(); signedModal(sr);
+};
+FORMS.change = async (f, v) => {
+  const fm = fam(f.dataset.f), s = S._students[v.student_id], m = membership(s.id), from = m && S._plans[m.plan_id], to = S._plans[v.to_plan];
+  const { sr } = await createRecord('change', fm, { student_id: s.id, from_plan: from ? from.id : null, to_plan: to.id, effective: v.effective },
+    [['Student', sname(s)], ['Current plan', from ? `${from.name} (${money(from.weekly_price)} a week)` : 'None'], ['New plan', `${to.name} (${money(to.weekly_price)} a week)`], ['From', fmtLong(v.effective)]],
+    SIG.change, 'change_sign', { plan: to.name.toLowerCase(), effective: fmtD(v.effective) });
+  await refresh(); signedModal(sr);
+};
+
+// ---------- events ----------
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const fn = ACT[b.dataset.act]; if (!fn) return;
+  if (b.tagName !== 'INPUT') e.preventDefault();
+  fn(b.dataset, b, e);
+});
+document.addEventListener('submit', e => {
+  const f = e.target.closest('[data-form]'); if (!f) return; e.preventDefault();
+  const fn = FORMS[f.dataset.form]; if (!fn) return;
+  const btn = f.querySelector('button:not([type=button])'); if (btn) btn.disabled = true;
+  guard(() => fn(f, data(f))).finally(() => { if (btn && document.body.contains(btn)) btn.disabled = false; });
+});
+const pickList = (q, act, attr) => {
+  q = q.toLowerCase().trim(); if (q.length < 2) return '';
+  if (act === 'pick-go') return S.families.filter(f => [fname(f), ...kids(f.id).map(sname), f.mobile].join(' ').toLowerCase().includes(q)).slice(0, 12).map(f => `<button class="item btn" style="justify-content:flex-start" data-act="pick-go" data-f="${f.id}"><b>${esc(fname(f))}</b>&nbsp;<span class="muted small">${esc(kids(f.id).map(s => s.first).join(', '))}</span></button>`).join('') || '<p class="empty">No match.</p>';
+  return S.students.filter(s => s.status !== 'past' && sname(s).toLowerCase().includes(q)).slice(0, 12).map(s => `<button class="item btn" style="justify-content:flex-start" data-act="roll-pick" data-s="${s.id}"><b>${esc(sname(s))}</b>&nbsp;<span class="muted small">${esc(yearLabel(s.school_year))} · ${s.status === 'trial' ? 'class pass' : 'make-up'}${S.makeups.some(m => m.student_id === s.id && m.status === 'owed') ? ' (has one owed)' : ''}</span></button>`).join('') || '<p class="empty">No match.</p>';
+};
+document.addEventListener('input', e => {
+  const el = e.target, k = el.dataset && el.dataset.input;
+  if (el.hasAttribute('data-preview')) autoPreview();
+  if (el.hasAttribute('data-notice')) { const f = el.form; f.last_payment.value = addDays(addMonths(el.value, 1), -1); f.last_class.value = f.last_payment.value; }
+  if (!k) return;
+  if (k === 'famQ') { UI.famQ = el.value; draw(); }
+  if (k === 'kq') { UI.kq = el.value; draw(); }
+  if (k === 'rollq') $('#rollres').innerHTML = pickList(el.value, 'roll-pick');
+  if (k === 'pickq') $('#pickres').innerHTML = pickList(el.value, 'pick-go');
+});
+document.addEventListener('change', e => {
+  const el = e.target, k = el.dataset && el.dataset.input;
+  if (el.hasAttribute('data-pass-year')) {
+    const g = groupsFor(el.value) || [], sel = $('#passClass'), start = el.form.pass_start.value || today();
+    sel.innerHTML = opt('', 'Any class that suits') + classOptions('', c => g.includes(c.age_group));
+    const first = S.classes.filter(c => c.active && g.includes(c.age_group)).map(c => ({ c, d: nextDate(c.day, start) })).sort((a, b) => a.d.localeCompare(b.d) || a.c.start_time.localeCompare(b.c.start_time))[0];
+    if (first) sel.value = first.c.id;
+  }
+  if (k === 'progClass') location.hash = '#/progress/' + el.value;
+  if (k === 'staff-role') guard(async () => { await DB.update('staff', el.dataset.id, { role: el.value }); await refresh(['staff']); }, 'Role changed');
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+window.addEventListener('hashchange', () => { closeModal(); if (!location.hash.startsWith('#/kiosk')) UI.kq = ''; window.scrollTo(0, 0); draw(); });
+
+// ---------- sign-in & start ----------
+function authScreen(msg = '') {
+  $('#app').innerHTML = `<div class="auth"><div class="card"><img src="img/logo.png" alt="Ascendance Academy"><h1>Staff sign in</h1><p class="muted">Ascendance Hub: classes, families, class passes and memberships.</p>
+    <form id="authForm" class="stack" style="margin-top:14px">${field('Email', '<input name="email" type="email" autocomplete="email" required>')}${field('Password (leave blank to get an email link)', '<input name="password" type="password" autocomplete="current-password">')}
+    <button class="btn pri" style="width:100%">Sign in</button></form><p id="authMsg" class="small" style="margin-top:12px">${msg}</p>
+    <p class="muted tiny">Only people on the staff list can get in. The owner adds staff in Settings. <a href="?demo=1">Try the demo</a></p></div></div>`;
+  $('#authForm').onsubmit = async e => {
+    e.preventDefault(); const v = data(e.target), m = $('#authMsg');
+    try { if (v.password) { await DB.auth.password(v.email, v.password); start(); } else { await DB.auth.link(v.email); m.textContent = 'Check your email for a sign-in link.'; } }
+    catch (err) { m.textContent = err.message; }
+  };
+}
+let starting = false;
+async function start() {
+  if (starting) return; starting = true;
+  try {
+    const sess = await DB.auth.session(); if (!sess) return authScreen();
+    S.me = await DB.rpc('link_me', { p_name: null });
+    if (!S.me || !S.me.id) return authScreen(`${esc(sess.user.email)} is not on the staff list yet. Ask the owner to add you in Settings → Staff. <button class="btn sm" onclick="DB.auth.out().then(()=>location.reload())">Sign out</button>`);
+    await load(); draw(); sweep().then(draw);
+    setInterval(() => sweep().then(() => { if (!$('#modal') && !location.hash.startsWith('#/kiosk')) { UI.keepScroll = true; draw(); } }), 5 * 60 * 1000);
+  } catch (e) { console.error(e); authScreen('Could not load: ' + esc(e.message)); }
+  finally { if (!S.me || !S.me.id) starting = false; }
+}
+DB.auth.on(ev => { if (ev === 'SIGNED_IN' && !S.me) start(); if (ev === 'SIGNED_OUT') location.reload(); });
+window.HUB = { S, load, sweep, draw };
+start();
+})();

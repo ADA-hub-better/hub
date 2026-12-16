@@ -1,0 +1,59 @@
+# Ascendance Hub
+
+The staff system for **Ascendance Academy** (dance, circus and acro, 9A Resolution Drive, Caringbah).
+Built on the same ideas as AMA OS, reworked for how Ascendance runs: no terms, start any time,
+a 7-day Unlimited Class Pass instead of a single trial, free make-ups, 1 month's notice, five Stars age groups.
+
+**Try it without signing in:** open the site with `?demo=1` (sample families, stored only in that browser, nothing is sent).
+
+## What staff can do
+| Screen | What it's for |
+|---|---|
+| My Day | Today's classes, passes to follow up, holds and last classes this week, forms not signed yet, to-dos, birthdays |
+| Timetable | The 2027 timetable (84 classes, Mon–Sat), filter by Stars group or style; tap a class for the roll |
+| Class roll | Here / Away per student. Away gives a free make-up (8 weeks by default); make-ups and pass visitors can be added |
+| Families | Search, family card, children, membership, regular classes, make-ups owed, notes, to-dos, message history |
+| Class passes | Book a 7-day Unlimited Class Pass, track visits, mark Joined (plan + classes) or Not joining (with reason) |
+| Holds & cancels | Holds, cancellations (1 month's notice worked out) and plan changes, each signed online by the parent |
+| Progress | Level pathway stars per class or per child (the starter skills list is a placeholder to replace) |
+| Messages | Every text and email the hub prepares: Ready to send, Record only, Sent, Skipped |
+| Automations | Each message is Off / Record only / Send; wording must be approved before a flow can send; no emoji in texts |
+| Settings | Studio details, staff and roles, membership plans, classes, skills (owner and admin only) |
+| Check-in kiosk | A tablet screen: pick the class, tap your name. Not enrolled? It counts as a make-up or a pass visit |
+
+Parents sign at `/sign/?t=…` (no login; the link works once).
+
+## How it is built
+- `site/`: the whole app, plain HTML/CSS/JS, no build step. Served by Cloudflare Pages.
+  - `site/config.js`: Supabase URL and the **publishable** key (safe to publish: every table is locked by RLS).
+  - `site/db.js`: one small data layer over Supabase, or this browser's storage in demo mode.
+  - `site/app.js`: the staff app. `site/sign/`: the parent signing page.
+  - `site/demo/seed.json`: demo data, made by `python3 scripts/make_demo.py`.
+- `supabase/migrations/`: the database (Supabase project "ADA HUB"). Already applied.
+  - Only active staff can read or write anything. Owners/admins alone change staff, settings and message wording.
+  - Parents reach exactly one form through `sign_get` / `sign_submit`, by its random token.
+- Timed jobs (hold starts, back-soon texts, send-offs, exit surveys, pass check-ins, make-up reminders, status changes)
+  run from whichever staff device has the hub open, every 5 minutes. Each message has a unique key, so it is
+  only ever created once.
+
+## Rules carried over from AMA OS
+- One owner per message: until a flow is switched to **Send**, the hub only records what it would send.
+- Wording is approved before anything goes to families; changing it clears the approval.
+- No emoji in texts. Nothing is deleted that matters: holds and cancellations are withdrawn, classes turned off.
+- No secrets in this repository.
+
+## Set-up checklist
+1. **Cloudflare Pages:** framework None, build command empty, output directory `site`.
+2. **Supabase → Authentication → URL configuration:** set Site URL to the Pages address (e.g. `https://hub-4k3.pages.dev`)
+   and add it to Redirect URLs, so the "email me a link" sign-in comes back to the hub.
+3. Sign in with the owner email, then add staff in **Settings → Staff** (they sign in with that email).
+4. Check **Settings → Membership plans**: only "1 class a week, $35" is known from the website; add the others.
+5. Replace the starter skills in **Settings → Skills** with the studio's level pathway.
+6. Read every message in **Automations**, approve the wording, and switch flows to Send one at a time.
+   There is no SMS/email provider connected yet: "Send" puts messages in Messages → Ready to send,
+   where staff open them on the studio phone or email and tap Mark sent.
+
+## Not built yet
+- Automatic SMS/email sending (connect a provider such as Twilio/Postmark through a Supabase edge function).
+- Payments and billing (the hub records plans and dates; it does not charge cards).
+- Birthday parties, uniform shop, demonstration (concert) planning, parent portal.

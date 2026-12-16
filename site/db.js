@@ -1,0 +1,135 @@
+// Data layer: the same small API over Supabase (live) or this browser's storage (demo, ?demo=1).
+(function () {
+  const cfg = window.HUB_CONFIG || {};
+  const demo = new URLSearchParams(location.search).has('demo') || !cfg.supabaseUrl;
+
+  function applyOpts(rows, o = {}) {
+    let r = rows.slice();
+    for (const [k, v] of Object.entries(o.eq || {})) r = r.filter(x => x[k] === v);
+    for (const [k, v] of Object.entries(o.gte || {})) r = r.filter(x => x[k] != null && x[k] >= v);
+    for (const [k, v] of Object.entries(o.lte || {})) r = r.filter(x => x[k] != null && x[k] <= v);
+    for (const [k, v] of Object.entries(o.in || {})) r = r.filter(x => v.includes(x[k]));
+    if (o.order) { const [c, dir] = o.order.split('.'); r.sort((a, b) => (a[c] > b[c] ? 1 : a[c] < b[c] ? -1 : 0) * (dir === 'desc' ? -1 : 1)); }
+    if (o.limit) r = r.slice(0, o.limit);
+    return r;
+  }
+
+  // ---------------- live (Supabase) ----------------
+  function live() {
+    const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
+    const q = (t, o = {}) => {
+      let x = sb.from(t).select('*');
+      for (const [k, v] of Object.entries(o.eq || {})) x = x.eq(k, v);
+      for (const [k, v] of Object.entries(o.gte || {})) x = x.gte(k, v);
+      for (const [k, v] of Object.entries(o.lte || {})) x = x.lte(k, v);
+      for (const [k, v] of Object.entries(o.in || {})) x = x.in(k, v);
+      if (o.order) { const [c, dir] = o.order.split('.'); x = x.order(c, { ascending: dir !== 'desc' }); }
+      if (o.limit) x = x.limit(o.limit);
+      return x;
+    };
+    const ok = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
+    const match = (x, m) => { if (typeof m === 'string') return x.eq('id', m); for (const [k, v] of Object.entries(m)) x = x.eq(k, v); return x; };
+    return {
+      demo: false,
+      async all(t, o) {
+        // page past the 1000-row API cap
+        if (o && o.limit) return ok(await q(t, o));
+        let out = [], from = 0;
+        for (;;) { const d = ok(await q(t, o).range(from, from + 999)); out = out.concat(d); if (d.length < 1000) return out; from += 1000; }
+      },
+      async insert(t, row) { const d = ok(await sb.from(t).insert(row).select()); return Array.isArray(row) ? d : d[0]; },
+      async update(t, m, patch) { return ok(await match(sb.from(t).update(patch), m).select()); },
+      async upsert(t, row, onConflict) { return ok(await sb.from(t).upsert(row, { onConflict }).select()); },
+      async del(t, m) { return ok(await match(sb.from(t).delete(), m)); },
+      async rpc(n, a) { return ok(await sb.rpc(n, a)); },
+      auth: {
+        async session() { return (await sb.auth.getSession()).data.session; },
+        async password(email, password) { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw new Error(error.message); },
+        async link(email) { const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } }); if (error) throw new Error(error.message); },
+        async out() { await sb.auth.signOut(); },
+        on(fn) { sb.auth.onAuthStateChange((ev) => fn(ev)); }
+      }
+    };
+  }
+
+  // ---------------- demo (this browser only) ----------------
+  function local() {
+    const KEY = 'ascendance-hub-demo-v1';
+    let D = null;
+    const save = () => localStorage.setItem(KEY, JSON.stringify(D));
+    const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'x' + Math.random().toString(16).slice(2) + Date.now());
+    const now = () => new Date().toISOString();
+    const pad = n => String(n).padStart(4, '0');
+    const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    const keys = { student_skills: ['student_id', 'skill_id'], settings: ['key'], automations: ['key'], age_groups: ['id'] };
+    async function ready() {
+      if (D) return;
+      const s = localStorage.getItem(KEY);
+      if (s) { D = JSON.parse(s); return; }
+      const base = document.querySelector('script[src$="db.js"]').src.replace(/db\.js.*$/, '');
+      D = await (await fetch(base + 'demo/seed.json')).json();
+      // move the sample dates to this week, keeping weekdays lined up
+      const days = Math.round((Date.parse(today()) - Date.parse(D.base)) / 864e5 / 7) * 7;
+      if (days) {
+        const shift = v => v.replace(/^(\d{4}-\d{2}-\d{2})/, d => { const x = new Date(Date.parse(d) + days * 864e5); return x.toISOString().slice(0, 10); });
+        const walk = o => { for (const k in o) { const v = o[k]; if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) o[k] = shift(v); else if (v && typeof v === 'object') walk(v); } };
+        walk(D);
+      }
+      save();
+    }
+    const DEF = { families: { status: 'lead' }, students: { status: 'trial', media_ok: true }, memberships: { status: 'active' }, trials: { status: 'booked' },
+      holds: { status: 'sent', cert_needed: false }, cancellations: { status: 'sent' }, changes: { status: 'sent' }, makeups: { status: 'owed' }, tasks: { done: false },
+      staff: { active: true, role: 'teacher' }, classes: { active: true, capacity: 12 }, plans: { active: true, sort: 0 }, automations: { mode: 'record' } };
+    function defaults(t, r) {
+      r = Object.assign({}, DEF[t] || {}, r);
+      if (!keys[t] && !r.id) r.id = uid();
+      if (!r.created_at && t !== 'settings') r.created_at = now();
+      D.seq = D.seq || { hold: 0, cancel: 0, change: 0 };
+      if (t === 'holds' && !r.ref) r.ref = 'HLD-' + pad(++D.seq.hold);
+      if (t === 'cancellations' && !r.ref) r.ref = 'CX-' + pad(++D.seq.cancel);
+      if (t === 'changes' && !r.ref) r.ref = 'MC-' + pad(++D.seq.change);
+      if (t === 'sign_requests') { r.token = r.token || (uid() + uid()).replace(/-/g, '').slice(0, 36); r.status = r.status || 'open'; }
+      if (t === 'outbox' && r.related && D.outbox.some(o => o.related === r.related)) throw new Error('duplicate key value violates unique constraint "outbox_related_once"');
+      if (t === 'attendance' && D.attendance.some(a => a.student_id === r.student_id && a.class_id === r.class_id && a.date === r.date)) throw new Error('duplicate key value (attendance)');
+      if (t === 'enrolments' && !r.start_date) r.start_date = today();
+      return r;
+    }
+    const matches = (x, m) => typeof m === 'string' ? x.id === m : Object.entries(m).every(([k, v]) => x[k] === v);
+    return {
+      demo: true,
+      async all(t, o) { await ready(); return applyOpts(D[t] || [], o); },
+      async insert(t, row) { await ready(); D[t] = D[t] || []; const rows = (Array.isArray(row) ? row : [row]).map(r => defaults(t, r)); D[t].push(...rows); save(); return Array.isArray(row) ? rows : rows[0]; },
+      async update(t, m, patch) { await ready(); const out = []; (D[t] || []).forEach(x => { if (matches(x, m)) { Object.assign(x, patch); out.push(x); } }); save(); return out; },
+      async upsert(t, row, onConflict) {
+        await ready(); const cols = (onConflict || 'id').split(',');
+        const ex = (D[t] || []).find(x => cols.every(c => x[c] === row[c]));
+        if (ex) { Object.assign(ex, row); save(); return [ex]; }
+        return [await this.insert(t, row)];
+      },
+      async del(t, m) { await ready(); D[t] = (D[t] || []).filter(x => !matches(x, m)); save(); return []; },
+      async rpc(n, a) {
+        await ready();
+        if (n === 'link_me') return D.staff[0];
+        if (n === 'sign_get') {
+          const r = D.sign_requests.find(x => x.token === a.p_token); if (!r) return null;
+          const f = D.families.find(x => x.id === r.family_id);
+          const rec = (D.holds.concat(D.cancellations, D.changes)).find(x => x.id === r.record_id) || {};
+          return { title: r.title, lines: r.lines, terms: r.terms, status: r.status, signed_name: r.signed_name, signed_at: r.signed_at, ref: rec.ref, parent: f.parent_first + ' ' + f.parent_last, studio: (D.settings.find(s => s.key === 'studio') || {}).value };
+        }
+        if (n === 'sign_submit') {
+          const r = D.sign_requests.find(x => x.token === a.p_token && x.status === 'open');
+          if (!r) throw new Error('this link has already been used or is no longer valid');
+          Object.assign(r, { status: 'signed', signed_name: a.p_name.trim(), signature: a.p_signature, signed_at: now() });
+          const tbl = { hold: 'holds', cancel: 'cancellations', change: 'changes' }[r.kind];
+          const rec = D[tbl].find(x => x.id === r.record_id); if (rec && rec.status === 'sent') rec.status = 'signed';
+          save(); return { ok: true, signed_at: r.signed_at };
+        }
+        throw new Error('unknown rpc ' + n);
+      },
+      reset() { localStorage.removeItem(KEY); D = null; },
+      auth: { async session() { return { user: { email: 'demo@ascendance.local' } }; }, async password() {}, async link() {}, async out() {}, on() {} }
+    };
+  }
+
+  window.DB = demo ? local() : live();
+})();
