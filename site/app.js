@@ -838,9 +838,11 @@ function authScreen(msg = '') {
     <button class="btn pri" style="width:100%">Sign in</button></form><p id="authMsg" class="small" style="margin-top:12px">${msg}</p>
     <p class="muted tiny">Only people on the staff list can get in. The owner adds staff in Settings. <a href="?demo=1">Try the demo</a></p></div></div>`;
   $('#authForm').onsubmit = async e => {
-    e.preventDefault(); const v = data(e.target), m = $('#authMsg');
-    try { if (v.password) { await DB.auth.password(v.email, v.password); start(); } else { await DB.auth.link(v.email); m.textContent = 'Check your email for a sign-in link.'; } }
-    catch (err) { m.textContent = err.message; }
+    e.preventDefault(); const v = data(e.target), m = $('#authMsg'), b = e.target.querySelector('button');
+    if (b.disabled) return; b.disabled = true; m.textContent = v.password ? 'Signing in…' : 'Sending…';
+    try { if (v.password) { await DB.auth.password(v.email, v.password); start(); } else { await DB.auth.link(v.email); m.textContent = 'Check your email for a sign-in link. It can take a minute to arrive.'; setTimeout(() => { b.disabled = false; }, 60000); return; } }
+    catch (err) { m.textContent = /saving new user|rate limit/i.test(err.message) ? 'A sign-in email is already on its way. Check your inbox (and junk folder).' : err.message; }
+    b.disabled = false;
   };
 }
 let starting = false;
