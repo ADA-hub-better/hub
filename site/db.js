@@ -105,8 +105,31 @@
       });
       save();
     }
+    // sample concert, exam and incidents for the demo (made once)
+    function demoExtra() {
+      if (D.events) return;
+      const day = n => { const d = new Date(Date.now() + n * 864e5); return d.toISOString().slice(0, 10); };
+      D.events = []; D.event_groups = []; D.event_entries = []; D.incidents = D.incidents || [];
+      const ev = { id: uid(), name: 'End of Year Concert', kind: 'concert', date: day(12), venue: 'Sutherland Entertainment Centre', notes: 'Dress rehearsal the day before, 4pm.', status: 'upcoming', created_at: now() };
+      const ex = { id: uid(), name: 'Acro exams', kind: 'exam', date: day(30), venue: 'In the studio', notes: '', status: 'upcoming', created_at: now() };
+      D.events.push(ev, ex);
+      const sizes = ['Child XS', 'Child S', 'Child M', 'Child L', 'Adult XS'], st = ['to_order', 'to_order', 'ordered', 'arrived', 'handed_out'];
+      const picks = D.classes.filter(c => c.active).filter((c, i) => i % 9 === 0).slice(0, 4);
+      picks.forEach((c, gi) => {
+        const g = { id: uid(), event_id: ev.id, name: c.name + ' routine', class_id: c.id, costume: ['Purple sequin leotard', 'Black jazz pants and gold top', 'Pink tutu and crown', 'Circus stripes'][gi], fee: [65, 45, 80, 55][gi], sort: gi, created_at: now() };
+        D.event_groups.push(g);
+        D.enrolments.filter(e => e.class_id === c.id && !e.end_date).slice(0, 6).forEach((e, k) => D.event_entries.push({ id: uid(), event_id: ev.id, group_id: g.id, student_id: e.student_id, size: k % 3 === 2 ? null : sizes[(k + gi) % 5], costume_status: st[(k + gi) % 5], paid: (k + gi) % 3 !== 0, result: null, notes: null, created_at: now() }));
+      });
+      const g2 = { id: uid(), event_id: ex.id, name: 'Acro Level 1', class_id: null, discipline: 'acro', level: (D.skills.find(k => k.discipline === 'acro') || {}).level || 'Level 1', costume: null, fee: 40, sort: 0, created_at: now() };
+      D.event_groups.push(g2);
+      D.students.filter(x => x.status === 'active').slice(3, 6).forEach(x => D.event_entries.push({ id: uid(), event_id: ex.id, group_id: g2.id, student_id: x.id, size: null, costume_status: 'none', paid: false, result: null, notes: null, created_at: now() }));
+      const kid = D.students[4], kid2 = D.students[9];
+      D.incidents.push({ id: uid(), occurred_at: new Date(Date.now() - 2 * 864e5).toISOString(), student_id: kid.id, family_id: kid.family_id, class_id: picks[0] && picks[0].id, kind: 'injury', severity: 'minor', what: 'Rolled her ankle landing a cartwheel on the mat.', action: 'Ice pack for 10 minutes, sat out the rest of class. Walking fine at pick-up.', parent_told: true, parent_told_how: 'Told mum at pick-up', witnesses: 'Mia Coach', follow_up: '', status: 'closed', closed_note: 'Back in class, no issues.', by: D.staff[0].id, created_at: now() },
+        { id: uid(), occurred_at: new Date(Date.now() - 3 * 36e5).toISOString(), student_id: kid2.id, family_id: kid2.family_id, class_id: picks[1] && picks[1].id, kind: 'illness', severity: 'moderate', what: 'Felt dizzy and sick halfway through class.', action: 'Sat with a teacher, water, called parent to collect early.', parent_told: true, parent_told_how: 'Phoned dad', witnesses: '', follow_up: 'Check in tomorrow how she is.', status: 'open', closed_note: null, by: D.staff[0].id, created_at: now() });
+      save();
+    }
     const unreadT = t => t.seen_at === '1970-01-01T00:00:00Z' || (t.last_in && (t.seen_at ? t.seen_at < t.last_at : t.unread > 0));
-    const DEF = { families: { status: 'lead' }, students: { status: 'trial', media_ok: true }, memberships: { status: 'active' }, trials: { status: 'booked' },
+    const DEF = { events: { status: 'upcoming', kind: 'concert' }, event_groups: { fee: 0, sort: 0 }, event_entries: { costume_status: 'to_order', paid: false }, incidents: { status: 'open', severity: 'minor', kind: 'injury', parent_told: false }, families: { status: 'lead' }, students: { status: 'trial', media_ok: true }, memberships: { status: 'active' }, trials: { status: 'booked' },
       holds: { status: 'sent', cert_needed: false }, cancellations: { status: 'sent' }, changes: { status: 'sent' }, makeups: { status: 'owed' }, tasks: { done: false },
       staff: { active: true, role: 'teacher' }, mail_jobs: { status: 'draft', design: {}, audience: {}, links: [], total: 0, html: '' }, classes: { active: true, capacity: 12 }, plans: { active: true, sort: 0 }, automations: { mode: 'record' } };
     function defaults(t, r) {
@@ -126,7 +149,7 @@
     const matches = (x, m) => typeof m === 'string' ? x.id === m : Object.entries(m).every(([k, v]) => x[k] === v);
     return {
       demo: true,
-      async all(t, o) { await ready(); return applyOpts(D[t] || [], o); },
+      async all(t, o) { await ready(); demoExtra(); return applyOpts(D[t] || [], o); },
       async insert(t, row) { await ready(); D[t] = D[t] || []; const rows = (Array.isArray(row) ? row : [row]).map(r => defaults(t, r)); D[t].push(...rows); save(); return Array.isArray(row) ? rows : rows[0]; },
       async update(t, m, patch) { await ready(); const out = []; (D[t] || []).forEach(x => { if (matches(x, m)) { Object.assign(x, patch); out.push(x); } }); save(); return out; },
       async upsert(t, row, onConflict) {

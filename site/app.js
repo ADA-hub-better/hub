@@ -18,7 +18,7 @@ const fmtLong = s => s ? `${DAYS[dow(s)]} ${parse(s).getDate()} ${MONTHS[parse(s
 const fmtT = t => { if (!t) return ''; let [h, m] = t.split(':').map(Number); const ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12; return `${h}:${p2(m)}${ap}`; };
 const fmtTS = ts => { if (!ts) return ''; const d = new Date(ts); return `${fmtD(iso(d))}, ${fmtT(p2(d.getHours()) + ':' + p2(d.getMinutes()))}`; };
 const nowHM = () => { const d = new Date(); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
-const money = n => '$' + Number(n || 0).toFixed(Number(n) % 1 ? 2 : 0);
+const money = n => '$' + Number(n || 0).toLocaleString('en-AU', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 });
 const initials = s => (s.first[0] + (s.last[0] || '')).toUpperCase();
 const listNames = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 const uniq = a => [...new Set(a)];
@@ -29,6 +29,7 @@ const ICON = {
   memberships: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/>',
   progress: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.1 1.2 6L12 16.5 6.6 19.4l1.2-6L3.3 9.3l6.1-.7z"/>',
   messages: '<path d="M4 5h16v11H8l-4 4z"/>', inbox: '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>', automations: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+  events: '<path d="M12 3v12.5a3 3 0 1 1-2-2.8V6l8-2v9.5a3 3 0 1 1-2-2.8V5"/>', incidents: '<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M12 9v7M8.5 12.5h7M9 5V3h6v2"/>', dashboard: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   care: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', text: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8"/>', plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M5 12l5 5 9-10"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>', sign: '<path d="M4 20h16M6 16l9-9 3 3-9 9H6z"/>',
   settings: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', kiosk: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M10 18h4"/>'
@@ -39,7 +40,7 @@ const STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 
 // ---------- state ----------
 const S = { me: null };
 const TABLES = ['staff', 'settings', 'age_groups', 'programs', 'classes', 'plans', 'families', 'students', 'memberships', 'enrolments',
-  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins'];
+  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'events', 'event_groups', 'event_entries', 'incidents'];
 async function load(list) {
   list = list || TABLES.concat(['attendance', 'outbox']);
   await Promise.all(list.map(async t => {
@@ -234,9 +235,9 @@ async function sweep() {
 
 // ---------- shell & router ----------
 const NAV = [['today', 'My Day', 'Today'], ['inbox', 'Inbox', 'Inbox'], ['care', 'Keep in touch', 'Keep in touch'],
-  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['progress', 'Progress', 'Progress'],
+  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['progress', 'Progress', 'Progress'], ['events', 'Shows & exams', 'Shows'],
   ['hd', 'Sending'], ['mail', 'Family emails', 'Emails'], ['messages', 'Automatic messages', 'Auto texts'],
-  ['hd', 'Set-up'], ['automations', 'Automations', 'Automations'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in']];
+  ['hd', 'Studio'], ['dashboard', 'Dashboard', 'Dashboard'], ['incidents', 'Incidents', 'Incidents'], ['automations', 'Automations', 'Automations'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in']];
 const MOBILE_NAV = ['today', 'timetable', 'families', 'inbox'];
 function route() { const h = location.hash.replace(/^#\/?/, '').split('/'); return { name: h[0] || 'today', args: h.slice(1).map(decodeURIComponent) }; }
 function counts() {
@@ -246,6 +247,8 @@ function counts() {
     memberships: S.holds.filter(h => h.status === 'sent').length + S.cancellations.filter(c => c.status === 'sent').length + S.changes.filter(c => c.status === 'signed').length,
     messages: S.outbox.filter(o => o.status === 'queued').length,
     inbox: (typeof IN !== 'undefined' && IN.counts.unread) || 0,
+    incidents: (S.incidents || []).filter(i => i.status === 'open').length,
+    events: (S.events || []).filter(e => e.status !== 'done').reduce((a, e) => a + evStats(e.id).toOrder, 0),
     care: (() => { try { const c = careLists(); return c.missing.length + c.fresh.length + c.overdue.length; } catch (e) { return 0; } })()
   };
 }
@@ -254,7 +257,7 @@ function shell(inner) {
   return `${DB.demo ? `<div class="demo">Demo: sample families stored in this browser only. Nothing is sent. <button data-act="demo-reset">Reset demo</button></div>` : ''}
   <header class="topbar"><img src="img/logo.png" alt="Ascendance Academy"><button class="qs-btn" data-act="qs-open">${icon('search')}<span>Search families, classes…</span></button></header>
   <div class="shell"><aside class="side"><div class="logo"><img src="img/logo.png" alt="Ascendance Academy"></div><button class="qs-btn" data-act="qs-open" title="Search (Ctrl K)">${icon('search')}<span>Search</span><kbd>${/Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd></button><nav class="nav">
-  ${NAV.map(([k, t, sh]) => k === 'hd' ? `<div class="nav-hd">${t}</div>` : (k === 'settings' && !isAdmin()) ? '' :
+  ${NAV.map(([k, t, sh]) => k === 'hd' ? `<div class="nav-hd">${t}</div>` : (['settings', 'dashboard'].includes(k) && !isAdmin()) ? '' :
     `<a href="#/${k}" class="${navOn(r, k) ? 'on' : ''} ${MOBILE_NAV.includes(k) ? '' : 'mob-hide'}">${icon(k)}<span class="l">${t}</span><span class="sh">${sh}</span>${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join('')}
   <a href="javascript:void 0" class="more ${MOBILE_NAV.includes(r.name) || ['family', 'class'].includes(r.name) ? '' : 'on'}" data-act="more-open">${icon('more')}<span class="sh">More</span>${NAV.filter(x => x[0] !== 'hd' && !MOBILE_NAV.includes(x[0])).some(x => n[x[0]]) ? '<span class="count">•</span>' : ''}</a>
   </nav><div class="me"><div class="b">${esc(S.me.name)}</div><div class="muted tiny">${esc(S.me.role)}</div>${DB.demo ? '' : '<button class="btn sm" style="margin-top:8px" data-act="signout">Sign out</button>'}${installBtn()}</div></aside>
@@ -366,7 +369,7 @@ SCREENS.class = (id, d) => {
   const onHold = S.enrolments.filter(e => e.class_id === c.id && (!e.end_date || e.end_date >= d)).map(e => S._students[e.student_id]).filter(s => s && holdOn(s.id, d));
   return head(esc(c.name), `${DAYS[c.day]} ${fmtT(c.start_time)}–${fmtT(c.end_time)} · ${esc((S._age[c.age_group] || {}).name)} (${esc((S._age[c.age_group] || {}).label)})${c.teacher_id ? ' · ' + esc((S._staff[c.teacher_id] || {}).name) : ''}`,
     `<a class="btn" href="#/class/${c.id}/${addDays(d, -7)}">‹ ${fmtD(addDays(d, -7))}</a><span class="b">${fmtLong(d)}</span><a class="btn" href="#/class/${c.id}/${addDays(d, 7)}">${fmtD(addDays(d, 7))} ›</a>`) +
-  `<div class="grid two"><section class="card roll"><div class="row between"><h2>Roll · ${present} of ${rs.length} here</h2><div class="row"><button class="btn sm" data-act="roll-all" data-id="${c.id}" data-d="${d}">Mark the rest here</button><button class="btn sm" data-act="roll-add" data-id="${c.id}" data-d="${d}">Add a student</button></div></div>
+  `<div class="grid two"><section class="card roll"><div class="row between"><h2>Roll · ${present} of ${rs.length} here</h2><div class="row"><button class="btn sm" data-act="roll-all" data-id="${c.id}" data-d="${d}">Mark the rest here</button><button class="btn sm" data-act="roll-add" data-id="${c.id}" data-d="${d}">Add a student</button><button class="btn sm" data-act="inc-new" data-c="${c.id}">${icon('incidents')} Incident</button></div></div>
     ${rs.length ? `<div class="list">${rs.map(({ s, kind }) => {
       const a = att[s.id], m = membership(s.id), f = fam(s.family_id);
       return `<div class="item"><span class="av">${esc(initials(s))}</span><div class="grow"><div class="t"><a href="#/family/${s.family_id}" style="color:inherit">${esc(sname(s))}</a> ${kind === 'pass' ? chip('Class pass', 'brand') : kind === 'makeup' ? chip('Make-up', 'warn') : ''} ${s.status === 'cancelling' ? chip('Finishing up', 'err') : ''}</div>
@@ -412,8 +415,9 @@ SCREENS.family = (id) => {
   `<div class="grid two"><div class="stack">${ks.map(s => studentCard(s)).join('') || '<div class="card"><p class="empty">No children yet.</p></div>'}
     ${passes.length ? `<section class="card"><h2>Class passes</h2><div class="list">${passes.map(x => passItem(x, true)).join('')}</div></section>` : ''}</div>
   <div class="stack">
-    <section class="card"><div class="row between"><h2>Holds, cancellations and changes</h2><div class="row"><button class="btn sm" data-act="hold-new" data-f="${id}">Hold</button><button class="btn sm" data-act="cancel-new" data-f="${id}">Cancel</button><button class="btn sm" data-act="change-new" data-f="${id}">Change plan</button></div></div>
+    <section class="card"><div class="row between"><h2>Holds, cancellations and changes</h2><div class="row"><button class="btn sm" data-act="hold-new" data-f="${id}">Hold</button><button class="btn sm" data-act="cancel-save" data-f="${id}">Cancel</button><button class="btn sm" data-act="change-new" data-f="${id}">Change plan</button></div></div>
       ${recs.length ? `<div class="list">${recs.map(({ r, k }) => recordItem(r, k)).join('')}</div>` : '<p class="empty">None yet.</p>'}</section>
+    ${famEvents(id)}${famIncidents(id)}
     ${ghlOn() ? `<section class="card"><h2>Texts and emails</h2><div data-fam-msgs="${id}"><p class="muted small">Loading…</p></div></section>` : ''}
     <section class="card"><div class="row between"><h2>Notes</h2></div>
       <form data-form="note" data-f="${id}" class="row" style="margin-bottom:6px"><input name="body" class="grow" placeholder="Add a note or call log" required aria-label="Note"><button class="btn sm pri">Save</button></form>
@@ -426,6 +430,11 @@ SCREENS.family = (id) => {
     <section class="card"><h2>Messages</h2>${msgs.length ? `<div class="list">${msgs.slice(0, 12).map(o => `<div class="item"><div class="grow"><div class="t">${esc((S._auto[o.automation] || {}).name || o.subject || 'Message')}</div><div class="s">${o.channel === 'sms' ? 'Text' : 'Email'} · ${fmtTS(o.created_at)}</div></div>${st(o.status)}</div>`).join('')}</div>` : '<p class="empty">No messages yet.</p>'}</section>
   </div></div>`;
 };
+function famEvents(fid) {
+  const ks = new Set(kids(fid).map(s => s.id)), es = (S.event_entries || []).filter(e => ks.has(e.student_id)).map(e => ({ e, ev: (S.events || []).find(x => x.id === e.event_id), g: (S.event_groups || []).find(x => x.id === e.group_id) })).filter(x => x.ev && x.g && x.ev.status !== 'done');
+  return es.length ? `<section class="card"><h2>Shows & exams</h2><div class="list">${es.map(({ e, ev, g }) => `<a class="item" href="#/events/${ev.id}" style="text-decoration:none;color:inherit"><div class="grow"><div class="t">${esc((S._students[e.student_id] || {}).first)} · ${esc(g.name)}</div><div class="s">${esc(ev.name)}${ev.date ? ' · ' + fmtD(ev.date) : ''}${g.costume ? ' · ' + esc(g.costume) + (e.size ? ' (' + esc(e.size) + ')' : ' (no size yet)') : ''}${e.result ? ' · ' + esc(e.result) : ''}</div></div>${g.fee && !e.paid ? chip(money(g.fee) + ' to pay', 'err') : g.fee ? chip('Paid', 'ok') : ''} ${ev.kind !== 'exam' && e.costume_status !== 'none' ? chip((COSTUME.find(c => c[0] === e.costume_status) || [])[1] || '', e.costume_status === 'handed_out' ? 'ok' : '') : ''}</a>`).join('')}</div></section>` : '';
+}
+function famIncidents(fid) { const is = (S.incidents || []).filter(i => i.family_id === fid).sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)); return is.length ? `<section class="card"><h2>Incidents</h2><div class="list">${is.slice(0, 5).map(incItem).join('')}</div></section>` : ''; }
 function studentCard(s) {
   const en = activeEnrol(s.id).map(e => ({ e, c: cls(e.class_id) })).filter(x => x.c).sort((a, b) => a.c.day - b.c.day || a.c.start_time.localeCompare(b.c.start_time));
   const m = membership(s.id), plan = m && S._plans[m.plan_id];
@@ -484,7 +493,7 @@ SCREENS.memberships = () => {
   const conf = { holds: [S.holds, 'hold', ['sent', 'signed', 'active']], cancels: [S.cancellations, 'cancel', ['sent', 'signed']], changes: [S.changes, 'change', ['sent', 'signed']] }[tab];
   const rows = conf[0].filter(r => hist ? !conf[2].includes(r.status) : conf[2].includes(r.status)).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
   return head('Holds & cancels', `Every hold, cancellation and plan change is signed online by the parent. Notice period: ${esc(S.studio.notice || '1 month')}.`,
-    `<button class="btn" data-act="pick-family" data-then="hold-new">New hold</button><button class="btn" data-act="pick-family" data-then="cancel-new">New cancellation</button><button class="btn" data-act="pick-family" data-then="change-new">New plan change</button>`) +
+    `<button class="btn" data-act="pick-family" data-then="hold-new">New hold</button><button class="btn" data-act="pick-family" data-then="cancel-save">New cancellation</button><button class="btn" data-act="pick-family" data-then="change-new">New plan change</button>`) +
     `<div class="row between"><div class="tabs">${[['holds', 'Holds'], ['cancels', 'Cancellations'], ['changes', 'Plan changes']].map(([k, l]) => `<button data-act="mem-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="seg"><button data-act="mem-hist" data-v="" class="${hist ? '' : 'on'}">Open</button><button data-act="mem-hist" data-v="1" class="${hist ? 'on' : ''}">History</button></div></div>
     <div class="card">${rows.length ? `<div class="list">${rows.map(r => recordItem(r, conf[1], true)).join('')}</div>` : emptyCard('memberships', hist ? 'No history yet' : 'Nothing open', hist ? '' : 'New holds, cancellations and plan changes appear here until they are signed and done.')}</div>`;
@@ -1419,7 +1428,7 @@ FORMS['care-log'] = async (f, v) => {
   S.checkins = (S.checkins || []).concat(row);
   await DB.insert('notes', { family_id: d.f, body: `${label}: ${v.outcome}${v.note ? '. ' + v.note : ''}`, by: S.me.id });
   closeModal(); await refresh(['notes', 'checkins']); toast('Saved');
-  if (['Wants a hold', 'Might stop'].includes(v.outcome)) setTimeout(() => ACT[v.outcome === 'Wants a hold' ? 'hold-new' : 'cancel-new'] && confirm(v.outcome === 'Wants a hold' ? 'Set up a hold for them now?' : 'Start a cancellation? (Try a different class time or a hold first.)') && ACT[v.outcome === 'Wants a hold' ? 'hold-new' : 'cancel-new']({ f: d.f }), 300);
+  if (['Wants a hold', 'Might stop'].includes(v.outcome)) setTimeout(() => ACT[v.outcome === 'Wants a hold' ? 'hold-new' : 'cancel-save'] && confirm(v.outcome === 'Wants a hold' ? 'Set up a hold for them now?' : 'Start a cancellation? (Try a different class time or a hold first.)') && ACT[v.outcome === 'Wants a hold' ? 'hold-new' : 'cancel-save']({ f: d.f }), 300);
 };
 
 // ---------- quick search (Ctrl K or /) ----------
@@ -1427,10 +1436,10 @@ const QS = { q: '', i: 0, items: [] };
 function qsItems(q) {
   q = q.toLowerCase().trim(); const out = [], dig = q.replace(/\D/g, '');
   const go = (grp, ic, t, s, href, act) => out.push({ grp, ic, t, s, href, act });
-  const actions = [['Book a class pass', 'passes', null, 'pass-new'], ['Add a family', 'families', null, 'family-new'], ['New hold', 'memberships', null, 'pick-family:hold-new'], ['New cancellation', 'memberships', null, 'pick-family:cancel-new'], ['New plan change', 'memberships', null, 'pick-family:change-new'], ['Add a to-do', 'today', null, 'task-new'], ['New family email', 'mail', '#/mail', 'mail-new'], ['Open check-in kiosk', 'kiosk', '#/kiosk']];
+  const actions = [['Book a class pass', 'passes', null, 'pass-new'], ['Add a family', 'families', null, 'family-new'], ['New hold', 'memberships', null, 'pick-family:hold-new'], ['New cancellation', 'memberships', null, 'pick-family:cancel-save'], ['New plan change', 'memberships', null, 'pick-family:change-new'], ['Add a to-do', 'today', null, 'task-new'], ['Report an incident', 'incidents', null, 'inc-new'], ['New show or exam', 'events', '#/events', 'ev-new'], ['New family email', 'mail', '#/mail', 'mail-new'], ['Open check-in kiosk', 'kiosk', '#/kiosk']];
   if (!q) {
     actions.slice(0, 6).forEach(([t, ic, h, a]) => go('Quick actions', ic, t, '', h, a));
-    NAV.filter(x => x[0] !== 'hd' && !(x[0] === 'settings' && !isAdmin())).forEach(([k, t]) => go('Go to', k, t, '', '#/' + k));
+    NAV.filter(x => x[0] !== 'hd' && !(['settings', 'dashboard'].includes(x[0]) && !isAdmin())).forEach(([k, t]) => go('Go to', k, t, '', '#/' + k));
     return out;
   }
   const words = q.split(/\s+/);
@@ -1438,7 +1447,7 @@ function qsItems(q) {
   S.families.filter(famHit).sort((a, b) => (a.status === 'past') - (b.status === 'past') || fname(a).localeCompare(fname(b))).slice(0, 8).forEach(f => go('Families', 'families', fname(f), [kids(f.id).map(s => s.first).join(', '), f.mobile, f.status !== 'active' ? f.status : ''].filter(Boolean).join(' · '), '#/family/' + f.id));
   S.classes.filter(c => c.active && words.every(w => [c.name, DAYS[c.day], (S._age[c.age_group] || {}).name, fmtT(c.start_time)].join(' ').toLowerCase().includes(w))).slice(0, 6).forEach(c => go('Classes', 'timetable', `${c.name} · ${DAYS[c.day]} ${fmtT(c.start_time)}`, (S._age[c.age_group] || {}).name || '', `#/class/${c.id}/${nextDate(c.day)}`));
   actions.filter(([t]) => t.toLowerCase().includes(q)).forEach(([t, ic, h, a]) => go('Quick actions', ic, t, '', h, a));
-  NAV.filter(x => x[0] !== 'hd' && x[1].toLowerCase().includes(q) && !(x[0] === 'settings' && !isAdmin())).forEach(([k, t]) => go('Go to', k, t, '', '#/' + k));
+  NAV.filter(x => x[0] !== 'hd' && x[1].toLowerCase().includes(q) && !(['settings', 'dashboard'].includes(x[0]) && !isAdmin())).forEach(([k, t]) => go('Go to', k, t, '', '#/' + k));
   return out;
 }
 function qsDraw() {
@@ -1474,7 +1483,7 @@ Object.assign(ACT, {
   'more-open': () => {
     const n = counts(), r = route();
     const m = document.createElement('div'); m.className = 'sheet'; m.id = 'modal';
-    m.innerHTML = `<div class="box"><div class="grab"></div><button class="qs-btn" data-act="qs-open" style="margin-bottom:12px">${icon('search')}<span>Search families, classes…</span></button><div class="grid3">${NAV.filter(x => x[0] !== 'hd' && !MOBILE_NAV.includes(x[0]) && !(x[0] === 'settings' && !isAdmin())).map(([k, t]) => `<a href="#/${k}" data-act="close-go" data-v="${k}" style="${navOn(r, k) ? 'outline:2px solid var(--brand)' : ''}">${icon(k)}${esc(t)}${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join('')}</div>
+    m.innerHTML = `<div class="box"><div class="grab"></div><button class="qs-btn" data-act="qs-open" style="margin-bottom:12px">${icon('search')}<span>Search families, classes…</span></button><div class="grid3">${NAV.filter(x => x[0] !== 'hd' && !MOBILE_NAV.includes(x[0]) && !(['settings', 'dashboard'].includes(x[0]) && !isAdmin())).map(([k, t]) => `<a href="#/${k}" data-act="close-go" data-v="${k}" style="${navOn(r, k) ? 'outline:2px solid var(--brand)' : ''}">${icon(k)}${esc(t)}${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join('')}</div>
       <div class="row between" style="margin-top:14px"><span class="small muted">${esc(S.me.name)} · ${esc(S.me.role)}</span>${DB.demo ? '' : '<button class="btn sm" data-act="signout">Sign out</button>'}</div></div>`;
     m.addEventListener('mousedown', e => { if (e.target === m) closeModal(); });
     document.body.appendChild(m);
@@ -1500,6 +1509,222 @@ Object.assign(ACT, {
     sessionStorage.removeItem('kiosk-lock'); location.hash = '#/today';
   }
 });
+
+// ---------- Concerts, exams & competitions ----------
+const EV_KIND = { concert: 'Concert / showcase', exam: 'Exam', competition: 'Competition', workshop: 'Workshop / holidays', other: 'Other' };
+const COSTUME = [['to_order', 'To order'], ['ordered', 'Ordered'], ['arrived', 'Arrived'], ['handed_out', 'Handed out'], ['none', 'No costume']];
+const RESULTS = ['', 'Passed', 'Merit', 'Distinction', 'Not yet'];
+const passedRes = r => ['Passed', 'Merit', 'Distinction'].includes(r);
+const evEntries = id => (S.event_entries || []).filter(x => x.event_id === id);
+const evGroups = id => (S.event_groups || []).filter(x => x.event_id === id).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
+function evStats(id) {
+  const es = evEntries(id), gs = Object.fromEntries(evGroups(id).map(g => [g.id, g]));
+  return { kids: uniq(es.map(e => e.student_id)).length, toOrder: es.filter(e => e.costume_status === 'to_order').length, noSize: es.filter(e => e.costume_status !== 'none' && !e.size && (gs[e.group_id] || {}).costume).length,
+    unpaid: es.filter(e => !e.paid && Number((gs[e.group_id] || {}).fee) > 0), owed: es.filter(e => !e.paid).reduce((a, e) => a + Number((gs[e.group_id] || {}).fee || 0), 0) };
+}
+// students who have every star in a level and no passing exam result for it yet
+function examReady() {
+  const has = new Set(S.student_skills.map(x => x.student_id + ':' + x.skill_id)), out = [];
+  const passed = new Set((S.event_entries || []).filter(e => passedRes(e.result)).map(e => { const g = (S.event_groups || []).find(g => g.id === e.group_id) || {}; return e.student_id + ':' + g.discipline + ':' + g.level; }));
+  const entered = new Set((S.event_entries || []).filter(e => !e.result).map(e => { const g = (S.event_groups || []).find(g => g.id === e.group_id) || {}; return e.student_id + ':' + g.discipline + ':' + g.level; }));
+  uniq(S.skills.map(k => k.discipline)).forEach(disc => {
+    const sk = S.skills.filter(k => k.discipline === disc), levels = uniq(sk.map(k => k.level));
+    S.students.filter(s => s.status === 'active').forEach(s => levels.forEach(l => {
+      const ks = sk.filter(k => k.level === l); if (!ks.length || !ks.every(k => has.has(s.id + ':' + k.id))) return;
+      const key = s.id + ':' + disc + ':' + l; if (passed.has(key)) return;
+      out.push({ s, disc, level: l, entered: entered.has(key) });
+    }));
+  });
+  return out;
+}
+SCREENS.events = (id) => {
+  if (id) return eventView(id);
+  const t = today(), evs = (S.events || []).slice().sort((a, b) => (a.status === 'done') - (b.status === 'done') || (a.date || '9').localeCompare(b.date || '9'));
+  const ready = examReady().filter(r => !r.entered);
+  const card = e => { const x = evStats(e.id), days = e.date ? Math.round((parse(e.date) - parse(t)) / 864e5) : null;
+    return `<a class="card ev-card" href="#/events/${e.id}"><div class="row between"><span class="chip ${e.kind === 'exam' ? 'warn' : 'brand'}">${esc(EV_KIND[e.kind] || e.kind)}</span>${e.status === 'done' ? chip('Done') : days !== null ? `<span class="muted small">${days < 0 ? 'was ' + fmtD(e.date) : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : 'in ' + days + ' days'}</span>` : ''}</div>
+      <h2 style="margin:8px 0 2px">${esc(e.name)}</h2><div class="muted small">${e.date ? fmtLong(e.date) : 'No date yet'}${e.venue ? ' · ' + esc(e.venue) : ''}</div>
+      <div class="ev-nums"><span><b>${x.kids}</b> students</span>${e.kind !== 'exam' ? `<span class="${x.toOrder ? 'hot' : ''}"><b>${x.toOrder}</b> costumes to order</span>` : ''}<span class="${x.unpaid.length ? 'hot' : ''}"><b>${x.unpaid.length}</b> not paid${x.owed ? ' (' + money(x.owed) + ')' : ''}</span></div></a>`; };
+  return head('Shows & exams', 'Concerts, exams and competitions: who is in each routine or level, costume sizes and orders, fees and results.', `<button class="btn pri" data-act="ev-new">${icon('plus')} New event</button>`) +
+    `${evs.length ? `<div class="grid">${evs.filter(e => e.status !== 'done').map(card).join('')}</div>` : `<div class="card">${emptyCard('events', 'No events yet', 'Add your next concert, exam or competition. Then add each routine (or exam level) and the students in it.')}</div>`}
+    ${ready.length ? `<section class="card" style="margin-top:14px"><div class="sec-title"><h2>Ready for an exam</h2><span class="muted small">Every star in the level, not entered yet</span></div><div class="list">${ready.slice(0, 60).map(r => `<div class="item stack-m"><span class="av">${esc(initials(r.s))}</span><div class="grow"><div class="t"><a href="#/family/${r.s.family_id}" style="color:inherit">${esc(sname(r.s))}</a> ${chip(r.disc[0].toUpperCase() + r.disc.slice(1) + ' ' + r.level, 'warn')}</div><div class="s">${esc(yearLabel(r.s.school_year))}</div></div><div class="acts"><button class="btn sm" data-act="ev-enter-exam" data-s="${r.s.id}" data-d="${esc(r.disc)}" data-l="${esc(r.level)}">Enter in an exam</button></div></div>`).join('')}</div></section>` : ''}
+    ${evs.some(e => e.status === 'done') ? `<h2 style="margin:18px 0 10px">Past</h2><div class="grid">${evs.filter(e => e.status === 'done').map(card).join('')}</div>` : ''}`;
+};
+function eventView(id) {
+  const e = (S.events || []).find(x => x.id === id); if (!e) return '<div class="card">Event not found.</div>';
+  const gs = evGroups(id), es = evEntries(id), x = evStats(id), exam = e.kind === 'exam', tab = UI.evTab || 'groups';
+  const tally = g => { const n = {}; es.filter(en => en.group_id === g.id && en.costume_status !== 'none').forEach(en => { const k = en.size || 'No size yet'; n[k] = (n[k] || 0) + 1; }); return Object.entries(n).sort().map(([k, v]) => `${v} × ${esc(k)}`).join(', ') || 'Nobody yet'; };
+  const entryRow = (en, g) => { const s = S._students[en.student_id] || {}, f = fam(s.family_id);
+    return `<tr><td><a href="#/family/${s.family_id}"><b>${esc(sname(s))}</b></a>${s.media_ok === false ? ' ' + chip('No photos', 'err') : ''}${s.medical ? ' ' + chip('Medical', 'warn') : ''}<div class="muted tiny">${esc(fname(f))}</div></td>
+      ${exam ? '' : `<td><input class="mini" value="${esc(en.size || '')}" placeholder="Size" data-ev-f="size" data-id="${en.id}" list="sizes" aria-label="Size"></td><td><select class="mini" data-ev-f="costume_status" data-id="${en.id}" aria-label="Costume">${COSTUME.map(([k, l]) => opt(k, l, en.costume_status)).join('')}</select></td>`}
+      <td><label class="check"><input type="checkbox" data-ev-f="paid" data-id="${en.id}" ${en.paid ? 'checked' : ''}> ${g.fee ? money(g.fee) : 'Paid'}</label></td>
+      ${exam ? `<td><select class="mini" data-ev-f="result" data-id="${en.id}" aria-label="Result">${RESULTS.map(r => opt(r, r || '—', en.result || '')).join('')}</select></td>` : ''}
+      <td><button class="btn sm" data-act="ev-entry-del" data-id="${en.id}" aria-label="Remove ${esc(s.first)}">Remove</button></td></tr>`; };
+  const groupsHtml = gs.map(g => { const rows = es.filter(en => en.group_id === g.id).sort((a, b) => sname(S._students[a.student_id]).localeCompare(sname(S._students[b.student_id]))); const c = g.class_id && cls(g.class_id);
+    return `<section class="card"><div class="sec-title"><div><h2>${esc(g.name)}</h2><div class="muted small">${c ? esc(classLabel(c)) + ' · ' : ''}${g.costume ? 'Costume: ' + esc(g.costume) + ' · ' : ''}${g.fee ? money(g.fee) + ' each' : 'No fee'}</div></div><div class="acts"><button class="btn sm" data-act="ev-add-kid" data-g="${g.id}">${icon('plus')} Student</button>${c ? `<button class="btn sm" data-act="ev-fill" data-g="${g.id}" title="Add everyone in ${esc(c.name)}">Add whole class</button>` : ''}<button class="btn sm" data-act="ev-group-edit" data-g="${g.id}">Edit</button></div></div>
+      ${rows.length ? `<div class="tbl-wrap"><table class="tbl entries"><thead><tr><th>Student</th>${exam ? '' : '<th>Size</th><th>Costume</th>'}<th>Paid</th>${exam ? '<th>Result</th>' : ''}<th></th></tr></thead><tbody>${rows.map(en => entryRow(en, g)).join('')}</tbody></table></div>${exam ? '' : `<p class="muted small" style="margin:8px 0 0"><b>Order:</b> ${tally(g)}</p>`}` : '<p class="empty">No students yet.</p>'}</section>`; }).join('');
+  const unpaid = x.unpaid, order = gs.filter(g => g.costume).map(g => `<div class="item"><div class="grow"><div class="t">${esc(g.costume)}</div><div class="s">${esc(g.name)}</div></div><div class="small" style="text-align:right">${tally(g)}<div class="muted tiny">${es.filter(en => en.group_id === g.id && en.costume_status === 'to_order').length} to order · ${es.filter(en => en.group_id === g.id && en.costume_status === 'arrived').length} to hand out</div></div></div>`).join('');
+  return head(esc(e.name), `${esc(EV_KIND[e.kind])} · ${e.date ? fmtLong(e.date) : 'no date yet'}${e.venue ? ' · ' + esc(e.venue) : ''}`, `<a class="btn" href="#/events">‹ All events</a><button class="btn" data-act="ev-edit" data-id="${id}">Edit</button><button class="btn pri" data-act="ev-group-new" data-id="${id}">${icon('plus')} ${exam ? 'Exam level' : 'Routine'}</button>`) +
+    (e.notes ? `<p class="muted" style="margin-top:-8px">${esc(e.notes)}</p>` : '') +
+    `<div class="kpis"><div class="kpi"><b>${x.kids}</b><span>students</span></div>${exam ? `<div class="kpi"><b>${es.filter(en => passedRes(en.result)).length}</b><span>passed</span></div>` : `<a href="javascript:void 0" data-act="ev-tab" data-v="order" class="kpi ${x.toOrder ? 'hot' : 'zero'}"><b>${x.toOrder}</b><span>costumes to order</span></a><div class="kpi ${x.noSize ? 'hot' : 'zero'}"><b>${x.noSize}</b><span>sizes missing</span></div>`}<a href="javascript:void 0" data-act="ev-tab" data-v="money" class="kpi ${unpaid.length ? 'hot' : 'zero'}"><b>${money(x.owed)}</b><span>not paid yet (${unpaid.length})</span></a></div>
+    <div class="tabs">${[['groups', exam ? 'Levels' : 'Routines'], ...(exam ? [] : [['order', 'Costume order']]), ['money', 'Not paid']].map(([k, l]) => `<button data-act="ev-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}<button data-act="ev-print" style="margin-left:auto">Print</button></div>
+    <datalist id="sizes">${['Child XXS', 'Child XS', 'Child S', 'Child M', 'Child L', 'Child XL', 'Adult XS', 'Adult S', 'Adult M', 'Adult L'].map(z => `<option value="${z}">`).join('')}</datalist>
+    ${tab === 'groups' ? (gs.length ? `<div class="stack">${groupsHtml}</div>` : `<div class="card">${emptyCard('events', exam ? 'Add the first exam level' : 'Add the first routine', exam ? 'Each level (e.g. Acro Level 2) holds the students sitting it.' : 'Each routine has a class, a costume and a fee. "Add whole class" fills in the students.')}</div>`)
+    : tab === 'order' ? `<div class="card">${order ? `<div class="list">${order}</div>` : emptyCard('events', 'No costumes yet', 'Add a costume to a routine to see the order list.')}</div>`
+    : `<div class="card">${unpaid.length ? `<div class="list">${unpaid.map(en => { const s = S._students[en.student_id] || {}, f = fam(s.family_id), g = gs.find(g => g.id === en.group_id) || {}; return `<div class="item stack-m"><div class="grow"><div class="t">${esc(sname(s))} ${chip(money(g.fee), 'err')}</div><div class="s">${esc(g.name)} · ${esc(fname(f))}</div></div>${contactBtns(f, `<button class="btn sm pri" data-act="ev-paid" data-id="${en.id}">${icon('check')} Paid</button>`)}</div>`; }).join('')}</div>` : emptyCard('check', 'Everyone has paid')}</div>`}
+    <p class="row" style="margin-top:16px">${e.status === 'done' ? `<button class="btn sm" data-act="ev-status" data-id="${id}" data-v="upcoming">Move back to upcoming</button>` : `<button class="btn sm" data-act="ev-status" data-id="${id}" data-v="done">Mark as done</button>`}${isAdmin() ? `<button class="btn sm danger" data-act="ev-del" data-id="${id}">Delete event</button>` : ''}</p>`;
+}
+const evForm = (e = {}) => `${field('Name', inp('name', e.name || '', 'text', 'required placeholder="e.g. End of Year Concert 2027"'), 'full')}${field('Type', `<select name="kind">${Object.entries(EV_KIND).map(([k, l]) => opt(k, l, e.kind || 'concert')).join('')}</select>`)}${field('Date', inp('date', e.date || '', 'date'))}${field('Venue', inp('venue', e.venue || ''), 'full')}${field('Notes (rehearsals, call times…)', `<textarea name="notes" rows="3">${esc(e.notes || '')}</textarea>`, 'full')}`;
+const discLevels = () => uniq(S.skills.map(k => k.discipline + '|' + k.level));
+const groupForm = (ev, g = {}) => ev.kind === 'exam'
+  ? `${field('Level', `<select name="dl" required>${discLevels().map(v => opt(v, v.split('|')[0][0].toUpperCase() + v.split('|')[0].slice(1) + ' · ' + v.split('|')[1], (g.discipline || '') + '|' + (g.level || ''))).join('')}</select>`, 'full')}${field('Exam fee per student', inp('fee', g.fee || '', 'number', 'min="0" step="0.01"'))}`
+  : `${field('Routine name', inp('name', g.name || '', 'text', 'required placeholder="e.g. Tiny Stars ballet"'), 'full')}${field('Class (fills in its students)', `<select name="class_id"><option value="">No class</option>${classOptions(g.class_id || '')}</select>`, 'full')}${field('Costume', inp('costume', g.costume || '', 'text', 'placeholder="e.g. Pink tutu and crown"'))}${field('Costume fee per student', inp('fee', g.fee || '', 'number', 'min="0" step="0.01"'))}`;
+Object.assign(ACT, {
+  'ev-new': () => modal('New event', `<form class="form" data-form="ev">${evForm()}<div class="full"><button class="btn pri">Create</button></div></form>`),
+  'ev-edit': d => modal('Edit event', `<form class="form" data-form="ev" data-id="${d.id}">${evForm((S.events || []).find(x => x.id === d.id))}<div class="full"><button class="btn pri">Save</button></div></form>`),
+  'ev-tab': d => { UI.evTab = d.v; draw(); },
+  'ev-print': () => window.print(),
+  'ev-status': d => guard(async () => { await DB.update('events', d.id, { status: d.v }); await refresh(['events']); }),
+  'ev-del': d => guard(async () => { if (!confirm('Delete this event, its routines and everyone in it? This can\'t be undone.')) return; await DB.del('event_entries', { event_id: d.id }); await DB.del('event_groups', { event_id: d.id }); await DB.del('events', d.id); location.hash = '#/events'; await refresh(['events', 'event_groups', 'event_entries']); }),
+  'ev-group-new': d => { const ev = (S.events || []).find(x => x.id === d.id); modal(ev.kind === 'exam' ? 'Add an exam level' : 'Add a routine', `<form class="form" data-form="ev-group" data-ev="${d.id}">${groupForm(ev)}<div class="full"><button class="btn pri">Add</button></div></form>`); },
+  'ev-group-edit': d => { const g = S.event_groups.find(x => x.id === d.g), ev = S.events.find(x => x.id === g.event_id); modal('Edit ' + g.name, `<form class="form" data-form="ev-group" data-ev="${ev.id}" data-id="${g.id}">${groupForm(ev, g)}<div class="full row between"><button class="btn pri">Save</button><button type="button" class="btn danger" data-act="ev-group-del" data-g="${g.id}">Delete</button></div></form>`); },
+  'ev-group-del': d => guard(async () => { if (!confirm('Delete this and remove its students?')) return; await DB.del('event_entries', { group_id: d.g }); await DB.del('event_groups', d.g); closeModal(); await refresh(['event_groups', 'event_entries']); }),
+  'ev-fill': d => guard(async () => { const g = S.event_groups.find(x => x.id === d.g), c = cls(g.class_id); const have = new Set(evEntries(g.event_id).filter(e => e.group_id === g.id).map(e => e.student_id));
+    const add = roster(c.id, nextDate(c.day)).map(r => r.s).filter(s => s.status !== 'past' && !have.has(s.id));
+    if (!add.length) { toast('Everyone is already in'); return; }
+    await DB.insert('event_entries', add.map(s => ({ event_id: g.event_id, group_id: g.id, student_id: s.id, costume_status: g.costume ? 'to_order' : 'none' }))); await refresh(['event_entries']); toast(add.length + ' added'); }),
+  'ev-add-kid': d => { UI.evGroup = d.g; modal('Add a student', `<input id="evq" data-input="evq" placeholder="Type a name" aria-label="Student name"><div id="evres" class="list" style="margin-top:8px"></div>`); },
+  'ev-kid-pick': d => guard(async () => { const g = S.event_groups.find(x => x.id === UI.evGroup); if (evEntries(g.event_id).some(e => e.group_id === g.id && e.student_id === d.s)) { toast('Already in'); return; }
+    await DB.insert('event_entries', { event_id: g.event_id, group_id: g.id, student_id: d.s, costume_status: g.costume ? 'to_order' : 'none' }); closeModal(); await refresh(['event_entries']); }),
+  'ev-entry-del': d => guard(async () => { await DB.del('event_entries', d.id); await refresh(['event_entries']); }),
+  'ev-paid': d => guard(async () => { await DB.update('event_entries', d.id, { paid: true }); await refresh(['event_entries']); toast('Marked paid'); }),
+  'ev-enter-exam': d => { const exams = (S.events || []).filter(e => e.kind === 'exam' && e.status !== 'done');
+    modal('Enter in an exam', exams.length ? `<p class="muted small">${esc(sname(S._students[d.s]))} · ${esc(d.d)} ${esc(d.l)}</p><div class="list">${exams.map(e => `<button class="item btn" style="justify-content:flex-start" data-act="ev-enter-go" data-e="${e.id}" data-s="${d.s}" data-d="${esc(d.d)}" data-l="${esc(d.l)}"><b>${esc(e.name)}</b>&nbsp;<span class="muted small">${e.date ? fmtD(e.date) : ''}</span></button>`).join('')}</div>` : `<p>No upcoming exams yet.</p><button class="btn pri" data-act="ev-new">Create an exam</button>`); },
+  'ev-enter-go': d => guard(async () => { let g = (S.event_groups || []).find(x => x.event_id === d.e && x.discipline === d.d && x.level === d.l);
+    if (!g) { g = await DB.insert('event_groups', { event_id: d.e, name: d.d[0].toUpperCase() + d.d.slice(1) + ' ' + d.l, discipline: d.d, level: d.l, fee: 0 }); }
+    await DB.insert('event_entries', { event_id: d.e, group_id: g.id, student_id: d.s, costume_status: 'none' }); closeModal(); await refresh(['event_groups', 'event_entries']); toast('Entered'); })
+});
+FORMS.ev = async (f, v) => { const row = { name: v.name.trim(), kind: v.kind, date: v.date || null, venue: blank(v.venue), notes: blank(v.notes) };
+  if (f.dataset.id) await DB.update('events', f.dataset.id, row); else { const e = await DB.insert('events', row); location.hash = '#/events/' + e.id; }
+  closeModal(); await refresh(['events']); };
+FORMS['ev-group'] = async (f, v) => { const ev = S.events.find(x => x.id === f.dataset.ev); let row;
+  if (ev.kind === 'exam') { const [d, l] = v.dl.split('|'); row = { name: d[0].toUpperCase() + d.slice(1) + ' ' + l, discipline: d, level: l, fee: Number(v.fee) || 0 }; }
+  else row = { name: v.name.trim(), class_id: v.class_id || null, costume: blank(v.costume), fee: Number(v.fee) || 0 };
+  if (f.dataset.id) await DB.update('event_groups', f.dataset.id, row); else { row.event_id = ev.id; row.sort = evGroups(ev.id).length; const g = await DB.insert('event_groups', row); if (g.class_id) { closeModal(); await refresh(['event_groups']); return ACT['ev-fill']({ g: g.id }); } }
+  closeModal(); await refresh(['event_groups']); };
+document.addEventListener('change', e => { const el = e.target; if (!el.dataset || !el.dataset.evF) return;
+  const k = el.dataset.evF, v = el.type === 'checkbox' ? el.checked : el.value || null;
+  guard(async () => { await DB.update('event_entries', el.dataset.id, { [k]: v }); const en = S.event_entries.find(x => x.id === el.dataset.id); if (en) en[k] = v; if (k !== 'size') { UI.keepScroll = true; draw(); } }); });
+document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.input === 'evq') { const q = e.target.value.toLowerCase().trim(); $('#evres').innerHTML = q.length < 2 ? '' : S.students.filter(s => s.status !== 'past' && sname(s).toLowerCase().includes(q)).slice(0, 12).map(s => `<button class="item btn" style="justify-content:flex-start" data-act="ev-kid-pick" data-s="${s.id}"><b>${esc(sname(s))}</b>&nbsp;<span class="muted small">${esc(yearLabel(s.school_year))} · ${esc(fname(fam(s.family_id)))}</span></button>`).join(''); } });
+
+// ---------- Incidents ----------
+const INC_KIND = { injury: 'Injury', illness: 'Illness', behaviour: 'Behaviour', near_miss: 'Near miss', property: 'Property damage', other: 'Other' };
+const SEV = { minor: ['Minor', ''], moderate: ['Moderate', 'warn'], serious: ['Serious', 'err'] };
+SCREENS.incidents = () => {
+  const tab = UI.incTab || 'open', all = (S.incidents || []).slice().sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)), rows = tab === 'open' ? all.filter(i => i.status === 'open') : all;
+  return head('Incidents', 'Injuries, illness and anything else that happens in class. Write it up the same day, tell the parent, and close it once followed up.', `<button class="btn pri" data-act="inc-new">${icon('plus')} Report an incident</button>`) +
+    `<div class="tabs">${[['open', 'Open (' + all.filter(i => i.status === 'open').length + ')'], ['all', 'All (' + all.length + ')']].map(([k, l]) => `<button data-act="inc-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="card">${rows.length ? `<div class="list">${rows.map(incItem).join('')}</div>` : emptyCard('incidents', tab === 'open' ? 'No open incidents' : 'No incidents recorded', 'Tap "Report an incident" if something happens in class.')}</div>`;
+};
+function incItem(i) { const s = i.student_id && S._students[i.student_id], c = i.class_id && cls(i.class_id);
+  return `<a class="item" href="javascript:void 0" data-act="inc-view" data-id="${i.id}" style="text-decoration:none;color:inherit"><span class="av" style="background:${i.severity === 'serious' ? 'var(--err-soft)' : 'var(--star-soft)'};color:${i.severity === 'serious' ? 'var(--err)' : 'var(--star-ink)'}">${icon('incidents')}</span><div class="grow"><div class="t">${esc(s ? sname(s) : i.person || 'Someone')} · ${esc(INC_KIND[i.kind])} ${chip(SEV[i.severity][0], SEV[i.severity][1])} ${i.status === 'open' ? chip('Open', 'brand') : ''} ${i.parent_told ? '' : chip('Parent not told', 'err')}</div><div class="s">${fmtTS(i.occurred_at)}${c ? ' · ' + esc(c.name) : ''} · ${esc(i.what.slice(0, 90))}${i.what.length > 90 ? '…' : ''}</div></div><span class="muted">›</span></a>`; }
+const incForm = () => { const t = today(), d = dow(t), cs = d < 6 ? S.classes.filter(c => c.active && c.day === d) : [], now = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+  return `<form class="form" data-form="inc">
+    ${field('Who (start typing a student)', `<input name="who" id="incWho" data-input="incq" autocomplete="off" required placeholder="Student name, or a parent/visitor"><input type="hidden" name="student_id" id="incSid"><div id="incres" class="list"></div>`, 'full')}
+    <div id="incMed" class="full"></div>
+    ${field('When', inp('occurred_at', now, 'datetime-local', 'required'))}${field('Class', `<select name="class_id"><option value="">Not in a class</option>${cs.map(c => opt(c.id, fmtT(c.start_time) + ' ' + c.name)).join('')}${S.classes.filter(c => c.active && c.day !== d).length ? '<option disabled>──</option>' + classOptions('') : ''}</select>`)}
+    ${field('Type', `<select name="kind">${Object.entries(INC_KIND).map(([k, l]) => opt(k, l)).join('')}</select>`)}${field('How serious', `<select name="severity">${Object.entries(SEV).map(([k, [l]]) => opt(k, l + (k === 'serious' ? ' (ambulance, doctor or head knock)' : ''))).join('')}</select>`)}
+    ${field('What happened', '<textarea name="what" rows="3" required placeholder="What they were doing, what happened, which body part"></textarea>', 'full')}
+    ${field('What you did (first aid, ice, called parent…)', '<textarea name="action" rows="2"></textarea>', 'full')}
+    <label class="check full"><input type="checkbox" name="parent_told" value="1"> Parent or carer has been told</label>
+    ${field('How and when they were told', inp('parent_told_how', '', 'text', 'placeholder="e.g. Told mum at pick-up, 5:15pm"'))}${field('Witnesses', inp('witnesses'))}
+    ${field('Follow-up needed', inp('follow_up', '', 'text', 'placeholder="e.g. Check in tomorrow"'), 'full')}
+    <div class="full"><button class="btn pri">Save report</button></div></form>`; };
+Object.assign(ACT, {
+  'inc-tab': d => { UI.incTab = d.v; draw(); },
+  'inc-new': d => { modal('Report an incident', incForm(), { wide: true }); if (d && d.c) { const sel = document.querySelector('#modal select[name=class_id]'); if (sel) sel.value = d.c; } },
+  'inc-pick': d => { const s = S._students[d.s]; $('#incWho').value = sname(s); $('#incSid').value = s.id; $('#incres').innerHTML = ''; const f = fam(s.family_id);
+    $('#incMed').innerHTML = `<div class="card flat" style="padding:10px">${s.medical ? chip('Medical', 'err') + ' ' + esc(s.medical) + '<br>' : ''}<span class="small">Parent: <b>${esc(fname(f))}</b>${f.mobile ? ` · <a href="tel:${esc(f.mobile)}">${esc(f.mobile)}</a>` : ''}</span></div>`; },
+  'inc-view': d => { const i = S.incidents.find(x => x.id === d.id), s = i.student_id && S._students[i.student_id], f = i.family_id && fam(i.family_id), c = i.class_id && cls(i.class_id);
+    const rowx = (l, v) => v ? `<div class="item"><div class="grow"><div class="s">${l}</div><div style="white-space:pre-wrap">${esc(v)}</div></div></div>` : '';
+    modal('Incident report', `<div class="print-area"><div class="row" style="gap:6px;margin-bottom:6px">${chip(INC_KIND[i.kind], 'brand')} ${chip(SEV[i.severity][0], SEV[i.severity][1])} ${chip(i.status === 'open' ? 'Open' : 'Closed', i.status === 'open' ? 'warn' : 'ok')}</div>
+      <div class="list">${rowx('Who', s ? sname(s) + (f ? ' (parent: ' + fname(f) + (f.mobile ? ', ' + f.mobile : '') + ')' : '') : i.person)}${rowx('When', fmtTS(i.occurred_at))}${rowx('Class', c ? classLabel(c) : '')}${rowx('What happened', i.what)}${rowx('What staff did', i.action)}${rowx('Parent told', i.parent_told ? 'Yes' + (i.parent_told_how ? ': ' + i.parent_told_how : '') : 'Not yet')}${rowx('Witnesses', i.witnesses)}${rowx('Follow-up', i.follow_up)}${rowx('Closed', i.closed_note)}${rowx('Written by', (S._staff[i.by] || {}).name)}</div></div>
+      <div class="row" style="margin-top:12px">${i.parent_told ? '' : `<button class="btn" data-act="inc-told" data-id="${i.id}">Parent told now</button>`}${i.status === 'open' ? `<button class="btn pri" data-act="inc-close" data-id="${i.id}">Close it</button>` : ''}<button class="btn" data-act="ev-print">Print</button>${f ? `<a class="btn" href="#/family/${f.id}" data-act="close-go-h" data-h="#/family/${f.id}">Family</a>` : ''}${isAdmin() ? `<button class="btn danger" data-act="inc-del" data-id="${i.id}">Delete</button>` : ''}</div>`); },
+  'close-go-h': d => { closeModal(); location.hash = d.h; },
+  'inc-told': d => guard(async () => { const how = prompt('How and when were they told?', 'Phoned '); if (how === null) return; await DB.update('incidents', d.id, { parent_told: true, parent_told_how: how }); await refresh(['incidents']); ACT['inc-view'](d); }),
+  'inc-close': d => guard(async () => { const n = prompt('How was it followed up? (e.g. "Back in class, all fine")'); if (n === null) return; await DB.update('incidents', d.id, { status: 'closed', closed_note: n }); closeModal(); await refresh(['incidents']); toast('Closed'); }),
+  'inc-del': d => guard(async () => { if (!confirm('Delete this incident report? Reports are usually kept.')) return; await DB.del('incidents', d.id); closeModal(); await refresh(['incidents']); })
+});
+document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.input === 'incq') { $('#incSid').value = ''; $('#incMed').innerHTML = ''; const q = e.target.value.toLowerCase().trim(); $('#incres').innerHTML = q.length < 2 ? '' : S.students.filter(s => s.status !== 'past' && sname(s).toLowerCase().includes(q)).slice(0, 6).map(s => `<button type="button" class="item btn" style="justify-content:flex-start" data-act="inc-pick" data-s="${s.id}"><b>${esc(sname(s))}</b>&nbsp;<span class="muted small">${esc(yearLabel(s.school_year))}</span></button>`).join(''); } });
+FORMS.inc = async (f, v) => { const s = v.student_id && S._students[v.student_id];
+  const row = await DB.insert('incidents', { occurred_at: new Date(v.occurred_at).toISOString(), student_id: s ? s.id : null, family_id: s ? s.family_id : null, person: s ? null : v.who, class_id: v.class_id || null, kind: v.kind, severity: v.severity, what: v.what, action: blank(v.action), parent_told: !!v.parent_told, parent_told_how: blank(v.parent_told_how), witnesses: blank(v.witnesses), follow_up: blank(v.follow_up), by: S.me.id });
+  if (v.severity === 'serious' || !v.parent_told || v.follow_up) await DB.insert('tasks', { title: (v.severity === 'serious' ? 'Serious incident: ' : 'Incident follow-up: ') + (s ? sname(s) : v.who) + (!v.parent_told ? ' (tell the parent)' : v.follow_up ? ' (' + v.follow_up + ')' : ''), due: today(), family_id: s ? s.family_id : null, created_by: S.me.id });
+  if (s) await DB.insert('notes', { family_id: s.family_id, body: `Incident (${INC_KIND[v.kind].toLowerCase()}, ${v.severity}): ${v.what}`, by: S.me.id });
+  closeModal(); await refresh(['incidents', 'tasks', 'notes']); toast(v.severity === 'serious' ? 'Saved. Tell the owner now.' : 'Report saved'); };
+
+// ---------- Save the cancellation ----------
+const SAVES = {
+  'Timing': { offer: 'Move to a different class time', say: 'Would a different day or time work better? We have other classes for their age every week.', act: 'family', btn: 'Pick a new class' },
+  'Cost / money': { offer: 'A smaller plan, or a short hold', say: 'We can drop to one class a week to bring the cost down, or pause for a month or two so they keep their spot.', act: 'change-new', btn: 'Change their plan' },
+  'Moved / too far': { offer: 'Saturday classes (one trip a week)', say: 'Saturday has classes for every age, back to back, so it\'s one trip for the whole week.', act: 'family', btn: 'Move to Saturday' },
+  'Injury or illness': { offer: 'A medical hold', say: 'Let\'s pause their membership until they\'re better, with no fees while they\'re away. They keep their spot.', act: 'hold-new', btn: 'Set up a hold' },
+  'Lost interest': { offer: 'Try a different style for 2 weeks', say: 'Sometimes a new style brings the spark back. They can try acro, circus or hip hop for two weeks at no extra cost.', act: 'family', btn: 'Add a class to try' },
+  'Going away': { offer: 'A hold while they\'re away', say: 'We can pause while you\'re away, so you\'re not paying for classes you can\'t come to, and they keep their spot.', act: 'hold-new', btn: 'Set up a hold' },
+  'Other': { offer: 'A chat with their teacher, or a hold', say: 'Before you decide, would it help to have a quick chat with their teacher? Or we can pause for a few weeks.', act: 'hold-new', btn: 'Set up a hold' }
+};
+Object.assign(ACT, {
+  'cancel-save': d => { const f = fam(d.f); modal('Cancellation: ' + fname(f), `<p class="muted small" style="margin-top:0">First, why are they leaving? Each reason has an offer that often keeps them.</p><div class="save-reasons">${Object.keys(SAVES).map(r => `<button class="btn" data-act="cancel-reason" data-f="${f.id}" data-r="${esc(r)}">${esc(r)}</button>`).join('')}</div>`); },
+  'cancel-reason': d => { const f = fam(d.f), x = SAVES[d.r];
+    modal('Cancellation: ' + fname(f), `<div class="save-card"><div class="muted small">Reason: ${esc(d.r)}</div><h3 style="margin:6px 0">Offer: ${esc(x.offer)}</h3><p style="margin:0 0 4px"><b>Say:</b> "${esc(x.say)}"</p></div>
+      <div class="row" style="margin-top:14px"><button class="btn pri" data-act="cancel-saved" data-f="${f.id}" data-r="${esc(d.r)}">They'll take it: ${esc(x.btn.toLowerCase())}</button><button class="btn" data-act="cancel-anyway" data-f="${f.id}" data-r="${esc(d.r)}">Still cancelling</button></div>
+      <p class="muted tiny" style="margin-bottom:0">Saved families are counted on the Dashboard.</p>`); },
+  'cancel-saved': d => guard(async () => { const x = SAVES[d.r];
+    await DB.insert('checkins', { family_id: d.f, kind: 'save', step: d.r, outcome: x.offer, by: S.me.id });
+    await DB.insert('notes', { family_id: d.f, body: `Wanted to cancel (${d.r}). Saved with: ${x.offer}.`, by: S.me.id });
+    closeModal(); await refresh(['checkins', 'notes']); toast('Saved them. Nice work.');
+    if (x.act === 'family') location.hash = '#/family/' + d.f; else ACT[x.act]({ f: d.f }); }),
+  'cancel-anyway': d => { ACT['cancel-new']({ f: d.f }); const sel = document.querySelector('#modal select[name=reason]'); if (sel) sel.value = d.r; }
+});
+
+// ---------- Owner dashboard ----------
+const weekStart = d => addDays(d, -dow(d));
+SCREENS.dashboard = () => {
+  if (!isAdmin()) return '<div class="card">Only the owner and admins can see the dashboard.</div>';
+  const t = today(), d90 = addDays(t, -90), wk0 = weekStart(t);
+  const active = S.students.filter(s => ['active', 'cancelling', 'hold'].includes(s.status)), fams = S.families.filter(f => f.status === 'active');
+  const weekly = active.filter(s => s.status !== 'hold').map(s => membership(s.id)).filter(Boolean).reduce((a, m) => a + Number((S._plans[m.plan_id] || {}).weekly_price || 0), 0);
+  const passes = S.trials.filter(x => x.pass_start >= d90), joinedP = passes.filter(x => x.status === 'joined').length, closedP = passes.filter(x => ['joined', 'not_joining'].includes(x.status)).length;
+  const cx90 = S.cancellations.filter(c => (c.created_at || '').slice(0, 10) >= d90 && c.status !== 'withdrawn'), saves90 = (S.checkins || []).filter(c => c.kind === 'save' && (c.created_at || '').slice(0, 10) >= d90).length;
+  const overdue = (S.efc_members || []).reduce((a, m) => a + Number(m.overdue || 0), 0);
+  const attW = w => S.attendance.filter(a => a.status !== 'absent' && a.date >= w && a.date < addDays(w, 7)).length;
+  // joins vs leaving per week, 12 weeks
+  const weeks = Array.from({ length: 12 }, (_, i) => addDays(wk0, -7 * (11 - i)));
+  const firstStart = {}; S.memberships.forEach(m => { if (!firstStart[m.student_id] || m.start_date < firstStart[m.student_id]) firstStart[m.student_id] = m.start_date; });
+  const series = weeks.map(w => { const end = addDays(w, 7); return { w, join: Object.values(firstStart).filter(d => d >= w && d < end).length, leave: S.cancellations.filter(c => c.status !== 'withdrawn' && (c.created_at || '').slice(0, 10) >= w && (c.created_at || '').slice(0, 10) < end).reduce((a, c) => a + (c.student_ids || []).length, 0) }; });
+  const fill = S.classes.filter(c => c.active && c.capacity).map(c => ({ c, n: regularCount(c.id), p: regularCount(c.id) / c.capacity })).sort((a, b) => b.p - a.p);
+  const reasons = {}; S.cancellations.filter(c => (c.created_at || '').slice(0, 10) >= addDays(t, -180) && c.status !== 'withdrawn').forEach(c => reasons[c.reason || 'Other'] = (reasons[c.reason || 'Other'] || 0) + 1);
+  const sources = {}; S.families.filter(f => (f.created_at || '').slice(0, 10) >= addDays(t, -180)).forEach(f => { const k = f.source || 'Not recorded'; sources[k] = (sources[k] || 0) + 1; });
+  const tile = (v, l, sub = '') => `<div class="kpi"><b>${v}</b><span>${l}</span>${sub ? `<div class="tiny muted">${sub}</div>` : ''}</div>`;
+  const barList = (obj, empty) => { const e = Object.entries(obj).sort((a, b) => b[1] - a[1]), mx = Math.max(1, ...e.map(x => x[1])); return e.length ? `<div class="hbars">${e.map(([k, v]) => `<div class="hb" title="${esc(k)}: ${v}"><span class="l">${esc(k)}</span><span class="track"><i style="width:${Math.max(3, 100 * v / mx)}%"></i></span><b>${v}</b></div>`).join('')}</div>` : `<p class="empty">${empty}</p>`; };
+  const mx = Math.max(1, ...series.map(s => Math.max(s.join, s.leave))), H = 160;
+  const chart = `<div class="jl-chart" role="img" aria-label="Students joining and leaving each week, last 12 weeks">
+    <div class="jl-legend"><span><i style="background:var(--c-join)"></i>Joined</span><span><i style="background:var(--c-leave)"></i>Gave notice</span></div>
+    <div class="jl-plot" style="height:${H + 24}px">${series.map(s => `<div class="jl-wk" tabindex="0" data-tip="Week of ${fmtD(s.w)}: ${s.join} joined, ${s.leave} gave notice"><div class="jl-bars" style="height:${H}px"><span class="b join" style="height:${s.join ? Math.max(3, H * s.join / mx) : 0}px">${s.join ? `<em>${s.join}</em>` : ''}</span><span class="b leave" style="height:${s.leave ? Math.max(3, H * s.leave / mx) : 0}px">${s.leave ? `<em>${s.leave}</em>` : ''}</span></div><div class="jl-x">${fmtD(s.w).replace(/^\w+ /, '')}</div></div>`).join('')}</div>
+    <details class="small"><summary class="muted">Show as a table</summary><table class="tbl"><thead><tr><th>Week of</th><th>Joined</th><th>Gave notice</th></tr></thead><tbody>${series.map(s => `<tr><td>${fmtD(s.w)}</td><td>${s.join}</td><td>${s.leave}</td></tr>`).join('')}</tbody></table></details></div>`;
+  const tw = series.reduce((a, s) => a + s.join, 0), tl = series.reduce((a, s) => a + s.leave, 0);
+  return head('Dashboard', 'How the studio is tracking. Owner and admins only.') +
+    `<div class="kpis">${tile(active.length, 'students', `${fams.length} active families`)}${tile(money(weekly), 'a week in memberships', 'not counting holds')}${tile(closedP ? Math.round(100 * joinedP / closedP) + '%' : '—', 'class passes joined', `last 90 days, ${joinedP} of ${closedP}`)}${tile(saves90, 'families saved', `vs ${cx90.length} cancellations (90 days)`)}${tile(attW(wk0), 'check-ins this week', `${attW(addDays(wk0, -7))} last week`)}${tile(overdue ? money(overdue) : '$0', 'overdue in EFC', (S.efc_members || []).length ? '' : 'connect EFC to see this')}</div>
+    <section class="card" style="margin-bottom:14px"><div class="sec-title"><h2>Joining and leaving</h2><span class="muted small">Last 12 weeks: ${tw} joined, ${tl} gave notice (${tw - tl >= 0 ? '+' : ''}${tw - tl})</span></div>${chart}</section>
+    <div class="grid two">
+      <section class="card"><div class="sec-title"><h2>Fullest classes</h2><span class="muted small">regular students / spots</span></div>${fillList(fill.slice(0, 8))}</section>
+      <section class="card"><div class="sec-title"><h2>Classes with room</h2><span class="muted small">worth promoting</span></div>${fillList(fill.slice(-8).reverse())}</section>
+      <section class="card"><h2>Why families leave</h2><p class="muted small" style="margin-top:-6px">Last 6 months</p>${barList(reasons, 'No cancellations in 6 months.')}</section>
+      <section class="card"><h2>How new families found you</h2><p class="muted small" style="margin-top:-6px">Last 6 months</p>${barList(sources, 'No new families in 6 months.')}</section>
+    </div>`;
+};
+const fillList = rows => `<div class="hbars">${rows.map(({ c, n, p }) => `<a class="hb" href="#/class/${c.id}/${nextDate(c.day)}" title="${esc(c.name)} ${DAYS[c.day]} ${fmtT(c.start_time)}: ${n} of ${c.capacity}"><span class="l">${esc(c.name)} <span class="muted">${DAYS[c.day].slice(0, 3)} ${fmtT(c.start_time)}</span></span><span class="track"><i style="width:${Math.max(2, Math.min(100, 100 * p))}%;${p >= .9 ? 'background:var(--c-leave)' : ''}"></i></span><b>${n}/${c.capacity}</b></a>`).join('')}</div>`;
+document.addEventListener('mouseover', e => { const w = e.target.closest && e.target.closest('[data-tip]'); let tip = $('#tip'); if (!w) { if (tip) tip.remove(); return; } if (!tip) { tip = document.createElement('div'); tip.id = 'tip'; tip.className = 'tip'; document.body.appendChild(tip); } tip.textContent = w.dataset.tip; const r = w.getBoundingClientRect(); tip.style.left = Math.min(innerWidth - 230, Math.max(8, r.left + r.width / 2 - 110)) + 'px'; tip.style.top = (r.top + scrollY - 40) + 'px'; });
+document.addEventListener('focusin', e => { const w = e.target.closest && e.target.closest('[data-tip]'); if (w) w.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
 
 // ---------- sign-in & start ----------
 function authScreen(msg = '') {

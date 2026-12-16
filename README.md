@@ -18,6 +18,10 @@ a 7-day Unlimited Class Pass instead of a single trial, free make-ups, 1 month's
 | Class passes | Book a 7-day Unlimited Class Pass, track visits, mark Joined (plan + classes) or Not joining (with reason) |
 | Holds & cancels | Holds, cancellations (1 month's notice worked out) and plan changes, each signed online by the parent |
 | Progress | Level pathway stars per class or per child (the starter skills list is a placeholder to replace) |
+| Shows & exams | Concerts, exams and competitions. Each routine (or exam level) has a class, costume and fee; "Add whole class" fills it in. Track sizes, costume order (a size tally to order from), handed out, paid and exam results. **Ready for an exam** lists students with every star in a level. No-photo and medical flags show next to each child |
+| Incidents | Report an injury, illness or near miss (also from the class roll): who, when, what happened, first aid, parent told. Serious ones, or a parent not told yet, make a to-do; reports are kept on the family and can be printed |
+| Cancel → save step | Every cancellation first asks why and suggests the offer that usually keeps them (a hold, smaller plan, different time, try another style) with words to say. Saves are logged |
+| Dashboard | Owner and admins: students, weekly membership value, pass conversion, saves vs cancellations, check-ins, overdue, joining vs leaving by week, fullest and emptiest classes, why families leave, how new families found you |
 | Automatic messages | Every text and email the hub prepares: Ready to send, Record only, Sent, Skipped |
 | Automations | Each message is Off / Record only / Send; wording must be approved before a flow can send; no emoji in texts |
 | Settings | Studio details, staff and roles, membership plans, classes, skills, EFC (owner and admin only) |
