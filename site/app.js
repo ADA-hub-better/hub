@@ -1086,32 +1086,85 @@ async function mailLoad() {
 }
 const logoUrl = () => new URL('img/logo.png', location.href.split('#')[0].split('?')[0]).href;
 function mdLite(t) {
-  const inline = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#7e54c6">$1</a>');
+  const inline = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#742083">$1</a>');
   return String(t || '').trim().split(/\n\s*\n/).map(p => {
     const lines = p.split('\n');
     if (lines.every(l => /^\s*[-*] /.test(l))) return `<ul style="margin:0 0 16px;padding-left:22px">${lines.map(l => `<li style="margin:0 0 6px">${inline(l.replace(/^\s*[-*] /, ''))}</li>`).join('')}</ul>`;
     return `<p style="margin:0 0 16px">${lines.map(inline).join('<br>')}</p>`;
   }).join('');
 }
+// The Ascendance email template: table layout, inline styles, 600px, stacks on phones, safe in Gmail, Apple Mail and Outlook.
+// Brand: deep purple #742083 and pink #ee2a7f (from the logo), hub purple #7e54c6, star gold #f5b301.
+const EM = { deep: '#742083', pink: '#ee2a7f', purple: '#7e54c6', gold: '#f5b301', ink: '#2b2540', soft: '#6b6380', page: '#f4f0fa', foot: '#3a1450' };
+const emailRows = t => String(t || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const i = l.indexOf('|'); return i < 0 ? [l, ''] : [l.slice(0, i).trim(), l.slice(i + 1).trim()]; });
 function buildEmail(d) {
-  if (d.mode === 'html') return d.html || '';
-  const st = S.studio, btn = d.btn_label && d.btn_url ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 22px"><tr><td style="background:#7e54c6;border-radius:999px"><a href="${esc(d.btn_url)}" style="display:inline-block;padding:14px 28px;font:bold 15px Arial,sans-serif;color:#ffffff;text-decoration:none;letter-spacing:.5px">${esc(d.btn_label)}</a></td></tr></table>` : '';
-  const callout = d.callout_title || d.callout ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 22px"><tr><td style="background:#fff4cc;border-left:5px solid #f5b301;border-radius:10px;padding:16px 18px;font:15px/1.55 Arial,sans-serif;color:#3a2a00">${d.callout_title ? `<div style="font:bold 18px Arial,sans-serif;margin:0 0 6px;color:#2b1d00">${esc(d.callout_title)}</div>` : ''}${mdLite(d.callout).replace(/margin:0 0 16px/g, 'margin:0 0 6px')}</td></tr></table>` : '';
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(d.heading || 'Ascendance Academy')}</title>
-<style>@media (max-width:620px){.pad{padding-left:20px!important;padding-right:20px!important}.h1{font-size:30px!important}}</style></head>
-<body style="margin:0;padding:0;background:#f4f0fa">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(d.preheader || '')}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f0fa"><tr><td align="center" style="padding:24px 10px">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden">
-<tr><td align="center" style="background:#ffffff;padding:22px 20px 14px;border-bottom:4px solid #f5b301"><img src="${esc(logoUrl())}" width="170" alt="Ascendance Academy" style="display:block;width:170px;max-width:60%;height:auto;border:0"></td></tr>
-${d.heading ? `<tr><td class="pad" style="background:#7e54c6;padding:34px 40px 30px;text-align:center">${d.kicker ? `<div style="font:bold 12px Arial,sans-serif;letter-spacing:3px;text-transform:uppercase;color:#f5b301;margin:0 0 10px">${esc(d.kicker)}</div>` : ''}<div class="h1" style="font:bold 38px/1.15 Arial,sans-serif;color:#ffffff">${esc(d.heading)}</div>${d.subheading ? `<div style="font:17px/1.5 Arial,sans-serif;color:#e8defa;margin-top:10px">${esc(d.subheading)}</div>` : ''}</td></tr>` : ''}
-<tr><td class="pad" style="padding:30px 40px 10px;font:16px/1.6 Arial,sans-serif;color:#2b2540">
-<p style="margin:0 0 16px">Hi {{first}},</p>${mdLite(d.body)}${callout}${btn}${d.signoff ? `<p style="margin:0 0 16px">${esc(d.signoff).replace(/\n/g, '<br>')}</p>` : ''}
-<p style="margin:0 0 20px;color:#6b6380;font-size:14px">Questions? Reply to this email or call ${esc(st.phone || '0432 997 949')}.</p></td></tr>
-<tr><td align="center" style="background:#2f1f52;padding:22px 20px;font:13px/1.6 Arial,sans-serif;color:#cfc3ea"><div style="color:#f5b301;font-weight:bold;letter-spacing:2px;text-transform:uppercase;font-size:12px">Ascendance Academy · Dance · Acro · Circus</div>
-${esc(st.address || '9A Resolution Drive, Caringbah NSW 2229')}<br><a href="https://www.ascendanceacademy.com.au" style="color:#cfc3ea">ascendanceacademy.com.au</a> · ${esc(st.phone || '0432 997 949')}</td></tr>
-</table></td></tr></table></body></html>`;
+  if (d.mode === 'html') return (d.html || '').replace(/\{\{\s*contact\.first_name\s*\}\}/g, '{{first}}');
+  const st = S.studio, F = 'Arial,Helvetica,sans-serif', phone = st.phone || '0432 997 949';
+  const btn = (label, url, bg = EM.pink) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 24px"><tr><td align="center" bgcolor="${bg}" style="background:${bg};border-radius:999px;mso-padding-alt:14px 30px">
+    <a href="${esc(url)}" target="_blank" style="display:inline-block;padding:14px 30px;font:bold 16px ${F};color:#ffffff;text-decoration:none;border-radius:999px">${esc(label)}</a></td></tr></table>`;
+  const sectionTitle = t => `<tr><td class="pad" style="padding:6px 40px 10px"><div style="font:bold 12px ${F};letter-spacing:2px;text-transform:uppercase;color:${EM.pink}">${esc(t)}</div></td></tr>`;
+  const highlights = emailRows(d.highlights).slice(0, 6);
+  const dates = emailRows(d.dates).slice(0, 10);
+  return `<!DOCTYPE html><html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(d.heading || 'Ascendance Academy')}</title>
+<!--[if mso]><style>table,td,div,p,a{font-family:Arial,sans-serif!important}</style><![endif]-->
+<style>body{margin:0;padding:0;-webkit-text-size-adjust:100%}a{color:${EM.deep}}img{border:0;line-height:100%;outline:none;text-decoration:none}
+@media (max-width:620px){.wrap{width:100%!important}.pad{padding-left:22px!important;padding-right:22px!important}.h1{font-size:30px!important;line-height:1.15!important}.col{display:block!important;width:100%!important}.hide-sm{display:none!important}}</style></head>
+<body style="margin:0;padding:0;background:${EM.page}">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">${esc(d.preheader || '')}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${EM.page}" style="background:${EM.page}"><tr><td align="center" style="padding:24px 10px">
+<!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
+<table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;background:#ffffff;border-radius:20px;overflow:hidden">
+<tr><td style="height:6px;line-height:6px;font-size:0;background:${EM.deep};background-image:linear-gradient(90deg,${EM.deep},${EM.pink})">&nbsp;</td></tr>
+<tr><td align="center" style="padding:26px 20px 18px"><a href="https://www.ascendanceacademy.com.au" target="_blank"><img src="${esc(logoUrl())}" width="188" height="80" alt="Ascendance Academy" style="display:block;width:188px;height:auto;max-width:188px"></a></td></tr>
+${d.heading ? `<tr><td class="pad" align="center" bgcolor="${EM.deep}" style="background:${EM.deep};background-image:linear-gradient(135deg,${EM.deep} 0%,${EM.purple} 100%);padding:38px 44px 34px;text-align:center">
+  ${d.kicker ? `<div style="font:bold 12px ${F};letter-spacing:3px;text-transform:uppercase;color:${EM.gold};margin:0 0 12px">&#9733;&nbsp; ${esc(d.kicker)} &nbsp;&#9733;</div>` : ''}
+  <div class="h1" style="font:bold 38px/1.12 ${F};color:#ffffff">${esc(d.heading)}</div>${d.subheading ? `<div style="font:17px/1.5 ${F};color:#f1e6fb;margin-top:12px">${esc(d.subheading)}</div>` : ''}</td></tr>` : ''}
+${d.hero_image ? `<tr><td><img src="${esc(d.hero_image)}" width="600" alt="${esc(d.hero_alt || '')}" style="display:block;width:100%;max-width:600px;height:auto"></td></tr>` : ''}
+<tr><td class="pad" style="padding:32px 44px 8px;font:16px/1.6 ${F};color:${EM.ink}">
+<p style="margin:0 0 16px">Hi {{first}},</p>${mdLite(d.body)}</td></tr>
+${highlights.length ? sectionTitle(d.highlights_title || 'Highlights') + `<tr><td class="pad" style="padding:0 40px 14px">${highlights.map(([t, x]) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 10px;background:#faf6fe;border:1px solid #eadcf8;border-radius:14px"><tr>
+  <td width="46" valign="top" style="padding:16px 0 16px 16px;font:bold 22px ${F};color:${EM.gold}">&#9733;</td><td valign="top" style="padding:16px 18px 16px 6px;font:15px/1.5 ${F};color:${EM.ink}"><div style="font:bold 16px ${F};color:${EM.deep};margin:0 0 3px">${esc(t)}</div>${esc(x)}</td></tr></table>`).join('')}</td></tr>` : ''}
+${dates.length ? sectionTitle(d.dates_title || 'Key dates') + `<tr><td class="pad" style="padding:0 40px 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse">${dates.map(([a, b]) => `<tr>
+  <td class="col" width="150" valign="top" style="padding:10px 12px 10px 0;border-bottom:1px solid #eee6f7;font:bold 14px ${F};color:${EM.pink};white-space:nowrap">${esc(a)}</td><td class="col" valign="top" style="padding:10px 0;border-bottom:1px solid #eee6f7;font:15px/1.5 ${F};color:${EM.ink}">${esc(b)}</td></tr>`).join('')}</table></td></tr>` : ''}
+${d.callout_title || d.callout ? `<tr><td class="pad" style="padding:4px 40px 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#fff4cc" style="background:#fff4cc;border-left:5px solid ${EM.gold};border-radius:12px;padding:18px 20px;font:15px/1.55 ${F};color:#3a2a00">
+  ${d.callout_title ? `<div style="font:bold 18px ${F};margin:0 0 6px;color:#2b1d00">${esc(d.callout_title)}</div>` : ''}${mdLite(d.callout).replace(/margin:0 0 16px/g, 'margin:0 0 6px')}</td></tr></table></td></tr>` : ''}
+<tr><td class="pad" style="padding:6px 44px 6px;font:16px/1.6 ${F};color:${EM.ink}">${d.btn_label && d.btn_url ? btn(d.btn_label, d.btn_url) : ''}
+${d.signoff ? `<p style="margin:0 0 18px">${esc(d.signoff).replace(/\n/g, '<br>')}</p>` : ''}
+<p style="margin:0 0 26px;color:${EM.soft};font-size:14px">Questions? Reply to this email or call <a href="tel:${esc(phone.replace(/\s/g, ''))}" style="color:${EM.deep}">${esc(phone)}</a>.</p></td></tr>
+<tr><td align="center" bgcolor="${EM.foot}" style="background:${EM.foot};padding:26px 24px 24px;font:13px/1.65 ${F};color:#d9c8ec">
+  <div style="color:${EM.gold};font:bold 12px ${F};letter-spacing:3px;text-transform:uppercase;margin:0 0 8px">Dance &middot; Acro &middot; Circus</div>
+  <div style="font:bold 15px ${F};color:#ffffff;margin:0 0 4px">Ascendance Academy</div>
+  ${esc(st.address || '9A Resolution Drive, Caringbah NSW 2229')}<br>
+  <a href="tel:${esc(phone.replace(/\s/g, ''))}" style="color:#d9c8ec;text-decoration:none">${esc(phone)}</a> &middot; <a href="mailto:${esc(st.email || 'info@ascendanceacademy.com.au')}" style="color:#d9c8ec;text-decoration:none">${esc(st.email || 'info@ascendanceacademy.com.au')}</a><br>
+  <div style="margin-top:12px"><a href="https://www.ascendanceacademy.com.au" style="color:#ffffff;font-weight:bold;text-decoration:none">Website</a> &nbsp;&middot;&nbsp; <a href="https://www.instagram.com/ascendance_academy" style="color:#ffffff;font-weight:bold;text-decoration:none">Instagram</a> &nbsp;&middot;&nbsp; <a href="https://www.facebook.com/adacronulla.caringbah" style="color:#ffffff;font-weight:bold;text-decoration:none">Facebook</a></div></td></tr>
+<tr><td style="height:6px;line-height:6px;font-size:0;background:${EM.pink};background-image:linear-gradient(90deg,${EM.pink},${EM.deep})">&nbsp;</td></tr>
+</table>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr></table></body></html>`;
 }
+// Ready-made starters. [check: …] marks a fact to fill in: the hub won't send while one is left.
+const EMAIL_STARTERS = {
+  newsletter: { label: 'Studio news', name: 'Studio news', subject: 'What\'s on at Ascendance this month', d: { kicker: 'Studio news', heading: 'What\'s on this month', subheading: 'Classes, events and a few reminders', preheader: 'The latest from the studio',
+    body: 'Here\'s what\'s happening at Ascendance over the next few weeks.\n\n[check: a line or two about the month]',
+    highlights_title: 'This month', highlights: '[check: Highlight] | [check: one line about it]\n[check: Highlight] | [check: one line about it]\nFree make-up classes | Missed a class? Book a make-up in any age-appropriate class.',
+    dates_title: 'Key dates', dates: '[check: date] | [check: what is on]', btn_label: 'See the timetable', btn_url: 'https://www.ascendanceacademy.com.au', signoff: 'See you in the studio,\nThe Ascendance team' } },
+  holidays: { label: 'Holiday workshops', name: 'Holiday workshops', subject: 'Holiday workshops are open for bookings', d: { kicker: 'School holidays', heading: 'Holiday workshops are here', subheading: 'Dance, acro and circus fun for every age', preheader: 'Spots are limited, so book early',
+    body: 'Keep the moves going these holidays! Our workshops are a great way to try something new, build skills and have fun with friends.\n\n[check: dates, times and price]',
+    highlights_title: 'Workshops', highlights: '[check: Workshop name] | [check: ages, day and time]\n[check: Workshop name] | [check: ages, day and time]',
+    callout_title: 'Spots are limited', callout: 'Workshops fill quickly. Book early to save your spot.', btn_label: 'Book a workshop', btn_url: 'https://www.ascendanceacademy.com.au', signoff: 'See you these holidays,\nThe Ascendance team' } },
+  showcase: { label: 'Demonstration / showcase', name: 'Demonstration', subject: 'Our demonstration: everything you need to know', d: { kicker: 'Showtime', heading: 'Our demonstration is coming up', subheading: 'A chance to see how far everyone has come', preheader: 'Dates, times and what to bring',
+    body: 'We can\'t wait to show you what our students have been working on! Here\'s everything you need to know.',
+    dates_title: 'The details', dates: 'Date | [check: date]\nTime | [check: arrival and finish time]\nWhere | [check: venue]\nWhat to wear | [check: costume or uniform]',
+    callout_title: 'Please reply by [check: date]', callout: 'Let us know if your child can\'t be there so we can plan the routines.', btn_label: 'Get tickets', btn_url: 'https://www.ascendanceacademy.com.au', signoff: 'With love,\nThe Ascendance team' } },
+  welcome: { label: 'Welcome to Ascendance', name: 'Welcome', subject: 'Welcome to Ascendance Academy', d: { kicker: 'Welcome', heading: 'Welcome to the Ascendance family', subheading: 'We\'re so glad you\'re here', preheader: 'Everything you need for your first weeks',
+    body: 'Thank you for joining Ascendance Academy. Here are a few things that make life easy as you settle in.',
+    highlights_title: 'Good to know', highlights: 'Free make-up classes | Missed a class? Book a make-up in any age-appropriate class.\nFlexible classes | You can change classes when life changes. Just let us know.\nNo terms | We run all year, so there\'s no need to re-enrol each term.\nWhat to wear | Comfy clothes they can move in, hair tied back and a water bottle.',
+    btn_label: 'See the timetable', btn_url: 'https://www.ascendanceacademy.com.au', signoff: 'See you in the studio,\nThe Ascendance team' } },
+  closure: { label: 'Studio closure', name: 'Studio closure', subject: 'Studio closed on [check: date]', d: { kicker: 'Heads up', heading: 'The studio is closed on [check: date]', preheader: 'Classes are back as normal after that',
+    body: 'Just a quick note that the studio will be closed on [check: date] for [check: reason]. Classes are back as normal from [check: date].\n\nMissed a class because of the closure? Book a free make-up in any age-appropriate class.',
+    signoff: 'Thank you,\nThe Ascendance team' } },
+};
 // who: families by status and by the age groups their children are enrolled in
 function mailAudience(a) {
   const sup = new Set(MAIL.sup.map(x => x.email.toLowerCase())), seen = new Set(), out = [], skipped = { noemail: 0, unsub: 0, dup: 0 };
@@ -1147,15 +1200,18 @@ function mailEditor(j) {
     <div class="full seg">${[['simple', 'Ascendance template'], ['html', 'My own HTML']].map(([k, l]) => `<button type="button" class="${d.mode === k ? 'on' : ''}" data-act="mail-mode" data-v="${k}">${l}</button>`).join('')}</div>
     ${d.mode === 'html' ? field('Email HTML', `<textarea name="html" rows="14" data-mail-f placeholder="Paste the whole email here. Use {{first}} for the parent's first name.">${esc(d.html || '')}</textarea>`, 'full') :
       `${ti('kicker', 'Small label above the heading', 'e.g. Term news')}${ti('heading', 'Heading', 'e.g. Holiday classes are open')}${ti('subheading', 'Line under the heading')}${ti('preheader', 'Preview text (shows after the subject in the inbox)')}
+      ${ti('hero_image', 'Photo under the heading (optional image link)', 'https://')}${ti('hero_alt', 'Photo description', 'e.g. Students on stage')}
       ${ta('body', 'Message (starts with "Hi {first name},". A blank line starts a new paragraph, "- " makes a list, **bold**)', 8)}
+      ${ti('highlights_title', 'Highlights heading', 'e.g. This month')}${ta('highlights', 'Highlights, one per line: Title | one line about it (optional)', 4, 'Free make-up classes | Missed a class? Book a make-up.')}
+      ${ti('dates_title', 'Dates heading', 'e.g. Key dates')}${ta('dates', 'Dates, one per line: when | what (optional)', 3, 'Sat 6 Dec | End-of-year demonstration')}
       ${ti('callout_title', 'Gold box heading (optional)')}${ta('callout', 'Gold box text (optional)', 2)}${ti('btn_label', 'Button text (optional)', 'e.g. Book now')}${ti('btn_url', 'Button link', 'https://')}${ta('signoff', 'Sign-off', 2, 'See you in the studio,\nThe Ascendance team')}`}
-    <p class="muted tiny full">{{first}} becomes each parent's first name. The unsubscribe line goes in at the bottom by itself. No emoji in the subject.</p></form></section>
+    <p class="muted tiny full">{{first}} becomes each parent's first name. The unsubscribe line goes in at the bottom by itself. No emoji in the subject. Anything in [check: …] must be filled in before it can be sent.</p></form></section>
     <section class="card"><h2>2. Who gets it</h2>${a.only ? `<p>Only the <b>${a.only.length}</b> families chosen when this was made (for example, those who didn't open the first one). <button class="btn sm" data-act="mail-aud-reset">Choose by group instead</button></p>` :
       `<p class="small muted">Families with an email, by family status and by the age groups their children are enrolled in.</p>
       <div class="row wrap">${[['active', 'Members'], ['trial', 'On a class pass'], ['lead', 'Enquiries'], ['past', 'Past families']].map(([k, l]) => `<label class="check"><input type="checkbox" data-mail-aud="status" value="${k}" ${a.status.includes(k) ? 'checked' : ''}> ${l} (${S.families.filter(f => f.status === k).length})</label>`).join('')}</div>
       <div class="row wrap" style="margin-top:8px">${S.age_groups.map(g => `<label class="check"><input type="checkbox" data-mail-aud="ages" value="${g.id}" ${a.ages.includes(g.id) ? 'checked' : ''}> ${esc(g.name)}</label>`).join('')}</div><p class="muted tiny">No age group ticked = every age group.</p>`}
       <div class="kpis" style="margin-top:10px"><div class="kpi"><b>${aud.fams.length}</b><span>families will get it</span></div><div class="kpi"><b>${aud.skipped.noemail}</b><span>no email on file</span></div><div class="kpi"><b>${aud.skipped.unsub}</b><span>unsubscribed</span></div></div></section>
-    <section class="card"><h2>3. Check and send</h2><div class="row wrap"><button class="btn" data-act="mail-save" data-id="${j.id}">Save</button>${!DB.demo && ghlOn() ? `<button class="btn" data-act="mail-test" data-id="${j.id}">Send me a test</button>` : ''}</div>
+    <section class="card"><h2>3. Check and send</h2><div class="row wrap"><button class="btn" data-act="mail-save" data-id="${j.id}">Save</button><button class="btn" data-act="mail-copy" data-id="${j.id}">Copy HTML for GHL</button>${!DB.demo && ghlOn() ? `<button class="btn" data-act="mail-test" data-id="${j.id}">Send me a test</button>` : ''}</div>
       ${canSend ? `<div class="row wrap" style="margin-top:12px">${field('Send at (blank = now)', `<input type="datetime-local" id="mailAt">`)}<button class="btn pri" data-act="mail-send" data-id="${j.id}" data-n="${aud.fams.length}">Send to ${aud.fams.length} families</button></div>
         <p class="muted tiny">Goes out from GHL in batches every 2 minutes (up to 1,000 a day). You can stop it part way.</p>` : `<p class="muted small" style="margin-top:10px">${DB.demo ? 'The demo never sends.' : !ghlOn() ? 'Connect GHL in Settings first.' : 'Save it and ask the owner to send it.'}</p>`}</section></div>
   <section class="card mail-prev"><div class="row between"><h2 style="margin:0">Preview</h2><div class="seg">${[['desk', 'Computer'], ['phone', 'Phone']].map(([k, l]) => `<button class="${(MAIL.pv || 'desk') === k ? 'on' : ''}" data-act="mail-pv" data-v="${k}">${l}</button>`).join('')}</div></div>
@@ -1183,7 +1239,7 @@ function mailSupView() {
 }
 function mailRead() {
   const f = $('#mailForm'); if (!f) return null; const j = MAIL.jobs.find(x => x.id === f.dataset.id), v = data(f);
-  const d = Object.assign({}, j.design, { mode: j.design.mode || 'simple' }); ['kicker', 'heading', 'subheading', 'preheader', 'body', 'callout_title', 'callout', 'btn_label', 'btn_url', 'signoff', 'html'].forEach(k => { if (k in v) d[k] = v[k]; });
+  const d = Object.assign({}, j.design, { mode: j.design.mode || 'simple' }); ['kicker', 'heading', 'subheading', 'preheader', 'hero_image', 'hero_alt', 'body', 'highlights_title', 'highlights', 'dates_title', 'dates', 'callout_title', 'callout', 'btn_label', 'btn_url', 'signoff', 'html'].forEach(k => { if (k in v) d[k] = v[k]; });
   return { j, name: v.name || j.name, subject: v.subject ?? j.subject, design: d };
 }
 async function mailSave(quiet) {
@@ -1194,7 +1250,11 @@ async function mailSave(quiet) {
   if (!quiet) toast('Saved');
 }
 Object.assign(ACT, {
-  'mail-new': () => guard(async () => { const j = await DB.insert('mail_jobs', { name: 'Email ' + fmtD(today()), subject: '', status: 'draft', design: { mode: 'simple', signoff: 'See you in the studio,\nThe Ascendance team' }, audience: { status: ['active'], ages: [] }, html: '' }); MAIL.jobs.unshift(j); location.hash = '#/mail/' + j.id; }),
+  'mail-new': () => modal('New family email', `<p class="muted small">Start from a ready-made Ascendance email, or a blank one. Everything can be changed.</p><div class="list">${[['blank', 'Blank email', 'Just the Ascendance look']].concat(Object.entries(EMAIL_STARTERS).map(([k, x]) => [k, x.label, x.subject])).map(([k, l, sub]) => `<button class="item btn" style="justify-content:flex-start;text-align:left" data-act="mail-start-from" data-v="${k}"><div><b>${esc(l)}</b><div class="muted small">${esc(sub)}</div></div></button>`).join('')}</div>`),
+  'mail-start-from': d => guard(async () => { const x = EMAIL_STARTERS[d.v];
+    const j = await DB.insert('mail_jobs', { name: (x ? x.name : 'Email') + ' ' + fmtD(today()), subject: x ? x.subject : '', status: 'draft', design: Object.assign({ mode: 'simple', signoff: 'See you in the studio,\nThe Ascendance team' }, x ? x.d : {}), audience: { status: ['active'], ages: [] }, html: '' });
+    j.html = buildEmail(j.design); await DB.update('mail_jobs', j.id, { html: j.html }); MAIL.jobs.unshift(j); closeModal(); location.hash = '#/mail/' + j.id; }),
+  'mail-copy': () => guard(async () => { await mailSave(true); const r = mailRead(); const h = buildEmail(r.design).replace(/\{\{\s*first\s*\}\}/g, '{{contact.first_name}}'); await navigator.clipboard.writeText(h); toast('Copied. In GHL: new email, Code editor, paste.'); }),
   'mail-save': () => guard(() => mailSave()),
   'mail-mode': d => guard(async () => { const r = mailRead(); r.j.design = Object.assign(r.design, { mode: d.v }); if (d.v === 'html' && !r.j.design.html) r.j.design.html = buildEmail(Object.assign({}, r.design, { mode: 'simple' })); await mailSave(true); UI.keepScroll = true; draw(); }),
   'mail-pv': d => { MAIL.pv = d.v; UI.keepScroll = true; draw(); },
