@@ -18,7 +18,8 @@ a 7-day Unlimited Class Pass instead of a single trial, free make-ups, 1 month's
 | Progress | Level pathway stars per class or per child (the starter skills list is a placeholder to replace) |
 | Messages | Every text and email the hub prepares: Ready to send, Record only, Sent, Skipped |
 | Automations | Each message is Off / Record only / Send; wording must be approved before a flow can send; no emoji in texts |
-| Settings | Studio details, staff and roles, membership plans, classes, skills (owner and admin only) |
+| Settings | Studio details, staff and roles, membership plans, classes, skills, EFC (owner and admin only) |
+| Settings → EFC | Pulls enrolled members from EFC Aquila (read only) and flags billing-not-training, possible ghosts, overdue, and members missing from the hub; family cards show their EFC row |
 | Check-in kiosk | A tablet screen: pick the class, tap your name. Not enrolled? It counts as a make-up or a pass visit |
 
 Parents sign at `/sign/?t=…` (no login; the link works once).
@@ -32,6 +33,8 @@ Parents sign at `/sign/?t=…` (no login; the link works once).
 - `supabase/migrations/`: the database (Supabase project "ADA HUB"). Already applied.
   - Only active staff can read or write anything. Owners/admins alone change staff, settings and message wording.
   - Parents reach exactly one form through `sign_get` / `sign_submit`, by its random token.
+- `supabase/functions/efc/`: read-only bridge to EFC Aquila. The key is the Supabase secret `EFC_KEY`
+  (Edge Functions → Secrets); it never appears in the site or this repo. Only staff can call it; only owners/admins can pull.
 - Timed jobs (hold starts, back-soon texts, send-offs, exit surveys, pass check-ins, make-up reminders, status changes)
   run from whichever staff device has the hub open, every 5 minutes. Each message has a unique key, so it is
   only ever created once.
@@ -52,6 +55,8 @@ Parents sign at `/sign/?t=…` (no login; the link works once).
 6. Read every message in **Automations**, approve the wording, and switch flows to Send one at a time.
    There is no SMS/email provider connected yet: "Send" puts messages in Messages → Ready to send,
    where staff open them on the studio phone or email and tap Mark sent.
+
+7. **EFC:** add the `EFC_KEY` secret in Supabase, then Settings → EFC → Check connection, then Pull members.
 
 ## Not built yet
 - Automatic SMS/email sending (connect a provider such as Twilio/Postmark through a Supabase edge function).

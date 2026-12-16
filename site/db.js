@@ -42,6 +42,11 @@
       async upsert(t, row, onConflict) { return ok(await sb.from(t).upsert(row, { onConflict }).select()); },
       async del(t, m) { return ok(await match(sb.from(t).delete(), m)); },
       async rpc(n, a) { return ok(await sb.rpc(n, a)); },
+      async fn(name, body) {
+        const { data, error } = await sb.functions.invoke(name, { body });
+        if (error) { let msg = error.message; try { const j = await error.context.json(); msg = j.error || j.message || msg; } catch (_) {} throw new Error(msg); }
+        return data;
+      },
       auth: {
         async session() { return (await sb.auth.getSession()).data.session; },
         async password(email, password) { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw new Error(error.message); },
@@ -126,6 +131,7 @@
         }
         throw new Error('unknown rpc ' + n);
       },
+      async fn() { throw new Error('EFC is only available in the live hub, not the demo.'); },
       reset() { localStorage.removeItem(KEY); D = null; },
       auth: { async session() { return { user: { email: 'demo@ascendance.local' } }; }, async password() {}, async link() {}, async out() {}, on() {} }
     };

@@ -37,7 +37,7 @@ const STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 
 // ---------- state ----------
 const S = { me: null };
 const TABLES = ['staff', 'settings', 'age_groups', 'programs', 'classes', 'plans', 'families', 'students', 'memberships', 'enrolments',
-  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes'];
+  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members'];
 async function load(list) {
   list = list || TABLES.concat(['attendance', 'outbox']);
   await Promise.all(list.map(async t => {
@@ -52,6 +52,8 @@ function index() {
   ['staff', 'programs', 'classes', 'plans', 'families', 'students'].forEach(t => S['_' + t] = by(t));
   S._age = Object.fromEntries((S.age_groups || []).map(a => [a.id, a]));
   S._auto = Object.fromEntries((S.automations || []).map(a => [a.key, a]));
+  S.efc = ((S.settings || []).find(s => s.key === 'efc') || {}).value || null;
+  S._efc9 = {}; (S.efc_members || []).forEach(m => { if (m.mobile9) (S._efc9[m.mobile9] = S._efc9[m.mobile9] || []).push(m); });
   S.studio = Object.assign({ name: 'Ascendance Academy', phone: '', email: '', makeup_weeks: 8 }, ((S.settings || []).find(s => s.key === 'studio') || {}).value);
   S.classes.sort((a, b) => a.day - b.day || a.start_time.localeCompare(b.start_time) || a.name.localeCompare(b.name));
   S.plans.sort((a, b) => a.sort - b.sort || a.weekly_price - b.weekly_price);
@@ -93,6 +95,19 @@ function roster(cid, d) {
 }
 const regularCount = cid => S.enrolments.filter(e => e.class_id === cid && (!e.end_date || e.end_date >= today())).filter(e => { const s = S._students[e.student_id]; return s && s.status !== 'past'; }).length;
 const nextDate = (day, from = today()) => { let d = from; while (dow(d) !== day) d = addDays(d, 1); return d; };
+
+const m9 = v => String(v || '').replace(/\D/g, '').slice(-9);
+const efcFor = f => uniq([m9(f.mobile), m9(f.mobile2)].filter(Boolean)).flatMap(k => S._efc9[k] || []);
+function efcFlags(m) {
+  const t = today(), days = m.last_attended ? Math.round((parse(t) - parse(m.last_attended)) / 864e5) : null, out = [];
+  const fm = S.families.find(f => [m9(f.mobile), m9(f.mobile2)].includes(m.mobile9));
+  const onHold = fm && kids(fm.id).some(s => holdOn(s.id, t));
+  if (!m.next_invoice && (days === null || days > 60) && !onHold) out.push(['Possible ghost', 'warn']);
+  if (m.next_invoice && days !== null && days > 30 && !onHold) out.push(['Billing, not training', 'err']);
+  if (Number(m.overdue) > 0) out.push(['Overdue ' + money(m.overdue), 'err']);
+  if (!fm) out.push(['Not in the hub', '']);
+  return { days, flags: out, fm };
+}
 
 // ---------- UI primitives ----------
 function toast(t) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 2600); }
@@ -368,6 +383,7 @@ SCREENS.family = (id) => {
       <div class="list">${notes.map(n => `<div class="item"><div class="grow"><div style="white-space:pre-wrap">${esc(n.body)}</div><div class="s">${esc((S._staff[n.by] || {}).name || '')} · ${fmtTS(n.created_at)}</div></div></div>`).join('')}</div>
       ${tasks.length ? `<h3 style="margin-top:10px">To do</h3><div class="list">${tasks.map(taskItem).join('')}</div>` : ''}
       <button class="btn sm" style="margin-top:8px" data-act="task-new" data-f="${id}">Add a to-do</button></section>
+    ${efcFor(f).length ? `<section class="card"><h2>In EFC</h2><div class="list">${efcFor(f).map(m => { const x = efcFlags(m); return `<div class="item"><div class="grow"><div class="t">${esc(m.student || '')} ${x.flags.filter(g => g[0] !== 'Not in the hub').map(g => chip(g[0], g[1])).join(' ')}</div><div class="s">${esc(m.groups || 'No group')} · last in class ${m.last_attended ? fmtD(m.last_attended) : 'never'}${m.month_classes != null ? ' · ' + m.month_classes + ' this month' : ''}${m.next_invoice ? ` · next invoice ${money(m.next_amount)} on ${fmtD(m.next_invoice)}` : ' · no invoice scheduled'}</div></div></div>`; }).join('')}</div><p class="muted tiny">From EFC${S.efc ? ', pulled ' + fmtTS(S.efc.last_pull) : ''}. Matched on the parent's mobile.</p></section>` : ''}
     <section class="card"><h2>Messages</h2>${msgs.length ? `<div class="list">${msgs.slice(0, 12).map(o => `<div class="item"><div class="grow"><div class="t">${esc((S._auto[o.automation] || {}).name || o.subject || 'Message')}</div><div class="s">${o.channel === 'sms' ? 'Text' : 'Email'} · ${fmtTS(o.created_at)}</div></div>${st(o.status)}</div>`).join('')}</div>` : '<p class="empty">No messages yet.</p>'}</section>
   </div></div>`;
 };
@@ -493,7 +509,7 @@ SCREENS.automations = () => {
 SCREENS.settings = () => {
   if (!isAdmin()) return '<p>Only the owner and admins can change settings.</p>';
   const tab = UI.setTab || 'studio';
-  const tabs = `<div class="tabs">${[['studio', 'Studio'], ['staff', 'Staff'], ['plans', 'Membership plans'], ['classes', 'Classes'], ['skills', 'Skills']].map(([k, l]) => `<button data-act="set-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="tabs">${[['studio', 'Studio'], ['staff', 'Staff'], ['plans', 'Membership plans'], ['classes', 'Classes'], ['skills', 'Skills'], ['efc', 'EFC']].map(([k, l]) => `<button data-act="set-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   let body = '';
   if (tab === 'studio') {
     const s = S.studio;
@@ -511,6 +527,17 @@ SCREENS.settings = () => {
       <form class="form" data-form="plan" style="margin-top:14px">${field('New plan name', inp('name', '', 'text', 'required placeholder="2 classes a week"'))}${field('Classes a week (blank = unlimited)', inp('classes_per_week', '', 'number', 'min="1"'))}${field('Price a week ($)', inp('weekly_price', '', 'number', 'step="0.01" required'))}<div class="full"><button class="btn pri">Add plan</button></div></form></div>`;
   } else if (tab === 'classes') {
     body = `<div class="card"><div class="row between"><p class="muted small" style="margin:0">${S.classes.length} classes. Turned-off classes are hidden from the timetable and keep their history.</p><button class="btn" data-act="class-new">Add class</button></div><div class="list">${S.classes.map(c => `<div class="item"><span class="bar" style="background:${esc(progOf(c).colour)}"></span><div class="grow"><div class="t">${DAYS[c.day].slice(0, 3)} ${fmtT(c.start_time)} · ${esc(c.name)} ${c.active ? '' : chip('Off')}</div><div class="s">${esc((S._age[c.age_group] || {}).name)} · capacity ${c.capacity}${c.teacher_id ? ' · ' + esc((S._staff[c.teacher_id] || {}).name) : ''}${c.room ? ' · ' + esc(c.room) : ''}</div></div><button class="btn sm" data-act="class-edit" data-id="${c.id}">Edit</button></div>`).join('')}</div></div>`;
+  } else if (tab === 'efc') {
+    const rows = (S.efc_members || []).map(m => Object.assign({ m }, efcFlags(m)));
+    const flt = UI.efcF || 'flags', shown = rows.filter(r => flt === 'all' ? true : flt === 'flags' ? r.flags.some(g => g[0] !== 'Not in the hub') : r.flags.some(g => g[0] === 'Not in the hub'))
+      .sort((a, b) => (b.days ?? 9999) - (a.days ?? 9999));
+    const cnt = k => rows.filter(r => r.flags.some(g => g[0].startsWith(k))).length;
+    body = `<div class="card"><div class="row between"><div><h2 style="margin:0">EFC Aquila</h2><p class="muted small" style="margin:4px 0 0">${S.efc ? `Location: <b>${esc(S.efc.location)}</b> · ${S.efc.members} enrolled members · pulled ${fmtTS(S.efc.last_pull)}` : 'Not pulled yet. Add the EFC_KEY secret in Supabase (Edge Functions → Secrets), then check the connection.'}</p></div>
+      <div class="row"><button class="btn" data-act="efc-check">Check connection</button><button class="btn pri" data-act="efc-pull">Pull members from EFC</button></div></div><p id="efcMsg" class="small"></p>
+      <p class="muted small">Read only: the hub never changes anything in EFC. The key stays in Supabase and is never shown here.</p></div>
+      ${rows.length ? `<div class="kpis" style="margin-top:14px"><div class="kpi"><b>${cnt('Billing, not training')}</b><span>billing, not training (30+ days)</span></div><div class="kpi"><b>${cnt('Possible ghost')}</b><span>possible ghosts (no invoice, 60+ days)</span></div><div class="kpi"><b>${cnt('Overdue')}</b><span>overdue</span></div><div class="kpi"><b>${cnt('Not in the hub')}</b><span>in EFC, not in the hub</span></div></div>
+      <div class="row" style="margin-bottom:10px"><div class="seg">${[['flags', 'Needs a look'], ['missing', 'Not in the hub'], ['all', 'Everyone']].map(([k, l]) => `<button data-act="efc-f" data-v="${k}" class="${flt === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+      <div class="card"><div class="list">${shown.slice(0, 400).map(({ m, days, flags, fm }) => `<div class="item"><div class="grow"><div class="t">${esc(m.student || '')} ${flags.map(g => chip(g[0], g[1])).join(' ')}</div><div class="s">${esc(m.parent || '')}${m.mobile ? ' · ' + esc(m.mobile) : ''} · ${esc(m.groups || 'No group')} · last in class ${m.last_attended ? fmtD(m.last_attended) + ` (${days} days)` : 'never'}${m.next_invoice ? ` · next ${money(m.next_amount)} ${fmtD(m.next_invoice)}` : ''}</div></div>${fm ? `<a class="btn sm" href="#/family/${fm.id}">Family</a>` : ''}</div>`).join('') || '<p class="empty">Nothing here.</p>'}</div></div>` : ''}`;
   } else {
     body = `<div class="card"><p class="muted small">These skills drive the Progress stars. The starter list is a placeholder: replace it with the studio's own level pathway.</p>
       ${uniq(S.skills.map(x => x.discipline)).map(d => `<h3 style="margin-top:12px;text-transform:capitalize">${esc(d)}</h3><div class="list">${S.skills.filter(x => x.discipline === d).map(x => `<div class="item"><div class="grow">${esc(x.level)} · ${esc(x.name)}</div><button class="btn sm danger" data-act="skill-del" data-id="${x.id}">Remove</button></div>`).join('')}</div>`).join('')}
@@ -660,6 +687,13 @@ const ACT = {
     await DB.update('automations', { key: d.k }, { mode: d.v }); audit('automation_mode', { key: d.k, mode: d.v }); await refresh(['automations']);
   }),
   'auto-edit': d => autoForm(S._auto[d.k]),
+  'efc-f': d => { UI.efcF = d.v; draw(); },
+  'efc-check': () => guard(async () => { const m = $('#efcMsg'); m.textContent = 'Checking…'; const r = await DB.fn('efc', { act: 'check' }); m.textContent = r.ok ? `Connected to EFC: ${r.location}${r.locations > 1 ? ` (the key can see ${r.locations} locations; the first is used)` : ''}.` : r.error; }),
+  'efc-pull': (d, b) => guard(async () => {
+    const m = $('#efcMsg'); b.disabled = true; let r = { more: true }, got = 0, args = { act: 'pull' };
+    while (r.more) { m.textContent = `Pulling members from EFC… ${got ? got + ' so far' : ''}`; r = await DB.fn('efc', args); if (!r.ok) { m.textContent = r.error; b.disabled = false; return; } got += r.got || 0; args = { act: 'pull', cursor: r.cursor, started: r.started }; }
+    await refresh(['efc_members', 'settings']); toast(`${r.members} enrolled members pulled from EFC`);
+  }),
   'auto-approve': d => guard(async () => { await DB.update('automations', { key: d.k }, { approved_by: S.me.id, approved_at: new Date().toISOString() }); audit('automation_approved', { key: d.k }); closeModal(); await refresh(['automations']); }, 'Approved')
 };
 
