@@ -9,18 +9,20 @@ a 7-day Unlimited Class Pass instead of a single trial, free make-ups, 1 month's
 ## What staff can do
 | Screen | What it's for |
 |---|---|
-| My Day | Today's classes, passes to follow up, holds and last classes this week, forms not signed yet, to-dos, birthdays |
+| Search (Ctrl K or /) | Find any family by parent, child, mobile or email, any class, any screen, or start an action (book a pass, new hold…) from anywhere. On phones it's the bar at the top |
+| My Day | **Needs you now** (everything waiting, one tap to each list), then today's classes, class passes, this week's holds and last classes, to-dos, birthdays |
+| Keep in touch | Students who've missed 2+ weeks, new families due a week 1 / 4 / 8 check-in, and EFC overdue payments. Call or text, then log what happened (saved as a family note) |
 | Timetable | The 2027 timetable (84 classes, Mon–Sat), filter by Stars group or style; tap a class for the roll |
 | Class roll | Here / Away per student. Away gives a free make-up (8 weeks by default); make-ups and pass visitors can be added |
 | Families | Search, family card, children, membership, regular classes, make-ups owed, notes, to-dos, message history |
 | Class passes | Book a 7-day Unlimited Class Pass, track visits, mark Joined (plan + classes) or Not joining (with reason) |
 | Holds & cancels | Holds, cancellations (1 month's notice worked out) and plan changes, each signed online by the parent |
 | Progress | Level pathway stars per class or per child (the starter skills list is a placeholder to replace) |
-| Messages | Every text and email the hub prepares: Ready to send, Record only, Sent, Skipped |
+| Automatic messages | Every text and email the hub prepares: Ready to send, Record only, Sent, Skipped |
 | Automations | Each message is Off / Record only / Send; wording must be approved before a flow can send; no emoji in texts |
 | Settings | Studio details, staff and roles, membership plans, classes, skills, EFC (owner and admin only) |
 | Settings → EFC | Pulls enrolled members from EFC Aquila (read only) and flags billing-not-training, possible ghosts, overdue, and members missing from the hub; family cards show their EFC row |
-| Check-in kiosk | A tablet screen: pick the class, tap your name. Not enrolled? It counts as a make-up or a pass visit |
+| Check-in kiosk | A tablet screen: pick the class, tap your name. Not enrolled? It counts as a make-up or a pass visit. Locked: leaving needs the staff PIN set in Settings → Studio |
 
 Parents sign at `/sign/?t=…` (no login; the link works once).
 
