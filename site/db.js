@@ -131,7 +131,7 @@
         }
         throw new Error('unknown rpc ' + n);
       },
-      async fn() { throw new Error('EFC is only available in the live hub, not the demo.'); },
+      async fn() { throw new Error('EFC and GHL are only available in the live hub, not the demo.'); },
       reset() { localStorage.removeItem(KEY); D = null; },
       auth: { async session() { return { user: { email: 'demo@ascendance.local' } }; }, async password() {}, async link() {}, async out() {}, on() {} }
     };

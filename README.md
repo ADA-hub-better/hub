@@ -62,3 +62,5 @@ Parents sign at `/sign/?t=…` (no login; the link works once).
 - Automatic SMS/email sending (connect a provider such as Twilio/Postmark through a Supabase edge function).
 - Payments and billing (the hub records plans and dates; it does not charge cards).
 - Birthday parties, uniform shop, demonstration (concert) planning, parent portal.
+
+8. **GoHighLevel (optional).** Create a private integration in GHL with the scope *View Contacts* only. In Supabase go to **Edge Functions → Secrets** and add `GHL_TOKEN`. Then in the hub go to **Settings → GHL**, check the location ID, click *Check connection*, then *Pull contacts from GHL*. This is read only: the hub never writes to GHL. New enquiries that aren't in the hub yet get a *Book pass* button.
