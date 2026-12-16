@@ -28,7 +28,7 @@ const ICON = {
   passes: '<path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 6v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-6z"/><path d="M14 5v14" stroke-dasharray="2 2"/>',
   memberships: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/>',
   progress: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.1 1.2 6L12 16.5 6.6 19.4l1.2-6L3.3 9.3l6.1-.7z"/>',
-  messages: '<path d="M4 5h16v11H8l-4 4z"/>', automations: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+  messages: '<path d="M4 5h16v11H8l-4 4z"/>', inbox: '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>', automations: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
   settings: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', kiosk: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M10 18h4"/>'
 };
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[k] || ''}</svg>`;
@@ -225,21 +225,21 @@ async function sweep() {
       if (m.status === 'owed' && m.expires_on < t) { await DB.update('makeups', m.id, { status: 'expired' }); dirty = true; }
       if (m.status === 'owed' && m.missed_date === addDays(t, -1)) { const s = S._students[m.student_id]; if (s) await queue('makeup_owed', fam(s.family_id), vars(fam(s.family_id), [s]), 'makeup_owed:' + m.student_id + ':' + m.missed_date); }
     }
-    if (!DB.demo && S.ghl && S.ghl.send_on && S.outbox.some(o => o.status === 'queued')) { try { await DB.fn('ghl', { act: 'send' }); } catch (e) { console.error('ghl send', e); } }
     await load(dirty ? undefined : ['outbox']);
   } catch (e) { console.error('sweep', e); }
   sweeping = false;
 }
 
 // ---------- shell & router ----------
-const NAV = [['today', 'My Day', 'Today'], ['timetable', 'Timetable', 'Classes'], ['families', 'Families', 'Families'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['progress', 'Progress', 'Progress'], ['messages', 'Messages', 'Messages'], ['sep'], ['automations', 'Automations', 'Auto'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in']];
+const NAV = [['today', 'My Day', 'Today'], ['timetable', 'Timetable', 'Classes'], ['families', 'Families', 'Families'], ['inbox', 'Inbox', 'Inbox'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['progress', 'Progress', 'Progress'], ['messages', 'Messages', 'Messages'], ['mail', 'Family emails', 'Emails'], ['sep'], ['automations', 'Automations', 'Auto'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in']];
 function route() { const h = location.hash.replace(/^#\/?/, '').split('/'); return { name: h[0] || 'today', args: h.slice(1).map(decodeURIComponent) }; }
 function counts() {
   const t = today();
   return {
     passes: S.trials.filter(x => ['booked', 'attended', 'no_show'].includes(x.status) && x.pass_end < t).length,
     memberships: S.holds.filter(h => h.status === 'sent').length + S.cancellations.filter(c => c.status === 'sent').length + S.changes.filter(c => c.status === 'signed').length,
-    messages: S.outbox.filter(o => o.status === 'queued').length
+    messages: S.outbox.filter(o => o.status === 'queued').length,
+    inbox: (typeof IN !== 'undefined' && IN.counts.unread) || 0
   };
 }
 function shell(inner) {
@@ -248,7 +248,7 @@ function shell(inner) {
   <div class="shell"><aside class="side"><div class="logo"><img src="img/logo.png" alt="Ascendance Academy"></div><nav class="nav">
   ${NAV.map(([k, t, sh]) => k === 'sep' ? '<div class="sep"></div>' : (k === 'settings' && !isAdmin()) ? '' :
     `<a href="#/${k}" class="${r.name === k || (k === 'families' && r.name === 'family') || (k === 'timetable' && r.name === 'class') ? 'on' : ''}">${icon(k)}<span class="l">${t}</span><span class="sh">${sh}</span>${n[k] ? `<span class="count">${n[k]}</span>` : ''}</a>`).join('')}
-  </nav><div class="me"><div class="b">${esc(S.me.name)}</div><div class="muted tiny">${esc(S.me.role)}</div>${DB.demo ? '' : '<button class="btn sm" style="margin-top:8px" data-act="signout">Sign out</button>'}</div></aside>
+  </nav><div class="me"><div class="b">${esc(S.me.name)}</div><div class="muted tiny">${esc(S.me.role)}</div>${DB.demo ? '' : '<button class="btn sm" style="margin-top:8px" data-act="signout">Sign out</button>'}${installBtn()}</div></aside>
   <main class="main" id="main">${inner}</main></div>`;
 }
 function head(title, sub, right = '') { return `<div class="head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div class="row">${right}</div></div>`; }
@@ -261,6 +261,8 @@ function draw() {
   const y = window.scrollY, focus = document.activeElement && document.activeElement.id;
   $('#app').innerHTML = shell(html);
   if (UI.keepScroll) window.scrollTo(0, y); UI.keepScroll = false;
+  afterDrawInbox(); pwaBadge(); pwaBar();
+  if (r.name === 'today' && installBtn() && !localStorage.getItem('pwa-hide') && $('#main')) $('#main').insertAdjacentHTML('afterbegin', `<div class="card pwa-card row between"><div class="row"><img src="img/icon-192.png" alt="" width="40" height="40" style="border-radius:10px"><div><b>Install the hub</b><div class="muted small">Its own icon, full screen, opens instantly.</div></div></div><div class="row">${installBtn().replace(/style="[^"]*"/, '')}<button class="btn sm" data-act="pwa-hide">Not now</button></div></div>`);
   if (focus && document.getElementById(focus)) { const el = document.getElementById(focus); el.focus(); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); }
 }
 async function refresh(tables) { await load(tables); UI.keepScroll = true; draw(); }
@@ -378,12 +380,13 @@ SCREENS.family = (id) => {
   const tasks = S.tasks.filter(x => x.family_id === id && !x.done);
   const passes = S.trials.filter(x => x.family_id === id);
   return head(esc(fname(f)), `${f.mobile ? `<a href="tel:${esc(f.mobile)}">${esc(f.mobile)}</a>` : ''}${f.email ? ` · <a href="mailto:${esc(f.email)}">${esc(f.email)}</a>` : ''}${f.suburb ? ' · ' + esc(f.suburb) : ''} · ${st(f.status)}`,
-    `<button class="btn" data-act="family-edit" data-id="${id}">Edit details</button><button class="btn" data-act="student-new" data-id="${id}">Add child</button>${ghlOn() && f.mobile ? `<button class="btn pri" data-act="text-family" data-id="${id}">Send a text</button>` : ''}`) +
+    `<button class="btn" data-act="family-edit" data-id="${id}">Edit details</button><button class="btn" data-act="student-new" data-id="${id}">Add child</button>${ghlOn() && f.mobile ? `<button class="btn pri" data-act="text-family" data-id="${id}">Send a text</button>` : ''}${ghlOn() && f.email ? `<button class="btn" data-act="email-family" data-id="${id}">Send an email</button>` : ''}`) +
   `<div class="grid two"><div class="stack">${ks.map(s => studentCard(s)).join('') || '<div class="card"><p class="empty">No children yet.</p></div>'}
     ${passes.length ? `<section class="card"><h2>Class passes</h2><div class="list">${passes.map(x => passItem(x, true)).join('')}</div></section>` : ''}</div>
   <div class="stack">
     <section class="card"><div class="row between"><h2>Holds, cancellations and changes</h2><div class="row"><button class="btn sm" data-act="hold-new" data-f="${id}">Hold</button><button class="btn sm" data-act="cancel-new" data-f="${id}">Cancel</button><button class="btn sm" data-act="change-new" data-f="${id}">Change plan</button></div></div>
       ${recs.length ? `<div class="list">${recs.map(({ r, k }) => recordItem(r, k)).join('')}</div>` : '<p class="empty">None yet.</p>'}</section>
+    ${ghlOn() ? `<section class="card"><h2>Texts and emails</h2><div data-fam-msgs="${id}"><p class="muted small">Loading…</p></div></section>` : ''}
     <section class="card"><div class="row between"><h2>Notes</h2></div>
       <form data-form="note" data-f="${id}" class="row" style="margin-bottom:6px"><input name="body" class="grow" placeholder="Add a note or call log" required aria-label="Note"><button class="btn sm pri">Save</button></form>
       ${f.notes ? `<p class="small" style="white-space:pre-wrap">${esc(f.notes)}</p>` : ''}
@@ -556,7 +559,8 @@ SCREENS.settings = () => {
       <div class="row"><button class="btn" data-act="ghl-check">Check connection</button><button class="btn pri" data-act="ghl-pull">Pull contacts from GHL</button></div></div><p id="ghlMsg" class="small"></p>
       <div class="item" style="margin:10px 0"><div class="grow"><div class="t">Send messages through GHL ${S.ghl && S.ghl.send_on ? chip('On', 'ok') : chip('Off')}</div><div class="s">When on, messages from flows set to Send (and approved in Automations) go out by themselves from GHL, 8am to 8pm. Record-only flows never send.</div></div>${isAdmin() ? `<button class="btn sm ${S.ghl && S.ghl.send_on ? 'danger' : 'pri'}" data-act="ghl-send-on" data-v="${S.ghl && S.ghl.send_on ? '' : '1'}">${S.ghl && S.ghl.send_on ? 'Turn off' : 'Turn on'}</button>` : ''}</div>
       <form class="form" data-form="ghl-loc">${field('GHL location ID', inp('location_id', (S.ghl || {}).location_id || '', 'text', 'required'))}<div class="full"><button class="btn">Save location ID</button></div></form>
-      <p class="muted small">Read only: the hub never changes anything in GHL. The token stays in Supabase and is never shown here.</p></div>
+      ${(() => { const y = ((S.settings || []).find(x => x.key === 'ghl_sync') || {}).value; return y && y.last ? `<p class="small">Inbox: last synced ${fmtTS(y.last)}${y.left ? `, ${y.left} conversations still importing` : ''}${y.hist_done ? ', full history in' : ', history still importing'}.</p>` : '<p class="small muted">Inbox: the first import starts within 2 minutes of the token working.</p>'; })()}
+      <p class="muted small">The private integration in GHL needs these scopes: View Contacts, Edit Contacts, View Conversations, View Conversation Messages, Edit Conversation Messages, View Users. The token stays in Supabase and is never shown here.</p></div>
       ${(S.ghl_contacts || []).length ? `<h3 style="margin:16px 0 8px">Enquiries not in the hub yet</h3><div class="row" style="margin-bottom:10px"><div class="seg">${[['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['all', 'All']].map(([k, l]) => `<button data-act="ghl-f" data-v="${k}" class="${(UI.ghlF || '30') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div class="card">${leads.length ? `<div class="list">${leads.slice(0, 400).map(c => `<div class="item"><div class="grow"><div class="t">${esc(c.name || 'No name')} ${(c.tags || []).map(x => chip(x)).join(' ')}</div><div class="s">${c.phone ? esc(c.phone) : 'no mobile'}${c.email ? ' · ' + esc(c.email) : ''}${c.source ? ' · ' + esc(c.source) : ''} · added ${c.added_at ? fmtD(c.added_at.slice(0, 10)) : 'unknown'}</div></div>${c.phone ? `<button class="btn sm" data-act="ghl-pass" data-id="${esc(c.id)}">Book pass</button>` : ''}</div>`).join('')}</div>` : '<p class="muted small">Everyone in this range is already in the hub.</p>'}</div>` : ''}`;
   } else {
@@ -712,6 +716,7 @@ const ACT = {
   'ghl-f': d => { UI.ghlF = d.v; draw(); },
   'ghl-send-on': d => guard(async () => { if (d.v && !confirm('Turn on sending? Approved flows will start texting and emailing families from GHL.')) return; await DB.upsert('settings', { key: 'ghl', value: Object.assign({}, S.ghl, { send_on: !!d.v }) }, 'key'); await refresh(['settings']); toast(d.v ? 'Sending through GHL is on' : 'Sending through GHL is off'); }),
   'msg-ghl': (d, b) => guard(async () => { b.disabled = true; const r = await DB.fn('ghl', { act: 'send-one', id: d.id }); await refresh(['outbox']); toast(r.ok ? 'Sent through GHL' : 'Not sent: ' + r.error); }),
+  'email-family': d => { const f = S._families[d.id]; modal('Email ' + fname(f), `<form class="form" data-form="email-family" data-id="${d.id}"><p class="muted small full">To ${esc(f.email)}, from GHL.</p>${field('Subject', inp('subject', '', 'text', 'required maxlength="150"'), 'full')}${field('Message', `<textarea name="text" rows="8" required></textarea>`, 'full')}<div class="full"><button class="btn pri">Send email</button></div></form>`, { wide: true }); },
   'text-family': d => { const f = S._families[d.id]; modal('Text ' + esc(fname(f)), `<form class="form" data-form="text-family" data-id="${d.id}"><p class="muted small full">To ${esc(f.mobile)}, from the studio's GHL number. No emoji.</p>${field('Message', `<textarea name="text" rows="5" maxlength="640" required></textarea>`, 'full')}<div class="full"><button class="btn pri">Send text</button></div></form>`); },
   'ghl-pass': d => { const c = (S.ghl_contacts || []).find(x => x.id === d.id) || {}, n = String(c.name || '').trim().split(/\s+/); passForm({ parent_first: n[0] || '', parent_last: n.slice(1).join(' '), mobile: c.phone || '', email: c.email || '' }); },
   'ghl-check': () => guard(async () => { const m = $('#ghlMsg'); m.textContent = 'Checking…'; const r = await DB.fn('ghl', { act: 'check' }); m.textContent = r.ok ? `Connected to GHL: ${r.contacts} contacts in this location.` : r.error; }),
@@ -779,6 +784,7 @@ function autoPreview() {
 const data = form => { const o = {}; new FormData(form).forEach((v, k) => { if (o[k] !== undefined) o[k] = [].concat(o[k], v); else o[k] = v; }); return o; };
 const blank = v => v === '' || v === undefined ? null : v;
 FORMS['text-family'] = async (f, v) => { if (/\p{Extended_Pictographic}/u.test(v.text)) throw new Error('Texts can\'t contain emoji.'); const r = await DB.fn('ghl', { act: 'text', family_id: f.dataset.id, text: v.text }); await refresh(['outbox']); if (!r.ok) throw new Error(r.error); closeModal(); toast('Text sent'); };
+FORMS['email-family'] = async (f, v) => { const r = await DB.fn('ghl', { act: 'email', family_id: f.dataset.id, subject: v.subject, text: v.text }); await refresh(['outbox']); if (!r.ok) throw new Error(r.error); closeModal(); toast('Email sent'); };
 FORMS['ghl-loc'] = async (f, v) => { await DB.upsert('settings', { key: 'ghl', value: Object.assign({}, S.ghl, { location_id: v.location_id.trim() }) }, 'key'); await refresh(['settings']); toast('Saved'); };
 FORMS.studio = async (f, v) => { await DB.upsert('settings', { key: 'studio', value: Object.assign({}, S.studio, v, { makeup_weeks: Number(v.makeup_weeks) || 8 }) }, 'key'); await refresh(['settings']); toast('Saved'); };
 FORMS.staff = async (f, v) => { await DB.insert('staff', { name: v.name.trim(), email: v.email.trim().toLowerCase(), mobile: blank(v.mobile), role: v.role }); f.reset(); await refresh(['staff']); toast('Added. They can sign in with that email.'); };
@@ -899,6 +905,358 @@ document.addEventListener('change', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 window.addEventListener('hashchange', () => { closeModal(); if (!location.hash.startsWith('#/kiosk')) UI.kq = ''; window.scrollTo(0, 0); draw(); });
 
+// ---------- Inbox (ported from AMA OS Texts): every GHL conversation, texts, emails, Facebook, Instagram, calls ----------
+const IN = { box: 'open', chan: '', q: '', list: [], counts: {}, sel: null, thread: null, msgs: [], notes: [], limit: 50, last: 0, loading: false, draft: {}, subj: {}, pend: null, synced: 0, bottom: false };
+const CHAN = { sms: 'Text', email: 'Email', fb: 'Facebook', ig: 'Instagram', call: 'Call' };
+const BOXES = [['open', 'Open'], ['unread', 'Unread'], ['reply', 'Reply needed'], ['mine', 'Mine'], ['done', 'Done'], ['all', 'All']];
+const avatarCol = n => { let h = 0; for (const c of String(n || '?')) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 45% 48%)`; };
+const ini = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?';
+const ago = ts => { if (!ts) return ''; const m = Math.round((Date.now() - Date.parse(ts)) / 6e4); if (m < 1) return 'now'; if (m < 60) return m + 'm'; const h = Math.round(m / 60); if (h < 24) return h + 'h'; const d = Math.round(h / 24); return d < 7 ? d + 'd' : fmtD(iso(new Date(ts))); };
+const famForThread = t => t ? (S.families.find(f => t.mobile9 && [m9(f.mobile), m9(f.mobile2)].includes(t.mobile9)) || S.families.find(f => t.email && f.email && f.email.toLowerCase() === t.email)) : null;
+const smsPlain = t => t.replace(/[\u2018\u2019\u201A\u2032]/g, "'").replace(/[\u201C\u201D\u201E\u2033]/g, '"').replace(/[\u2013\u2014\u2212]/g, '-').replace(/\u2026/g, '...');
+const HAS_EMOJI = /\p{Extended_Pictographic}/u;
+function segs(t) {
+  const gsm = /^[\n\r @£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ!"#¤%&'()*+,\-./0-9:;<=>?¡A-ZÄÖÑÜ§¿a-zäöñüà^{}\\[~\]|€]*$/.test(t);
+  const one = gsm ? 160 : 70, many = gsm ? 153 : 67, n = t.length;
+  return { n, parts: n <= one ? (n ? 1 : 0) : Math.ceil(n / many), gsm };
+}
+async function inLoad() {
+  IN.loading = true;
+  try {
+    const [list, counts] = await Promise.all([DB.rpc('inbox_list', { p_box: IN.box, p_chan: IN.chan, p_q: IN.q, p_limit: IN.limit, p_offset: 0 }), DB.rpc('inbox_counts', { p_chan: IN.chan })]);
+    IN.list = list || []; IN.counts = counts || {}; IN.last = Date.now();
+    if (IN.sel) await inThread(IN.sel, true);
+  } catch (e) { console.error('inbox', e); IN.err = e.message; }
+  IN.loading = false;
+}
+async function inThread(id, peek) {
+  const [msgs, notes, t] = await Promise.all([DB.all('msg_messages', { eq: { conv_id: id }, order: 'at.asc' }), DB.all('msg_notes', { eq: { conv_id: id }, order: 'created_at.asc' }), DB.all('msg_threads', { eq: { id } })]);
+  const grew = !IN.thread || IN.thread.id !== id || msgs.length !== IN.msgs.length;
+  IN.msgs = msgs; IN.notes = notes; IN.thread = t[0] || null; if (grew) IN.bottom = true;
+  if (!peek && IN.thread) { await DB.update('msg_threads', id, { seen_at: new Date().toISOString(), seen_by: S.me.id }); const r = IN.list.find(x => x.id === id); if (r) r.unread = false; }
+}
+function inSync(force) {
+  if (DB.demo || !ghlOn() || (!force && Date.now() - IN.synced < 120000)) return;
+  IN.synced = Date.now();
+  DB.fn('ghl', { act: 'sync' }).then(() => inLoad()).then(() => { if (route().name === 'inbox' && !inTyping()) { UI.keepScroll = true; draw(); } }).catch(e => console.error('sync', e));
+}
+const inTyping = () => { const a = document.activeElement; return a && ['inMsg', 'inSubj', 'inNote', 'inQ'].includes(a.id); };
+SCREENS.inbox = (sel) => {
+  if (!DB.demo && !ghlOn()) return head('Inbox', '') + '<div class="card"><p class="muted">Connect GHL first: Settings → GHL.</p></div>';
+  if (sel !== IN.sel) { IN.sel = sel || null; IN.thread = null; IN.msgs = []; IN.notes = []; if (sel) inThread(sel, false).then(() => { UI.keepScroll = true; draw(); }); }
+  if (!IN.last && !IN.loading) { inLoad().then(() => { UI.keepScroll = true; draw(); }); inSync(); }
+  const syncSt = ((S.settings || []).find(x => x.key === 'ghl_sync') || {}).value || {};
+  const boxes = `<div class="inbox-boxes">${BOXES.map(([k, l]) => `<button class="${IN.box === k ? 'on' : ''}" data-act="in-box" data-v="${k}">${l}<span>${IN.counts[k] ?? ''}</span></button>`).join('')}
+    <div class="sep"></div>${[['', 'All channels'], ['sms', 'Texts'], ['email', 'Email'], ['fb', 'Facebook'], ['ig', 'Instagram'], ['call', 'Calls']].map(([k, l]) => `<button class="${IN.chan === k ? 'on' : ''}" data-act="in-chan" data-v="${k}">${l}</button>`).join('')}
+    <p class="muted tiny" style="margin-top:12px">${syncSt.last ? `Synced ${ago(syncSt.last)} ago${syncSt.left ? ` · ${syncSt.left} still importing` : ''}` : 'First import starts within 2 minutes.'} New messages every 2 minutes.</p></div>`;
+  const rows = IN.list.map((t, i) => { const h = t.handler && S._staff[t.handler];
+    return `<a class="inbox-row ${t.unread ? 'unread' : ''} ${IN.sel === t.id ? 'on' : ''}" href="#/inbox/${encodeURIComponent(t.id)}" data-i="${i}">
+      <span class="av" style="background:${avatarCol(t.name)}">${esc(ini(t.name))}</span>
+      <span class="grow"><span class="row between"><b class="nm">${esc(t.name || t.phone || t.email || 'Unknown')}</b><span class="muted tiny">${ago(t.last_at)}</span></span>
+      <span class="snip">${t.last_in ? '' : t.last_auto ? '<i>Auto:</i> ' : '<i>You:</i> '}${esc(t.last_body || '')}</span>
+      <span class="tags">${t.last_channel && t.last_channel !== 'sms' ? chip(CHAN[t.last_channel] || t.last_channel) : ''}${t.status === 'open' && t.last_in ? chip('Reply needed', 'warn') : ''}${h ? chip(h.name.split(' ')[0], 'brand') : ''}${t.status === 'done' ? chip('Done', 'ok') : ''}</span></span>${t.unread ? '<span class="dot"></span>' : ''}</a>`; }).join('');
+  const list = `<div class="inbox-list"><input id="inQ" class="search" placeholder="Search name, mobile or words" value="${esc(IN.q)}" data-in-q>
+    <div class="rows">${rows || `<p class="empty">${IN.loading ? 'Loading…' : 'Nothing here.'}</p>`}${IN.list.length >= IN.limit ? '<button class="btn sm" style="margin:10px" data-act="in-more">Show more</button>' : ''}</div></div>`;
+  return `<div class="inbox ${IN.sel ? 'has-sel' : ''}">${boxes}${list}${IN.sel ? inThreadView() : '<div class="inbox-thread empty-thread"><p class="muted">Pick a conversation.<br><span class="tiny">j / k to move, Enter to open, e done, u unread, r reply, / search</span></p></div>'}</div>`;
+};
+function inThreadView() {
+  const t = IN.thread; if (!t) return '<div class="inbox-thread"><p class="muted" style="padding:20px">Loading…</p></div>';
+  const f = famForThread(t), loc = (S.ghl || {}).location_id, mine = t.handler === S.me.id;
+  const items = IN.msgs.map(m => ({ k: 'm', at: m.at, m })).concat(IN.notes.map(n => ({ k: 'n', at: n.created_at, n }))).sort((a, b) => a.at.localeCompare(b.at));
+  let lastDay = '', lastAt = 0, lastDir = '';
+  const body = items.map(x => {
+    const d = new Date(x.at), day = iso(d), out = [];
+    if (day !== lastDay) { out.push(`<div class="day">${day === today() ? 'Today' : day === addDays(today(), -1) ? 'Yesterday' : fmtLong(day)}</div>`); lastDay = day; lastAt = 0; }
+    if (x.k === 'n') { out.push(`<div class="note"><b>${esc((S._staff[x.n.by] || {}).name || 'Staff')}</b> · ${fmtT(p2(d.getHours()) + ':' + p2(d.getMinutes()))}<br>${esc(x.n.body)}</div>`); return out.join(''); }
+    const m = x.m;
+    if (m.channel === 'call') { out.push(`<div class="call">${esc(m.body)} · ${fmtT(p2(d.getHours()) + ':' + p2(d.getMinutes()))}</div>`); return out.join(''); }
+    const gap = d.getTime() - lastAt > 6e5 || lastDir !== m.dir; lastAt = d.getTime(); lastDir = m.dir;
+    const who = m.dir === 'in' ? '' : m.by_name ? m.by_name.split(' ')[0] : m.auto ? (/bulk|campaign/i.test(m.source || '') ? 'Bulk' : /workflow/i.test(m.source || '') ? 'GHL workflow' : 'Automatic') : 'Staff';
+    out.push(`<div class="bub ${m.dir} ${m.auto ? 'auto' : ''} ${gap ? 'gap' : ''}">${m.subject ? `<div class="subj">${esc(m.subject)}</div>` : ''}${esc(m.body || (m.channel === 'email' ? '(email loading)' : ''))}
+      <div class="meta">${fmtT(p2(d.getHours()) + ':' + p2(d.getMinutes()))}${m.channel !== 'sms' ? ' · ' + (CHAN[m.channel] || m.channel) : ''}${who ? ' · ' + esc(who) : ''}${/fail|undeliver/i.test(m.status || '') ? ' · <b>Not delivered</b>' : ''}</div></div>`);
+    return out.join('');
+  }).join('');
+  const canSms = (t.phone || '').replace(/\D/g, '').length >= 9, canEmail = !!t.email;
+  const ch = IN.draftCh || (t.last_channel === 'email' && canEmail ? 'email' : canSms ? 'sms' : canEmail ? 'email' : '');
+  const draft = IN.draft[t.id] || '', sg = segs(draft);
+  const composer = !ch ? '<p class="muted small" style="padding:12px">No mobile or email for this conversation. Reply in GHL.</p>' :
+    `<div class="composer">${IN.pend && IN.pend.conv === t.id ? `<div class="undo" id="inUndo">Sending in ${IN.pend.left}… <button class="btn sm" data-act="in-undo">Undo</button></div>` : ''}
+      <div class="row" style="margin-bottom:6px"><div class="seg">${canSms ? `<button class="${ch === 'sms' ? 'on' : ''}" data-act="in-ch" data-v="sms">Text</button>` : ''}${canEmail ? `<button class="${ch === 'email' ? 'on' : ''}" data-act="in-ch" data-v="email">Email</button>` : ''}</div>
+      ${ch === 'sms' ? `<span class="muted tiny" id="inCount">${sg.n} characters · ${sg.parts} part${sg.parts === 1 ? '' : 's'}${sg.parts > 3 ? ' · long, costs more' : ''}${HAS_EMOJI.test(draft) ? ' · <b style="color:var(--err)">remove the emoji</b>' : ''}</span>` : `<span class="muted tiny">To ${esc(t.email)}</span>`}</div>
+      ${ch === 'email' ? `<input id="inSubj" placeholder="Subject (leave blank to reply to the last one)" value="${esc(IN.subj[t.id] || '')}" data-in-subj>` : ''}
+      <textarea id="inMsg" rows="3" placeholder="${ch === 'sms' ? 'Write a text. Enter sends, Shift+Enter for a new line.' : 'Write an email.'}" data-in-msg>${esc(draft)}</textarea>
+      <div class="row between"><span class="muted tiny">${ch === 'sms' ? 'No emoji. Sent from the studio\'s GHL number as you.' : 'Sent from GHL, in the same email thread.'}</span><button class="btn pri" data-act="in-send" data-ch="${ch}" ${!draft.trim() || (ch === 'sms' && HAS_EMOJI.test(draft)) ? 'disabled' : ''}>Send</button></div></div>`;
+  const side = `<aside class="inbox-side">
+    ${f ? `<div class="card"><h3 style="margin:0 0 6px"><a href="#/family/${f.id}">${esc(fname(f))}</a> ${st(f.status)}</h3>${kids(f.id).map(s => `<div class="small">${esc(sname(s))} ${st(s.status)}<span class="muted tiny"> ${esc(enrolText(s))}</span></div>`).join('') || '<p class="muted small">No children yet.</p>'}
+      ${openThings(f).map(x => `<div class="small" style="margin-top:6px">${x}</div>`).join('')}</div>`
+      : `<div class="card"><p class="muted small" style="margin:0">Not matched to a family in the hub${t.phone ? ` (${esc(t.phone)})` : ''}.</p></div>`}
+    <div class="card"><h3 style="margin:0 0 6px">Team notes</h3><p class="muted tiny" style="margin:0 0 6px">Only staff see these.</p>
+      <form data-form="in-note" class="stack"><textarea id="inNote" name="body" rows="2" placeholder="Add a note"></textarea><button class="btn sm">Add note</button></form></div>
+    ${loc ? `<a class="btn sm" target="_blank" rel="noopener" href="https://app.gohighlevel.com/v2/location/${esc(loc)}/conversations/conversations/${esc(t.id)}">Open in GHL</a>` : ''}</aside>`;
+  return `<div class="inbox-thread"><div class="th-head"><a class="btn sm back" href="#/inbox">←</a><div class="grow"><b>${esc(t.name || t.phone || t.email)}</b><div class="muted tiny">${esc([t.phone, t.email].filter(Boolean).join(' · '))}</div></div>
+      <button class="btn sm" data-act="in-unread">Mark unread</button><button class="btn sm" data-act="in-take">${mine ? 'Let go' : 'Assign to me'}</button><button class="btn sm ${t.status === 'done' ? '' : 'pri'}" data-act="in-done">${t.status === 'done' ? 'Reopen' : 'Done'}</button></div>
+    <div class="th-body"><div class="msgs" id="inMsgs">${body || '<p class="muted small">No messages yet.</p>'}</div>${composer}</div>${side}</div>`;
+}
+function enrolText(s) { const cs = S.enrolments.filter(e => e.student_id === s.id && (!e.end_date || e.end_date >= today())).map(e => S._classes[e.class_id]).filter(Boolean); return cs.map(c => DAYS[c.day].slice(0, 3) + ' ' + fmtT(c.start_time) + ' ' + c.name).join(', '); }
+function openThings(f) {
+  const out = [];
+  S.holds.filter(h => h.family_id === f.id && ['sent', 'signed', 'active'].includes(h.status)).forEach(h => out.push(`${chip('Hold', 'warn')} ${fmtD(h.start_date)} to ${fmtD(h.end_date)}`));
+  S.cancellations.filter(c => c.family_id === f.id && ['sent', 'signed'].includes(c.status)).forEach(c => out.push(`${chip('Cancelling', 'err')} last class ${fmtD(c.last_class)}`));
+  S.trials.filter(x => x.family_id === f.id && ['booked', 'attended'].includes(x.status)).forEach(x => out.push(`${chip('Class pass', 'brand')} ${fmtD(x.pass_start)} to ${fmtD(x.pass_end)}`));
+  return out;
+}
+Object.assign(ACT, {
+  'in-box': d => { IN.box = d.v; IN.limit = 50; inLoad().then(draw); },
+  'in-chan': d => { IN.chan = d.v; IN.limit = 50; inLoad().then(draw); },
+  'in-more': () => { IN.limit += 50; inLoad().then(() => { UI.keepScroll = true; draw(); }); },
+  'in-ch': d => { IN.draftCh = d.v; UI.keepScroll = true; draw(); },
+  'in-unread': () => guard(async () => { await DB.update('msg_threads', IN.sel, { seen_at: '1970-01-01T00:00:00Z' }); IN.sel = null; location.hash = '#/inbox'; await inLoad(); draw(); }),
+  'in-take': () => guard(async () => { const t = IN.thread; await DB.update('msg_threads', t.id, { handler: t.handler === S.me.id ? null : S.me.id }); await inLoad(); UI.keepScroll = true; draw(); }),
+  'in-done': () => guard(async () => { const t = IN.thread, done = t.status !== 'done';
+    await DB.update('msg_threads', t.id, done ? { status: 'done', done_by: S.me.id, done_at: new Date().toISOString() } : { status: 'open' });
+    if (done) { const i = IN.list.findIndex(x => x.id === t.id), nx = IN.list[i + 1] || IN.list[i - 1]; await inLoad(); location.hash = nx && IN.box !== 'all' ? '#/inbox/' + encodeURIComponent(nx.id) : '#/inbox'; draw(); }
+    else { await inLoad(); UI.keepScroll = true; draw(); } }),
+  'in-send': d => inQueueSend(d.ch),
+  'in-undo': () => { if (IN.pend) { clearInterval(IN.pend.timer); IN.pend = null; toast('Not sent'); UI.keepScroll = true; draw(); } },
+});
+function inQueueSend(ch) {
+  const t = IN.thread; if (!t) return; const text = (IN.draft[t.id] || '').trim(); if (!text || IN.pend) return;
+  if (ch === 'sms' && HAS_EMOJI.test(text)) return toast('Texts can\'t contain emoji.');
+  IN.pend = { conv: t.id, ch, text, subject: IN.subj[t.id] || '', left: 5 };
+  IN.pend.timer = setInterval(async () => {
+    const p = IN.pend; if (!p) return; p.left--;
+    const el = $('#inUndo'); if (el) el.firstChild.textContent = `Sending in ${p.left}… `;
+    if (p.left > 0) return;
+    clearInterval(p.timer); IN.pend = null;
+    try {
+      const r = await DB.fn('ghl', { act: 'reply', conv: p.conv, channel: p.ch, text: p.text, subject: p.subject });
+      if (!r.ok) throw new Error(r.error);
+      delete IN.draft[p.conv]; delete IN.subj[p.conv]; toast('Sent'); await inThread(p.conv, true); await inLoad();
+    } catch (e) { toast('Not sent: ' + e.message); }
+    UI.keepScroll = true; draw();
+  }, 1000);
+  UI.keepScroll = true; draw();
+}
+FORMS['in-note'] = async (f, v) => { if (!v.body.trim()) return; await DB.insert('msg_notes', { conv_id: IN.sel, body: v.body.trim() }); await inThread(IN.sel, true); UI.keepScroll = true; draw(); };
+document.addEventListener('input', e => {
+  if (e.target.matches('[data-in-msg]') && IN.thread) {
+    const ch = (document.querySelector('[data-act=in-send]') || {}).dataset || {};
+    let v = e.target.value; if (ch.ch === 'sms') { const p = smsPlain(v); if (p !== v) { const pos = e.target.selectionStart; e.target.value = v = p; e.target.setSelectionRange(pos, pos); } }
+    IN.draft[IN.thread.id] = v;
+    const sg = segs(v), c = $('#inCount'); if (c) c.innerHTML = `${sg.n} characters · ${sg.parts} part${sg.parts === 1 ? '' : 's'}${sg.parts > 3 ? ' · long, costs more' : ''}${HAS_EMOJI.test(v) ? ' · <b style="color:var(--err)">remove the emoji</b>' : ''}`;
+    const b = document.querySelector('[data-act=in-send]'); if (b) b.disabled = !v.trim() || (ch.ch === 'sms' && HAS_EMOJI.test(v));
+  }
+  if (e.target.matches('[data-in-subj]') && IN.thread) IN.subj[IN.thread.id] = e.target.value;
+  if (e.target.matches('[data-in-q]')) { IN.q = e.target.value; clearTimeout(IN.qt); IN.qt = setTimeout(() => inLoad().then(() => { UI.keepScroll = true; draw(); }), 350); }
+});
+document.addEventListener('keydown', e => {
+  if (route().name !== 'inbox' || $('#modal')) return;
+  if (e.target.id === 'inMsg' && e.key === 'Enter' && !e.shiftKey && (document.querySelector('[data-act=in-send]') || {}).dataset?.ch === 'sms') { e.preventDefault(); inQueueSend('sms'); return; }
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) { if (e.key === 'Escape') e.target.blur(); return; }
+  const i = IN.list.findIndex(x => x.id === IN.sel), go = n => { const t = IN.list[Math.max(0, Math.min(IN.list.length - 1, n))]; if (t) location.hash = '#/inbox/' + encodeURIComponent(t.id); };
+  if (e.key === 'j' || e.key === 'ArrowDown') { e.preventDefault(); go(i + 1); }
+  else if (e.key === 'k' || e.key === 'ArrowUp') { e.preventDefault(); go(i - 1); }
+  else if (e.key === 'e' && IN.thread) ACT['in-done']();
+  else if (e.key === 'u' && IN.thread) ACT['in-unread']();
+  else if (e.key === 'r' && $('#inMsg')) { e.preventDefault(); $('#inMsg').focus(); }
+  else if (e.key === '/') { e.preventDefault(); $('#inQ').focus(); }
+  else if (e.key === 'Escape' && IN.sel) location.hash = '#/inbox';
+});
+setInterval(() => { if (route().name === 'inbox' && !$('#modal') && !inTyping() && !IN.pend && S.me) inLoad().then(() => { if (route().name === 'inbox' && !inTyping()) { UI.keepScroll = true; draw(); } }); }, 20000);
+function afterDrawInbox() {
+  const m = $('#inMsgs'); if (m && IN.bottom) { m.scrollTop = m.scrollHeight; IN.bottom = false; }
+  const fm = $('[data-fam-msgs]'); if (fm && !fm.dataset.done) { fm.dataset.done = 1; famMsgs(fm.dataset.famMsgs).then(h => { fm.innerHTML = h; }); }
+}
+async function famMsgs(fid) {
+  const f = S._families[fid]; if (!f) return '';
+  const k9 = uniq([m9(f.mobile), m9(f.mobile2)].filter(Boolean)), em = (f.email || '').toLowerCase();
+  let ts = [];
+  try { const a = k9.length ? await DB.all('msg_threads', { in: { mobile9: k9 } }) : [], b = em ? await DB.all('msg_threads', { eq: { email: em } }) : []; ts = uniq(a.concat(b).map(t => t.id)).map(id => a.concat(b).find(t => t.id === id)); } catch (e) { return ''; }
+  if (!ts.length) return '<p class="muted small">No texts or emails with this family in GHL yet.</p>';
+  const msgs = (await DB.all('msg_messages', { in: { conv_id: ts.map(t => t.id) }, order: 'at.desc', limit: 8 })).reverse();
+  return `<div class="msgs mini">${msgs.map(m => `<div class="bub ${m.dir} ${m.auto ? 'auto' : ''}">${m.subject ? `<div class="subj">${esc(m.subject)}</div>` : ''}${esc((m.body || '').slice(0, 400))}<div class="meta">${fmtTS(m.at)} · ${CHAN[m.channel] || m.channel}</div></div>`).join('')}</div>
+    <a class="btn sm" style="margin-top:8px" href="#/inbox/${encodeURIComponent(ts[0].id)}">Open in Inbox</a>`;
+}
+
+// ---------- Family emails (ported from AMA OS Family emails): branded emails to many families, with opens, clicks and unsubscribes ----------
+const MAIL = { jobs: null, stats: {}, sup: [], view: 'edit', last: 0 };
+async function mailLoad() {
+  const [jobs, stats, sup] = await Promise.all([DB.all('mail_jobs', { order: 'created_at.desc' }), DB.demo ? [] : DB.rpc('mail_stats').catch(() => []), DB.all('mail_suppress')]);
+  MAIL.jobs = jobs; MAIL.stats = Object.fromEntries((stats || []).map(x => [x.job, x])); MAIL.sup = sup; MAIL.last = Date.now();
+}
+const logoUrl = () => new URL('img/logo.png', location.href.split('#')[0].split('?')[0]).href;
+function mdLite(t) {
+  const inline = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#7e54c6">$1</a>');
+  return String(t || '').trim().split(/\n\s*\n/).map(p => {
+    const lines = p.split('\n');
+    if (lines.every(l => /^\s*[-*] /.test(l))) return `<ul style="margin:0 0 16px;padding-left:22px">${lines.map(l => `<li style="margin:0 0 6px">${inline(l.replace(/^\s*[-*] /, ''))}</li>`).join('')}</ul>`;
+    return `<p style="margin:0 0 16px">${lines.map(inline).join('<br>')}</p>`;
+  }).join('');
+}
+function buildEmail(d) {
+  if (d.mode === 'html') return d.html || '';
+  const st = S.studio, btn = d.btn_label && d.btn_url ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 22px"><tr><td style="background:#7e54c6;border-radius:999px"><a href="${esc(d.btn_url)}" style="display:inline-block;padding:14px 28px;font:bold 15px Arial,sans-serif;color:#ffffff;text-decoration:none;letter-spacing:.5px">${esc(d.btn_label)}</a></td></tr></table>` : '';
+  const callout = d.callout_title || d.callout ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 22px"><tr><td style="background:#fff4cc;border-left:5px solid #f5b301;border-radius:10px;padding:16px 18px;font:15px/1.55 Arial,sans-serif;color:#3a2a00">${d.callout_title ? `<div style="font:bold 18px Arial,sans-serif;margin:0 0 6px;color:#2b1d00">${esc(d.callout_title)}</div>` : ''}${mdLite(d.callout).replace(/margin:0 0 16px/g, 'margin:0 0 6px')}</td></tr></table>` : '';
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(d.heading || 'Ascendance Academy')}</title>
+<style>@media (max-width:620px){.pad{padding-left:20px!important;padding-right:20px!important}.h1{font-size:30px!important}}</style></head>
+<body style="margin:0;padding:0;background:#f4f0fa">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(d.preheader || '')}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f0fa"><tr><td align="center" style="padding:24px 10px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden">
+<tr><td align="center" style="background:#ffffff;padding:22px 20px 14px;border-bottom:4px solid #f5b301"><img src="${esc(logoUrl())}" width="170" alt="Ascendance Academy" style="display:block;width:170px;max-width:60%;height:auto;border:0"></td></tr>
+${d.heading ? `<tr><td class="pad" style="background:#7e54c6;padding:34px 40px 30px;text-align:center">${d.kicker ? `<div style="font:bold 12px Arial,sans-serif;letter-spacing:3px;text-transform:uppercase;color:#f5b301;margin:0 0 10px">${esc(d.kicker)}</div>` : ''}<div class="h1" style="font:bold 38px/1.15 Arial,sans-serif;color:#ffffff">${esc(d.heading)}</div>${d.subheading ? `<div style="font:17px/1.5 Arial,sans-serif;color:#e8defa;margin-top:10px">${esc(d.subheading)}</div>` : ''}</td></tr>` : ''}
+<tr><td class="pad" style="padding:30px 40px 10px;font:16px/1.6 Arial,sans-serif;color:#2b2540">
+<p style="margin:0 0 16px">Hi {{first}},</p>${mdLite(d.body)}${callout}${btn}${d.signoff ? `<p style="margin:0 0 16px">${esc(d.signoff).replace(/\n/g, '<br>')}</p>` : ''}
+<p style="margin:0 0 20px;color:#6b6380;font-size:14px">Questions? Reply to this email or call ${esc(st.phone || '0432 997 949')}.</p></td></tr>
+<tr><td align="center" style="background:#2f1f52;padding:22px 20px;font:13px/1.6 Arial,sans-serif;color:#cfc3ea"><div style="color:#f5b301;font-weight:bold;letter-spacing:2px;text-transform:uppercase;font-size:12px">Ascendance Academy · Dance · Acro · Circus</div>
+${esc(st.address || '9A Resolution Drive, Caringbah NSW 2229')}<br><a href="https://www.ascendanceacademy.com.au" style="color:#cfc3ea">ascendanceacademy.com.au</a> · ${esc(st.phone || '0432 997 949')}</td></tr>
+</table></td></tr></table></body></html>`;
+}
+// who: families by status and by the age groups their children are enrolled in
+function mailAudience(a) {
+  const sup = new Set(MAIL.sup.map(x => x.email.toLowerCase())), seen = new Set(), out = [], skipped = { noemail: 0, unsub: 0, dup: 0 };
+  const stats = a.status || [], ages = a.ages || [], only = a.only ? new Set(a.only) : null;
+  const famAges = fid => uniq(kids(fid).flatMap(s => S.enrolments.filter(e => e.student_id === s.id && (!e.end_date || e.end_date >= today())).map(e => (S._classes[e.class_id] || {}).age_group)).filter(Boolean));
+  for (const f of S.families) {
+    if (only ? !only.has(f.id) : (!stats.includes(f.status) || (ages.length && !famAges(f.id).some(g => ages.includes(g))))) continue;
+    const em = (f.email || '').trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { skipped.noemail++; continue; }
+    if (sup.has(em)) { skipped.unsub++; continue; }
+    if (seen.has(em)) { skipped.dup++; continue; }
+    seen.add(em); out.push(f);
+  }
+  return { fams: out, skipped };
+}
+const pct = (a, b) => b ? Math.round(a * 100 / b) + '%' : '-';
+SCREENS.mail = (id) => {
+  if (!MAIL.jobs || Date.now() - MAIL.last > 60000) { if (!MAIL.loading) { MAIL.loading = true; mailLoad().then(() => { MAIL.loading = false; UI.keepScroll = true; draw(); }).catch(e => { MAIL.loading = false; toast(e.message); }); } if (!MAIL.jobs) return head('Family emails', '') + '<p class="muted">Loading…</p>'; }
+  if (id === 'unsubscribed') return mailSupView();
+  if (id) { const j = MAIL.jobs.find(x => x.id === id); if (!j) return head('Family emails', '') + '<p class="muted">Email not found.</p>'; return j.status === 'draft' ? mailEditor(j) : mailReport(j); }
+  return head('Family emails', 'Branded emails to many families at once, with opens, clicks and unsubscribes. Sent from GHL.', `<a class="btn" href="#/mail/unsubscribed">Unsubscribed (${MAIL.sup.length})</a><button class="btn pri" data-act="mail-new">New email</button>`) +
+    `<div class="card"><div class="list">${MAIL.jobs.map(j => { const x = MAIL.stats[j.id] || {};
+      return `<a class="item" href="#/mail/${j.id}"><div class="grow"><div class="t">${esc(j.name)} ${st(j.status === 'sending' ? 'sending' : j.status)}</div><div class="s">${esc(j.subject || 'No subject yet')}${j.status === 'draft' ? '' : ` · ${x.sent || 0} of ${j.total} sent · ${pct(x.opened || 0, x.sent)} opened · ${pct(x.clicked || 0, x.sent)} clicked${x.unsubs ? ` · ${x.unsubs} unsubscribed` : ''}`} · ${j.send_at ? (j.status === 'scheduled' ? 'goes ' : 'sent ') + fmtTS(j.send_at) : 'made ' + fmtTS(j.created_at)}</div></div></a>`; }).join('') || '<p class="empty">No family emails yet.</p>'}</div></div>`;
+};
+function mailEditor(j) {
+  const d = Object.assign({ mode: 'simple' }, j.design), a = Object.assign({ status: ['active'], ages: [] }, j.audience), aud = mailAudience(a), view = MAIL.view;
+  const html = buildEmail(d), canSend = isAdmin() && !DB.demo && ghlOn();
+  const ta = (n, label, rows, ph = '') => field(label, `<textarea name="${n}" rows="${rows}" placeholder="${esc(ph)}" data-mail-f>${esc(d[n] || '')}</textarea>`, 'full');
+  const ti = (n, label, ph = '') => field(label, `<input name="${n}" value="${esc(d[n] || '')}" placeholder="${esc(ph)}" data-mail-f>`);
+  return head(esc(j.name), 'Draft. Only the owner or an admin can send it.', `<a class="btn" href="#/mail">All emails</a><button class="btn danger" data-act="mail-del" data-id="${j.id}">Delete draft</button>`) +
+  `<div class="grid two mail-ed"><div class="stack"><section class="card"><h2>1. The email</h2><form class="form" id="mailForm" data-id="${j.id}">
+    ${field('Name (for staff)', `<input name="name" value="${esc(j.name)}" data-mail-f>`)}${field('Subject', `<input name="subject" value="${esc(j.subject)}" placeholder="e.g. Holiday classes are open" data-mail-f>`)}
+    <div class="full seg">${[['simple', 'Ascendance template'], ['html', 'My own HTML']].map(([k, l]) => `<button type="button" class="${d.mode === k ? 'on' : ''}" data-act="mail-mode" data-v="${k}">${l}</button>`).join('')}</div>
+    ${d.mode === 'html' ? field('Email HTML', `<textarea name="html" rows="14" data-mail-f placeholder="Paste the whole email here. Use {{first}} for the parent's first name.">${esc(d.html || '')}</textarea>`, 'full') :
+      `${ti('kicker', 'Small label above the heading', 'e.g. Term news')}${ti('heading', 'Heading', 'e.g. Holiday classes are open')}${ti('subheading', 'Line under the heading')}${ti('preheader', 'Preview text (shows after the subject in the inbox)')}
+      ${ta('body', 'Message (starts with "Hi {first name},". A blank line starts a new paragraph, "- " makes a list, **bold**)', 8)}
+      ${ti('callout_title', 'Gold box heading (optional)')}${ta('callout', 'Gold box text (optional)', 2)}${ti('btn_label', 'Button text (optional)', 'e.g. Book now')}${ti('btn_url', 'Button link', 'https://')}${ta('signoff', 'Sign-off', 2, 'See you in the studio,\nThe Ascendance team')}`}
+    <p class="muted tiny full">{{first}} becomes each parent's first name. The unsubscribe line goes in at the bottom by itself. No emoji in the subject.</p></form></section>
+    <section class="card"><h2>2. Who gets it</h2>${a.only ? `<p>Only the <b>${a.only.length}</b> families chosen when this was made (for example, those who didn't open the first one). <button class="btn sm" data-act="mail-aud-reset">Choose by group instead</button></p>` :
+      `<p class="small muted">Families with an email, by family status and by the age groups their children are enrolled in.</p>
+      <div class="row wrap">${[['active', 'Members'], ['trial', 'On a class pass'], ['lead', 'Enquiries'], ['past', 'Past families']].map(([k, l]) => `<label class="check"><input type="checkbox" data-mail-aud="status" value="${k}" ${a.status.includes(k) ? 'checked' : ''}> ${l} (${S.families.filter(f => f.status === k).length})</label>`).join('')}</div>
+      <div class="row wrap" style="margin-top:8px">${S.age_groups.map(g => `<label class="check"><input type="checkbox" data-mail-aud="ages" value="${g.id}" ${a.ages.includes(g.id) ? 'checked' : ''}> ${esc(g.name)}</label>`).join('')}</div><p class="muted tiny">No age group ticked = every age group.</p>`}
+      <div class="kpis" style="margin-top:10px"><div class="kpi"><b>${aud.fams.length}</b><span>families will get it</span></div><div class="kpi"><b>${aud.skipped.noemail}</b><span>no email on file</span></div><div class="kpi"><b>${aud.skipped.unsub}</b><span>unsubscribed</span></div></div></section>
+    <section class="card"><h2>3. Check and send</h2><div class="row wrap"><button class="btn" data-act="mail-save" data-id="${j.id}">Save</button>${!DB.demo && ghlOn() ? `<button class="btn" data-act="mail-test" data-id="${j.id}">Send me a test</button>` : ''}</div>
+      ${canSend ? `<div class="row wrap" style="margin-top:12px">${field('Send at (blank = now)', `<input type="datetime-local" id="mailAt">`)}<button class="btn pri" data-act="mail-send" data-id="${j.id}" data-n="${aud.fams.length}">Send to ${aud.fams.length} families</button></div>
+        <p class="muted tiny">Goes out from GHL in batches every 2 minutes (up to 1,000 a day). You can stop it part way.</p>` : `<p class="muted small" style="margin-top:10px">${DB.demo ? 'The demo never sends.' : !ghlOn() ? 'Connect GHL in Settings first.' : 'Save it and ask the owner to send it.'}</p>`}</section></div>
+  <section class="card mail-prev"><div class="row between"><h2 style="margin:0">Preview</h2><div class="seg">${[['desk', 'Computer'], ['phone', 'Phone']].map(([k, l]) => `<button class="${(MAIL.pv || 'desk') === k ? 'on' : ''}" data-act="mail-pv" data-v="${k}">${l}</button>`).join('')}</div></div>
+    <div class="muted small" style="margin:8px 0"><b>${esc((j.subject || 'No subject').replace(/\{\{\s*first\s*\}\}/g, 'Jane'))}</b></div>
+    <iframe id="mailFrame" sandbox="" style="width:${MAIL.pv === 'phone' ? '375px' : '100%'}" srcdoc="${esc(html.replace(/\{\{\s*first\s*\}\}/g, 'Jane'))}"></iframe></section></div>`;
+}
+function mailReport(j) {
+  if (!MAIL.items || MAIL.items.job !== j.id || Date.now() - MAIL.items.at > 30000) { if (!MAIL.itemsLoading) { MAIL.itemsLoading = true;
+    Promise.all([DB.all('mail_items', { eq: { job: j.id } }), DB.all('mail_events', { eq: { job: j.id, kind: 'click' } })]).then(([items, clicks]) => { MAIL.items = { job: j.id, at: Date.now(), items, clicks }; MAIL.itemsLoading = false; UI.keepScroll = true; draw(); }); } }
+  const it = (MAIL.items && MAIL.items.job === j.id) ? MAIL.items : { items: [], clicks: [] }, x = MAIL.stats[j.id] || {};
+  const links = (j.links || []).map((l, i) => [l, uniq(it.clicks.filter(c => c.link === i).map(c => c.item)).length]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
+  const failed = it.items.filter(i => i.status === 'failed');
+  return head(esc(j.name), `${esc(j.subject)} · ${j.status === 'scheduled' ? 'goes ' + fmtTS(j.send_at) : j.status === 'sending' ? 'sending now' : j.status === 'stopped' ? 'stopped' : 'sent ' + fmtTS(j.send_at)}`,
+    `<a class="btn" href="#/mail">All emails</a>${isAdmin() && ['scheduled', 'sending'].includes(j.status) ? `<button class="btn danger" data-act="mail-stop" data-id="${j.id}">Stop sending</button>` : ''}${isAdmin() && j.status === 'done' && x.sent > (x.opened || 0) ? `<button class="btn" data-act="mail-resend" data-id="${j.id}">Resend to ${x.sent - (x.opened || 0)} who didn't open</button>` : ''}`) +
+  `<div class="kpis"><div class="kpi"><b>${x.sent || 0} / ${j.total}</b><span>sent</span></div><div class="kpi"><b>${pct(x.opened || 0, x.sent)}</b><span>opened (${x.opened || 0})</span></div><div class="kpi"><b>${pct(x.clicked || 0, x.sent)}</b><span>clicked (${x.clicked || 0})</span></div><div class="kpi"><b>${x.unsubs || 0}</b><span>unsubscribed</span></div><div class="kpi"><b>${x.failed || 0}</b><span>failed</span></div></div>
+  <p class="muted tiny">Opens are a guide: some mail apps block the tracking image, and Apple Mail opens everything by itself.</p>
+  <div class="grid two"><section class="card"><h2>Top links</h2>${links.length ? `<div class="list">${links.map(([l, n]) => `<div class="item"><div class="grow small" style="word-break:break-all">${esc(l)}</div><b>${n}</b></div>`).join('')}</div>` : '<p class="muted small">No clicks yet.</p>'}</section>
+  <section class="card"><h2>Didn't send</h2>${failed.length ? `<div class="list">${failed.slice(0, 100).map(i => `<div class="item"><div class="grow small">${esc(i.email)}<div class="muted tiny">${esc(i.error || '')}</div></div></div>`).join('')}</div>` : '<p class="muted small">None.</p>'}</section></div>
+  <section class="card" style="margin-top:14px"><h2>The email</h2><iframe sandbox="" style="width:100%;height:520px" srcdoc="${esc(j.html.replace(/\{\{\s*first\s*\}\}/g, 'Jane'))}"></iframe></section>`;
+}
+function mailSupView() {
+  return head('Unsubscribed', 'These emails never get family emails. Families add themselves with the link in every email; staff can add or remove here.', '<a class="btn" href="#/mail">All emails</a>') +
+    `<div class="card"><form class="form" data-form="sup-add">${field('Email', inp('email', '', 'email', 'required'))}${field('Why', inp('why', 'Asked us'))}<div class="full"><button class="btn">Add</button></div></form></div>
+    <div class="card" style="margin-top:14px"><div class="list">${MAIL.sup.map(x => `<div class="item"><div class="grow"><div class="t">${esc(x.email)}</div><div class="s">${esc(x.why || '')} · ${fmtTS(x.at)}</div></div><button class="btn sm" data-act="sup-del" data-v="${esc(x.email)}">Remove</button></div>`).join('') || '<p class="empty">Nobody yet.</p>'}</div></div>`;
+}
+function mailRead() {
+  const f = $('#mailForm'); if (!f) return null; const j = MAIL.jobs.find(x => x.id === f.dataset.id), v = data(f);
+  const d = Object.assign({}, j.design, { mode: j.design.mode || 'simple' }); ['kicker', 'heading', 'subheading', 'preheader', 'body', 'callout_title', 'callout', 'btn_label', 'btn_url', 'signoff', 'html'].forEach(k => { if (k in v) d[k] = v[k]; });
+  return { j, name: v.name || j.name, subject: v.subject ?? j.subject, design: d };
+}
+async function mailSave(quiet) {
+  const r = mailRead(); if (!r) return; const html = buildEmail(r.design);
+  if (HAS_EMOJI.test(r.subject)) throw new Error('No emoji in the subject.');
+  Object.assign(r.j, { name: r.name, subject: r.subject, design: r.design, html });
+  await DB.update('mail_jobs', r.j.id, { name: r.name, subject: r.subject, design: r.design, html, audience: r.j.audience });
+  if (!quiet) toast('Saved');
+}
+Object.assign(ACT, {
+  'mail-new': () => guard(async () => { const j = await DB.insert('mail_jobs', { name: 'Email ' + fmtD(today()), subject: '', status: 'draft', design: { mode: 'simple', signoff: 'See you in the studio,\nThe Ascendance team' }, audience: { status: ['active'], ages: [] }, html: '' }); MAIL.jobs.unshift(j); location.hash = '#/mail/' + j.id; }),
+  'mail-save': () => guard(() => mailSave()),
+  'mail-mode': d => guard(async () => { const r = mailRead(); r.j.design = Object.assign(r.design, { mode: d.v }); if (d.v === 'html' && !r.j.design.html) r.j.design.html = buildEmail(Object.assign({}, r.design, { mode: 'simple' })); await mailSave(true); UI.keepScroll = true; draw(); }),
+  'mail-pv': d => { MAIL.pv = d.v; UI.keepScroll = true; draw(); },
+  'mail-del': d => guard(async () => { if (!confirm('Delete this draft?')) return; await DB.del('mail_jobs', d.id); MAIL.jobs = MAIL.jobs.filter(x => x.id !== d.id); location.hash = '#/mail'; }),
+  'mail-aud-reset': () => guard(async () => { const r = mailRead(); r.j.audience = { status: ['active'], ages: [] }; await mailSave(true); UI.keepScroll = true; draw(); }),
+  'mail-test': (d, b) => guard(async () => { await mailSave(true); b.disabled = true; const r = await DB.fn('ghl', { act: 'mail-test', job: d.id }); b.disabled = false; if (!r.ok) throw new Error(r.error); toast('Test sent to ' + r.to); }),
+  'mail-send': (d, b) => guard(async () => {
+    await mailSave(true); const j = MAIL.jobs.find(x => x.id === d.id), aud = mailAudience(Object.assign({ status: ['active'], ages: [] }, j.audience)), n = aud.fams.length;
+    if (!j.subject.trim()) throw new Error('Add a subject first.');
+    const atV = ($('#mailAt') || {}).value, at = atV ? new Date(atV) : null;
+    if (!confirm(`Send "${j.subject}" to ${n} families${at ? ' at ' + at.toLocaleString() : ' now'}? This can't be undone once it's gone.`)) return;
+    b.disabled = true; const r = await DB.fn('ghl', { act: 'mail-start', job: j.id, families: aud.fams.map(f => f.id), expect: n, send_at: at ? at.toISOString() : null, audience: j.audience });
+    b.disabled = false; if (!r.ok) throw new Error(r.error); await mailLoad(); toast(at ? 'Scheduled' : 'Sending: the first batch goes within 2 minutes'); draw();
+  }),
+  'mail-stop': d => guard(async () => { if (!confirm('Stop sending this email? Families who already got it keep it.')) return; const r = await DB.fn('ghl', { act: 'mail-stop', job: d.id }); if (!r.ok) throw new Error(r.error); await mailLoad(); draw(); }),
+  'mail-resend': d => guard(async () => { const sub = prompt('Subject for the resend (leave as is, or try a new one):', (MAIL.jobs.find(x => x.id === d.id) || {}).subject || ''); if (sub === null) return;
+    const r = await DB.fn('ghl', { act: 'mail-resend', job: d.id, subject: sub }); if (!r.ok) throw new Error(r.error);
+    await DB.update('mail_jobs', r.job, { audience: { only: r.families } }); await mailLoad(); location.hash = '#/mail/' + r.job; }),
+  'sup-del': d => guard(async () => { await DB.del('mail_suppress', { email: d.v }); await mailLoad(); draw(); }),
+});
+FORMS['sup-add'] = async (f, v) => { await DB.insert('mail_suppress', { email: v.email.trim().toLowerCase(), why: v.why || 'Asked us' }); await mailLoad(); draw(); };
+document.addEventListener('input', e => {
+  if (e.target.matches('[data-mail-f]')) { clearTimeout(MAIL.pt); MAIL.pt = setTimeout(() => { const r = mailRead(); if (!r) return; const fr = $('#mailFrame'); if (fr) fr.srcdoc = buildEmail(r.design).replace(/\{\{\s*first\s*\}\}/g, 'Jane'); clearTimeout(MAIL.st); MAIL.st = setTimeout(() => mailSave(true).catch(() => {}), 1500); }, 250); }
+});
+document.addEventListener('change', e => {
+  if (e.target.matches('[data-mail-aud]')) { const r = mailRead(); if (!r) return; const k = e.target.dataset.mailAud, a = Object.assign({ status: [], ages: [] }, r.j.audience);
+    a[k] = [...document.querySelectorAll(`[data-mail-aud="${k}"]:checked`)].map(x => x.value); r.j.audience = a; mailSave(true).then(() => { UI.keepScroll = true; draw(); }).catch(err => toast(err.message)); }
+});
+
+// ---------- installable app (PWA): install button, updates, offline, icon badge ----------
+const PWA = { prompt: null, standalone: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true, update: null, offline: !navigator.onLine };
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); PWA.prompt = e; if (S.me) { UI.keepScroll = true; draw(); } });
+window.addEventListener('appinstalled', () => { PWA.prompt = null; PWA.standalone = true; toast('Ascendance Hub is installed'); if (S.me) draw(); });
+window.addEventListener('online', () => { PWA.offline = false; pwaBar(); if (S.me) load().then(draw); });
+window.addEventListener('offline', () => { PWA.offline = true; pwaBar(); });
+function pwaBar() {
+  let el = $('#pwaBar'); const msg = PWA.offline ? 'You\'re offline. Showing what was last loaded; changes need the internet.' : PWA.update ? 'A new version of the hub is ready.' : '';
+  if (!msg) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'pwaBar'; el.className = 'pwa-bar'; document.body.appendChild(el); }
+  el.innerHTML = esc(msg) + (PWA.update && !PWA.offline ? ' <button class="btn sm pri" data-act="pwa-update">Update now</button>' : '');
+}
+const installBtn = () => PWA.standalone || DB.demo ? '' : PWA.prompt ? '<button class="btn sm" style="margin-top:8px" data-act="pwa-install">Install app</button>' : isIOS ? '<button class="btn sm" style="margin-top:8px" data-act="pwa-ios">Install app</button>' : '';
+Object.assign(ACT, {
+  'pwa-install': async () => { if (!PWA.prompt) return; PWA.prompt.prompt(); const r = await PWA.prompt.userChoice; PWA.prompt = null; if (r.outcome !== 'accepted') draw(); },
+  'pwa-ios': () => modal('Install on iPhone or iPad', `<ol class="stack" style="padding-left:20px"><li>Open the hub in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (the square with an arrow).</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol><p class="muted small">It opens full screen like an app, with its own icon.</p>`),
+  'pwa-hide': () => { localStorage.setItem('pwa-hide', '1'); draw(); },
+  'pwa-update': () => { if (PWA.update) PWA.update.postMessage('skip-waiting'); },
+});
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    const watch = w => w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) { PWA.update = w; pwaBar(); } });
+    if (reg.waiting && navigator.serviceWorker.controller) { PWA.update = reg.waiting; pwaBar(); }
+    reg.addEventListener('updatefound', () => watch(reg.installing));
+    setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+    let reloaded = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
+  }).catch(e => console.warn('service worker', e));
+}
+// unread Inbox conversations on the app icon (where the device supports it)
+function pwaBadge() { if (!('setAppBadge' in navigator)) return; const n = (IN.counts && IN.counts.unread) || 0; (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); }
+setInterval(() => { if (S.me && !DB.demo && ghlOn() && route().name !== 'inbox') DB.rpc('inbox_counts', { p_chan: '' }).then(c => { IN.counts = c || {}; pwaBadge(); }).catch(() => {}); }, 120000);
+
 // ---------- sign-in & start ----------
 function authScreen(msg = '') {
   $('#app').innerHTML = `<div class="auth"><div class="card"><img src="img/logo.png" alt="Ascendance Academy"><h1>Staff sign in</h1><p class="muted">Ascendance Hub: classes, families, class passes and memberships.</p>
@@ -922,7 +1280,7 @@ async function start() {
     if (!S.me || !S.me.id) return authScreen(`${esc(sess.user.email)} is not on the staff list yet. Ask the owner to add you in Settings → Staff. <button class="btn sm" onclick="DB.auth.out().then(()=>location.reload())">Sign out</button>`);
     await load(); draw(); sweep().then(draw);
     setInterval(() => sweep().then(() => { if (!$('#modal') && !location.hash.startsWith('#/kiosk')) { UI.keepScroll = true; draw(); } }), 5 * 60 * 1000);
-  } catch (e) { console.error(e); authScreen('Could not load: ' + esc(e.message)); }
+  } catch (e) { console.error(e); authScreen(!navigator.onLine || /failed to fetch|network/i.test(e.message) ? 'You\'re offline. The hub needs the internet to load classes and families. <button class="btn sm" onclick="location.reload()">Try again</button>' : 'Could not load: ' + esc(e.message)); }
   finally { if (!S.me || !S.me.id) starting = false; }
 }
 DB.auth.on(ev => { if (ev === 'SIGNED_IN' && !S.me) start(); if (ev === 'SIGNED_OUT') location.reload(); });

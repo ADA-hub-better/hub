@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Email preferences · Ascendance Academy</title>
+<style>
+body{margin:0;background:#f4f0fa;font:16px/1.55 Arial,system-ui,sans-serif;color:#2b2540}
+.card{max-width:460px;margin:40px auto;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 6px 24px rgba(60,30,110,.12)}
+.top{background:#fff;text-align:center;padding:22px 20px 14px;border-bottom:4px solid #f5b301}.top img{width:170px;max-width:60%}
+.hero{background:#7e54c6;color:#fff;text-align:center;padding:22px 24px}.hero h1{margin:0;font-size:24px}.hero p{margin:6px 0 0;color:#e8defa}
+.body{padding:24px;text-align:center}button{font:inherit;font-weight:bold;border:0;border-radius:999px;padding:12px 26px;cursor:pointer;background:#7e54c6;color:#fff}
+button.sec{background:#efe7fb;color:#5f3aa6}button:disabled{opacity:.6}.muted{color:#6b6380;font-size:14px}
+.foot{background:#2f1f52;color:#cfc3ea;text-align:center;font-size:13px;padding:16px}.foot a{color:#cfc3ea}
+</style></head>
+<body><div class="card"><div class="top"><img src="../img/logo.png" alt="Ascendance Academy"></div>
+<div class="hero"><h1 id="h">Email preferences</h1><p id="who">&nbsp;</p></div>
+<div class="body" id="b"><p class="muted">Loading…</p></div>
+<div class="foot">Questions? Reply to any of our emails or call 0432 997 949.<br><a href="https://www.ascendanceacademy.com.au">ascendanceacademy.com.au</a></div></div>
+<script src="../config.js"></script>
+<script>
+(function () {
+  var t = new URLSearchParams(location.search).get('t') || '', fn = (window.HUB_CONFIG || {}).supabaseUrl + '/functions/v1/ghl';
+  var b = document.getElementById('b'), who = document.getElementById('who'), h = document.getElementById('h');
+  function go(op) {
+    var btn = b.querySelector('button'); if (btn) btn.disabled = true;
+    fetch(fn, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: op, t: t }) })
+      .then(function (r) { return r.json(); }).then(show).catch(function () { show({ ok: false, error: 'Something went wrong. Reply to the email and we\'ll take you off the list.' }); });
+  }
+  function show(r) {
+    if (!r.ok) { b.innerHTML = '<p>' + esc(r.error) + '</p>'; return; }
+    who.textContent = r.email;
+    if (r.unsubscribed) { h.textContent = 'You are unsubscribed';
+      b.innerHTML = '<p>You won\'t get our family emails any more. You\'ll still hear from us about your own bookings and classes.</p><button class="sec" id="x">I didn\'t mean to</button>';
+      document.getElementById('x').onclick = function () { go('undo'); };
+    } else { h.textContent = 'Email preferences';
+      b.innerHTML = '<p>Stop getting Ascendance Academy family emails (news, holiday classes and events)?</p><button id="x">Unsubscribe</button>';
+      document.getElementById('x').onclick = function () { go('unsub'); };
+    }
+  }
+  function esc(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  go('look');
+})();
+</script></body></html>

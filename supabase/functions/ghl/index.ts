@@ -1,36 +1,49 @@
-// Ascendance Hub: bridge to GoHighLevel (LeadConnector). Reads contacts, and sends texts and emails the hub has prepared.
-// The token lives only in the Supabase secret GHL_TOKEN. Callers must be signed-in staff; pulling contacts needs owner/admin.
-// Automatic sending needs settings ghl.send_on, an approved flow set to Send, and 8am-8pm Sydney time.
-import { createClient } from "jsr:@supabase/supabase-js@2";
+// Ascendance Hub: bridge to GoHighLevel (LeadConnector). Ported from AMA OS (Texts, Email, Family emails).
+//  - Staff (signed in): check, pull contacts, send a prepared message, text or email a family, reply in the Inbox, family emails.
+//  - The 2-minute timer (pg_cron, with the key in private.cron_key): copies new GHL conversations into the Inbox, sends approved
+//    automatic messages (8am to 8pm Sydney), and works through family emails.
+//  - Families' mail apps (no sign-in): the open pixel, link clicks and the unsubscribe page. These only act on the random token
+//    that was in that family's own email.
+// The token lives only in the Supabase secret GHL_TOKEN. GHL still sends everything; nothing is sent from anywhere else.
+import { createClient, SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
-const BASE = "https://services.leadconnectorhq.com", VERSION = "2021-07-28";
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const BASE = "https://services.leadconnectorhq.com";
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 type Row = Record<string, unknown>;
-const last9 = (v: unknown) => String(v ?? "").replace(/\D/g, "").slice(-9) || null;
+const s = (v: unknown) => String(v ?? "");
+const last9 = (v: unknown) => s(v).replace(/\D/g, "").slice(-9) || null;
+const EMOJI = /\p{Extended_Pictographic}/u;
+const sydHour = () => Number(new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", hourCycle: "h23" }).format(new Date()));
+const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const GIF = Uint8Array.from(atob("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"), (c) => c.charCodeAt(0));
+const HOME = "https://www.ascendanceacademy.com.au";
 
-async function search(token: string, location: string, page: number, pageLimit: number): Promise<{ code: number; body: Row | null; text: string }> {
-  const r = await fetch(BASE + "/contacts/search", {
-    method: "POST", signal: AbortSignal.timeout(15000),
-    headers: { Authorization: "Bearer " + token, Version: VERSION, Accept: "application/json", "content-type": "application/json" },
-    body: JSON.stringify({ locationId: location, page, pageLimit, sort: [{ field: "dateAdded", direction: "desc" }] }),
-  });
-  const text = await r.text();
-  let body: Row | null = null; try { body = JSON.parse(text); } catch { /* not json */ }
-  return { code: r.status, body, text: text.slice(0, 200) };
-}
-
-async function ghlPost(token: string, path: string, body: unknown, version = "2021-04-15"): Promise<{ code: number; body: Row | null; text: string }> {
+let TOKEN = "", LOC = "";
+async function call(method: string, path: string, body?: unknown, version = "2021-04-15"): Promise<{ code: number; body: Row; text: string }> {
   const r = await fetch(BASE + path, {
-    method: "POST", signal: AbortSignal.timeout(15000),
-    headers: { Authorization: "Bearer " + token, Version: version, Accept: "application/json", "content-type": "application/json" },
-    body: JSON.stringify(body),
+    method, signal: AbortSignal.timeout(15000),
+    headers: { Authorization: "Bearer " + TOKEN, Version: version, Accept: "application/json", ...(body ? { "content-type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
   });
   const text = await r.text();
-  let b: Row | null = null; try { b = JSON.parse(text); } catch { /* not json */ }
+  let b: Row = {}; try { b = JSON.parse(text) ?? {}; } catch { /* not json */ }
   return { code: r.status, body: b, text: text.slice(0, 200) };
 }
-// Australian numbers: 04xx xxx xxx -> +614xxxxxxxx
+const qs = (q: Record<string, string | number | undefined>) => "?" + Object.entries(q).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => k + "=" + encodeURIComponent(String(v))).join("&");
+async function get(path: string, q: Record<string, string | number | undefined> = {}, version = "2021-04-15") {
+  const r = await call("GET", path + qs(q), undefined, version);
+  if (r.code >= 300) throw new Error(`GHL ${r.code} on ${path}: ${r.text}`);
+  return r.body;
+}
+
+// ---------- texts: the same clean-up as AMA OS ----------
+/** Plain quotes and dashes, no emoji, single spaces (texts cost more and can break with fancy characters). */
+function smsClean(t: string) {
+  return t.replace(/[\u2018\u2019\u201A\u2032]/g, "'").replace(/[\u201C\u201D\u201E\u2033]/g, '"').replace(/[\u2013\u2014\u2212]/g, "-").replace(/\u2026/g, "...")
+    .replace(/[\u00A0\u2007\u202F]/g, " ").replace(/\p{Extended_Pictographic}|\u200D|\uFE0F/gu, "").replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").trim();
+}
+/** Australian numbers: 04xx xxx xxx -> +614xxxxxxxx */
 function e164(v: string) {
   const d = v.replace(/[^\d+]/g, "");
   if (d.startsWith("+")) return d;
@@ -39,127 +52,484 @@ function e164(v: string) {
   if (/^4\d{8}$/.test(d)) return "+61" + d;
   return "";
 }
-const EMOJI = /\p{Extended_Pictographic}/u;
-const sydHour = () => Number(new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", hourCycle: "h23" }).format(new Date()));
-const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const firstOf = (x: string) => x.toLowerCase().trim().split(/\s+/)[0] ?? "";
 
-type Msg = { id: string; channel: string; to_name: string | null; to_addr: string | null; subject: string | null; body: string };
-// Puts one message into GHL: finds or creates the contact, then sends. Returns GHL's message id, or throws a plain-English reason.
-async function deliver(token: string, location: string, m: Msg): Promise<string> {
-  if (!m.to_addr) throw new Error(m.channel === "sms" ? "No mobile on file." : "No email on file.");
-  const [firstName, ...rest] = String(m.to_name ?? "").trim().split(/\s+/);
-  const who: Row = { locationId: location, firstName: firstName || undefined, lastName: rest.join(" ") || undefined };
-  if (m.channel === "sms") {
-    if (EMOJI.test(m.body)) throw new Error("Texts can't contain emoji.");
-    const ph = e164(m.to_addr); if (!ph) throw new Error("That mobile number doesn't look Australian: " + m.to_addr);
-    who.phone = ph;
-  } else who.email = m.to_addr;
-  const c = await ghlPost(token, "/contacts/upsert", who, "2021-07-28");
-  const cid = String(((c.body?.contact as Row | undefined)?.id) ?? "");
-  if (c.code >= 300 || !cid) throw new Error(`GHL wouldn't find or create the contact (answer ${c.code}: ${c.text})`);
-  const msg: Row = m.channel === "sms" ? { type: "SMS", contactId: cid, message: m.body }
-    : { type: "Email", contactId: cid, subject: m.subject || "Ascendance Academy", html: esc(m.body).replace(/\n/g, "<br>"), message: m.body };
-  const r = await ghlPost(token, "/conversations/messages", msg);
+// ---------- contacts: find before create, and never rename someone (AMA OS learnt this the hard way) ----------
+async function dup(q: { number?: string; email?: string }): Promise<Row | null> {
+  const r = await call("GET", "/contacts/search/duplicate" + qs({ locationId: LOC, ...q }), undefined, "2021-07-28");
+  return r.code < 300 ? ((r.body.contact as Row) ?? null) : null;
+}
+async function createContact(who: Row): Promise<string> {
+  const r = await call("POST", "/contacts/", { locationId: LOC, source: "Ascendance Hub", ...who }, "2021-07-28");
+  const id = s((r.body.contact as Row | undefined)?.id);
+  if (r.code < 300 && id) return id;
+  // GHL says it already exists (a duplicate rule): use the one it names
+  const meta = (r.body.meta as Row | undefined) ?? {};
+  if (meta.contactId) return s(meta.contactId);
+  throw new Error(`GHL wouldn't create the contact (answer ${r.code}: ${r.text})`);
+}
+/** The GHL contact for a mobile: the one already on it, else a new one with this name. */
+async function contactForPhone(phone: string, name: string): Promise<string> {
+  const ph = e164(phone); if (!ph) throw new Error("That mobile number doesn't look Australian: " + phone);
+  const c = await dup({ number: ph }); if (c?.id) return s(c.id);
+  const [firstName, ...rest] = name.trim().split(/\s+/);
+  return await createContact({ phone: ph, firstName: firstName || undefined, lastName: rest.join(" ") || undefined });
+}
+/** The GHL contact for an email. The phone's contact only if it already has this email (or none, then the email goes on it). */
+async function contactForEmail(email: string, name: string, phone?: string): Promise<string> {
+  const em = email.trim().toLowerCase();
+  if (phone && e164(phone)) {
+    const c = await dup({ number: e164(phone) });
+    if (c?.id) {
+      const ce = s(c.email).toLowerCase();
+      if (ce === em) return s(c.id);
+      if (!ce && (!s(c.firstName) || firstOf(s(c.firstName)) === firstOf(name))) {
+        await call("PUT", "/contacts/" + s(c.id), { email: em }, "2021-07-28"); return s(c.id);
+      }
+    }
+  }
+  const c = await dup({ email: em }); if (c?.id) return s(c.id);
+  const [firstName, ...rest] = name.trim().split(/\s+/);
+  return await createContact({ email: em, firstName: firstName || undefined, lastName: rest.join(" ") || undefined });
+}
+async function sendSms(contactId: string, text: string): Promise<string> {
+  const r = await call("POST", "/conversations/messages", { type: "SMS", contactId, message: text.slice(0, 1500) });
   if (r.code >= 300) throw new Error(`GHL didn't send it (answer ${r.code}: ${r.text})`);
-  return String(r.body?.messageId ?? r.body?.emailMessageId ?? r.body?.id ?? "");
+  return s(r.body.messageId ?? r.body.id);
+}
+async function sendEmail(contactId: string, subject: string, html: string, text: string, replyTo?: string): Promise<string> {
+  const body: Row = { type: "Email", contactId, subject, html, message: text };
+  if (replyTo) body.replyMessageId = replyTo;
+  let r = await call("POST", "/conversations/messages", body);
+  if (r.code >= 300 && replyTo) { delete body.replyMessageId; r = await call("POST", "/conversations/messages", body); }
+  if (r.code >= 300) throw new Error(`GHL didn't send it (answer ${r.code}: ${r.text})`);
+  return s(r.body.emailMessageId ?? r.body.messageId ?? r.body.id);
+}
+const textToHtml = (t: string) => `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#222">${esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>').replace(/\n/g, "<br>")}</div>`;
+
+// ---------- the Inbox sync (from AMA OS textsSync) ----------
+const AUTO_SRC = /workflow|campaign|bulk|automation|trigger|drip|sequence/i;
+function chanOf(type: string) {
+  const u = type.toUpperCase();
+  if (/COMMENT|ACTIVITY|REVIEW/.test(u)) return "";
+  if (/EMAIL/.test(u) || u === "3") return "email";
+  if (/CALL/.test(u) || u === "1") return "call";
+  if (/INSTAGRAM|(^|_)IG($|_)/.test(u)) return "ig";
+  if (/FACEBOOK|MESSENGER|(^|_)FB($|_)/.test(u)) return "fb";
+  if (/SMS|MMS/.test(u) || u === "2") return "sms";
+  return "";
+}
+const stripHtml = (h: string) => h.replace(/<(style|script)[\s\S]*?<\/\1>/gi, "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|tr|li|h\d)>/gi, "\n")
+  .replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+  .replace(/\n{3,}/g, "\n\n").trim();
+/** An email reply without the quoted email underneath it. */
+const unquote = (t: string) => t.split(/\n(?:On .{5,200}wrote:|-{2,} ?Original Message|From: .+\nSent: )/)[0].replace(/(\n>.*)+$/, "").trim();
+
+async function setting(db: SupabaseClient, key: string): Promise<Row> { const { data } = await db.from("settings").select("value").eq("key", key).maybeSingle(); return (data?.value as Row) ?? {}; }
+async function putSetting(db: SupabaseClient, key: string, value: Row) { await db.from("settings").upsert({ key, value }); }
+
+async function ghlUsers(db: SupabaseClient): Promise<Record<string, string>> {
+  const c = await setting(db, "ghl_users");
+  if (c.at && Date.now() - Number(c.at) < 12 * 3600e3) return (c.users as Record<string, string>) ?? {};
+  const o: Record<string, string> = {};
+  try { const j = await get("/users/", { locationId: LOC }); for (const u of ((j.users ?? []) as Row[])) o[s(u.id)] = s(u.name || [u.firstName, u.lastName].filter(Boolean).join(" ")); } catch { /* names stay blank */ }
+  await putSetting(db, "ghl_users", { at: Date.now(), users: o }); return o;
+}
+async function convPage(after?: number) {
+  const j = await get("/conversations/search", { locationId: LOC, limit: 100, sort: "desc", sortBy: "last_message_date", startAfterDate: after });
+  return ((j.conversations ?? []) as Row[]);
+}
+async function saveConvs(db: SupabaseClient, list: Row[]) {
+  const rows = list.filter((c) => c.id).map((c) => ({
+    id: s(c.id), contact_id: s(c.contactId), name: s(c.fullName || c.contactName || c.email || c.phone).slice(0, 120), phone: s(c.phone),
+    mobile9: last9(c.phone), email: c.email ? s(c.email).toLowerCase() : null, unread: Number(c.unreadCount) || 0,
+    conv_at: c.lastMessageDate ? new Date(Number(c.lastMessageDate) || s(c.lastMessageDate)).toISOString() : null, updated_at: new Date().toISOString(),
+  }));
+  if (!rows.length) return;
+  // keep the hub's own state (done, handler, seen); only GHL's fields change
+  const { data: had } = await db.from("msg_threads").select("id, name, phone, email").in("id", rows.map((r) => r.id));
+  const H = Object.fromEntries((had ?? []).map((h) => [h.id, h]));
+  for (const r of rows) { const h = H[r.id]; if (h) { if (!r.name) r.name = h.name; if (!r.phone) { r.phone = h.phone; r.mobile9 = last9(h.phone); } if (!r.email) r.email = h.email; } }
+  const { error } = await db.from("msg_threads").upsert(rows, { onConflict: "id", ignoreDuplicates: false });
+  if (error) throw new Error(error.message);
+}
+/** One conversation's messages from GHL: all of them the first time, after that only until a message already here. */
+async function readConv(db: SupabaseClient, id: string, full: boolean, U: Record<string, string>) {
+  let last = "", pages = 0, added = 0;
+  while (pages < (full ? 20 : 3)) {
+    const j = await get("/conversations/" + id + "/messages", { limit: 100, lastMessageId: last || undefined });
+    const M = (j.messages ?? {}) as Row, list = (Array.isArray(M) ? M : (M.messages ?? [])) as Row[]; pages++;
+    if (!list.length) break;
+    const rows: Row[] = [];
+    for (const m of list) {
+      const t = s(m.messageType || m.type), ch = chanOf(t); if (!ch) continue;
+      const dir = /in/i.test(s(m.direction)) ? "in" : "out", src = s(m.source), uid = s(m.userId);
+      const em = ((m.meta as Row | undefined)?.email ?? {}) as Row, ids = (em.messageIds as string[] | undefined) ?? [];
+      let body = s(m.body);
+      if (ch === "call") { const cm = ((m.meta as Row | undefined)?.call ?? {}) as Row; const d = Math.round(Number(cm.duration) || 0);
+        body = `${dir === "in" ? "Incoming" : "Outgoing"} call${cm.status ? ", " + s(cm.status) : ""}${d ? `, ${Math.floor(d / 60)}m ${d % 60}s` : ""}`; }
+      if (ch === "email") body = unquote(stripHtml(body));
+      rows.push({ id: s(m.id), conv_id: id, dir, channel: ch, body: body.slice(0, 6000), at: new Date(s(m.dateAdded) || Date.now()).toISOString(), status: s(m.status),
+        source: src, auto: dir === "out" && (AUTO_SRC.test(src) || !uid), user_id: uid, by_name: uid ? (U[uid] ?? "") : "",
+        email_id: ch === "email" ? s(ids[ids.length - 1] || "") || null : null, needs_body: ch === "email" && !body && ids.length > 0 });
+    }
+    let known = 0;
+    if (rows.length) {
+      const { data: had } = await db.from("msg_messages").select("id, body, subject, needs_body").in("id", rows.map((r) => r.id));
+      const H = Object.fromEntries((had ?? []).map((h) => [h.id, h]));
+      for (const r of rows) { const h = H[s(r.id)]; if (h) { known++; if (!r.body && h.body) { r.body = h.body; r.needs_body = h.needs_body; } r.subject = h.subject; } else added++; }
+      const { error } = await db.from("msg_messages").upsert(rows); if (error) throw new Error(error.message);
+    }
+    if (!full && known) break;
+    const nx = M.nextPage; last = s(M.lastMessageId || list[list.length - 1]?.id); if (!nx || !last) break;
+  }
+  await db.rpc("msg_thread_refresh", { p_id: id });
+  return added;
+}
+/** Email bodies and subjects, which GHL keeps apart from the conversation. */
+async function emailBodies(db: SupabaseClient, until: number) {
+  const { data } = await db.from("msg_messages").select("id, conv_id, email_id").eq("needs_body", true).order("at", { ascending: false }).limit(40);
+  const touched = new Set<string>();
+  for (const m of data ?? []) {
+    if (Date.now() > until) break;
+    try {
+      const j = await get("/conversations/messages/email/" + s(m.email_id));
+      const e = ((j.emailMessage ?? j) as Row);
+      await db.from("msg_messages").update({ body: unquote(stripHtml(s(e.body))).slice(0, 6000), subject: s(e.subject).slice(0, 300) || null, needs_body: false }).eq("id", m.id);
+    } catch { await db.from("msg_messages").update({ needs_body: false }).eq("id", m.id); }
+    touched.add(s(m.conv_id));
+  }
+  for (const id of touched) await db.rpc("msg_thread_refresh", { p_id: id });
+}
+async function inboxSync(db: SupabaseClient, budgetMs: number) {
+  const T0 = Date.now(), left = () => budgetMs - (Date.now() - T0), out: Row = { convs: 0, read: 0, added: 0 };
+  const U = await ghlUsers(db), st = await setting(db, "ghl_sync");
+  // 1. the newest conversations, until one that hasn't changed
+  const head = Number(st.head ?? 0); let after: number | undefined, top = 0;
+  for (let p = 0; p < 5 && left() > budgetMs * 0.6; p++) {
+    const list = await convPage(after); if (!list.length) break; await saveConvs(db, list); out.convs = Number(out.convs) + list.length;
+    const dates = list.map((c) => Number(c.lastMessageDate) || 0); top = Math.max(top, ...dates);
+    if (Math.min(...dates) <= head) break; after = Math.min(...dates);
+  }
+  if (top) st.head = Math.max(top, head);
+  // 2. the history: older conversation pages, until GHL has no more
+  if (!st.hist_done) { let cur = Number(st.hist_after ?? 0) || undefined;
+    for (let p = 0; p < 4 && left() > budgetMs * 0.5; p++) { const list = await convPage(cur); if (!list.length) { st.hist_done = true; break; }
+      await saveConvs(db, list); out.convs = Number(out.convs) + list.length; cur = Math.min(...list.map((c) => Number(c.lastMessageDate) || 0)); st.hist_after = cur; } }
+  // 3. messages for the conversations that changed (newest first), then the ones never read
+  const { data: todo } = await db.rpc("msg_due", { p_limit: 400 });
+  const due = (todo ?? []) as { id: string; full_done: boolean; total: number }[];
+  for (let i = 0; i < due.length && left() > 8000; i += 8) {
+    const r = await Promise.all(due.slice(i, i + 8).map((t) => readConv(db, s(t.id), !t.full_done, U).catch((e) => { console.log("inbox read " + String(e).slice(0, 160)); return -1; })));
+    out.read = Number(out.read) + r.filter((x) => x >= 0).length; out.added = Number(out.added) + r.filter((x) => x > 0).reduce((a, b) => a + b, 0);
+  }
+  if (left() > 5000) await emailBodies(db, T0 + budgetMs - 3000);
+  out.left = Math.max(0, (due[0]?.total ?? 0) - Number(out.read));
+  await putSetting(db, "ghl_sync", { ...st, last: new Date().toISOString(), ...out, ms: Date.now() - T0 });
+  return out;
 }
 
+// ---------- family emails (from AMA OS fammail) ----------
+function personalise(html: string, first: string, token: string, fnUrl: string, unsubUrl: string, test: boolean) {
+  let i = -1;
+  let h = html.replace(/\{\{\s*first\s*\}\}/g, esc(first || "there"));
+  const unsubHref = test ? "#" : `${unsubUrl}?t=${token}`;
+  const had = /\{\{\s*unsubscribe\s*\}\}/.test(h);
+  h = h.replace(/\{\{\s*unsubscribe\s*\}\}/g, unsubHref);
+  if (!test) h = h.replace(/href="(https?:[^"]+)"/g, (all, u) => { i++; return u.startsWith(unsubUrl) ? all : `href="${fnUrl}?k=c&t=${token}&l=${i}"`; });
+  const foot = had ? "" : `<p style="text-align:center;font:12px Arial,sans-serif;color:#8a8494;margin:18px 0">You are getting this because your family is part of Ascendance Academy. <a href="${unsubHref}" style="color:#8a8494">Unsubscribe from these emails</a></p>`;
+  const pixel = test ? "" : `<img src="${fnUrl}?k=o&t=${token}" width="1" height="1" alt="" style="display:block;border:0">`;
+  return /<\/body>/i.test(h) ? h.replace(/<\/body>/i, foot + pixel + "</body>") : h + foot + pixel;
+}
+async function mailTick(db: SupabaseClient, budgetMs: number, fnUrl: string, unsubUrl: string) {
+  const T0 = Date.now(), out = { sent: 0, failed: 0 };
+  // start any scheduled email whose time has come
+  await db.from("mail_jobs").update({ status: "sending", started_at: new Date().toISOString() }).eq("status", "scheduled").lte("send_at", new Date().toISOString());
+  const { data: jobs } = await db.from("mail_jobs").select("id, subject, html").eq("status", "sending").order("send_at");
+  const cap = Number((await setting(db, "ghl")).mail_daily_cap ?? 1000);
+  const { count: today } = await db.from("mail_items").select("id", { count: "exact", head: true }).eq("status", "sent").gte("sent_at", new Date(Date.now() - 864e5).toISOString());
+  let room = Math.max(0, cap - (today ?? 0));
+  for (const j of jobs ?? []) {
+    while (room > 0 && Date.now() - T0 < budgetMs) {
+      const { data: items } = await db.from("mail_items").select("id, email, first, token, family_id").eq("job", j.id).eq("status", "pending").order("id").limit(10);
+      if (!items?.length) { await db.from("mail_jobs").update({ status: "done", finished_at: new Date().toISOString() }).eq("id", j.id).eq("status", "sending"); break; }
+      const { data: stop } = await db.from("mail_jobs").select("status").eq("id", j.id).single(); if (stop?.status !== "sending") break;
+      for (const it of items) {
+        if (room <= 0 || Date.now() - T0 > budgetMs) break;
+        const { data: claimed } = await db.from("mail_items").update({ status: "sending" }).eq("id", it.id).eq("status", "pending").select("id");
+        if (!claimed?.length) continue;
+        const { data: sup } = await db.from("mail_suppress").select("email").eq("email", s(it.email).toLowerCase()).maybeSingle();
+        if (sup) { await db.from("mail_items").update({ status: "skipped", error: "Unsubscribed" }).eq("id", it.id); continue; }
+        try {
+          let phone = "", name = s(it.first);
+          if (it.family_id) { const { data: f } = await db.from("families").select("parent_first, parent_last, mobile").eq("id", it.family_id).maybeSingle(); if (f) { phone = s(f.mobile); name = `${s(f.parent_first)} ${s(f.parent_last)}`; } }
+          const cid = await contactForEmail(s(it.email), name, phone);
+          const html = personalise(s(j.html), s(it.first), s(it.token), fnUrl, unsubUrl, false);
+          await sendEmail(cid, s(j.subject).replace(/\{\{\s*first\s*\}\}/g, s(it.first) || "there"), html, stripHtml(html));
+          await db.from("mail_items").update({ status: "sent", sent_at: new Date().toISOString(), error: null }).eq("id", it.id); out.sent++; room--;
+        } catch (e) {
+          await db.from("mail_items").update({ status: "failed", error: (e instanceof Error ? e.message : String(e)).slice(0, 300) }).eq("id", it.id); out.failed++;
+        }
+        await new Promise((r) => setTimeout(r, 400));
+      }
+    }
+  }
+  return out;
+}
+
+// ---------- automatic messages the hub prepared (the Automations flows) ----------
+type Msg = { id: string; channel: string; to_name: string | null; to_addr: string | null; subject: string | null; body: string; family_id?: string | null };
+async function deliver(db: SupabaseClient, m: Msg): Promise<string> {
+  if (!m.to_addr) throw new Error(m.channel === "sms" ? "No mobile on file." : "No email on file.");
+  const name = s(m.to_name);
+  if (m.channel === "sms") {
+    if (EMOJI.test(m.body)) throw new Error("Texts can't contain emoji.");
+    return await sendSms(await contactForPhone(m.to_addr, name), smsClean(m.body));
+  }
+  let phone = "";
+  if (m.family_id) { const { data: f } = await db.from("families").select("mobile").eq("id", m.family_id).maybeSingle(); phone = s(f?.mobile); }
+  return await sendEmail(await contactForEmail(m.to_addr, name, phone), m.subject || "Ascendance Academy", textToHtml(m.body), m.body);
+}
+async function sendRow(db: SupabaseClient, m: Msg, by: string | null) {
+  const { data: claimed } = await db.from("outbox").update({ status: "sent", sent_at: new Date().toISOString(), sent_by: by, error: null })
+    .eq("id", m.id).in("status", ["queued", "failed"]).select("id");
+  if (!claimed?.length) return { id: m.id, ok: false, error: "Already sent or skipped." };
+  try {
+    const gid = await deliver(db, m);
+    await db.from("outbox").update({ ghl_id: gid || null }).eq("id", m.id);
+    return { id: m.id, ok: true };
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e);
+    await db.from("outbox").update({ status: "failed", sent_at: null, error }).eq("id", m.id);
+    return { id: m.id, ok: false, error };
+  }
+}
+const OUTCOLS = "id, channel, to_name, to_addr, subject, body, status, automation, family_id";
+async function autoSend(db: SupabaseClient, ghlSet: Row) {
+  if (!ghlSet.send_on) return { sent: 0, note: "Sending through GHL is switched off." };
+  const h = sydHour(); if (h < 8 || h >= 20) return { sent: 0, note: "Outside 8am to 8pm." };
+  const { data: autos } = await db.from("automations").select("key, mode, approved_at");
+  const ok = new Set((autos ?? []).filter((a) => a.mode === "send" && a.approved_at).map((a) => a.key));
+  const { data: rows } = await db.from("outbox").select(OUTCOLS).eq("status", "queued").order("created_at").limit(25);
+  const out = [];
+  for (const m of (rows ?? []) as (Msg & { automation: string | null })[]) if (m.automation && ok.has(m.automation)) out.push(await sendRow(db, m, null));
+  return { sent: out.filter((x) => x.ok).length, failed: out.filter((x) => !x.ok).length };
+}
+
+// ---------- tracking and unsubscribe (no sign-in) ----------
+async function track(db: SupabaseClient, token: string, kind: "open" | "click", link: number) {
+  if (!/^[0-9a-f]{32}$/.test(token)) return null;
+  const { data: it } = await db.from("mail_items").select("id, job, opened_at, clicked_at").eq("token", token).maybeSingle();
+  if (!it) return null;
+  const now = new Date().toISOString(), patch: Row = {};
+  if (!it.opened_at) patch.opened_at = now; // a click means it was opened, even with images off
+  if (kind === "click" && !it.clicked_at) patch.clicked_at = now;
+  if (Object.keys(patch).length) await db.from("mail_items").update(patch).eq("id", it.id);
+  await db.from("mail_events").insert({ job: it.job, item: it.id, kind, link: kind === "click" ? link : null });
+  if (kind !== "click") return null;
+  const { data: j } = await db.from("mail_jobs").select("links").eq("id", it.job).maybeSingle();
+  const to = ((j?.links as string[] | undefined) ?? [])[link];
+  return to && /^https?:\/\//.test(to) ? to : null;
+}
+async function unsubscribe(db: SupabaseClient, token: string, op: string) {
+  if (!/^[0-9a-f]{32}$/.test(token)) return { ok: false, error: "This link isn't complete. Reply to the email and we'll take you off the list." };
+  const { data: it } = await db.from("mail_items").select("id, job, email, family_id").eq("token", token).maybeSingle();
+  if (!it) return { ok: false, error: "We couldn't find that email. Reply to it and we'll take you off the list." };
+  const email = s(it.email).toLowerCase(), [u, d] = email.split("@"), masked = (u[0] ?? "") + "*".repeat(Math.max(2, u.length - 1)) + "@" + d;
+  if (op === "unsub") {
+    await db.from("mail_suppress").upsert({ email, family_id: it.family_id, why: "Unsubscribe link", job: it.job, by: null });
+    await db.from("mail_events").insert({ job: it.job, item: it.id, kind: "unsub" });
+  } else if (op === "undo") {
+    await db.from("mail_suppress").delete().eq("email", email);
+    await db.from("mail_events").insert({ job: it.job, item: it.id, kind: "resub" });
+  }
+  const { data: sup } = await db.from("mail_suppress").select("email").eq("email", email).maybeSingle();
+  return { ok: true, email: masked, unsubscribed: !!sup };
+}
+
+// ---------- the requests ----------
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const url = Deno.env.get("SUPABASE_URL")!, anon = Deno.env.get("SUPABASE_ANON_KEY")!, svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const db = createClient(url, svc), u = new URL(req.url);
+  const fnUrl = url + "/functions/v1/ghl";
+  const ghlSet = await setting(db, "ghl"), studio = await setting(db, "studio");
+  const hubBase = s(ghlSet.hub_url || "https://hub-4k3.pages.dev").replace(/\/$/, ""), unsubUrl = hubBase + "/unsub/";
+
+  // a family's mail app: the open pixel and link clicks
+  if (req.method === "GET") {
+    const k = u.searchParams.get("k"), t = u.searchParams.get("t") ?? "";
+    if (k === "o") { await track(db, t, "open", 0).catch(() => null); return new Response(GIF, { headers: { "content-type": "image/gif", "cache-control": "no-store, max-age=0" } }); }
+    if (k === "c") { const to = await track(db, t, "click", Number(u.searchParams.get("l") ?? -1)).catch(() => null); return new Response(null, { status: 302, headers: { location: to ?? HOME, "cache-control": "no-store" } }); }
+    return new Response(null, { status: 302, headers: { location: HOME } });
+  }
+  const body = (await req.json().catch(() => ({}))) as Row;
+
+  // the unsubscribe page (site/unsub/)
+  if (body.op) {
+    try { return json(await unsubscribe(db, s(body.t), ["look", "unsub", "undo"].includes(s(body.op)) ? s(body.op) : "look")); }
+    catch (e) { console.log("unsub " + String(e).slice(0, 160)); return json({ ok: false, error: "Something went wrong. Reply to the email and we'll take you off the list." }); }
+  }
+
+  TOKEN = Deno.env.get("GHL_TOKEN") ?? "";
+  LOC = s(Deno.env.get("GHL_LOCATION_ID") || ghlSet.location_id);
+
+  // the 2-minute timer
+  if (body.cron) {
+    const { data: okKey } = await db.rpc("cron_ok", { p: s(body.cron) });
+    if (!okKey) return json({ ok: false }, 403);
+    if (!TOKEN || !LOC) return json({ ok: true, note: "GHL not set up yet." });
+    const { data: lock } = await db.rpc("take_lock", { p_name: "ghl_tick" });
+    if (!lock) return json({ ok: true, busy: true });
+    const out: Row = {};
+    try {
+      out.auto = await autoSend(db, ghlSet).catch((e) => ({ error: String(e).slice(0, 200) }));
+      out.mail = await mailTick(db, 35000, fnUrl, unsubUrl).catch((e) => ({ error: String(e).slice(0, 200) }));
+      out.inbox = await inboxSync(db, 70000).catch((e) => ({ error: String(e).slice(0, 200) }));
+    } finally { await db.rpc("drop_lock", { p_name: "ghl_tick" }); }
+    return json({ ok: true, ...out });
+  }
+
+  // staff
   const user = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
   const { data: staff } = await user.rpc("is_staff");
   if (!staff) return json({ ok: false, error: "Staff only." }, 403);
   const { data: admin } = await user.rpc("is_admin");
-  const body = (await req.json().catch(() => ({}))) as { act?: string; page?: number; started?: string; id?: string; family_id?: string; text?: string };
-  const token = Deno.env.get("GHL_TOKEN") ?? "";
-  if (!token) return json({ ok: false, connected: false, error: "No GHL token yet. Add GHL_TOKEN in Supabase: Edge Functions, Secrets." });
-  const db = createClient(url, svc);
-  const { data: set } = await db.from("settings").select("value").eq("key", "ghl").maybeSingle();
-  const location = String(Deno.env.get("GHL_LOCATION_ID") || (set?.value as Row | null)?.location_id || "");
-  if (!location) return json({ ok: false, connected: false, error: "No GHL location ID yet. Add it in Settings, GHL." });
-
-  if (body.act === "check" || !body.act) {
-    const r = await search(token, location, 1, 1);
-    if (r.code !== 200) return json({ ok: false, connected: false, error: `GHL did not accept the token for this location (answer ${r.code}: ${r.text}).` });
-    return json({ ok: true, connected: true, contacts: Number(r.body?.total ?? 0) });
-  }
-
-  if (body.act === "pull") {
-    if (!admin) return json({ ok: false, error: "Owner or admin only." }, 403);
-    const started = body.started || new Date().toISOString(), t0 = Date.now();
-    let page = Math.max(1, Number(body.page) || 1), got = 0, more = true;
-    while (more && Date.now() - t0 < 45000) {
-      const r = await search(token, location, page, 100);
-      if (r.code !== 200 || !r.body) return json({ ok: false, error: `GHL answered ${r.code} while listing contacts: ${r.text}` });
-      const list = (r.body.contacts as Row[] | undefined) ?? [];
-      const rows = list.map((c) => ({
-        id: String(c.id),
-        name: String(c.contactName ?? [c.firstName, c.lastName].filter(Boolean).join(" ")).trim() || null,
-        phone: c.phone ? String(c.phone) : null, mobile9: last9(c.phone), email: c.email ? String(c.email) : null,
-        tags: Array.isArray(c.tags) ? (c.tags as unknown[]).map(String) : [],
-        source: c.source ? String(c.source) : null, added_at: c.dateAdded ? String(c.dateAdded) : null, pulled_at: started,
-      }));
-      if (rows.length) { const { error } = await db.from("ghl_contacts").upsert(rows); if (error) return json({ ok: false, error: error.message }); }
-      got += rows.length; page++;
-      more = list.length === 100 && page <= 100; // GHL search stops at 10,000 results
-    }
-    if (more) return json({ ok: true, more: true, page, started, got });
-    await db.from("ghl_contacts").delete().lt("pulled_at", started);
-    const { count } = await db.from("ghl_contacts").select("id", { count: "exact", head: true });
-    await db.from("settings").upsert({ key: "ghl", value: { ...((set?.value as Row) ?? {}), location_id: location, last_pull: new Date().toISOString(), contacts: count ?? 0 } });
-    return json({ ok: true, more: false, got, contacts: count ?? 0 });
-  }
-
-  // Sends one message and records the result on its outbox row (claimed first, so two devices can't send it twice).
-  const sendRow = async (m: Msg, by: string | null) => {
-    const { data: claimed } = await db.from("outbox").update({ status: "sent", sent_at: new Date().toISOString(), sent_by: by, error: null })
-      .eq("id", m.id).in("status", ["queued", "failed"]).select("id");
-    if (!claimed?.length) return { id: m.id, ok: false, error: "Already sent or skipped." };
-    try {
-      const gid = await deliver(token, location, m);
-      await db.from("outbox").update({ ghl_id: gid || null }).eq("id", m.id);
-      return { id: m.id, ok: true };
-    } catch (e) {
-      const error = e instanceof Error ? e.message : String(e);
-      await db.from("outbox").update({ status: "failed", sent_at: null, error }).eq("id", m.id);
-      return { id: m.id, ok: false, error };
-    }
-  };
-  const cols = "id, channel, to_name, to_addr, subject, body, status, automation";
   const { data: me } = await user.rpc("my_staff_id");
+  const act = s(body.act || "check");
+  if (!TOKEN) return json({ ok: false, connected: false, error: "No GHL token yet. Add GHL_TOKEN in Supabase: Edge Functions, Secrets." });
+  if (!LOC) return json({ ok: false, connected: false, error: "No GHL location ID yet. Add it in Settings, GHL." });
+  const fail = (e: unknown) => json({ ok: false, error: e instanceof Error ? e.message : String(e) });
 
-  // Automatic: every queued message whose flow is set to Send and approved. Only with sending switched on, 8am to 8pm Sydney time.
-  if (body.act === "send") {
-    if (!(set?.value as Row | null)?.send_on) return json({ ok: true, sent: 0, note: "Sending through GHL is switched off." });
-    const h = sydHour(); if (h < 8 || h >= 20) return json({ ok: true, sent: 0, note: "Outside 8am to 8pm, so nothing goes out until morning." });
-    const { data: autos } = await db.from("automations").select("key, mode, approved_at");
-    const ok = new Set((autos ?? []).filter((a) => a.mode === "send" && a.approved_at).map((a) => a.key));
-    const { data: rows } = await db.from("outbox").select(cols).eq("status", "queued").order("created_at").limit(25);
-    const out = [];
-    for (const m of (rows ?? []) as (Msg & { automation: string | null })[]) if (m.automation && ok.has(m.automation)) out.push(await sendRow(m, null));
-    return json({ ok: true, sent: out.filter((x) => x.ok).length, failed: out.filter((x) => !x.ok).length });
-  }
+  try {
+    if (act === "check") {
+      const r = await call("POST", "/contacts/search", { locationId: LOC, page: 1, pageLimit: 1 }, "2021-07-28");
+      if (r.code !== 200) return json({ ok: false, connected: false, error: `GHL did not accept the token for this location (answer ${r.code}: ${r.text}).` });
+      const c = await call("GET", "/conversations/search" + qs({ locationId: LOC, limit: 1 }));
+      return json({ ok: true, connected: true, contacts: Number(r.body.total ?? 0), inbox: c.code === 200, inboxError: c.code === 200 ? "" : `Inbox: GHL answered ${c.code}. Add the conversation scopes to the private integration.` });
+    }
 
-  // A staff member presses "Send through GHL" on one ready or failed message.
-  if (body.act === "send-one") {
-    const { data: m } = await db.from("outbox").select(cols).eq("id", String(body.id ?? "")).maybeSingle();
-    if (!m) return json({ ok: false, error: "Message not found." }, 404);
-    const r = await sendRow(m as Msg, (me as string | null) ?? null);
-    return json(r);
-  }
+    if (act === "pull") {
+      if (!admin) return json({ ok: false, error: "Owner or admin only." }, 403);
+      const started = s(body.started) || new Date().toISOString(), t0 = Date.now();
+      let page = Math.max(1, Number(body.page) || 1), got = 0, more = true;
+      while (more && Date.now() - t0 < 45000) {
+        const r = await call("POST", "/contacts/search", { locationId: LOC, page, pageLimit: 100, sort: [{ field: "dateAdded", direction: "desc" }] }, "2021-07-28");
+        if (r.code !== 200) return json({ ok: false, error: `GHL answered ${r.code} while listing contacts: ${r.text}` });
+        const list = (r.body.contacts as Row[] | undefined) ?? [];
+        const rows = list.map((c) => ({
+          id: s(c.id), name: s(c.contactName ?? [c.firstName, c.lastName].filter(Boolean).join(" ")).trim() || null,
+          phone: c.phone ? s(c.phone) : null, mobile9: last9(c.phone), email: c.email ? s(c.email) : null,
+          tags: Array.isArray(c.tags) ? (c.tags as unknown[]).map(String) : [], source: c.source ? s(c.source) : null,
+          added_at: c.dateAdded ? s(c.dateAdded) : null, pulled_at: started,
+        }));
+        if (rows.length) { const { error } = await db.from("ghl_contacts").upsert(rows); if (error) return json({ ok: false, error: error.message }); }
+        got += rows.length; page++; more = list.length === 100 && page <= 100;
+      }
+      if (more) return json({ ok: true, more: true, page, started, got });
+      await db.from("ghl_contacts").delete().lt("pulled_at", started);
+      const { count } = await db.from("ghl_contacts").select("id", { count: "exact", head: true });
+      await putSetting(db, "ghl", { ...(await setting(db, "ghl")), location_id: LOC, last_pull: new Date().toISOString(), contacts: count ?? 0 });
+      return json({ ok: true, more: false, got, contacts: count ?? 0 });
+    }
 
-  // A staff member writes a text to one family.
-  if (body.act === "text") {
-    const text = String(body.text ?? "").trim();
-    if (!text) return json({ ok: false, error: "Write a message first." }, 400);
-    if (text.length > 640) return json({ ok: false, error: "Keep texts under 640 characters." }, 400);
-    const { data: f } = await db.from("families").select("id, parent_first, parent_last, mobile").eq("id", String(body.family_id ?? "")).maybeSingle();
-    if (!f) return json({ ok: false, error: "Family not found." }, 404);
-    const { data: row, error } = await db.from("outbox").insert({ family_id: f.id, channel: "sms", to_name: [f.parent_first, f.parent_last].filter(Boolean).join(" "), to_addr: f.mobile, body: text, status: "queued" }).select(cols).single();
-    if (error || !row) return json({ ok: false, error: error?.message ?? "Could not save the message." });
-    return json(await sendRow(row as Msg, (me as string | null) ?? null));
-  }
+    // the Inbox: fetch now (the screen calls this when it opens), and reply in a conversation
+    if (act === "sync") {
+      const { data: lock } = await db.rpc("take_lock", { p_name: "ghl_tick" });
+      if (!lock) return json({ ok: true, busy: true });
+      try { return json({ ok: true, ...(await inboxSync(db, 25000)) }); } finally { await db.rpc("drop_lock", { p_name: "ghl_tick" }); }
+    }
+    if (act === "reply") {
+      const { data: t } = await db.from("msg_threads").select("id, contact_id, name, phone, email, handler").eq("id", s(body.conv)).maybeSingle();
+      if (!t?.contact_id) return json({ ok: false, error: "Conversation not found." }, 404);
+      const ch = s(body.channel || "sms");
+      let gid = "", text = s(body.text).trim(), subject = "";
+      if (!text) return json({ ok: false, error: "Write a message first." }, 400);
+      if (ch === "sms") {
+        if (EMOJI.test(text)) return json({ ok: false, error: "Texts can't contain emoji." }, 400);
+        text = smsClean(text); gid = await sendSms(s(t.contact_id), text);
+      } else if (ch === "email") {
+        const { data: lastIn } = await db.from("msg_messages").select("subject, email_id").eq("conv_id", t.id).eq("channel", "email").order("at", { ascending: false }).limit(1).maybeSingle();
+        subject = s(body.subject).trim() || (lastIn?.subject ? (/^re:/i.test(s(lastIn.subject)) ? s(lastIn.subject) : "Re: " + s(lastIn.subject)) : "Ascendance Academy");
+        gid = await sendEmail(s(t.contact_id), subject, textToHtml(text), text, s(lastIn?.email_id) || undefined);
+      } else return json({ ok: false, error: "That channel can't be sent from the hub." }, 400);
+      const { data: who } = await db.from("staff").select("name").eq("id", me).maybeSingle();
+      const id = gid || "hub-" + crypto.randomUUID();
+      await db.from("msg_messages").upsert({ id, conv_id: t.id, dir: "out", channel: ch, subject: subject || null, body: text, at: new Date().toISOString(), status: "sent", source: "hub", auto: false, by_name: s(who?.name) });
+      await db.rpc("msg_thread_refresh", { p_id: t.id });
+      if (!t.handler) await db.from("msg_threads").update({ handler: me }).eq("id", t.id);
+      await db.from("audit").insert({ action: "inbox_reply", detail: { conv: t.id, channel: ch }, by: me });
+      return json({ ok: true, id });
+    }
 
-  return json({ ok: false, error: "Unknown request." }, 400);
+    // one prepared message, now
+    if (act === "send-one") {
+      const { data: m } = await db.from("outbox").select(OUTCOLS).eq("id", s(body.id)).maybeSingle();
+      if (!m) return json({ ok: false, error: "Message not found." }, 404);
+      return json(await sendRow(db, m as Msg, (me as string | null) ?? null));
+    }
+    // a staff member writes to one family: a text, or an email
+    if (act === "text" || act === "email") {
+      const text = s(body.text).trim(), subject = s(body.subject).trim();
+      if (!text) return json({ ok: false, error: "Write a message first." }, 400);
+      if (act === "text" && text.length > 640) return json({ ok: false, error: "Keep texts under 640 characters." }, 400);
+      if (act === "email" && !subject) return json({ ok: false, error: "Add a subject." }, 400);
+      const { data: f } = await db.from("families").select("id, parent_first, parent_last, mobile, email").eq("id", s(body.family_id)).maybeSingle();
+      if (!f) return json({ ok: false, error: "Family not found." }, 404);
+      const { data: row, error } = await db.from("outbox").insert({ family_id: f.id, channel: act === "text" ? "sms" : "email", to_name: [f.parent_first, f.parent_last].filter(Boolean).join(" "),
+        to_addr: act === "text" ? f.mobile : f.email, subject: act === "email" ? subject : null, body: act === "text" ? smsClean(text) : text, status: "queued" }).select(OUTCOLS).single();
+      if (error || !row) return json({ ok: false, error: error?.message ?? "Could not save the message." });
+      return json(await sendRow(db, row as Msg, (me as string | null) ?? null));
+    }
+
+    // family emails
+    if (act === "mail-test") {
+      const { data: j } = await db.from("mail_jobs").select("subject, html").eq("id", s(body.job)).maybeSingle();
+      if (!j) return json({ ok: false, error: "Email not found." }, 404);
+      const { data: who } = await db.from("staff").select("name, email, mobile").eq("id", me).maybeSingle();
+      if (!who?.email) return json({ ok: false, error: "Your staff record has no email." });
+      const first = s(who.name).split(/\s+/)[0];
+      const html = personalise(s(j.html), first, "0".repeat(32), fnUrl, unsubUrl, true);
+      await sendEmail(await contactForEmail(s(who.email), s(who.name), s(who.mobile)), "[TEST] " + s(j.subject).replace(/\{\{\s*first\s*\}\}/g, first), html, stripHtml(html));
+      return json({ ok: true, to: who.email });
+    }
+    if (act === "mail-start") {
+      if (!admin) return json({ ok: false, error: "Only the owner or an admin can send family emails." }, 403);
+      const { data: j } = await db.from("mail_jobs").select("id, status, subject, html").eq("id", s(body.job)).maybeSingle();
+      if (!j || j.status !== "draft") return json({ ok: false, error: "This email has already been sent or scheduled." });
+      if (!s(j.subject).trim() || !s(j.html).trim()) return json({ ok: false, error: "Add a subject and the email first." });
+      if (/\[check:|\{\{\s*(?!first|unsubscribe)[^}]+\}\}/.test(s(j.html) + s(j.subject))) return json({ ok: false, error: "There's a gap still to fill in (a [check: …] or {{…}})." });
+      const ids = ((body.families as string[] | undefined) ?? []).map(String);
+      const { data: fams } = await db.from("families").select("id, parent_first, email").in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+      const { data: sup } = await db.from("mail_suppress").select("email");
+      const blocked = new Set((sup ?? []).map((x) => s(x.email).toLowerCase())), seen = new Set<string>(), items: Row[] = [];
+      for (const f of fams ?? []) { const em = s(f.email).trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em) || blocked.has(em) || seen.has(em)) continue; seen.add(em);
+        items.push({ job: j.id, family_id: f.id, email: em, first: s(f.parent_first) }); }
+      if (!items.length) return json({ ok: false, error: "Nobody to send to (no emails, or all unsubscribed)." });
+      if (Number(body.expect) !== items.length) return json({ ok: false, error: `The list changed: it's now ${items.length} families, not ${body.expect}. Check it and send again.` });
+      const links: string[] = []; s(j.html).replace(/href="(https?:[^"]+)"/g, (_a, l) => { links.push(l); return ""; });
+      for (let i = 0; i < items.length; i += 500) { const { error } = await db.from("mail_items").insert(items.slice(i, i + 500)); if (error) return json({ ok: false, error: error.message }); }
+      const at = body.send_at ? new Date(s(body.send_at)) : new Date();
+      if (isNaN(at.getTime()) || at.getTime() > Date.now() + 60 * 864e5) return json({ ok: false, error: "Pick a time in the next 60 days." });
+      await db.from("mail_jobs").update({ status: "scheduled", send_at: at.toISOString(), total: items.length, links, approved_by: me, audience: body.audience ?? {} }).eq("id", j.id);
+      await db.from("audit").insert({ action: "mail_start", detail: { job: j.id, total: items.length, send_at: at.toISOString() }, by: me });
+      return json({ ok: true, total: items.length, send_at: at.toISOString() });
+    }
+    if (act === "mail-stop") {
+      if (!admin) return json({ ok: false, error: "Owner or admin only." }, 403);
+      await db.from("mail_jobs").update({ status: "stopped", finished_at: new Date().toISOString() }).eq("id", s(body.job)).in("status", ["scheduled", "sending"]);
+      return json({ ok: true });
+    }
+    if (act === "mail-resend") { // a copy for the families who didn't open it
+      if (!admin) return json({ ok: false, error: "Owner or admin only." }, 403);
+      const { data: j } = await db.from("mail_jobs").select("*").eq("id", s(body.job)).maybeSingle();
+      if (!j) return json({ ok: false, error: "Email not found." }, 404);
+      const { data: items } = await db.from("mail_items").select("family_id").eq("job", j.id).eq("status", "sent").is("opened_at", null);
+      const { data: n, error } = await db.from("mail_jobs").insert({ name: j.name + " (to non-openers)", subject: s(body.subject) || j.subject, design: j.design, html: j.html, parent: j.id, created_by: me }).select("id").single();
+      if (error) return fail(error.message);
+      return json({ ok: true, job: n.id, families: (items ?? []).map((x) => x.family_id).filter(Boolean) });
+    }
+
+    return json({ ok: false, error: "Unknown request." }, 400);
+  } catch (e) { console.log(act + " " + String(e).slice(0, 300)); return fail(e); }
 });

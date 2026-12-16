@@ -82,9 +82,33 @@
       }
       save();
     }
+    // sample conversations for the Inbox demo (made once from the sample families)
+    function demoInbox() {
+      if (D.msg_threads) return;
+      const ago = m => new Date(Date.now() - m * 6e4).toISOString();
+      const said = [
+        [['in', 'Hi, is there class on Saturday with the long weekend?', 50], ['out', 'Hi! Yes, Saturday classes are on as normal. See you then.', 40], ['in', 'Great thanks!', 35]],
+        [['in', 'Hi, Mia is sick today so she will miss Dance Tuesday', 130]],
+        [['out', 'Hi, just a reminder that the 7-day class pass ends on Sunday. Reply if you have any questions.', 2900, 1], ['in', 'Can we book her into the Thursday acro class too?', 300]],
+        [['in', 'Thanks for a great class last night, she loved it', 4000], ['out', 'So glad to hear it! See you next week.', 3900]],
+        [['in', 'Do you have holiday workshops in January?', 20, 0, 'email', 'Holiday workshops']],
+        [['in', 'What do I need to bring for the first circus class?', 900], ['out', 'Comfy clothes they can move in, a water bottle and bare feet is fine. See you there!', 880]]
+      ];
+      D.msg_threads = []; D.msg_messages = []; D.msg_notes = [];
+      D.families.slice(0, said.length).forEach((f, i) => {
+        const id = 'demo-conv-' + i, msgs = said[i];
+        msgs.forEach(([dir, body, m, auto, ch, subj], k) => D.msg_messages.push({ id: id + '-' + k, conv_id: id, dir, channel: ch || 'sms', subject: subj || null, body, at: ago(m), auto: !!auto, by_name: dir === 'out' && !auto ? 'Staff' : '', status: 'delivered' }));
+        const lastM = msgs[msgs.length - 1];
+        D.msg_threads.push({ id, contact_id: 'demo', name: f.parent_first + ' ' + f.parent_last, phone: f.mobile || '', mobile9: String(f.mobile || '').replace(/\D/g, '').slice(-9), email: (f.email || '').toLowerCase() || null,
+          n: msgs.length, last_at: ago(lastM[2]), last_in: lastM[0] === 'in', last_body: (lastM[5] ? lastM[5] + ': ' : '') + lastM[1], last_auto: !!lastM[3], last_channel: lastM[4] || 'sms',
+          channels: lastM[4] || 'sms', unread: lastM[0] === 'in' ? 1 : 0, status: 'open', handler: null, seen_at: null });
+      });
+      save();
+    }
+    const unreadT = t => t.seen_at === '1970-01-01T00:00:00Z' || (t.last_in && (t.seen_at ? t.seen_at < t.last_at : t.unread > 0));
     const DEF = { families: { status: 'lead' }, students: { status: 'trial', media_ok: true }, memberships: { status: 'active' }, trials: { status: 'booked' },
       holds: { status: 'sent', cert_needed: false }, cancellations: { status: 'sent' }, changes: { status: 'sent' }, makeups: { status: 'owed' }, tasks: { done: false },
-      staff: { active: true, role: 'teacher' }, classes: { active: true, capacity: 12 }, plans: { active: true, sort: 0 }, automations: { mode: 'record' } };
+      staff: { active: true, role: 'teacher' }, mail_jobs: { status: 'draft', design: {}, audience: {}, links: [], total: 0, html: '' }, classes: { active: true, capacity: 12 }, plans: { active: true, sort: 0 }, automations: { mode: 'record' } };
     function defaults(t, r) {
       r = Object.assign({}, DEF[t] || {}, r);
       if (!keys[t] && !r.id) r.id = uid();
@@ -115,6 +139,15 @@
       async rpc(n, a) {
         await ready();
         if (n === 'link_me') return D.staff[0];
+        if (n === 'inbox_list' || n === 'inbox_counts') {
+          demoInbox(); const me = D.staff[0].id, q = (a.p_q || '').toLowerCase();
+          const base = D.msg_threads.filter(t => !a.p_chan || t.channels.includes(a.p_chan));
+          const box = { open: t => t.status === 'open', unread: unreadT, reply: t => t.status === 'open' && t.last_in, mine: t => t.status === 'open' && t.handler === me, done: t => t.status === 'done', all: () => true };
+          if (n === 'inbox_counts') return Object.fromEntries(Object.entries(box).map(([k, f]) => [k, base.filter(f).length]));
+          return base.filter(box[a.p_box] || box.all).filter(t => !q || [t.name, t.phone, t.email].join(' ').toLowerCase().includes(q) || D.msg_messages.some(m => m.conv_id === t.id && m.body.toLowerCase().includes(q)))
+            .sort((x, y) => y.last_at.localeCompare(x.last_at)).slice(0, a.p_limit || 50).map(t => Object.assign({}, t, { unread: unreadT(t) }));
+        }
+        if (n === 'mail_stats') return [];
         if (n === 'sign_get') {
           const r = D.sign_requests.find(x => x.token === a.p_token); if (!r) return null;
           const f = D.families.find(x => x.id === r.family_id);
@@ -131,7 +164,15 @@
         }
         throw new Error('unknown rpc ' + n);
       },
-      async fn() { throw new Error('EFC and GHL are only available in the live hub, not the demo.'); },
+      async fn(name, body) {
+        await ready();
+        if (name === 'ghl' && body && body.act === 'reply') { // the demo never sends: it only adds the reply to this browser's sample
+          const t = D.msg_threads.find(x => x.id === body.conv); if (!t) return { ok: false, error: 'Conversation not found.' };
+          D.msg_messages.push({ id: uid(), conv_id: t.id, dir: 'out', channel: body.channel, subject: body.channel === 'email' ? (body.subject || 'Re: your email') : null, body: body.text, at: now(), auto: false, by_name: D.staff[0].name, status: 'demo' });
+          Object.assign(t, { n: t.n + 1, last_at: now(), last_in: false, last_body: body.text, last_auto: false, handler: t.handler || D.staff[0].id }); save(); return { ok: true };
+        }
+        throw new Error('EFC and GHL are only available in the live hub, not the demo.');
+      },
       reset() { localStorage.removeItem(KEY); D = null; },
       auth: { async session() { return { user: { email: 'demo@ascendance.local' } }; }, async password() {}, async link() {}, async out() {}, on() {} }
     };
