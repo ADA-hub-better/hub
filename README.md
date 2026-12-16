@@ -47,7 +47,7 @@ Parents sign at `/sign/?t=…` (no login; the link works once).
 
 ## Set-up checklist
 1. **Cloudflare Pages:** framework None, build command empty, output directory `site`.
-2. **Supabase → Authentication → URL configuration:** set Site URL to the Pages address (e.g. `https://hub-4k3.pages.dev`)
+2. **Supabase → Authentication → URL configuration:** set Site URL to the Hub address (`https://hub.ascendance-online.com`; also add `https://hub-4k3.pages.dev` to Redirect URLs)
    and add it to Redirect URLs, so the "email me a link" sign-in comes back to the hub.
 3. Sign in with the owner email, then add staff in **Settings → Staff** (they sign in with that email).
 4. Check **Settings → Membership plans**: only "1 class a week, $35" is known from the website; add the others.

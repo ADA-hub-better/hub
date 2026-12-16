@@ -354,7 +354,7 @@ Deno.serve(async (req) => {
   const db = createClient(url, svc), u = new URL(req.url);
   const fnUrl = url + "/functions/v1/ghl";
   const ghlSet = await setting(db, "ghl"), studio = await setting(db, "studio");
-  const hubBase = s(ghlSet.hub_url || "https://hub-4k3.pages.dev").replace(/\/$/, ""), unsubUrl = hubBase + "/unsub/";
+  const hubBase = s(ghlSet.hub_url || "https://hub.ascendance-online.com").replace(/\/$/, ""), unsubUrl = hubBase + "/unsub/";
 
   // a family's mail app: the open pixel and link clicks
   if (req.method === "GET") {

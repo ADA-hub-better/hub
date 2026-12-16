@@ -529,7 +529,7 @@ SCREENS.settings = () => {
     const s = S.studio;
     body = `<form class="card form" data-form="studio">${field('Studio name', inp('name', s.name))}${field('Phone', inp('phone', s.phone))}${field('Email', inp('email', s.email, 'email'))}${field('Address', inp('address', s.address), 'full')}
       ${field('Notice period (shown to families)', inp('notice', s.notice || '1 month'))}${field('Make-ups can be used for (weeks)', inp('makeup_weeks', s.makeup_weeks || 8, 'number', 'min="1" max="52"'))}
-      ${field('Signing page address (leave blank to use this site)', inp('sign_base', s.sign_base, 'url', 'placeholder="https://hub.ascendanceacademy.com.au/sign/"'), 'full')}
+      ${field('Signing page address (leave blank to use this site)', inp('sign_base', s.sign_base, 'url', 'placeholder="https://hub.ascendance-online.com/sign/"'), 'full')}
       <div class="full"><button class="btn pri">Save</button></div></form>`;
   } else if (tab === 'staff') {
     body = `<div class="card"><p class="muted small">Add each staff member with the email they will sign in with. Owners and admins can change settings and message wording; desk staff and teachers run classes, families and passes.</p><div class="list">${S.staff.map(p => `<div class="item"><div class="grow"><div class="t">${esc(p.name)} ${p.user_id ? '' : chip('Not signed in yet')}</div><div class="s">${esc(p.email)}${p.mobile ? ' · ' + esc(p.mobile) : ''}</div></div>
