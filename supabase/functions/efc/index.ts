@@ -26,11 +26,17 @@ const last9 = (v: unknown) => String(v ?? "").replace(/\D/g, "").slice(-9) || nu
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const url = Deno.env.get("SUPABASE_URL")!, anon = Deno.env.get("SUPABASE_ANON_KEY")!, svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const user = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
-  const { data: staff } = await user.rpc("is_staff");
+  const body = (await req.json().catch(() => ({}))) as { act?: string; cursor?: string; started?: string; from?: string; to?: string; cron?: string; days?: number };
+  let staff: unknown = false, admin: unknown = false;
+  if (body.cron) { // the database timer (key in private.cron_key): only the read-only bookings pull
+    const { data: ok } = await createClient(url, svc).rpc("cron_ok", { p: String(body.cron) });
+    if (!ok || body.act !== "bookings") return json({ ok: false }, 403);
+    staff = admin = true;
+  } else {
+    const user = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
+    staff = (await user.rpc("is_staff")).data; admin = (await user.rpc("is_admin")).data;
+  }
   if (!staff) return json({ ok: false, error: "Staff only." }, 403);
-  const { data: admin } = await user.rpc("is_admin");
-  const body = (await req.json().catch(() => ({}))) as { act?: string; cursor?: string; started?: string; from?: string; to?: string };
   const key = Deno.env.get("EFC_KEY") ?? "";
   if (!key) return json({ ok: false, connected: false, error: "No EFC key yet. Add EFC_KEY in Supabase: Edge Functions, Secrets." });
   const db = createClient(url, svc);
@@ -72,6 +78,32 @@ Deno.serve(async (req) => {
     const { count } = await db.from("efc_members").select("id", { count: "exact", head: true });
     await db.from("settings").upsert({ key: "efc", value: { location: String(locs[0].name ?? ""), last_pull: new Date().toISOString(), members: count ?? 0 } });
     return json({ ok: true, more: false, members: count ?? 0 });
+  }
+
+  // the last few weeks of class bookings: which class each member really goes to (read only)
+  if (body.act === "bookings") {
+    if (!admin) return json({ ok: false, error: "Owner or admin only." }, 403);
+    const days = Math.min(42, Math.max(1, Number(body.days) || 28)), started = new Date().toISOString(), t0 = Date.now();
+    const dates = Array.from({ length: days + 7 }, (_, i) => new Date(Date.now() + (7 - i) * 864e5).toISOString().slice(0, 10)); // next week too
+    let got = 0, bad = 0;
+    for (let i = 0; i < dates.length && Date.now() - t0 < 50000; i += 6) {
+      const res = await Promise.all(dates.slice(i, i + 6).map(async (d) => ({ d, r: await efcGet(key, `${L}/calendar/sessions/${d}/bookings`) })));
+      const rows: Row[] = [];
+      for (const { d, r } of res) {
+        if (r.code !== 200 || !Array.isArray(r.body)) { bad++; continue; }
+        for (const x of r.body as Row[]) {
+          const bk = (x.bookable ?? {}) as Row, m = (x.member ?? {}) as Row, ck = (x.checkIn ?? null) as Row | null;
+          if (!m.id) continue;
+          rows.push({ id: String(x.id ?? `${m.id}|${d}|${bk.id ?? bk.name}`), member_id: String(m.id), date: d, session_id: bk.id ? String(bk.id) : null,
+            name: String(bk.name ?? x.name ?? "").trim() || null, start_time: String(x.startTime ?? bk.startTime ?? "").slice(0, 5) || null,
+            end_time: String(x.endTime ?? bk.endTime ?? "").slice(0, 5) || null, status: x.status ? String(x.status) : null,
+            attended: !!(x.attended || (ck && ck.status === "present")), pulled_at: started });
+        }
+      }
+      for (let j = 0; j < rows.length; j += 500) { const { error } = await db.from("efc_bookings").upsert(rows.slice(j, j + 500)); if (error) return json({ ok: false, error: error.message }); }
+      got += rows.length;
+    }
+    return json({ ok: true, got, days: dates.length, bad });
   }
 
   if (body.act === "sessions") {
