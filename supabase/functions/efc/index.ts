@@ -100,9 +100,9 @@ Deno.serve(async (req) => {
   const url = Deno.env.get("SUPABASE_URL")!, anon = Deno.env.get("SUPABASE_ANON_KEY")!, svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const body = (await req.json().catch(() => ({}))) as { act?: string; cursor?: string; started?: string; from?: string; to?: string; cron?: string; days?: number };
   let staff: unknown = false, admin: unknown = false;
-  if (body.cron) { // the database timer (key in private.cron_key): only the bookings pull and the attendance sync
+  if (body.cron) { // the database timer (key in private.cron_key): the member and bookings pulls, the attendance sync and the write check
     const { data: ok } = await createClient(url, svc).rpc("cron_ok", { p: String(body.cron) });
-    if (!ok || !["bookings", "sync", "writecheck"].includes(String(body.act))) return json({ ok: false }, 403);
+    if (!ok || !["pull", "bookings", "sync", "writecheck"].includes(String(body.act))) return json({ ok: false }, 403);
     staff = admin = true;
   } else {
     const user = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
