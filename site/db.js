@@ -224,6 +224,63 @@
       });
       return out.sort((x, y) => x.date.localeCompare(y.date) || x.start.localeCompare(y.start) || x.first.localeCompare(y.first));
     }
+    // Star Stage (the parent app game): same rules as the database
+    const GITEMS = { 'outfit:purple': 0, 'outfit:pink': 60, 'outfit:teal': 60, 'outfit:tutu': 150, 'outfit:jazz': 150, 'outfit:stripes': 220, 'outfit:gold': 350, 'outfit:galaxy': 600,
+      'hair:bun': 0, 'hair:short': 0, 'hair:pony': 40, 'hair:pigtails': 60, 'hair:curly': 80, 'hair:long': 80, 'hair:crown': 400,
+      'stage:studio': 0, 'stage:theatre': 150, 'stage:spot': 250, 'stage:bigtop': 300, 'stage:night': 450, 'stage:beach': 350,
+      'fx:hearts': 0, 'fx:stars': 120, 'fx:confetti': 200, 'fx:bubbles': 160, 'outfit:sash': -1 };
+    function gameView(sid) {
+      D.game_state = D.game_state || {};
+      const classes = D.attendance.filter(x => x.student_id === sid && ['present', 'makeup', 'trial'].includes(x.status)).length;
+      const mySk = D.student_skills.filter(k => k.student_id === sid);
+      const discs = new Set([...kidClasses(sid).map(c => (D.programs.find(p => p.id === (D.classes.find(x => x.id === c.id) || {}).program_id) || {}).discipline).filter(d => d && d !== 'mixed'), ...mySk.map(k => (D.skills.find(x => x.id === k.skill_id) || {}).discipline).filter(Boolean)]);
+      if (!discs.size) discs.add('dance');
+      const worlds = [...discs].sort().map(d => { const lv = {}; D.skills.filter(k => k.discipline === d).forEach(k => { const o = lv[k.level] = lv[k.level] || { name: k.level, ms: k.sort, done: 0, total: 0 }; o.total++; o.ms = Math.min(o.ms, k.sort); if (mySk.some(x => x.skill_id === k.id)) o.done++; });
+        return { id: d, levels: Object.values(lv).sort((x, y) => x.ms - y.ms).map(o => ({ name: o.name, done: o.done, total: o.total, complete: o.done === o.total })),
+          tricks: mySk.slice().sort((x, y) => (x.achieved_on || '').localeCompare(y.achieved_on || '')).map(k => D.skills.find(x => x.id === k.skill_id)).filter(k => k && k.discipline === d).map(k => k.name) }; });
+      const s = D.students.find(x => x.id === sid);
+      return { student: { id: s.id, first: s.first }, state: JSON.parse(JSON.stringify(D.game_state[sid] || {})), classes, start: 5, per_class: 3, items: GITEMS, worlds };
+    }
+    function gameOpen(v, w, stg) {
+      const wd = v.worlds.find(x => x.id === w); if (!wd || !/^\d{1,2}-(\d{1,2}|S)$/.test(stg)) return false;
+      const [chS, n] = stg.split('-'), ch = +chS, lv = wd.levels, nl = Math.max(lv.length, 1), best = v.state.best || {};
+      if (ch < 1 || ch > nl + 1) return false;
+      if (ch > 1 && lv.length >= ch - 1 && !lv[ch - 2].complete) return false;
+      if (ch === nl + 1 && (!lv.length || !lv[nl - 1].complete)) return false;
+      if (n === 'S') { for (let i = 1; i <= 8; i++) if (!best[w + ':' + ch + '-' + i]) return false; return true; }
+      if (+n < 1 || +n > (ch === nl + 1 ? 30 : 8)) return false;
+      return (ch - 1) * 8 + +n <= v.start + v.per_class * v.classes;
+    }
+    function gameRpc(n, a) {
+      const f = famByTok(a.p_token), s = f && D.students.find(x => x.id === a.p_student && x.family_id === f.id && x.status !== 'past'); if (!s) throw new Error('Link not valid.');
+      const v = gameView(s.id), st = v.state, put = () => { D.game_state[s.id] = st; save(); };
+      if (n === 'portal_game') return v;
+      if (n === 'portal_game_save') {
+        if (!gameOpen(v, a.p_world, a.p_stage)) throw new Error('That stage is not open yet.');
+        if (st.last_save && Date.parse(st.last_save) > Date.now() - 15000) throw new Error('Slow down, superstar!');
+        const key = a.p_world + ':' + a.p_stage; let add = Math.min(Math.max(a.p_coins | 0, 0), /-S$/.test(a.p_stage) ? 150 : 60); if ((a.p_stars | 0) < 1) add = Math.min(add, 5);
+        st.best = st.best || {}; if ((a.p_stars | 0) >= 1 && (!st.best[key] || st.best[key].score < a.p_score)) st.best[key] = { score: a.p_score, stars: Math.min(3, a.p_stars), on: today() };
+        st.coins = (st.coins || 0) + add; st.last_save = now(); put(); return { ok: true, added: add, coins: st.coins, best: st.best };
+      }
+      if (n === 'portal_game_buy') {
+        const price = GITEMS[a.p_item]; if (price == null || price < 0) throw new Error('That is not in the shop.');
+        st.owned = st.owned || []; if (price === 0 || st.owned.includes(a.p_item)) throw new Error('You already have this.');
+        if ((st.coins || 0) < price) throw new Error('Not enough coins yet. Play more stages!');
+        st.coins -= price; st.owned.push(a.p_item); put(); return { ok: true, coins: st.coins, owned: st.owned };
+      }
+      if (n === 'portal_game_wear') {
+        const own = st.owned || [], anyLevel = v.worlds.some(w => w.levels.some(l => l.complete)), look = {};
+        ['outfit', 'hair', 'stage', 'fx'].forEach(sl => { const it = a.p_look[sl]; if (it == null) return; const id = sl + ':' + it, pr = GITEMS[id];
+          if (pr == null) throw new Error('Unknown item.'); if (pr > 0 && !own.includes(id)) throw new Error('Buy it in the shop first.'); if (pr < 0 && !anyLevel) throw new Error('Finish a level at the studio to wear the sash.'); look[sl] = it; });
+        ['skin', 'hc'].forEach(k => { if (a.p_look[k] != null) look[k] = Math.min(5, Math.max(0, a.p_look[k] | 0)); });
+        if (a.p_look.name != null) look.name = String(a.p_look.name).replace(/[^A-Za-z0-9 '-]/g, '').slice(0, 16);
+        st.look = Object.assign(st.look || {}, look); put(); return { ok: true, look: st.look };
+      }
+      if (n === 'portal_game_quiz') {
+        if (st.quiz_on === today()) return { ok: true, added: 0, coins: st.coins || 0, done: true };
+        const add = Math.min(5, Math.max(0, a.p_right | 0)) * 6; st.coins = (st.coins || 0) + add; st.quiz_on = today(); put(); return { ok: true, added: add, coins: st.coins };
+      }
+    }
     const task = (title, fid) => D.tasks.push({ id: uid(), title, due: today(), family_id: fid || null, assigned_to: null, done: false, done_at: null, created_by: null, created_at: now() });
     function parentRpc(n, a) {
       if (n === 'studio_public') return studioPub();
@@ -297,6 +354,7 @@
         if (a.p_from) t += ' from ' + a.p_from; if (txt) t += '. "' + txt.slice(0, 600) + '"';
         task(t, f.id); save(); return { ok: true };
       }
+      if (n && n.startsWith('portal_game')) return gameRpc(n, a);
       if (n === 'portal_contact') {
         const f = famByTok(a.p_token); if (!f) throw new Error('Link not valid.');
         if (String(a.p_mobile || '').replace(/\D/g, '').length < 9) throw new Error('Please check the mobile number.');

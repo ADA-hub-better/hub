@@ -14,15 +14,26 @@
 <meta name="apple-mobile-web-app-title" content="Ascendance">
 <link rel="stylesheet" href="../app.css">
 <link rel="stylesheet" href="../parent.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* Parent Hub: phone-first app with a bottom tab bar, like AMA OS's Member Hub, in Ascendance purple */
-body{background:var(--bg)}
+body{background:var(--bg);font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif}
+.ph h1,.ph h2,.ph h3,.psec,.pday{font-family:Fredoka,Nunito,sans-serif;font-weight:600;letter-spacing:.005em}
+.ph .card{border-radius:18px;box-shadow:0 1px 2px rgba(40,20,80,.05),0 6px 18px rgba(40,20,80,.06);border-color:transparent}
+.ph .btn{border-radius:12px;font-weight:700}
 .ph{max-width:640px;margin:0 auto;padding:0 0 calc(86px + env(safe-area-inset-bottom))}
-.ph-hero{background:linear-gradient(135deg,#5f3aa6,#7e54c6 55%,#a46fe0);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 18px 22px;border-radius:0 0 22px 22px}
+.ph-hero{position:relative;overflow:hidden;background:linear-gradient(140deg,#4a2a8c,#7e54c6 50%,#c25fb7);color:#fff;padding:calc(16px + env(safe-area-inset-top)) 18px 24px;border-radius:0 0 28px 28px}
+.ph-hero .deco{position:absolute;right:-30px;top:-20px;width:190px;height:190px;opacity:.16;pointer-events:none}
+.ph-hero .deco2{position:absolute;left:46%;bottom:-36px;width:110px;height:110px;opacity:.1;pointer-events:none}
+.pkids{display:flex;gap:10px;margin-top:14px;overflow:auto;scrollbar-width:none}
+.pkids button{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.16);border:0;border-radius:99px;padding:4px 12px 4px 4px;color:#fff;font-weight:700;cursor:pointer;white-space:nowrap}
+.pkids .pav{width:32px;height:32px;font-size:14px;border:2px solid rgba(255,255,255,.7)}
+.pkids small{font-weight:600;opacity:.85}
 .ph-hero .ptop{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .ph-hero img{height:38px;filter:brightness(0) invert(1)}
-.ph-hero h1{font-size:26px;margin:14px 0 2px;color:#fff}
-.ph-hero p{margin:0;opacity:.9;font-size:14px}
+.ph-hero h1{font-size:30px;margin:12px 0 2px;color:#fff;position:relative}
+.ph-hero p{margin:0;opacity:.92;font-size:15px;position:relative}
 .ph-hero .ppill{background:rgba(255,255,255,.18);border-radius:99px;padding:4px 11px;font-size:12px;font-weight:600;color:#fff}
 .ph-body{padding:14px 14px 0}
 .ph-body .card{margin-bottom:14px}
@@ -85,6 +96,25 @@ body{background:var(--bg)}
 .pok-big{text-align:center;padding:8px 0}.pok-big svg{width:52px;height:52px;color:var(--star)}
 .toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2a1d40;color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;z-index:60;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:90vw;text-align:center}
 .pempty{text-align:center;color:var(--ink-3);padding:18px 8px}
+.pnext{display:flex;gap:14px;align-items:center;background:var(--panel);border-radius:20px;padding:14px;margin-top:-14px;position:relative;box-shadow:0 8px 24px rgba(60,30,110,.14)}
+.pnext .when{width:64px;height:64px;border-radius:16px;background:var(--brand-soft);color:var(--brand-2);display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;font-family:Fredoka,sans-serif;line-height:1.05}
+.pnext .when b{font-size:22px}.pnext .when span{font-size:11px;font-weight:600;text-transform:uppercase}
+.pnext .grow b{display:block;font-family:Fredoka,sans-serif;font-size:18px;font-weight:600}.pnext .grow span{font-size:14px;color:var(--ink-3)}
+.pgame{position:relative;overflow:hidden;border-radius:20px;padding:16px;margin:14px 0;color:#fff;background:radial-gradient(120% 90% at 85% 10%,#c25fb7 0,#5b2f9e 45%,#1d1040 100%);box-shadow:0 8px 24px rgba(60,30,110,.25)}
+.pgame h2{font-size:24px;margin:0;background:linear-gradient(#fff1b8,#ffd23f 60%,#ff9a3d);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pgame p{margin:4px 0 12px;font-size:14px;opacity:.9;max-width:62%}
+.pgame canvas{position:absolute;right:-6px;bottom:0;width:140px;height:150px;pointer-events:none}
+.pgame .row{position:relative}
+.pgame .gbtn{background:#ffd23f;color:#3a2600;border:0;border-radius:14px;padding:10px 16px;font-weight:800;box-shadow:0 4px 0 #b88a00;cursor:pointer;font-family:inherit;font-size:15px}
+.pgame .gbtn:active{transform:translateY(3px);box-shadow:none}
+.pcele{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#fff6da,#ffe6f2);border-radius:18px;padding:14px;margin:14px 0;color:#3a2a00;animation:pIn .5s both}
+.pcele svg{width:40px;height:40px;color:#f5b301;flex:none;animation:pSpin 1.6s ease-out}
+@keyframes pIn{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}@keyframes pSpin{from{transform:rotate(-180deg) scale(.2)}to{transform:none}}
+.ptabs .pplay{flex:none;width:64px;margin-top:-26px}
+.ptabs .pplay span.ring{width:56px;height:56px;border-radius:50%;background:linear-gradient(140deg,#ffd23f,#ff9a3d);display:grid;place-items:center;box-shadow:0 6px 16px rgba(255,154,61,.45),0 0 0 4px var(--panel);color:#3a2600}
+.ptabs .pplay span.ring svg{width:30px;height:30px}
+.ptabs .pplay.on,.ptabs .pplay{color:var(--brand-2)}
+.ptabs button.bounce svg{animation:pB .35s}@keyframes pB{40%{transform:translateY(-4px) scale(1.12)}}
 </style>
 </head>
 <body>
@@ -93,6 +123,7 @@ body{background:var(--bg)}
 <script src="../vendor/supabase.js"></script>
 <script src="../db.js"></script>
 <script src="../parent.js"></script>
+<script src="game.js"></script>
 <script>
 (async () => {
   const { esc, DAYS, time, date, longDate, year, STAR } = P;
@@ -123,6 +154,19 @@ body{background:var(--bg)}
     chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/></svg>'
   };
   const chip = (t, k) => `<span class="chip ${k || ''}">${esc(t)}</span>`;
+  const KC = ['#7e54c6', '#d0257d', '#14a39a', '#e07a2e', '#3a8fd6'];
+  const kcol = k => KC[Math.max(0, (r.kids || []).findIndex(x => x.id === k.id)) % KC.length];
+  const av = (k, two) => `<span class="pav" style="background:${kcol(k)}">${esc((k.first[0] || '') + (two && k.last ? k.last[0] : ''))}</span>`;
+  const I_STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 17l-5.8 3.3 1.4-6.4L2.7 9.5l6.5-.7z"/></svg>';
+  const hello = () => { const h = Number(new Intl.DateTimeFormat('en-AU', { hour: 'numeric', hour12: false, timeZone: 'Australia/Sydney' }).format(new Date())); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
+  const untilTxt = d => { const n = Math.round((new Date(d + 'T12:00:00') - new Date(TODAY + 'T12:00:00')) / 864e5); return n <= 0 ? 'Today' : n === 1 ? 'Tomorrow' : 'In ' + n + ' days'; };
+  // new stars since the last visit (kept on this phone only)
+  const SEEN = 'ada_seen_stars';
+  const seen = (() => { try { return JSON.parse(localStorage.getItem(SEEN) || '{}'); } catch (e) { return {}; } })();
+  let NEWS = null;
+  const newStarsOf = () => { if (NEWS) return NEWS; const ks = r.kids || [];
+    NEWS = ks.map(k => ({ k, n: (k.skills && k.skills.stars || 0) - (seen[k.id] == null ? (k.skills && k.skills.stars || 0) : seen[k.id]) })).filter(x => x.n > 0);
+    try { const nx = {}; ks.forEach(k => nx[k.id] = k.skills && k.skills.stars || 0); localStorage.setItem(SEEN, JSON.stringify(nx)); } catch (e) {} return NEWS; };
   const kids = () => r.kids || [];
   const kidOn = k => !ui.kid || ui.kid === k.id;
   const dayName = d => d === TODAY ? 'Today' : d === addDays(TODAY, 1) ? 'Tomorrow' : longDate(d);
@@ -175,7 +219,11 @@ body{background:var(--bg)}
   function home() {
     const next = mySess().filter(x => x.date <= addDays(TODAY, 7));
     const ks = kids().filter(kidOn);
-    return `${notices()}
+    const nx = mySess().find(x => !x.away && !x.locked) || null;
+    return `${nx ? `<div class="pnext"><div class="when"><span>${esc(date(nx.date, { weekday: 'short' }))}</span><b>${esc(date(nx.date, { day: 'numeric' }))}</b></div><div class="grow"><b>${esc(nx.name)}${nx.kind === 'makeup' ? ' (make-up)' : ''}</b><span>${esc(untilTxt(nx.date))} at ${time(nx.start)}${kids().length > 1 ? ' · ' + esc(nx.first) : ''}</span></div>${nx.kind === 'regular' ? `<button class="btn sm" data-act="away" data-s="${nx.student_id}" data-c="${nx.class_id}" data-d="${nx.date}">Can't make it</button>` : ''}</div>` : ''}
+      ${newStarsOf().map(x => `<div class="pcele">${I_STAR}<div><b>${esc(x.k.first)} earned ${x.n === 1 ? 'a new star' : x.n + ' new stars'}!</b><div class="small">${esc(((x.k.recent_skills || [])[0] || {}).name ? 'Latest: ' + x.k.recent_skills[0].name + '. ' : '')}Tell them how proud you are.</div></div></div>`).join('')}
+      ${notices()}
+      ${window.StarStage && kids().length ? `<div class="pgame"><canvas data-gprev width="280" height="300"></canvas><h2>Star Stage</h2><p>The Ascendance dance game. Every class opens new stages${kids().length > 1 ? '' : ' for ' + esc(kids()[0].first)}.</p><div class="row">${ks.map(k => `<button class="gbtn" data-act="play" data-k="${k.id}">Play${kids().length > 1 ? ' as ' + esc(k.first) : ' now'}</button>`).join('')}</div></div>` : ''}
       <div class="ptiles">
         <button data-act="tab" data-t="classes">${I.away}Can't make it</button>
         <button data-act="pick-mk">${I.swap}Make-up</button>
@@ -186,7 +234,7 @@ body{background:var(--bg)}
       ${sessList(next, 'No classes in the next 7 days.')}
       ${next.length ? `<button class="btn" style="width:100%" data-act="tab" data-t="classes">See all upcoming classes</button>` : ''}
       <div class="psec">Progress</div>
-      ${ks.map(k => { const cur = curLevels(k); return `<div class="card"><div class="pkid-h"><span class="pav">${esc(k.first[0] || '')}</span><div class="grow"><b>${esc(k.first)}</b><div class="small muted">${k.skills && k.skills.stars ? `<span class="stars">${STAR}${k.skills.stars} skills earned</span>` : 'Skills appear here as teachers tick them off'}</div></div><button class="btn sm" data-act="tab" data-t="kids" data-k="${k.id}">See all</button></div>
+      ${ks.map(k => { const cur = curLevels(k); return `<div class="card"><div class="pkid-h">${av(k)}<div class="grow"><b>${esc(k.first)}</b><div class="small muted">${k.skills && k.skills.stars ? `<span class="stars">${STAR}${k.skills.stars} skills earned</span>` : 'Skills appear here as teachers tick them off'}</div></div><button class="btn sm" data-act="tab" data-t="kids" data-k="${k.id}">See all</button></div>
         ${cur.map(lvBar).join('')}</div>`; }).join('')}
       ${feed(ks)}`;
   }
@@ -215,7 +263,7 @@ body{background:var(--bg)}
     if (!ks.length) return '<div class="card pempty">No children on file yet.</div>';
     return ks.map(k => {
       const att = k.att || [], here = att.filter(a => a.s !== 'absent').length, away = att.filter(a => a.s === 'absent').length;
-      return `<div class="card"><div class="pkid-h"><span class="pav">${esc((k.first[0] || '') + (k.last ? k.last[0] : ''))}</span><div class="grow"><h2 style="margin:0">${esc(k.first)} ${esc(k.last || '')}</h2><div class="muted small">${esc(year(k.school_year))}${k.skills && k.skills.stars ? ` · <span class="stars">${STAR}${k.skills.stars} skills</span>` : ''}</div></div></div>
+      return `<div class="card"><div class="pkid-h">${av(k, 1)}<div class="grow"><h2 style="margin:0">${esc(k.first)} ${esc(k.last || '')}</h2><div class="muted small">${esc(year(k.school_year))}${k.skills && k.skills.stars ? ` · <span class="stars">${STAR}${k.skills.stars} skills</span>` : ''}</div></div></div>
         ${(k.levels || []).length ? `<p class="small" style="margin:8px 0 0">${k.levels.map(l => chip(l.level + ' ' + l.discipline + ' complete', 'warn')).join(' ')}</p>` : ''}
         <h3 style="margin:14px 0 0">Classes each week</h3>
         <ul class="lines">${k.classes.length ? k.classes.map(c => `<li><span>${DAYS[c.day]} ${time(c.start)}${c.end ? '–' + time(c.end) : ''}</span><span class="s">${esc(c.name)}</span></li>`).join('') : '<li class="s">No regular class yet. Message us to choose one.</li>'}</ul>
@@ -251,14 +299,30 @@ body{background:var(--bg)}
   function draw() {
     const owedN = owedAll().length;
     const sub = ui.tab === 'home' ? 'Your Ascendance Parent Hub' : ui.tab === 'classes' ? 'Upcoming classes' : ui.tab === 'kids' ? (kids().length > 1 ? 'Your kids' : 'Your dancer') : 'Membership & more';
-    root.innerHTML = `<div class="ph-hero"><div class="ptop"><img src="../img/logo.png" alt="Ascendance Academy">${owedN ? `<span class="ppill">${owedN} make-up${owedN > 1 ? 's' : ''} to use</span>` : ''}</div>
-        <h1>${ui.tab === 'home' ? 'Hi ' + esc(r.parent) + '!' : esc(sub)}</h1><p>${ui.tab === 'home' ? esc(sub) : esc(r.family)}</p></div>
+    root.innerHTML = `<div class="ph-hero"><svg class="deco" viewBox="0 0 24 24" fill="#fff"><path d="M12 2.8l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 17l-5.8 3.3 1.4-6.4L2.7 9.5l6.5-.7z"/></svg><svg class="deco2" viewBox="0 0 24 24" fill="#fff"><path d="M12 2.8l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 17l-5.8 3.3 1.4-6.4L2.7 9.5l6.5-.7z"/></svg>
+        <div class="ptop"><img src="../img/logo.png" alt="Ascendance Academy">${owedN ? `<span class="ppill">${owedN} make-up${owedN > 1 ? 's' : ''} to use</span>` : ''}</div>
+        <h1>${ui.tab === 'home' ? esc(hello()) + ', ' + esc(r.parent) + '!' : esc(sub)}</h1><p>${ui.tab === 'home' ? 'Here is what is happening at Ascendance.' : esc(r.family)}</p>
+        ${ui.tab === 'home' && kids().length ? `<div class="pkids">${kids().map(k => `<button data-act="tab" data-t="kids" data-k="${k.id}">${av(k)}<span>${esc(k.first)} <small>${k.skills && k.skills.stars ? '· ' + k.skills.stars + ' stars' : ''}</small></span></button>`).join('')}</div>` : ''}</div>
       ${ui.tab === 'more' ? '' : kbar()}
       <div class="ph-body">${ui.tab === 'home' ? home() : ui.tab === 'classes' ? classes() : ui.tab === 'kids' ? kidsTab() : more()}</div>
-      <nav class="ptabs"><div>${[['home', 'Home', I.home], ['classes', 'Classes', I.cal], ['kids', kids().length > 1 ? 'My kids' : 'My dancer', I.kids], ['more', 'More', I.more]].map(([t, l, ic]) => `<button data-act="tab" data-t="${t}" class="${ui.tab === t ? 'on' : ''}">${ic}${l}${t === 'classes' && owedN ? `<span class="pbdg">${owedN}</span>` : ''}</button>`).join('')}</div></nav>
+      <nav class="ptabs"><div>${[['home', 'Home', I.home], ['classes', 'Classes', I.cal], ['play', 'Play', ''], ['kids', kids().length > 1 ? 'My kids' : 'My dancer', I.kids], ['more', 'More', I.more]].filter(x => x[0] !== 'play' || (window.StarStage && kids().length)).map(([t, l, ic]) => t === 'play' ? `<button class="pplay" data-act="play" aria-label="Play Star Stage"><span class="ring">${I_STAR}</span>${l}</button>` : `<button data-act="tab" data-t="${t}" class="${ui.tab === t ? 'on' : ''} ${ui.bounce === t ? 'bounce' : ''}">${ic}${l}${t === 'classes' && owedN ? `<span class="pbdg">${owedN}</span>` : ''}</button>`).join('')}</div></nav>
       ${ui.sheet ? `<div class="psheet-bg" data-act="close-bg"><div class="psheet" role="dialog" aria-modal="true"><button class="px" data-act="close" aria-label="Close">×</button>${ui.sheet()}</div></div>` : ''}`;
+    gamePreview(); ui.bounce = null;
   }
   const open = fn => { ui.sheet = fn; draw(); };
+  const gameApi = {
+    get: kid => rpc('portal_game', { p_student: kid }),
+    save: (kid, w, stg, score, stars, coins) => rpc('portal_game_save', { p_student: kid, p_world: w, p_stage: stg, p_score: score, p_stars: stars, p_coins: coins }),
+    buy: (kid, item) => rpc('portal_game_buy', { p_student: kid, p_item: item }),
+    wear: (kid, lookIn) => rpc('portal_game_wear', { p_student: kid, p_look: lookIn }),
+    quiz: (kid, right) => rpc('portal_game_quiz', { p_student: kid, p_right: right }) };
+  function openGame(kid) { if (!window.StarStage || !kids().length) return; StarStage.open({ kids: kids().map(k => ({ id: k.id, first: k.first })), kid: kid || ui.kid || kids()[0].id, api: gameApi, onClose: () => { ui.tab = 'home'; draw(); } }); }
+  let gprevRaf = 0;
+  function gamePreview() {
+    cancelAnimationFrame(gprevRaf); const cv = root.querySelector('canvas[data-gprev]'); if (!cv || !window.StarStage || !StarStage._dancer) return;
+    const ctx = cv.getContext('2d'), tick = () => { if (!document.body.contains(cv)) return; const t = performance.now() / 1000; ctx.clearRect(0, 0, cv.width, cv.height); StarStage._dancer(ctx, cv.width * .55, cv.height * .95, cv.height / 120, t); gprevRaf = requestAnimationFrame(tick); };
+    tick();
+  }
   const close = () => { ui.sheet = null; draw(); };
   function toast(t) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 3000); }
   async function reload() { await load(); if (!r) { location.reload(); return; } draw(); }
@@ -341,7 +405,8 @@ body{background:var(--bg)}
     const d = b.dataset, a = d.act;
     if (a === 'close-bg') { if (e.target === b) close(); return; }
     if (a === 'close') return close();
-    if (a === 'tab') { ui.tab = d.t; ui.sheet = null; if (d.k) ui.kid = d.k; history.replaceState(null, '', '#' + d.t); draw(); window.scrollTo(0, 0); return; }
+    if (a === 'play') { if (navigator.vibrate) try { navigator.vibrate(10); } catch (err) {} openGame(d.k); return; }
+    if (a === 'tab') { if (ui.tab !== d.t) { ui.bounce = d.t; if (navigator.vibrate) try { navigator.vibrate(8); } catch (err) {} } ui.tab = d.t; ui.sheet = null; if (d.k) ui.kid = d.k; history.replaceState(null, '', '#' + d.t); draw(); window.scrollTo(0, 0); return; }
     if (a === 'kid') { ui.kid = d.k || null; draw(); return; }
     if (a === 'more-days') { ui.days = 56; b.disabled = true; await reload(); return; }
     if (a === 'away') { const x = findSes(d); if (x) open(awaySheet(x)); return; }
@@ -387,8 +452,9 @@ body{background:var(--bg)}
   window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (['home', 'classes', 'kids', 'more'].includes(t) && t !== ui.tab) { ui.tab = t; ui.sheet = null; draw(); window.scrollTo(0, 0); } });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.sheet) close(); });
   draw();
+  if (location.hash === '#play') openGame();
   // keep it fresh when they come back to the app
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !ui.sheet) reload(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !ui.sheet && !document.querySelector('.ss')) reload(); });
 })();
 </script>
 </body>
