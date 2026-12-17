@@ -40,6 +40,8 @@ a 7-day Unlimited Class Pass instead of a single trial, free make-ups, 1 month's
 | Shop & stock | Uniform, merch, shoes and costume pieces with stock counts. Sold and Restock buttons, low-stock warnings (menu badge), sales this month, stock value and a history of every movement |
 | Holiday workshops | A show of type Workshop: each day or session has its fee, and "Add a non-member" books children who aren't members (saved as lead families to invite to a class pass later) |
 | Foyer TV (`#/tv`) | For a screen in the waiting area: classes on now and next, birthdays, level shout-outs, coming events and a message you set in Settings. First names and initials only. Locked like the kiosk |
+| Phone alerts | Each staff member taps **Phone alerts** (sidebar, or More on a phone) to get a buzz for new Inbox replies, website class pass bookings, parent app messages, waitlist and re-enrolment answers, incidents and failed messages. Teachers get incidents only. iPhones need the hub on the Home Screen first. Sent by the `push` function every minute; its keys are made on first use and the private half never leaves the database |
+| Daily email | Settings → Studio: a 7am summary for the owner (what needs you today, yesterday's numbers, today's classes, parties, events, low stock). Sent through GHL, so sending must be on. Preview and Send a test buttons |
 | Check-in kiosk | A tablet screen: pick the class, tap your name. Not enrolled? It counts as a make-up or a pass visit. Locked: leaving needs the staff PIN set in Settings → Studio |
 
 Parents sign at `/sign/?t=…` (no login; the link works once).

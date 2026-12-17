@@ -316,6 +316,72 @@ async function autoSend(db: SupabaseClient, ghlSet: Row) {
   return { sent: out.filter((x) => x.ok).length, failed: out.filter((x) => !x.ok).length };
 }
 
+// ---------- the owner's daily email (7am Sydney, once a day, when switched on in Settings) ----------
+const sydDate = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(d);
+const dayAdd = (iso: string, n: number) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+async function dailyBuild(db: SupabaseClient, studio: Row, hubBase: string) {
+  const t = sydDate(), y = dayAdd(t, -1), dw = (new Date(t + "T12:00:00Z").getUTCDay() + 6) % 7;
+  const off = (d: string) => { const u = new Date(d + "T00:00:00Z"); const w = new Date(u.toLocaleString("en-US", { timeZone: "Australia/Sydney" })); const z = new Date(u.toLocaleString("en-US", { timeZone: "UTC" })); return w.getTime() - z.getTime(); };
+  const yS = new Date(new Date(y + "T00:00:00Z").getTime() - off(y)).toISOString(), tS = new Date(new Date(t + "T00:00:00Z").getTime() - off(t)).toISOString();
+  const n = async (q: PromiseLike<{ count: number | null }>) => (await q).count ?? 0;
+  const c = (tb: string) => db.from(tb).select("id", { count: "exact", head: true });
+  const [att, away, passes, joined, cancels, holds, incY, fams] = await Promise.all([
+    n(c("attendance").eq("date", y).neq("status", "absent")), n(c("attendance").eq("date", y).eq("status", "absent")),
+    n(c("trials").gte("created_at", yS).lt("created_at", tS)), n(c("memberships").gte("created_at", yS).lt("created_at", tS)),
+    n(c("cancellations").gte("created_at", yS).lt("created_at", tS)), n(c("holds").gte("created_at", yS).lt("created_at", tS)),
+    n(c("incidents").gte("created_at", yS).lt("created_at", tS)), n(c("families").gte("created_at", yS).lt("created_at", tS))]);
+  const [reply, web, due, failed, unsigned, incOpen, accepted, reChanges, partyEnq, students] = await Promise.all([
+    n(c("msg_threads").eq("status", "open").eq("last_in", true)), n(c("pass_requests").eq("status", "new")),
+    n(c("tasks").eq("done", false).lte("due", t)), n(c("outbox").eq("status", "failed")),
+    n(c("sign_requests").eq("status", "open").lt("created_at", new Date(Date.now() - 2 * 864e5).toISOString())), n(c("incidents").eq("status", "open")),
+    n(c("waitlist").eq("status", "accepted")), n(c("reenrol").in("status", ["changes", "leaving"]).gte("responded_at", yS)),
+    n(c("parties").eq("status", "enquiry")), n(c("students").in("status", ["active", "hold", "cancelling"]))]);
+  const { data: prods } = await db.from("products").select("name, size, stock, low_at").eq("active", true);
+  const low = ((prods ?? []) as Row[]).filter((p) => Number(p.stock) <= Number(p.low_at));
+  const { data: cls } = await db.from("classes").select("name, start_time").eq("active", true).eq("day", dw).order("start_time");
+  const { data: parties } = await db.from("parties").select("child_name, child_age, date, start_time, guests").eq("status", "booked").gte("date", t).lte("date", dayAdd(t, 7)).order("date");
+  const { data: evs } = await db.from("events").select("name, date").neq("status", "done").gte("date", t).lte("date", dayAdd(t, 14)).order("date");
+  const fmt = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const tm = (x: unknown) => { const [h, m] = s(x).split(":").map(Number); return (h % 12 || 12) + (m ? ":" + String(m).padStart(2, "0") : "") + (h >= 12 ? "pm" : "am"); };
+  const need: [number, string, string][] = ([[reply, "replies waiting in the Inbox", "#/inbox"], [web, "new class pass bookings from the website", "#/passes"], [due, "to-dos due", "#/today"], [failed, "messages that failed to send", "#/messages"],
+    [unsigned, "forms not signed after 2 days", "#/memberships"], [incOpen, "open incidents", "#/incidents"], [accepted, "waitlist spots accepted: enrol them", "#/timetable"], [reChanges, "re-enrolment changes or leavers since yesterday", "#/reenrol"],
+    [partyEnq, "party enquiries to follow up", "#/parties"], [low.length, "shop items running low", "#/shop"]] as [number, string, string][]).filter((x) => x[0] > 0);
+  const row = (a: string, b: string) => `<tr><td style="padding:6px 0;color:#4f4563">${a}</td><td style="padding:6px 0;text-align:right;font-weight:700">${b}</td></tr>`;
+  const sec = (h: string, inner: string) => `<h2 style="font-size:17px;margin:24px 0 8px;color:#5f3aa6">${h}</h2>${inner}`;
+  const html = `<div style="background:#faf7ff;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#1f1830"><div style="max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:24px 26px;border:1px solid #e3d6f7">
+    <div style="font-size:13px;color:#7d7391">${esc(s(studio.name) || "Ascendance Academy")} · daily summary</div><h1 style="font-size:24px;margin:4px 0 0">${fmt(t)}</h1>
+    ${sec(need.length ? "Needs you today" : "All clear", need.length ? `<table style="width:100%;border-collapse:collapse;font-size:15px">${need.map(([k, l, h]) => `<tr><td style="padding:7px 0"><a href="${hubBase}/${h}" style="color:#1f1830;text-decoration:none"><b style="display:inline-block;min-width:34px;color:#b8323a">${k}</b>${l}</a></td></tr>`).join("")}</table>` : '<p style="margin:0;color:#4f4563">Nothing is waiting. Enjoy the day!</p>')}
+    ${sec("Yesterday", `<table style="width:100%;border-collapse:collapse;font-size:15px">${row("Students in class", String(att))}${row("Marked away (make-up owed)", String(away))}${row("New families", String(fams))}${row("Class passes booked", String(passes))}${row("New memberships", String(joined))}${row("Holds", String(holds))}${row("Cancellations", String(cancels))}${incY ? row("Incidents", String(incY)) : ""}</table>`)}
+    ${sec("Today", `<p style="margin:0 0 6px;font-size:15px">${(cls ?? []).length ? `${(cls ?? []).length} classes, from ${tm((cls as Row[])[0].start_time)}` : "No classes today"} · ${students} students training</p>
+      ${(parties ?? []).length ? `<p style="margin:0;font-size:15px"><b>Parties this week:</b> ${(parties as Row[]).map((p) => `${esc(s(p.child_name) || "Party")}${p.child_age ? " (" + p.child_age + ")" : ""} ${fmt(s(p.date))}${p.start_time ? " " + tm(p.start_time) : ""}`).join(", ")}</p>` : ""}
+      ${(evs ?? []).length ? `<p style="margin:6px 0 0;font-size:15px"><b>Coming up:</b> ${(evs as Row[]).map((e) => `${esc(s(e.name))} ${fmt(s(e.date))}`).join(", ")}</p>` : ""}
+      ${low.length ? `<p style="margin:6px 0 0;font-size:15px"><b>Low stock:</b> ${low.map((p) => `${esc(s(p.name))}${p.size ? " " + esc(s(p.size)) : ""} (${p.stock})`).join(", ")}</p>` : ""}`)}
+    <p style="margin:26px 0 0"><a href="${hubBase}/#/today" style="background:#7e54c6;color:#fff;text-decoration:none;padding:11px 18px;border-radius:9px;font-weight:700;display:inline-block">Open the hub</a></p>
+    <p style="font-size:12px;color:#7d7391;margin:18px 0 0">Sent by the Ascendance Hub every morning at 7am. Turn it off in Settings, Studio.</p></div></div>`;
+  const text = `${fmt(t)}\n\n${need.length ? "Needs you today:\n" + need.map(([k, l]) => `- ${k} ${l}`).join("\n") : "All clear."}\n\nYesterday: ${att} in class, ${passes} class passes booked, ${joined} new memberships, ${cancels} cancellations.\n\n${hubBase}`;
+  return { html, text, subject: `${need.length ? need.reduce((a, x) => a + x[0], 0) + " things need you" : "All clear"} · ${fmt(t)}` };
+}
+async function dailyTo(db: SupabaseClient, studio: Row): Promise<{ email: string; name: string }[]> {
+  const extra = s(studio.daily_to).split(/[,;\s]+/).filter((e) => /@/.test(e)).map((email) => ({ email: email.toLowerCase(), name: "" }));
+  if (extra.length) return extra;
+  const { data } = await db.from("staff").select("name, email").eq("role", "owner").eq("active", true);
+  return ((data ?? []) as Row[]).filter((x) => /@/.test(s(x.email))).map((x) => ({ email: s(x.email).toLowerCase(), name: s(x.name) }));
+}
+async function dailySend(db: SupabaseClient, studio: Row, hubBase: string) {
+  const to = await dailyTo(db, studio); if (!to.length) throw new Error("No owner email to send to. Add one in Settings, Studio.");
+  const m = await dailyBuild(db, studio, hubBase);
+  for (const p of to) await sendEmail(await contactForEmail(p.email, p.name), m.subject, m.html, m.text);
+  return { sent: to.length };
+}
+async function dailyTick(db: SupabaseClient, studio: Row, ghlSet: Row, hubBase: string) {
+  if (!studio.daily_email || !ghlSet.send_on) return { note: "off" };
+  if (sydHour() < 7) return { note: "before 7am" };
+  const t = sydDate(), st = await setting(db, "daily_state");
+  if (st.sent === t) return { note: "already sent" };
+  await putSetting(db, "daily_state", { sent: t, at: new Date().toISOString() }); // mark first so a slow GHL never sends it twice
+  try { return await dailySend(db, studio, hubBase); } catch (e) { await putSetting(db, "daily_state", { sent: t, error: String(e).slice(0, 200) }); return { error: String(e).slice(0, 200) }; }
+}
+
 // ---------- tracking and unsubscribe (no sign-in) ----------
 async function track(db: SupabaseClient, token: string, kind: "open" | "click", link: number) {
   if (!/^[0-9a-f]{32}$/.test(token)) return null;
@@ -384,6 +450,7 @@ Deno.serve(async (req) => {
     const out: Row = {};
     try {
       out.auto = await autoSend(db, ghlSet).catch((e) => ({ error: String(e).slice(0, 200) }));
+      out.daily = await dailyTick(db, studio, ghlSet, hubBase).catch((e) => ({ error: String(e).slice(0, 200) }));
       out.mail = await mailTick(db, 35000, fnUrl, unsubUrl).catch((e) => ({ error: String(e).slice(0, 200) }));
       out.inbox = await inboxSync(db, 70000).catch((e) => ({ error: String(e).slice(0, 200) }));
     } finally { await db.rpc("drop_lock", { p_name: "ghl_tick" }); }
@@ -402,6 +469,14 @@ Deno.serve(async (req) => {
   const fail = (e: unknown) => json({ ok: false, error: e instanceof Error ? e.message : String(e) });
 
   try {
+    if (act === "daily-test") {
+      if (!admin) return json({ ok: false, error: "Owners and admins only." }, 403);
+      try { return json({ ok: true, ...(await dailySend(db, studio, hubBase)) }); } catch (e) { return fail(e); }
+    }
+    if (act === "daily-preview") {
+      if (!admin) return json({ ok: false, error: "Owners and admins only." }, 403);
+      const m = await dailyBuild(db, studio, hubBase); return json({ ok: true, subject: m.subject, html: m.html });
+    }
     if (act === "check") {
       const r = await call("POST", "/contacts/search", { locationId: LOC, page: 1, pageLimit: 1 }, "2021-07-28");
       if (r.code !== 200) return json({ ok: false, connected: false, error: `GHL did not accept the token for this location (answer ${r.code}: ${r.text}).` });

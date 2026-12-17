@@ -1,6 +1,6 @@
 // Ascendance Hub service worker: the app opens instantly and offline; data always comes live from Supabase.
 // Bump VERSION with every release so staff get the update prompt.
-const VERSION = 'hub-2026-12-17e';
+const VERSION = 'hub-2026-12-17f';
 const SHELL = ['./', 'app.css', 'app.js', 'db.js', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest',
   'img/logo.png', 'img/icon.svg', 'img/icon-192.png', 'img/icon-512.png', 'img/maskable-512.png', 'img/apple-touch-icon.png', 'img/favicon-32.png',
   'sign/', 'offline'];
@@ -30,5 +30,22 @@ self.addEventListener('fetch', e => {
     const hit = await c.match(r, { ignoreSearch: true });
     const net = fetch(r).then(res => { if (res.ok) c.put(r, res.clone()); return res; }).catch(() => hit);
     return hit || net;
+  }));
+});
+
+// Phone alerts: show what the hub's push function sends, and open the right screen when tapped.
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Ascendance Hub', {
+    body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag, icon: 'img/icon-192.png', badge: 'img/favicon-32.png', data: { url: d.url || '#/today' },
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const target = new URL('./' + (e.notification.data && e.notification.data.url || ''), self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const w = list.find(c => c.url.startsWith(self.registration.scope));
+    if (w) return w.focus().then(c => (c || w).navigate ? (c || w).navigate(target) : null).catch(() => self.clients.openWindow(target));
+    return self.clients.openWindow(target);
   }));
 });

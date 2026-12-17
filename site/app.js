@@ -283,7 +283,7 @@ function shell(inner) {
   ${navList().map(([k, t, sh]) => k === 'hd' ? `<div class="nav-hd">${t}</div>` :
     `<a href="#/${k}" class="${navOn(r, k) ? 'on' : ''} ${mobNav().includes(k) ? '' : 'mob-hide'}">${icon(k)}<span class="l">${t}</span><span class="sh">${sh}</span>${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join('')}
   <a href="javascript:void 0" class="more ${mobNav().includes(r.name) || ['family', 'class'].includes(r.name) ? '' : 'on'}" data-act="more-open">${icon('more')}<span class="sh">More</span>${navList().filter(x => x[0] !== 'hd' && !mobNav().includes(x[0])).some(x => n[x[0]]) ? '<span class="count">•</span>' : ''}</a>
-  </nav><div class="me"><div class="b">${esc(S.me.name)}</div><div class="muted tiny">${esc(S.me.role)}</div>${DB.demo ? '' : '<button class="btn sm" style="margin-top:8px" data-act="signout">Sign out</button>'}${installBtn()}</div></aside>
+  </nav><div class="me"><div class="b">${esc(S.me.name)}</div><div class="muted tiny">${esc(S.me.role)}</div><button class="btn sm" style="margin-top:8px" data-act="push-open">Phone alerts</button>${DB.demo ? '' : '<button class="btn sm" style="margin-top:8px" data-act="signout">Sign out</button>'}${installBtn()}</div></aside>
   <main class="main" id="main">${inner}</main></div>`;
 }
 const navOn = (r, k) => r.name === k || (k === 'families' && r.name === 'family') || (k === 'timetable' && r.name === 'class');
@@ -602,7 +602,10 @@ SCREENS.settings = () => {
       ${field('Foyer TV message', inp('tv_message', s.tv_message, 'text', 'placeholder="e.g. Concert tickets on sale now!"'), 'full')}
       ${field('Notice period (shown to families)', inp('notice', s.notice || '1 month'))}${field('Make-ups can be used for (weeks)', inp('makeup_weeks', s.makeup_weeks || 8, 'number', 'min="1" max="52"'))}
       ${field('Signing page address (leave blank to use this site)', inp('sign_base', s.sign_base, 'url', 'placeholder="https://hub.ascendance-online.com/sign/"'), 'full')}
-      <div class="full"><button class="btn pri">Save</button></div></form>`;
+      <div class="full" style="border-top:1px solid var(--line);padding-top:14px"><h3 style="margin:0 0 4px">Daily email</h3><p class="small muted" style="margin:0 0 10px">A summary at 7am each morning: what needs you today, yesterday's numbers, today's classes and parties. Sent through GHL, so sending must be on in Settings, GHL.</p>
+        <label class="check"><input type="checkbox" name="daily_email" ${s.daily_email ? 'checked' : ''}> Send the daily email</label></div>
+      ${field('Send it to (leave blank for the owners on the Staff tab; separate several with commas)', inp('daily_to', s.daily_to, 'text', 'placeholder="owner@example.com"'), 'full')}
+      <div class="full row"><button class="btn pri">Save</button>${DB.demo ? '' : '<button type="button" class="btn" data-act="daily-preview">Preview the email</button><button type="button" class="btn" data-act="daily-test">Send a test now</button>'}<span class="small muted" id="dailyMsg"></span></div></form>`;
   } else if (tab === 'staff') {
     body = `<div class="card"><p class="muted small">Add each staff member with the email they will sign in with. Owners and admins can change settings and message wording; desk staff and teachers run classes, families and passes.</p><div class="list">${S.staff.map(p => `<div class="item"><div class="grow"><div class="t">${esc(p.name)} ${p.user_id ? '' : chip('Not signed in yet')}</div><div class="s">${esc(p.email)}${p.mobile ? ' · ' + esc(p.mobile) : ''}</div></div>
       <select data-input="staff-role" data-id="${p.id}" style="width:auto" aria-label="Role" ${p.id === S.me.id ? 'disabled' : ''}>${['owner', 'admin', 'desk', 'teacher'].map(r => opt(r, r[0].toUpperCase() + r.slice(1), p.role)).join('')}</select>
@@ -863,7 +866,7 @@ const blank = v => v === '' || v === undefined ? null : v;
 FORMS['text-family'] = async (f, v) => { if (/\p{Extended_Pictographic}/u.test(v.text)) throw new Error('Texts can\'t contain emoji.'); const r = await DB.fn('ghl', { act: 'text', family_id: f.dataset.id, text: v.text }); await refresh(['outbox']); if (!r.ok) throw new Error(r.error); closeModal(); toast('Text sent'); };
 FORMS['email-family'] = async (f, v) => { const r = await DB.fn('ghl', { act: 'email', family_id: f.dataset.id, subject: v.subject, text: v.text }); await refresh(['outbox']); if (!r.ok) throw new Error(r.error); closeModal(); toast('Email sent'); };
 FORMS['ghl-loc'] = async (f, v) => { await DB.upsert('settings', { key: 'ghl', value: Object.assign({}, S.ghl, { location_id: v.location_id.trim() }) }, 'key'); await refresh(['settings']); toast('Saved'); };
-FORMS.studio = async (f, v) => { await DB.upsert('settings', { key: 'studio', value: Object.assign({}, S.studio, v, { makeup_weeks: Number(v.makeup_weeks) || 8 }) }, 'key'); await refresh(['settings']); toast('Saved'); };
+FORMS.studio = async (f, v) => { await DB.upsert('settings', { key: 'studio', value: Object.assign({}, S.studio, v, { makeup_weeks: Number(v.makeup_weeks) || 8, daily_email: !!v.daily_email, daily_to: (v.daily_to || '').trim() }) }, 'key'); await refresh(['settings']); toast('Saved'); };
 FORMS.staff = async (f, v) => { await DB.insert('staff', { name: v.name.trim(), email: v.email.trim().toLowerCase(), mobile: blank(v.mobile), role: v.role }); f.reset(); await refresh(['staff']); toast('Added. They can sign in with that email.'); };
 FORMS.plan = async (f, v) => { const row = { name: v.name, classes_per_week: v.classes_per_week ? Number(v.classes_per_week) : null, weekly_price: Number(v.weekly_price) }; if (f.dataset.id) await DB.update('plans', f.dataset.id, Object.assign(row, { active: !!v.active })); else await DB.insert('plans', Object.assign(row, { sort: S.plans.length + 1 })); await refresh(['plans']); toast('Saved'); };
 FORMS.skill = async (f, v) => { await DB.insert('skills', { discipline: v.discipline, level: v.level, name: v.name, sort: S.skills.length + 1 }); await refresh(['skills']); toast('Added'); };
@@ -1533,7 +1536,7 @@ Object.assign(ACT, {
     const n = counts(), r = route();
     const m = document.createElement('div'); m.className = 'sheet'; m.id = 'modal';
     m.innerHTML = `<div class="box"><div class="grab"></div><button class="qs-btn" data-act="qs-open" style="margin-bottom:12px">${icon('search')}<span>Search families, classes…</span></button><div class="grid3">${navList().filter(x => x[0] !== 'hd' && !mobNav().includes(x[0])).map(([k, t]) => `<a href="#/${k}" data-act="close-go" data-v="${k}" style="${navOn(r, k) ? 'outline:2px solid var(--brand)' : ''}">${icon(k)}${esc(t)}${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join('')}</div>
-      <div class="row between" style="margin-top:14px"><span class="small muted">${esc(S.me.name)} · ${esc(S.me.role)}</span>${DB.demo ? '' : '<button class="btn sm" data-act="signout">Sign out</button>'}</div></div>`;
+      <div class="row between" style="margin-top:14px"><span class="small muted">${esc(S.me.name)} · ${esc(S.me.role)}</span><span class="row" style="gap:6px"><button class="btn sm" data-act="push-open">Phone alerts</button>${DB.demo ? '' : '<button class="btn sm" data-act="signout">Sign out</button>'}</span></div></div>`;
     m.addEventListener('mousedown', e => { if (e.target === m) closeModal(); });
     document.body.appendChild(m);
   },
@@ -2231,6 +2234,44 @@ FORMS['ws-guest'] = async (f, v) => {
   await DB.insert('notes', { family_id: fm.id, body: `Booked into ${ev.name} (holiday workshop).`, by: S.me.id });
   closeModal(); await refresh(); toast(`${v.first.trim()} is booked in`);
 };
+
+// ---------- Phone alerts (web push) and the owner's daily email ----------
+const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+function b64key(s) { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); }
+async function pushSub() { if (!pushOk()) return null; const r = await navigator.serviceWorker.getRegistration(); return r ? r.pushManager.getSubscription() : null; }
+function devName() { const u = navigator.userAgent; return (/iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android phone' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows computer' : 'This device') + (/Edg\//.test(u) ? ' (Edge)' : /Chrome\//.test(u) ? ' (Chrome)' : /Firefox\//.test(u) ? ' (Firefox)' : /Safari\//.test(u) ? ' (Safari)' : ''); }
+async function pushModal() {
+  let body;
+  if (DB.demo) body = '<p>Phone alerts work on the live hub only. Sign in at the hub on your phone to turn them on.</p>';
+  else if (!pushOk()) body = isIOS && !PWA.standalone ? '<p>On an iPhone, alerts only work once the hub is on your Home Screen.</p><ol class="small"><li>Tap the Share button in Safari.</li><li>Choose <b>Add to Home Screen</b>.</li><li>Open the hub from the new icon and come back here.</li></ol>' : '<p>This browser cannot show alerts. Try Chrome, Edge or Safari, or install the hub to your phone.</p>';
+  else {
+    const sub = await pushSub(), denied = Notification.permission === 'denied';
+    body = `<p class="small muted">Get a buzz on this device when a parent replies, someone books a class pass on the website, a parent messages from the parent app, an incident is reported or a message fails to send.${S.me.role === 'teacher' ? ' Teachers get incident alerts only.' : ''}</p>
+      ${denied ? '<p class="err-t">Alerts are blocked for the hub on this device. Allow notifications for this site in your browser or phone settings, then try again.</p>' : ''}
+      <div class="row" style="margin-top:12px">${sub ? `${chip('On for this device', 'ok')}<button class="btn" data-act="push-test">Send a test</button><button class="btn" data-act="push-off">Turn off here</button>` : `<button class="btn pri" data-act="push-on" ${denied ? 'disabled' : ''}>Turn on alerts on this device</button>`}</div><p class="small muted" id="pushMsg" style="margin-top:10px"></p>`;
+  }
+  modal('Phone alerts', body);
+}
+Object.assign(ACT, {
+  'push-open': () => guard(pushModal),
+  'push-on': (d, b) => guard(async () => {
+    const m = $('#pushMsg'); b.disabled = true; m.textContent = 'Turning on…';
+    try {
+      if (await Notification.requestPermission() !== 'granted') { m.textContent = 'Alerts were not allowed. Tap Allow when your device asks.'; b.disabled = false; return; }
+      const r = await DB.fn('push', {}); if (!r.ok || !r.public) throw new Error(r.error || 'The alert key is not ready yet. Try again in a minute.');
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64key(r.public) });
+      const j = sub.toJSON();
+      await DB.rpc('push_save', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_device: devName() });
+      toast('Alerts are on for this device'); await pushModal();
+    } catch (e) { m.textContent = 'Could not turn on: ' + e.message; b.disabled = false; }
+  }),
+  'push-test': (d, b) => guard(async () => { const m = $('#pushMsg'); b.disabled = true; m.textContent = 'Sending…'; const r = await DB.fn('push', { act: 'test' }); m.textContent = r.sent ? 'Sent. It should arrive in a few seconds.' : 'Nothing was sent: ' + (r.error || 'no devices found. Turn alerts off and on again.'); b.disabled = false; }),
+  'push-off': () => guard(async () => { const sub = await pushSub(); if (sub) { await DB.del('push_subs', { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); } toast('Alerts are off for this device'); await pushModal(); }),
+  'daily-test': (d, b) => guard(async () => { const m = $('#dailyMsg'); b.disabled = true; m.textContent = 'Sending…'; const r = await DB.fn('ghl', { act: 'daily-test' }); m.textContent = r.ok ? `Sent to ${r.sent} ${r.sent === 1 ? 'person' : 'people'}. Check the inbox.` : r.error; b.disabled = false; }),
+  'daily-preview': () => guard(async () => { const r = await DB.fn('ghl', { act: 'daily-preview' }); if (!r.ok) return toast(r.error); modal(r.subject, `<iframe title="Daily email preview" style="width:100%;height:65vh;border:0;border-radius:10px" srcdoc="${esc(r.html)}"></iframe>`); }),
+});
 
 DB.auth.on(ev => { if (ev === 'SIGNED_IN' && !S.me) start(); if (ev === 'SIGNED_OUT') location.reload(); });
 window.HUB = { S, load, sweep, draw };
