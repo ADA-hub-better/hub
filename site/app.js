@@ -137,8 +137,8 @@ function modal(title, html, opts = {}) {
 }
 function closeModal() { const m = $('#modal'); if (m) m.remove(); }
 const chip = (t, k = '') => `<span class="chip ${k}">${esc(t)}</span>`;
-const STATUS = { failed: 'err', active: 'ok', trial: 'brand', lead: '', hold: 'warn', cancelling: 'err', past: '', sent: 'warn', signed: 'brand', done: 'ok', ended: '', withdrawn: '', booked: 'brand', attended: 'ok', no_show: 'err', joined: 'ok', not_joining: '', recorded: '', queued: 'warn', skipped: '' };
-const LABEL = { failed: 'Failed', sent: 'Waiting to sign', signed: 'Signed', no_show: 'No show', not_joining: 'Not joining', queued: 'Ready to send', recorded: 'Record only', booked: 'Pass booked' };
+const STATUS = { waiting: 'warn', awaiting: 'warn', declined: '', makeups: '', saved: 'ok', failed: 'err', active: 'ok', trial: 'brand', lead: '', hold: 'warn', cancelling: 'err', past: '', sent: 'warn', signed: 'brand', done: 'ok', ended: '', withdrawn: '', booked: 'brand', attended: 'ok', no_show: 'err', joined: 'ok', not_joining: '', recorded: '', queued: 'warn', skipped: '' };
+const LABEL = { waiting: 'Waiting on the owner', awaiting: 'Needs the owner', makeups: 'No hold needed: make-ups', cancelling: 'Cancelling', saved: 'Saved: staying', done: 'Done', failed: 'Failed', sent: 'Waiting to sign', signed: 'Signed', no_show: 'No show', not_joining: 'Not joining', queued: 'Ready to send', recorded: 'Record only', booked: 'Pass booked' };
 const st = s => chip(LABEL[s] || (s[0].toUpperCase() + s.slice(1)), STATUS[s] || '');
 const opt = (v, t, sel) => `<option value="${esc(v)}" ${String(sel) === String(v) ? 'selected' : ''}>${esc(t)}</option>`;
 const field = (label, input, cls = '') => `<label class="f ${cls}">${esc(label)}${input}</label>`;
@@ -184,22 +184,7 @@ async function sweep() {
   if (sweeping) return; sweeping = true;
   const t = today(); const recent = d => d >= addDays(t, -3); let dirty = false;
   try {
-    for (const h of S.holds) {
-      const f = fam(h.family_id), ss = h.student_ids.map(id => S._students[id]).filter(Boolean);
-      const v = vars(f, ss, { ref: h.ref, start: fmtLong(h.start_date), back: fmtLong(h.end_date), end: fmtLong(h.end_date) });
-      if (['signed', 'sent'].includes(h.status) && h.start_date <= t && h.end_date > t && h.status === 'signed') {
-        await DB.update('holds', h.id, { status: 'active' });
-        for (const s of ss) { await DB.update('students', s.id, { status: 'hold' }); const m = membership(s.id); if (m) await DB.update('memberships', m.id, { status: 'hold' }); }
-        dirty = true;
-      }
-      if (['signed', 'active'].includes(h.status) && h.start_date <= t && recent(h.start_date)) await queue('hold_start', f, v, 'hold_start:' + h.id);
-      if (['signed', 'active'].includes(h.status) && addDays(h.end_date, -5) <= t && h.end_date > t) await queue('hold_back', f, v, 'hold_back:' + h.id);
-      if (h.status === 'active' && h.end_date <= t) {
-        await DB.update('holds', h.id, { status: 'ended' });
-        for (const s of ss) { if (s.status === 'hold') await DB.update('students', s.id, { status: 'active' }); const m = membership(s.id); if (m && m.status === 'hold') await DB.update('memberships', m.id, { status: 'active' }); }
-        dirty = true;
-      }
-    }
+    await holdCxTick();
     for (const r of S.sign_requests.filter(r => r.status === 'signed')) {
       const rec = (r.kind === 'hold' ? S.holds : r.kind === 'cancel' ? S.cancellations : S.changes).find(x => x.id === r.record_id); if (!rec) continue;
       const f = fam(r.family_id), ss = (rec.student_ids || [rec.student_id]).map(id => S._students[id]).filter(Boolean);
@@ -209,8 +194,8 @@ async function sweep() {
     for (const c of S.cancellations) {
       const f = fam(c.family_id), ss = c.student_ids.map(id => S._students[id]).filter(Boolean);
       const v = vars(f, ss, { ref: c.ref, last_class: fmtLong(c.last_class), reason: c.reason });
-      if (['sent', 'signed'].includes(c.status) && addDays(c.last_class, -2) <= t && c.last_class >= t) await queue('cancel_sendoff', f, v, 'cancel_sendoff:' + c.id);
-      if (['sent', 'signed'].includes(c.status) && c.last_class < t) {
+      if (['sent', 'signed'].includes(c.status) && c.last_class && addDays(c.last_class, -2) <= t && c.last_class >= t) await queue('cancel_sendoff', f, v, 'cancel_sendoff:' + c.id);
+      if (['sent', 'signed'].includes(c.status) && c.last_class && c.last_class < t) {
         await DB.update('cancellations', c.id, { status: 'done' });
         for (const s of ss) {
           await DB.update('students', s.id, { status: 'past' });
@@ -220,7 +205,7 @@ async function sweep() {
         if (kids(f.id).every(s => s.status === 'past' || ss.includes(s))) await DB.update('families', f.id, { status: 'past' });
         dirty = true;
       }
-      if (['sent', 'signed', 'done'].includes(c.status) && c.last_class < t && recent(addDays(c.last_class, 1))) await queue('cancel_survey', f, v, 'cancel_survey:' + c.id);
+      if (['sent', 'signed', 'done'].includes(c.status) && c.last_class && c.last_class < t && recent(addDays(c.last_class, 1))) await queue('cancel_survey', f, v, 'cancel_survey:' + c.id);
     }
     for (const tr of S.trials) {
       const f = fam(tr.family_id), s = S._students[tr.student_id]; if (!s) continue;
@@ -265,7 +250,7 @@ function counts() {
   const t = today();
   return {
     passes: S.trials.filter(x => ['booked', 'attended', 'no_show'].includes(x.status) && x.pass_end < t).length + webNew().length,
-    memberships: S.holds.filter(h => h.status === 'sent').length + S.cancellations.filter(c => c.status === 'sent').length + S.changes.filter(c => c.status === 'signed').length,
+    memberships: S.holds.filter(h => { const g = holdStage(h); return g && g !== 'onhold'; }).length + S.cancellations.filter(c => cxStage(c)).length + S.changes.filter(c => c.status === 'signed').length,
     messages: S.outbox.filter(o => o.status === 'queued').length,
     inbox: (typeof IN !== 'undefined' && IN.counts.unread) || 0,
     incidents: (S.incidents || []).filter(i => i.status === 'open').length,
@@ -447,7 +432,7 @@ SCREENS.family = (id) => {
     ${passes.length ? `<section class="card"><h2>Class passes</h2><div class="list">${passes.map(x => passItem(x, true)).join('')}</div></section>` : ''}</div>
   <div class="stack">
     <section class="card"><div class="row between"><h2>Holds, cancellations and changes</h2><div class="row"><button class="btn sm" data-act="hold-new" data-f="${id}">Hold</button><button class="btn sm" data-act="cancel-save" data-f="${id}">Cancel</button><button class="btn sm" data-act="change-new" data-f="${id}">Change plan</button></div></div>
-      ${recs.length ? `<div class="list">${recs.map(({ r, k }) => recordItem(r, k)).join('')}</div>` : '<p class="empty">None yet.</p>'}</section>
+      ${recs.length ? `<div class="hcx">${recs.filter(x => x.k !== 'change').map(({ r, k }) => k === 'hold' ? hlCard(r) : cxCard(r)).join('')}</div>${recs.some(x => x.k === 'change') ? `<div class="list">${recs.filter(x => x.k === 'change').map(({ r, k }) => recordItem(r, k)).join('')}</div>` : ''}` : '<p class="empty">None yet.</p>'}</section>
     ${famParent(f)}${famEvents(id)}${famIncidents(id)}
     ${ghlOn() ? `<section class="card"><h2>Texts and emails</h2><div data-fam-msgs="${id}"><p class="muted small">Loading…</p></div></section>` : ''}
     <section class="card"><div class="row between"><h2>Notes</h2></div>
@@ -521,17 +506,6 @@ SCREENS.passes = () => {
 };
 
 // ---------- Holds & cancellations ----------
-SCREENS.memberships = () => {
-  const tab = UI.memTab || 'holds', hist = UI.memHist;
-  const conf = { holds: [S.holds, 'hold', ['sent', 'signed', 'active']], cancels: [S.cancellations, 'cancel', ['sent', 'signed']], changes: [S.changes, 'change', ['sent', 'signed']] }[tab];
-  const rows = conf[0].filter(r => hist ? !conf[2].includes(r.status) : conf[2].includes(r.status)).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
-  return head('Holds & cancels', `Every hold, cancellation and plan change is signed online by the parent. Notice period: ${esc(S.studio.notice || '1 month')}.`,
-    `<button class="btn" data-act="pick-family" data-then="hold-new">New hold</button><button class="btn" data-act="pick-family" data-then="cancel-save">New cancellation</button><button class="btn" data-act="pick-family" data-then="change-new">New plan change</button>`) +
-    efcNotice() + `<div class="row between"><div class="tabs">${[['holds', 'Holds'], ['cancels', 'Cancellations'], ['changes', 'Plan changes']].map(([k, l]) => `<button data-act="mem-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <div class="seg"><button data-act="mem-hist" data-v="" class="${hist ? '' : 'on'}">Open</button><button data-act="mem-hist" data-v="1" class="${hist ? 'on' : ''}">History</button></div></div>
-    <div class="card">${rows.length ? `<div class="list">${rows.map(r => recordItem(r, conf[1], true)).join('')}</div>` : emptyCard('memberships', hist ? 'No history yet' : 'Nothing open', hist ? '' : 'New holds, cancellations and plan changes appear here until they are signed and done.')}</div>`;
-};
-
 // ---------- Progress ----------
 SCREENS.progress = (a, b) => {
   let studs, title, disc = UI.progDisc;
@@ -600,7 +574,7 @@ SCREENS.settings = () => {
     body = `<form class="card form" data-form="studio">${field('Studio name', inp('name', s.name))}${field('Phone', inp('phone', s.phone))}${field('Email', inp('email', s.email, 'email'))}${field('Address', inp('address', s.address), 'full')}${field('Check-in kiosk staff PIN (stops children leaving the kiosk)', inp('kiosk_pin', s.kiosk_pin, 'text', 'inputmode="numeric" maxlength="8" autocomplete="off" placeholder="e.g. 2468"'))}
       ${field('Referral reward (shown to parents)', inp('referral_reward', s.referral_reward, 'text', 'placeholder="e.g. a free week of classes"'))}${field('Re-enrolment year', inp('reenrol_round', s.reenrol_round || reRound(), 'text', 'maxlength="12"'))}
       ${field('Foyer TV message', inp('tv_message', s.tv_message, 'text', 'placeholder="e.g. Concert tickets on sale now!"'), 'full')}
-      ${field('Notice period (shown to families)', inp('notice', s.notice || '1 month'))}${field('Make-ups can be used for (weeks)', inp('makeup_weeks', s.makeup_weeks || 8, 'number', 'min="1" max="52"'))}
+      ${field('Notice to cancel (days)', inp('notice_days', s.notice_days || 30, 'number', 'min="0" max="120"'))}${field('Medical holds inside the terms: up to (weeks)', inp('hold_max_weeks', s.hold_max_weeks || 6, 'number', 'min="1" max="26"'))}${field('Make-ups can be used for (weeks)', inp('makeup_weeks', s.makeup_weeks || 8, 'number', 'min="1" max="52"'))}
       ${field('Signing page address (leave blank to use this site)', inp('sign_base', s.sign_base, 'url', 'placeholder="https://hub.ascendance-online.com/sign/"'), 'full')}
       <div class="full" style="border-top:1px solid var(--line);padding-top:14px"><h3 style="margin:0 0 4px">Daily email</h3><p class="small muted" style="margin:0 0 10px">A summary at 7am each morning: what needs you today, yesterday's numbers, today's classes and parties. Sent through GHL, so sending must be on in Settings, GHL.</p>
         <label class="check"><input type="checkbox" name="daily_email" ${s.daily_email ? 'checked' : ''}> Send the daily email</label></div>
@@ -867,7 +841,7 @@ const blank = v => v === '' || v === undefined ? null : v;
 FORMS['text-family'] = async (f, v) => { if (/\p{Extended_Pictographic}/u.test(v.text)) throw new Error('Texts can\'t contain emoji.'); const r = await DB.fn('ghl', { act: 'text', family_id: f.dataset.id, text: v.text }); await refresh(['outbox']); if (!r.ok) throw new Error(r.error); closeModal(); toast('Text sent'); };
 FORMS['email-family'] = async (f, v) => { const r = await DB.fn('ghl', { act: 'email', family_id: f.dataset.id, subject: v.subject, text: v.text }); await refresh(['outbox']); if (!r.ok) throw new Error(r.error); closeModal(); toast('Email sent'); };
 FORMS['ghl-loc'] = async (f, v) => { await DB.upsert('settings', { key: 'ghl', value: Object.assign({}, S.ghl, { location_id: v.location_id.trim() }) }, 'key'); await refresh(['settings']); toast('Saved'); };
-FORMS.studio = async (f, v) => { await DB.upsert('settings', { key: 'studio', value: Object.assign({}, S.studio, v, { makeup_weeks: Number(v.makeup_weeks) || 8, daily_email: !!v.daily_email, daily_to: (v.daily_to || '').trim() }) }, 'key'); await refresh(['settings']); toast('Saved'); };
+FORMS.studio = async (f, v) => { await DB.upsert('settings', { key: 'studio', value: Object.assign({}, S.studio, v, { makeup_weeks: Number(v.makeup_weeks) || 8, notice_days: Number(v.notice_days) || 30, notice: (Number(v.notice_days) || 30) + ' days', hold_max_weeks: Number(v.hold_max_weeks) || 6, daily_email: !!v.daily_email, daily_to: (v.daily_to || '').trim() }) }, 'key'); await refresh(['settings']); toast('Saved'); };
 FORMS.staff = async (f, v) => { await DB.insert('staff', { name: v.name.trim(), email: v.email.trim().toLowerCase(), mobile: blank(v.mobile), role: v.role }); f.reset(); await refresh(['staff']); toast('Added. They can sign in with that email.'); };
 FORMS.plan = async (f, v) => { const row = { name: v.name, classes_per_week: v.classes_per_week ? Number(v.classes_per_week) : null, weekly_price: Number(v.weekly_price) }; if (f.dataset.id) await DB.update('plans', f.dataset.id, Object.assign(row, { active: !!v.active })); else await DB.insert('plans', Object.assign(row, { sort: S.plans.length + 1 })); await refresh(['plans']); toast('Saved'); };
 FORMS.skill = async (f, v) => { await DB.insert('skills', { discipline: v.discipline, level: v.level, name: v.name, sort: S.skills.length + 1 }); await refresh(['skills']); toast('Added'); };
@@ -1754,15 +1728,15 @@ SCREENS.dashboard = () => {
   const active = S.students.filter(s => ['active', 'cancelling', 'hold'].includes(s.status)), fams = S.families.filter(f => f.status === 'active');
   const weekly = active.filter(s => s.status !== 'hold').map(s => membership(s.id)).filter(Boolean).reduce((a, m) => a + Number((S._plans[m.plan_id] || {}).weekly_price || 0), 0);
   const passes = S.trials.filter(x => x.pass_start >= d90), joinedP = passes.filter(x => x.status === 'joined').length, closedP = passes.filter(x => ['joined', 'not_joining'].includes(x.status)).length;
-  const cx90 = S.cancellations.filter(c => (c.created_at || '').slice(0, 10) >= d90 && c.status !== 'withdrawn'), saves90 = (S.checkins || []).filter(c => c.kind === 'save' && (c.created_at || '').slice(0, 10) >= d90).length;
+  const cx90 = S.cancellations.filter(c => (c.created_at || '').slice(0, 10) >= d90 && !['withdrawn', 'saved'].includes(c.status)), saves90 = (S.checkins || []).filter(c => c.kind === 'save' && (c.created_at || '').slice(0, 10) >= d90).length + S.cancellations.filter(c => c.status === 'saved' && (c.created_at || '').slice(0, 10) >= d90).length;
   const overdue = (S.efc_members || []).reduce((a, m) => a + Number(m.overdue || 0), 0);
   const attW = w => S.attendance.filter(a => a.status !== 'absent' && a.date >= w && a.date < addDays(w, 7)).length;
   // joins vs leaving per week, 12 weeks
   const weeks = Array.from({ length: 12 }, (_, i) => addDays(wk0, -7 * (11 - i)));
   const firstStart = {}; S.memberships.forEach(m => { if (!firstStart[m.student_id] || m.start_date < firstStart[m.student_id]) firstStart[m.student_id] = m.start_date; });
-  const series = weeks.map(w => { const end = addDays(w, 7); return { w, join: Object.values(firstStart).filter(d => d >= w && d < end).length, leave: S.cancellations.filter(c => c.status !== 'withdrawn' && (c.created_at || '').slice(0, 10) >= w && (c.created_at || '').slice(0, 10) < end).reduce((a, c) => a + (c.student_ids || []).length, 0) }; });
+  const series = weeks.map(w => { const end = addDays(w, 7); return { w, join: Object.values(firstStart).filter(d => d >= w && d < end).length, leave: S.cancellations.filter(c => !['withdrawn', 'saved'].includes(c.status) && (c.created_at || '').slice(0, 10) >= w && (c.created_at || '').slice(0, 10) < end).reduce((a, c) => a + (c.student_ids || []).length, 0) }; });
   const fill = S.classes.filter(c => c.active && c.capacity).map(c => ({ c, n: regularCount(c.id), p: regularCount(c.id) / c.capacity })).sort((a, b) => b.p - a.p);
-  const reasons = {}; S.cancellations.filter(c => (c.created_at || '').slice(0, 10) >= addDays(t, -180) && c.status !== 'withdrawn').forEach(c => reasons[c.reason || 'Other'] = (reasons[c.reason || 'Other'] || 0) + 1);
+  const reasons = {}; S.cancellations.filter(c => (c.created_at || '').slice(0, 10) >= addDays(t, -180) && !['withdrawn', 'saved'].includes(c.status)).forEach(c => reasons[c.reason || 'Other'] = (reasons[c.reason || 'Other'] || 0) + 1);
   const sources = {}; S.families.filter(f => (f.created_at || '').slice(0, 10) >= addDays(t, -180)).forEach(f => { const k = f.source || 'Not recorded'; sources[k] = (sources[k] || 0) + 1; });
   const tile = (v, l, sub = '') => `<div class="kpi"><b>${v}</b><span>${l}</span>${sub ? `<div class="tiny muted">${sub}</div>` : ''}</div>`;
   const barList = (obj, empty) => { const e = Object.entries(obj).sort((a, b) => b[1] - a[1]), mx = Math.max(1, ...e.map(x => x[1])); return e.length ? `<div class="hbars">${e.map(([k, v]) => `<div class="hb" title="${esc(k)}: ${v}"><span class="l">${esc(k)}</span><span class="track"><i style="width:${Math.max(3, 100 * v / mx)}%"></i></span><b>${v}</b></div>`).join('')}</div>` : `<p class="empty">${empty}</p>`; };
@@ -1808,7 +1782,7 @@ async function start() {
     S.me = await DB.rpc('link_me', { p_name: null });
     if (!S.me || !S.me.id) return authScreen(`${esc(sess.user.email)} is not on the staff list yet. Ask the owner to add you in Settings → Staff. <button class="btn sm" onclick="DB.auth.out().then(()=>location.reload())">Sign out</button>`);
     await load(); draw(); sweep().then(draw);
-    setInterval(() => sweep().then(() => { if (!$('#modal') && !location.hash.startsWith('#/kiosk')) { UI.keepScroll = true; draw(); } }), 5 * 60 * 1000);
+    setInterval(() => sweep().then(() => { if (!$('#modal') && !(UI.hf && !UI.hf.done) && !UI.hlOpen && !location.hash.startsWith('#/kiosk')) { UI.keepScroll = true; draw(); } }), 5 * 60 * 1000);
   } catch (e) { console.error(e); authScreen(!navigator.onLine || /failed to fetch|network/i.test(e.message) ? 'You\'re offline. The hub needs the internet to load classes and families. <button class="btn sm" onclick="location.reload()">Try again</button>' : 'Could not load: ' + esc(e.message)); }
   finally { if (!S.me || !S.me.id) starting = false; }
 }
@@ -2353,6 +2327,602 @@ Object.assign(ACT, {
     await DB.upsert('settings', { key: 'efc', value: Object.assign({}, S.efc, { push_on: !!d.v }) }, 'key'); await refresh(['settings']); toast(d.v ? 'Hub check-ins now go to EFC' : 'Hub check-ins no longer go to EFC');
   }),
 });
+
+// ---------- Holds and cancellations, the AMA OS way ----------
+// Holds: find the family, why, dates, notes, check the terms, preview, save. Inside the terms the family gets the agreement to sign
+// straight away; outside it waits for the owner. Then: medical certificate, put on hold in EFC, restart billing in EFC.
+// Cancellations: try the offer first (a save is just logged), then notice and final payment, preview, save. Then Done in EFC.
+// EFC is changed by hand, like AMA OS: the hub never puts a hold or a cancellation on in EFC itself.
+const holdMax = () => Number(S.studio.hold_max_weeks) || 6;
+const noticeDays = () => Number(S.studio.notice_days) || 30;
+const staffNm = id => ((S._staff[id] || {}).name || '').split(' ')[0] || 'staff';
+const meFirst = () => (S.me && S.me.name || '').split(' ')[0];
+const dShort = () => new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+const wksOf = (a, b) => a && b ? Math.round((parse(b) - parse(a)) / 864e5 / 7 * 10) / 10 : 0;
+const daysTo = d => d ? Math.round((parse(d) - parse(today())) / 864e5) : null;
+const HOLD_LIVE = ['sent', 'signed', 'active', 'ended'];
+const HOLD_OPEN = ['waiting'].concat(HOLD_LIVE);
+const HR = { medical: 'Sick or injured', travel: 'Going away', other: 'Something else' };
+const HR_SIGN = { medical: 'Injury or illness', travel: 'Going away', other: 'Other' };
+const isAre = ss => ss.length > 1 ? 'are' : 'is';
+const holdTerms = h => (S.studio.hold_terms || `Medical hold. If a student cannot attend because of an injury or illness, payments can be paused for up to ${holdMax()} weeks with a medical certificate. Billing restarts on the return date and the membership is not extended. There is no fee for a hold.`) +
+  (h.meets_terms ? '' : `\n\nThis hold is outside the standard membership terms and has been approved by ${S.studio.name} as a one-off exception. It does not change your membership terms.`);
+const cxTerms = () => S.studio.cancel_terms || `Cancelling. Payments come out in advance for your classes. To cancel, email ${S.studio.email || 'us'} giving ${noticeDays()} days' written notice. Payments continue until the notice ends, and the student is welcome in class until then.`;
+const CX_REASONS = [
+  { k: 'moving', t: 'Moved or too far', d: 'Distance, moving house, new school run', offer: 'Change days/times', say: 'I\'m sorry to hear that. Before you decide, would a different day help, like a weekend class when the trip is easier? Tell me what would work and I\'ll find a class that fits.' },
+  { k: 'time', t: 'Class times don\'t work', d: 'Clashes with sport, school, work', offer: 'Change days/times', say: 'You can change class days and times whenever you need to. That\'s part of your membership. Tell me what days and times would work and I\'ll find a class that fits.' },
+  { k: 'cost', t: 'Cost', d: 'Money is tight', offer: 'Fewer classes', say: 'Rather than stopping altogether, we can drop to fewer classes a week so it costs less, and keep their progress going. Would you like me to work out what that would come to?' },
+  { k: 'injury', t: 'Injury or illness', d: 'Can\'t dance for a while', offer: 'Medical hold', freeze: true, say: 'If it\'s an injury or illness, we can pause payments for up to {max} weeks with a medical certificate, so there\'s no need to cancel. Let\'s do that instead.' },
+  { k: 'holiday', t: 'Going away', d: 'Holidays or travel', offer: 'Make-up classes', say: 'There\'s no need to cancel for a trip. Missed classes can be made up in any class for their age group when they\'re back, within {mw} weeks. We\'ll keep their spot.' },
+  { k: 'interest', t: 'Lost interest', d: 'Not enjoying it, wants to stop', offer: 'Teacher chat or new style', say: 'Before you decide, can I book a quick chat with their teacher before class? Kids often hit a flat patch, and trying a new style like acro, circus or hip hop can bring the spark back.' },
+  { k: 'unhappy', t: 'Unhappy with something', d: 'A complaint about the studio', offer: '', complaint: true, say: 'I\'m sorry to hear that, and thank you for telling me. I\'m going to pass this straight to the owner so it\'s looked at properly.' },
+  { k: 'other', t: 'Something else', d: 'Anything not listed', offer: '', say: 'Let them talk, write it down in their words, and see if any of the options below would help.' }];
+const CX_OFFERS = ['Change days/times', 'Fewer classes', 'Teacher chat or new style', 'Medical hold'];
+const cxR = k => CX_REASONS.find(r => r.k === k || r.t === k);
+const CX_CHECKIN = { moving: 'If a different class day would make the trip easier, we\'d be happy to find one that fits.', time: 'If a different class day or time would make it easier, we\'d be happy to find one that fits.', cost: 'If a lighter schedule would help, we can drop to fewer classes a week so it costs less and {k} keeps their progress.', injury: 'If it\'s about recovering, we can pause with a medical hold instead, so there\'s no need to cancel.', interest: 'If you like, we can book a quick chat with their teacher before class, or a free try of a different style.', holiday: 'If it\'s time away, we can make up the classes when {k} is back instead.' };
+const CX_LEAD = { moving: 'If one of our class times suits you now, {k} would be very welcome back.', time: 'Our timetable changes through the year, so there may now be a class time that fits.', cost: 'We have memberships from one class a week, so it can fit the budget.', injury: 'We hope {k} is fully recovered.', interest: 'Kids often come back keen after a break, and we would love to see {k} dancing again.', holiday: 'We hope you had a great time away.' };
+
+function holdVars(h) {
+  const f = fam(h.family_id), ss = (h.student_ids || []).map(id => S._students[id]).filter(Boolean), k = listNames(ss.map(s => s.first));
+  return vars(f, ss, { ref: h.ref, start: fmtLong(h.start_date), back: fmtLong(h.end_date), end: fmtLong(h.end_date), start_short: fmtD(h.start_date), back_short: fmtD(h.end_date),
+    weeks: String(wksOf(h.start_date, h.end_date)), exception: h.exception || '', words: (h.words || '').slice(0, 90), is_are: isAre(ss), staff: staffNm(h.taken_by),
+    care_line: h.reason === 'medical' ? `We are sorry to hear that ${k} can't dance for a while, and we wish them a smooth recovery. Their place in class will be kept for them.` : `We look forward to welcoming ${k} back on ${fmtLong(h.end_date)}.`,
+    cert_line: h.cert === 'tofollow' ? '\nPlease send us the medical certificate before the hold starts. You can upload a photo of it on the signing page.\n' : '',
+    start_line: h.reason === 'medical' ? `We're thinking of ${k} and hope the recovery goes smoothly. Their spot is saved and we'll check in before they're back.` : `${k}'s hold starts today. Their spot is saved and we look forward to having them back on ${fmtD(h.end_date)}.` });
+}
+function holdLines(h) {
+  const f = fam(h.family_id), ss = (h.student_ids || []).map(id => S._students[id]).filter(Boolean), ext = h.extends && S.holds.find(x => x.id === h.extends);
+  return [['Account holder', fname(f)], ['Students', listNames(ss.map(sname))], ['Reason', (HR_SIGN[h.reason] || h.reason) + (h.reason_note ? ' - ' + h.reason_note : '')]]
+    .concat(h.words ? [['What you told us', h.words]] : []).concat([['Spoke with', staffNm(h.taken_by)]]).concat(ext ? [['Extension of hold', ext.ref]] : [])
+    .concat([['Hold starts', fmtLong(h.start_date)], ['Hold ends and billing restarts', fmtLong(h.end_date)], ['Length', wksOf(h.start_date, h.end_date) + ' weeks']])
+    .concat(h.reason === 'medical' ? [['Medical certificate', h.cert === 'tofollow' ? (ext ? 'Updated certificate to be provided' : 'To be provided before the hold starts') : 'Received']] : []);
+}
+async function holdSend(h, again) {
+  const f = fam(h.family_id);
+  let sr = S.sign_requests.find(x => x.record_id === h.id && x.status === 'open');
+  const title = h.extends ? 'Membership hold extension agreement' : 'Membership hold agreement';
+  if (sr) await DB.update('sign_requests', sr.id, { lines: holdLines(h), terms: holdTerms(h), title });
+  else sr = await DB.insert('sign_requests', { kind: 'hold', record_id: h.id, family_id: f.id, title, lines: holdLines(h), terms: holdTerms(h) });
+  const v = Object.assign(holdVars(h), { link: signUrl(sr.token) });
+  await queue('hold_sign', f, v, 'hold_sign:' + h.id + (again ? ':' + Date.now() : ''));
+  return sr;
+}
+function cxVars(c) {
+  const f = fam(c.family_id), ss = (c.student_ids || []).map(id => S._students[id]).filter(Boolean), k = listNames(ss.map(s => s.first)), n = noticeDays(), R = cxR(c.reason) || {};
+  return vars(f, ss, { ref: c.ref, notice_start: fmtLong(c.notice_start), last_payment: fmtLong(c.last_payment), last_class: fmtLong(c.last_class), reason: c.reason, words: (c.words || '').slice(0, 120),
+    offered: c.offered || 'nothing', wanted: fmtD(c.wanted_last), months: String(c.months == null ? '?' : c.months), mobile: f.mobile || '', is_are: isAre(ss), staff: staffNm(c.taken_by),
+    offer: (CX_CHECKIN[R.k] || '').replace('{k}', k), lead: (CX_LEAD[R.k] || 'We would love to see {k} back in class.').replace('{k}', k),
+    notice_line: c.notice_start ? `Your ${n} days' notice started on ${fmtLong(c.notice_start)}, so payments continue until ${fmtLong(c.last_payment)}. ${k} ${isAre(ss)} welcome in class until ${fmtLong(c.last_class)}.` : `Your ${n} days' notice starts on the day you sign, and payments continue until ${n} days after that.` });
+}
+function cxLines(c) {
+  const f = fam(c.family_id), ss = (c.student_ids || []).map(id => S._students[id]).filter(Boolean), n = noticeDays();
+  return [['Account holder', fname(f)], ['Students', listNames(ss.map(sname))], ['Reason', c.reason]].concat(c.words ? [['What you told us', c.words]] : [])
+    .concat(c.offered && !/^Nothing/.test(c.offered) ? [['Options discussed', c.offered + ' (declined)']] : []).concat([['Spoke with', staffNm(c.taken_by)],
+      ['Notice starts', c.notice_start ? fmtLong(c.notice_start) : 'The day you sign'], ['Payments continue until', c.last_payment ? fmtLong(c.last_payment) : `${n} days after the day you sign`],
+      ['Last class', c.last_class ? fmtLong(c.last_class) : c.wanted_last ? `${fmtLong(c.wanted_last)}, or the end of the notice if that is later` : 'The last day of the notice']]);
+}
+async function cxSend(c, again) {
+  const f = fam(c.family_id);
+  let sr = S.sign_requests.find(x => x.record_id === c.id && x.status === 'open');
+  if (sr) await DB.update('sign_requests', sr.id, { lines: cxLines(c), terms: cxTerms() });
+  else sr = await DB.insert('sign_requests', { kind: 'cancel', record_id: c.id, family_id: f.id, title: 'Membership cancellation', lines: cxLines(c), terms: cxTerms() });
+  await queue('cancel_sign', f, Object.assign(cxVars(c), { link: signUrl(sr.token) }), 'cancel_sign:' + c.id + (again ? ':' + Date.now() : ''));
+  return sr;
+}
+const srOf = r => S.sign_requests.filter(x => x.record_id === r.id && x.status !== 'void').sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))[0];
+const signedOf = r => { const s = srOf(r); return s && s.status === 'signed' ? s : null; };
+async function studentsBack(ids) {
+  for (const id of ids) { const s = S._students[id]; if (!s || !['cancelling', 'hold'].includes(s.status)) continue; const back = holdOn(id, today()) ? 'hold' : 'active'; await DB.update('students', id, { status: back }); const m = membership(id); if (m && m.status !== back) await DB.update('memberships', m.id, { status: back }); }
+}
+
+// ---------- the form state: UI.hf = { kind: 'hold'|'cx', f, sids, v, prev, msg, done } ----------
+function hfOpen(kind, fid) {
+  UI.memTab = kind === 'hold' ? 'holds' : 'cancels'; UI.cxTab = 'todo';
+  UI.hf = { kind, f: null, sids: [], v: { cert: 'received' } };
+  if (fid) hfUse(fid);
+  closeModal();
+  if (route().name !== 'memberships') location.hash = '#/memberships'; else draw();
+  setTimeout(() => { const b = $('#hfBox'); if (b) b.scrollIntoView({ block: 'start', behavior: 'smooth' }); const q = $('#hf_q'); if (q) q.focus(); }, 60);
+}
+function hfUse(fid) {
+  const H = UI.hf, f = fam(fid), ks = hfKids(fid), t = today();
+  H.f = fid; H.sids = ks.length === 1 ? [ks[0].id] : ks.map(s => s.id);
+  Object.assign(H.v, { pfirst: f.parent_first || '', plast: f.parent_last || '', mobile: f.mobile || '', email: f.email || '', q: '' });
+  const prior = S.holds.filter(h => h.family_id === fid && h.start_date && ['sent', 'signed', 'active', 'ended', 'done'].includes(h.status));
+  if (H.kind === 'hold') H.v.prior = prior.length ? prior.map(h => `${h.ref}: ${fmtD(h.start_date)} to ${fmtD(h.end_date)} (${wksOf(h.start_date, h.end_date)} weeks)`).join('; ') : 'None';
+  H.recent = prior.filter(h => h.end_date >= addDays(t, -365));
+}
+const hfKids = fid => { const all = kids(fid), on = all.filter(s => ['active', 'hold', 'cancelling'].includes(s.status)); return on.length ? on : all.filter(s => s.status !== 'past'); };
+function hfResults(q) {
+  q = String(q || '').toLowerCase().trim(); if (q.length < 2) return '';
+  const dg = q.replace(/\D/g, '');
+  const hub = S.families.filter(f => [fname(f), f.email, ...kids(f.id).map(sname)].join(' ').toLowerCase().includes(q) || (dg.length >= 3 && [f.mobile, f.mobile2].join(' ').replace(/\D/g, '').includes(dg))).slice(0, 8)
+    .map(f => `<button type="button" class="hf-r" data-act="hf-fam" data-f="${f.id}"><b>${esc(fname(f))}</b> <span class="tsum">${esc(f.mobile || 'no mobile')}${f.status && f.status !== 'active' ? ' · ' + esc(f.status) : ''}</span><br>${esc(kids(f.id).map(sname).join(', ') || 'No students')}</button>`).join('');
+  const seen = new Set(), efc = [];
+  for (const m of efcMissing()) {
+    const k = efcKey(m); if (seen.has(k)) continue;
+    if (![m.student, m.parent, m.email].join(' ').toLowerCase().includes(q) && !(dg.length >= 3 && (m.mobile || '').replace(/\D/g, '').includes(dg))) continue;
+    seen.add(k); efc.push(`<button type="button" class="hf-r" data-act="hf-efc" data-k="${esc(k)}"><b>${esc(m.parent || 'Parent')}</b> <span class="tsum">${esc(m.mobile || 'no mobile')} · from EFC, not in the hub yet</span><br>${esc(uniq((S.efc_members || []).filter(x => efcKey(x) === k).map(x => x.student)).join(', '))}</button>`);
+    if (efc.length >= 5) break;
+  }
+  return (hub + efc.join('')) || '<p class="tsum" style="margin:8px 0 0">No one in the hub or EFC matches. Check the spelling, or add them with Families, Add family.</p>';
+}
+const hfTag = k => `<span class="hf-tag ${k}">${k === 'family' ? 'The family sees this' : 'Staff only'}</span>`;
+function hfBits(H) {
+  const v = H.v, L = (t, id) => `<label class="hf-l" for="hf_${id}">${t}</label>`;
+  const F = (id, label, type, extra) => '<div>' + L(label, id) + (type === 'area' ? `<textarea id="hf_${id}" data-hf="${id}" rows="3">${esc(v[id] || '')}</textarea>` : `<input id="hf_${id}" data-hf="${id}" type="${type || 'text'}" value="${esc(v[id] || '')}" ${extra || ''}>`) + '</div>';
+  const P = (k, opts) => `<div class="hf-pick">${opts.map(([val, t, sub]) => `<button type="button" data-act="hf-set" data-k="${k}" data-v="${esc(val)}" aria-pressed="${v[k] === val}">${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`).join('')}</div>`;
+  const T = (k, val, t) => `<button type="button" class="tg" data-act="hf-set" data-k="${k}" data-v="${esc(val)}" aria-pressed="${v[k] === val}">${esc(t)}</button>`;
+  return { L, F, P, T };
+}
+function hfFamStep(H, who, sub) {
+  const { F } = hfBits(H), f = H.f && fam(H.f);
+  if (!f) return `<input id="hf_q" data-hf="q" type="search" autocomplete="off" placeholder="Student or parent name, mobile or email" value="${esc(H.v.q || '')}">
+    <p class="tsum" style="margin:6px 0 0">${sub}</p><div id="hfRes">${hfResults(H.v.q)}</div>`;
+  const ms = H.sids.map(membership).filter(Boolean), joined = ms.map(m => m.start_date).sort()[0], plan = ms.map(m => (S._plans[m.plan_id] || {}).name).filter(Boolean)[0];
+  return `<div class="hf-fam"><div class="hf-fh"><b>${esc(fname(f))}</b><span class="tg static">${esc(plan || (f.source === 'EFC' ? 'From EFC' : 'Member'))}</span></div>
+    <p class="tsum">${esc(f.mobile || 'no mobile')} · ${esc(f.email || 'no email')}${joined ? ' · joined ' + esc(fmtD(joined)) : ''}</p>
+    <p class="hf-l" style="margin-top:8px">${who}</p><div class="chips">${hfKids(f.id).map(s => `<button type="button" class="tg" data-act="hf-kid" data-s="${s.id}" aria-pressed="${H.sids.includes(s.id)}">${esc(sname(s))}${s.status !== 'active' ? ` <small>${esc(s.status)}</small>` : ''}</button>`).join('') || '<span class="tsum">No students in the hub yet. Add them on the family page.</span>'}</div>
+    ${H.kind === 'hold' && H.recent && H.recent.length ? `<p class="hf-warn">Earlier hold${H.recent.length > 1 ? 's' : ''} in the last year: ${H.recent.map(h => `${esc(h.ref)} ${esc(fmtD(h.start_date))} to ${esc(fmtD(h.end_date))} (${wksOf(h.start_date, h.end_date)} wks)`).join('; ')}</p>` : ''}
+    <button type="button" class="tg" data-act="hf-clear" style="margin-top:8px">Not them: search again</button></div>
+    <details><summary>Family details (from the hub, tap to change)</summary><div class="hf-2">${F('pfirst', H.kind === 'hold' ? 'Parent first name' : 'Account holder first name')}${F('plast', H.kind === 'hold' ? 'Parent last name' : 'Last name')}${F('mobile', 'Mobile', 'tel')}${F('email', 'Email', 'email')}</div></details>`;
+}
+function hfCalc(v) {
+  const max = holdMax(), wks = wksOf(v.start, v.end), meets = v.why === 'medical' && wks > 0 && wks <= max;
+  const why2 = v.why === 'travel' ? 'going away is not a hold under the terms' : v.why === 'other' ? 'only injury or illness is a hold under the terms' : v.why === 'medical' && wks > max ? `${wks} weeks is over the ${max}-week cap in the terms` : '';
+  return { wks, meets, why2 };
+}
+function holdFormHtml(H) {
+  const v = H.v, { L, F, P } = hfBits(H), c = hfCalc(v), t = today(), saved = !!v.saved;
+  const nm = addDays(t, ((8 - parse(t).getDay()) % 7) || 7), sq = [[t, 'Today'], [nm, 'Next Mon']].concat(v.debit && v.debit >= t ? [[v.debit, 'Next payment']] : []);
+  const terms = saved ? 'This is only recorded. Nothing is sent to the family.' : !v.why || !c.wks ? 'Choose the reason and dates to see whether this is inside the terms.' : c.meets ? `<b>Inside the terms</b> (${c.wks} weeks). The family is emailed the hold agreement to sign straight away.` : `<b>Outside the terms</b>: ${esc(c.why2)}. It goes to the owner to approve first; the family is emailed once it is approved.`;
+  return `<div class="box hf">
+    <div class="hf-step"><h3><span>1</span>Find the family</h3>${hfFamStep(H, 'Who is going on hold?', 'Fills in the parent, students and earlier holds. Families from EFC are added to the hub when you tap them.')}</div>
+    <div class="hf-step"><h3><span>2</span>Why do they want to pause?</h3>${P('why', [['medical', 'Sick or injured', `Up to ${holdMax()} weeks is inside the terms`], ['travel', 'Going away', 'Needs approval'], ['other', 'Something else', 'Needs approval']])}
+      ${v.why === 'medical' ? `<div class="hf-2">${F('cond', 'Injury or illness')}<div>${L('Medical certificate', 'cert')}<select id="hf_cert" data-hf="cert" data-re>${opt('received', 'Received', v.cert)}${opt('tofollow', 'To follow: the family uploads it on the signing page', v.cert)}</select></div></div>` : ''}
+      ${v.why === 'other' ? F('other', 'What is the reason?') : ''}
+      ${F('offered', 'What you offered instead (make-up classes, watching class, a later start...)')}
+      <label class="hf-ck"><input type="checkbox" data-hf="saved" data-re ${saved ? 'checked' : ''}> They took the make-up classes instead, so no hold is needed (it is just recorded)</label></div>
+    ${saved ? '' : `<div class="hf-step"><h3><span>3</span>Dates</h3><div class="hf-2"><div>${F('start', 'Hold starts', 'date', `min="${t}" data-re`)}<div class="chips hf-q">${sq.map(([d, l]) => `<button type="button" class="tg" data-act="hf-set" data-k="start" data-v="${d}" aria-pressed="${v.start === d}">${l}</button>`).join('')}</div></div>
+      <div>${F('end', 'Back (billing restarts)', 'date', `min="${t}" data-re`)}<div class="chips hf-q">${[1, 2, 3, 4, 6, 8].map(n => `<button type="button" class="tg" data-act="hf-wk" data-n="${n}" aria-pressed="${!!(v.start && v.end === addDays(v.start, 7 * n))}">${n} wk${n > 1 ? 's' : ''}</button>`).join('')}</div></div></div>
+      <p class="hf-len">${v.start && v.end ? (c.wks > 0 ? `<b>${c.wks} week${c.wks === 1 ? '' : 's'}</b>: paused from ${esc(fmtLong(v.start))}, back and billing restarts ${esc(fmtLong(v.end))}.` : '<span style="color:var(--err)">The hold must end after it starts.</span>') : ''}</p>
+      <div class="hf-2">${F('debit', 'Their next payment date (check EFC)', 'date', 'data-re')}${F('prior', 'Holds they have had before (or "None")')}</div></div>`}
+    <div class="hf-step"><h3><span>${saved ? 3 : 4}</span>Notes</h3><div class="hf-2"><div>${hfTag('family')}${F('words', 'What the family told you, in their words', 'area')}<p class="tsum">Shown on the form they sign, as “What you told us”.</p></div>
+      <div>${hfTag('staff')}${F('notes', 'Notes for the owner (optional)', 'area')}<p class="tsum">The family never sees this.</p></div></div></div>
+    ${H.prev ? hfPreview(H) : `<div class="hf-foot"><div class="hf-terms ${saved || !v.why || !c.wks ? '' : c.meets ? 'in' : 'out'}">${terms}</div><div class="row"><button type="button" class="btn pri" data-act="hf-preview">Preview</button><button type="button" class="tg" data-act="hf-close">Cancel</button></div>${H.msg ? `<p class="hf-msg err">${H.msg}</p>` : ''}</div>`}</div>`;
+}
+const cxEnds = v => v.ein === 'yes' ? addDays(v.edate || today(), noticeDays()) : v.ein ? addDays(today(), noticeDays()) : '';
+const cxShort = v => { const e = cxEnds(v); return !!(e && v.wanted && v.wanted < e); };
+function cxSummary(v) {
+  const e = cxEnds(v), R = cxR(v.why);
+  if (!R) return ['', 'Find the family and choose why they are stopping.'];
+  if (!v.outcome) return ['', 'Try the offer, then choose what happened.'];
+  if (v.outcome === 'stay') return ['in', '<b>Logged as a save.</b> Nothing goes to the family or EFC. If they changed days, classes or plan, update EFC as normal.'];
+  if (!v.ein) return ['', 'Choose whether they have emailed their notice.'];
+  if (v.ein === 'no') return ['', `<b>Waiting for signature.</b> They are emailed a link to sign; the ${noticeDays()} days start on the day they sign.`];
+  if (cxShort(v) && v.push === 'yes') return ['out', `<b>Needs the owner.</b> Until they say yes, the ${noticeDays()} days stand (to ${esc(fmtLong(e))}).`];
+  return ['', `<b>Notice running</b> to ${esc(fmtLong(e))}. They are emailed a link to check the details and sign.`];
+}
+function cxFormHtml(H) {
+  const v = H.v, { L, F, P, T } = hfBits(H), R = cxR(v.why), t = today(), n = noticeDays(), e = cxEnds(v), [cls2, sum] = cxSummary(v);
+  const offers = R ? (R.complaint ? [] : R.offer ? [R.offer] : CX_OFFERS) : [];
+  const ms = H.sids.map(membership).filter(Boolean), joined = ms.map(m => m.start_date).sort()[0], months = joined ? Math.max(0, Math.floor((parse(t) - parse(joined)) / 864e5 / 30.44)) : null;
+  return `<div class="box hf">
+    <div class="hf-step"><h3><span>1</span>Find the family</h3>${hfFamStep(H, 'Who is stopping?', 'Fills in the account holder and students. Families from EFC are added to the hub when you tap them.')}
+      ${H.f && joined ? `<p class="tsum" style="margin:8px 0 0">Joined <b>${esc(fmtLong(joined))}</b> (${months} month${months === 1 ? '' : 's'})${ms[0] && S._plans[ms[0].plan_id] ? ' · ' + esc(S._plans[ms[0].plan_id].name) : ''}.${months < 3 ? ' <b>Under 3 months</b>: the owner is told, to call them.' : ''}</p>` : ''}</div>
+    <div class="hf-step"><h3><span>2</span>Why are they stopping?</h3><p class="tsum" style="margin:0 0 8px">Pick the closest, then try the offer before anything is logged as a cancellation.</p>
+      ${P('why', CX_REASONS.map(r => [r.k, r.t, r.d]))}
+      ${R ? `<div class="hf-say"><b>Say this</b>${esc(R.say.replace('{max}', holdMax()).replace('{mw}', S.studio.makeup_weeks || 8))}</div>
+        ${R.freeze ? `<p class="hf-warn">Use the hold form for the pause: <button type="button" class="tg" data-act="hf-tohold">Open the hold form</button> Come back here only if they still want to cancel.</p>` : ''}
+        ${R.complaint ? '<p class="hf-warn">This goes to the owner as a complaint as well as being logged.</p>' : ''}
+        ${hfTag('family')}${F('words', 'In their words', 'area')}<p class="tsum">Shown on the form they sign, as “What you told us”.</p>
+        ${offers.length ? L('What did you offer?', 'offer') + `<select id="hf_offer" data-hf="offer" data-re>${opt('', 'Choose', v.offer)}${offers.concat(['Nothing - they had already decided']).map(o => opt(o, o, v.offer)).join('')}</select>` : ''}
+        ${L('What happened?', 'out')}<div class="chips">${T('outcome', 'stay', 'They’re staying')}${T('outcome', 'go', 'Still want to cancel')}</div>` : ''}</div>
+    ${v.outcome === 'go' ? `<div class="hf-step"><h3><span>3</span>Notice and final payment</h3><p class="note" style="margin:0 0 8px">${esc(cxTerms())}</p>
+      ${L(`Have they emailed ${esc(S.studio.email || 'the studio')}?`, 'ein')}${P('ein', [['yes', 'Yes'], ['no', 'Not yet', `We email them a link to sign. The ${n} days start when they sign.`], ['inperson', 'In person to the owner', 'Owner or admin only']])}
+      ${v.ein === 'yes' ? F('edate', 'Date their email arrived', 'date', `max="${t}" data-re`) : ''}
+      ${F('wanted', 'When do they want their last class? (optional)', 'date', `min="${t}" data-re`)}
+      ${e ? `<p class="hf-len">${v.ein === 'no' ? 'If they sign today, ' : ''}${n} days’ notice ends <b>${esc(fmtLong(e))}</b>.${v.wanted && v.wanted > e ? ` They want to keep coming until <b>${esc(fmtLong(v.wanted))}</b>, which is fine: that will be their last class.` : ' They can keep coming to class until then.'}</p>
+        ${F('lastpay', 'Last payment date (check their billing cycle in EFC)', 'date', 'data-re')}
+        ${cxShort(v) ? `<p class="hf-warn">They want to stop on <b>${esc(fmtLong(v.wanted))}</b>, before the ${n} days are up.</p><div class="hf-say"><b>Say this</b>Your terms need ${n} days’ notice, so payments continue until ${esc(fmtLong(e))}. You’re welcome to keep coming to class until then.</div>
+          ${L('How did they take it?', 'push')}<div class="chips">${T('push', 'no', `Fine with ${n} days`)}${T('push', 'yes', 'Want to stop earlier: ask the owner')}</div>` : ''}` : ''}
+      ${hfTag('staff')}${F('notes', 'Anything else for the owner? (optional)', 'area')}<p class="tsum">The family never sees this.</p></div>` : ''}
+    ${H.prev ? hfPreview(H) : `<div class="hf-foot"><div class="hf-terms ${cls2}">${sum}</div><div class="row"><button type="button" class="btn pri" data-act="hf-preview">${v.outcome === 'stay' ? 'Log the save' : 'Log the cancellation'}</button><button type="button" class="tg" data-act="hf-close">Cancel</button></div>${H.msg ? `<p class="hf-msg err">${H.msg}</p>` : ''}</div>`}</div>`;
+}
+const hfHtml = () => { const H = UI.hf; if (!H) return ''; if (H.done) return `<div class="box"><p class="hf-msg ok">${H.done}</p><button type="button" class="tg" data-act="hf-close">Close</button></div>`; return H.kind === 'hold' ? holdFormHtml(H) : cxFormHtml(H); };
+function hfRender() {
+  const box = $('#hfBox'); if (!box) return;
+  const a = document.activeElement, id = a && a.id, pos = a && a.selectionStart;
+  box.innerHTML = hfHtml();
+  if (id && document.getElementById(id)) { const el = document.getElementById(id); el.focus(); try { if (pos != null && el.setSelectionRange) el.setSelectionRange(pos, pos); } catch (e) {} }
+}
+// the record built from the form (used by the preview and the save)
+function hfRecord(H) {
+  const v = H.v, f = fam(H.f), now = new Date().toISOString();
+  if (H.kind === 'hold') {
+    const c = hfCalc(v), saved = !!v.saved, med = v.why === 'medical';
+    return { family_id: f.id, student_ids: H.sids, reason: v.why, reason_note: blank((med ? v.cond : v.why === 'other' ? v.other : '') || ''), words: blank((v.words || '').trim()), staff_note: blank((v.notes || '').trim()),
+      offered: blank((v.offered || '').trim()), cert: med ? v.cert || 'received' : null, cert_needed: med && v.cert === 'tofollow', meets_terms: !saved && c.meets, exception: saved || c.meets ? null : c.why2,
+      start_date: saved ? null : v.start, end_date: saved ? null : v.end, next_payment: blank(v.debit || ''), prior: blank(v.prior || ''), taken_by: S.me.id,
+      status: saved ? 'makeups' : c.meets ? 'sent' : 'waiting', approved_by: !saved && c.meets ? 'Terms' : null, approved_at: !saved && c.meets ? now : null };
+  }
+  const R = cxR(v.why), t = today(), e = cxEnds(v), ms = H.sids.map(membership).filter(Boolean), joined = ms.map(m => m.start_date).sort()[0];
+  const rec = { family_id: f.id, student_ids: H.sids, reason: R.t, words: blank((v.words || '').trim()), offered: blank(v.offer || ''), complaint: !!R.complaint, staff_note: blank((v.notes || '').trim()),
+    months: joined ? Math.max(0, Math.floor((parse(t) - parse(joined)) / 864e5 / 30.44)) : null, taken_by: S.me.id };
+  if (v.outcome === 'stay') return Object.assign(rec, { status: 'saved', saved_offer: blank(v.offer || '') });
+  Object.assign(rec, { notice_via: v.ein, wanted_last: blank(v.wanted || ''), short_notice: cxShort(v) ? (v.push === 'yes' ? 'asked' : 'no') : null });
+  if (v.ein === 'no') return Object.assign(rec, { status: 'waiting' });
+  const recv = v.ein === 'yes' ? (v.edate || t) : t;
+  if (cxShort(v) && v.push === 'yes') return Object.assign(rec, { status: 'awaiting', notice_start: recv, last_payment: v.lastpay || e, last_class: e });
+  return Object.assign(rec, { status: 'sent', notice_start: recv, last_payment: v.lastpay || e, last_class: v.wanted && v.wanted > e ? v.wanted : e });
+}
+function hfCheck(H) {
+  const v = H.v, mob = String(v.mobile || '').replace(/\D/g, '');
+  if (!H.f) return 'Find the family first.';
+  if (!(v.pfirst || '').trim() || !(v.plast || '').trim()) return H.kind === 'hold' ? 'Add the parent\'s name.' : 'Add the account holder’s name.';
+  if (mob.length < 9) return 'Add their mobile.';
+  if (!H.sids.length) return 'Tap at least one student.';
+  if (H.kind === 'hold') {
+    if (!v.why) return 'Choose why they want to pause.';
+    if ((v.words || '').trim().length < 5) return 'Add what the family told you.';
+    if (!v.saved && !(wksOf(v.start, v.end) > 0)) return 'Check the dates: the hold must end after it starts.';
+    if (!v.saved && v.start < today()) return 'The hold can\'t start in the past.';
+    if (!v.saved && !/@/.test(v.email || '')) return 'Add their email: the agreement is emailed to them to sign.';
+    return '';
+  }
+  if (!v.why) return 'Choose why they are stopping.';
+  if ((v.words || '').trim().length < 5) return 'Add what the family told you.';
+  if (!v.outcome) return 'Choose what happened.';
+  const R = cxR(v.why);
+  if (v.outcome === 'stay') return !R.complaint && !v.offer ? 'Choose the offer that kept them.' : '';
+  if (!R.complaint && !v.offer) return 'Choose what you offered.';
+  if (!v.ein) return 'Choose whether they have emailed their notice.';
+  if (v.ein === 'inperson' && !isAdmin()) return 'Only the owner or an admin can take notice in person. Ask them to email instead.';
+  if (!/@/.test(v.email || '')) return 'Add their email: the form is emailed to them to sign.';
+  if (cxShort(v) && !v.push) return 'Choose how they took the notice.';
+  return '';
+}
+function hfPreview(H) {
+  const r = hfRecord(H), f = Object.assign({}, fam(H.f), { parent_first: H.v.pfirst, parent_last: H.v.plast, email: H.v.email }), hold = H.kind === 'hold';
+  const fake = Object.assign({ ref: '(new)', created_at: new Date().toISOString() }, r);
+  const tb = rows => `<table class="fp-t">${rows.filter(x => x[1]).map(([k, x]) => `<tr><th>${esc(k)}</th><td>${esc(x)}</td></tr>`).join('')}</table>`;
+  let next, mail = null, rows = [], staff = [];
+  const S0 = S._families[H.f]; S._families[H.f] = Object.assign({}, S0, f);
+  try {
+    if (hold) {
+      next = r.status === 'makeups' ? 'Recorded only: no hold is needed. Nothing is sent to the family.' : r.status === 'sent' ? 'Inside the terms: the family is emailed the agreement to sign as soon as you save.' : 'Outside the terms: it goes to the owner to approve first. The family is emailed this once it is approved.';
+      if (r.status !== 'makeups') { const a = S._auto.hold_sign; if (a) mail = { subject: render(a.subject, holdVars(fake)), body: render(a.body, Object.assign(holdVars(fake), { link: '(their signing link)' })) }; rows = holdLines(fake); }
+      staff = [['Offered instead', r.offered], ['Next payment', fmtLong(r.next_payment)], ['Earlier holds', r.prior], ['Outside the terms', r.exception], ['Notes for the owner', r.staff_note]];
+    } else {
+      next = cxSummary(H.v)[1].replace(/<[^>]+>/g, '');
+      if (r.status !== 'saved') { const a = S._auto.cancel_sign; if (a) mail = { subject: render(a.subject, cxVars(fake)), body: render(a.body, Object.assign(cxVars(fake), { link: '(their signing link)' })) }; rows = cxLines(fake); }
+      staff = [['Offered', r.offered], ['What happened', H.v.outcome === 'stay' ? 'Staying' : 'Cancelling'], ['Months a member', r.months == null ? '' : String(r.months)], ['Short notice', r.short_notice === 'asked' ? 'Asked to stop early: the owner decides' : r.short_notice === 'no' ? 'Fine with the notice' : ''], ['Complaint', r.complaint ? 'Yes: goes to the owner' : ''], ['Notes for the owner', r.staff_note]];
+    }
+  } finally { S._families[H.f] = S0; }
+  const mode = mail && S._auto[hold ? 'hold_sign' : 'cancel_sign'] && S._auto[hold ? 'hold_sign' : 'cancel_sign'].mode !== 'send' ? '<p class="tsum">This message is set to record only in Automations, so it isn\'t emailed yet: copy the signing link from the card and send it yourself.</p>' : '';
+  return `<div class="box fp"><h3 style="margin:0 0 4px">Check before saving</h3><p class="hf-len" style="margin:0 0 10px">${esc(next)}</p>
+    ${mail ? `<div class="fp-sec">${hfTag('family')}<b>Email to ${esc(f.email || '(no email)')}</b><p class="fp-subj">${esc(mail.subject)}</p><pre class="fp-mail">${esc(mail.body)}</pre>${mode}</div>` : ''}
+    ${rows.length ? `<div class="fp-sec">${hfTag('family')}<b>On the form they sign</b>${tb(rows)}</div>` : ''}
+    ${staff.some(x => x[1]) ? `<div class="fp-sec">${hfTag('staff')}${tb(staff)}</div>` : ''}
+    <div class="row" style="margin-top:10px"><button type="button" class="btn pri" data-act="hf-save">Looks right: save</button><button type="button" class="tg" data-act="hf-back">Change something</button></div>${H.msg ? `<p class="hf-msg err">${H.msg}</p>` : ''}</div>`;
+}
+async function hfSave(sep) {
+  const H = UI.hf, v = H.v, f = fam(H.f), r = hfRecord(H);
+  const patch = {}; [['parent_first', 'pfirst'], ['parent_last', 'plast'], ['mobile', 'mobile'], ['email', 'email']].forEach(([c, k]) => { const x = (v[k] || '').trim(); if (x && x !== (f[c] || '')) patch[c] = x; });
+  if (Object.keys(patch).length) { await DB.update('families', f.id, patch); await load(['families']); }
+  if (H.kind === 'hold') {
+    if (!sep && r.status !== 'makeups') { const dup = S.holds.find(h => h.family_id === f.id && HOLD_OPEN.includes(h.status) && !h.extended_by && h.student_ids.some(id => r.student_ids.includes(id))); if (dup) { H.msg = `This family already has a hold: ${esc(dup.ref)} (${esc(fmtD(dup.start_date))} to ${esc(fmtD(dup.end_date))}). Open that one instead, or log this as a separate hold. <button type="button" class="tg" data-act="hf-save" data-sep="1">Log it as a separate hold</button>`; hfRender(); return; } }
+    const h = await DB.insert('holds', r); await load(['holds', 'sign_requests']);
+    if (h.status === 'sent') await holdSend(h);
+    if (h.status === 'waiting') await queue('hold_ask', f, holdVars(h), 'hold_ask:' + h.id);
+    audit('hold_taken', { ref: h.ref, family: f.id, status: h.status });
+    UI.hf = { kind: 'hold', done: `Saved as ${esc(h.ref)}. ${h.status === 'makeups' ? 'Recorded: no hold needed.' : h.status === 'waiting' ? 'Sent for approval. The family is emailed once it is approved.' : 'The family has been emailed the hold agreement to sign.'}` };
+  } else {
+    if (!sep && r.status !== 'saved') { const dup = S.cancellations.find(c => c.family_id === f.id && ['waiting', 'awaiting', 'sent', 'signed'].includes(c.status) && c.student_ids.some(id => r.student_ids.includes(id))); if (dup) { H.msg = `This family already has a cancellation: ${esc(dup.ref)}. Open that one instead, or log this as a separate one. <button type="button" class="tg" data-act="hf-save" data-sep="1">Log it as a separate cancellation</button>`; hfRender(); return; } }
+    const c = await DB.insert('cancellations', r); await load(['cancellations', 'sign_requests']);
+    if (c.status !== 'saved') {
+      for (const id of c.student_ids) { await DB.update('students', id, { status: 'cancelling' }); const m = membership(id); if (m) await DB.update('memberships', m.id, { status: 'cancelling' }); }
+      await cxSend(c); const vv = cxVars(c);
+      await queue('cancel_staff', f, vv, 'cancel_staff:' + c.id);
+      if (c.status === 'awaiting') await queue('cancel_ask', f, vv, 'cancel_ask:' + c.id);
+      if (c.complaint) await queue('cancel_complaint', f, vv, 'cancel_complaint:' + c.id);
+      if (c.months != null && c.months < 3) await queue('cancel_early', f, vv, 'cancel_early:' + c.id);
+    }
+    audit(c.status === 'saved' ? 'cancel_saved' : 'cancel_taken', { ref: c.ref, family: f.id, status: c.status });
+    UI.hf = { kind: 'cx', done: `Saved as ${esc(c.ref)}. ${c.status === 'saved' ? 'Logged as a save: nothing goes to the family or EFC.' : c.status === 'waiting' ? 'They have been emailed a link to sign. The notice starts when they sign.' : c.status === 'awaiting' ? 'The owner decides on the early stop. They have been emailed a link to sign.' : 'Notice running. They have been emailed a link to check the details and sign.'}` };
+  }
+  await refresh();
+}
+
+// ---------- the lists ----------
+function holdStage(h) {
+  if (h.status === 'waiting') return 'waiting';
+  if (!HOLD_LIVE.includes(h.status)) return null;
+  if (h.extended_by && h.efc_done_at) return null;
+  if (h.status === 'sent' && !h.efc_done_at) return 'sign';
+  if (h.cert === 'tofollow') return 'cert';
+  if (!h.efc_done_at) return 'efc';
+  if (h.end_date <= addDays(today(), 3)) return 'resume';
+  return 'onhold';
+}
+function cxStage(c) {
+  if (c.status === 'awaiting') return 'awaiting';
+  if (c.status === 'waiting') return 'waiting';
+  if (!['sent', 'signed', 'done'].includes(c.status)) return null;
+  if (!c.efc_done_at) return c.early ? 'early' : 'notice';
+  if (c.complaint && !c.complaint_outcome) return 'complaint';
+  return null;
+}
+const HOLD_G = [['waiting', 'Waiting on the owner'], ['sign', 'Waiting for the family to sign'], ['cert', 'Waiting for the medical certificate'], ['efc', 'Put on hold in EFC'], ['resume', 'Hold ending: restart billing in EFC'], ['onhold', 'On hold now']];
+const CX_G = [['awaiting', 'Waiting on the owner'], ['waiting', 'Waiting for the parent to sign'], ['notice', 'Notice running: action in EFC'], ['early', 'Early stop approved: action in EFC'], ['complaint', 'Done in EFC: complaint still to close']];
+const dupOf = (r, list) => list.filter(x => x.id !== r.id && x.family_id === r.family_id).map(x => x.ref);
+function lsBar(key, all, G, stage) {
+  const LS = UI.ls[key] || (UI.ls[key] = {});
+  return `<div class="ls-tiles">${G.map(([k, l]) => { const n = all.filter(x => stage(x) === k).length; return `<button type="button" class="ls-t${n ? '' : ' zero'}" data-act="ls-st" data-k="${key}" data-v="${k}" aria-pressed="${LS.st === k}"><b>${n}</b><span>${esc(l)}</span></button>`; }).join('')}</div>
+    <div class="ls-bar"><input type="search" id="ls_${key}" data-input="ls" data-k="${key}" placeholder="Search name, student, mobile or ID" value="${esc(LS.q || '')}"></div>
+    ${LS.st || LS.q ? `<p class="tsum">Showing ${lsFilter(key, all, stage).length} of ${all.length}. <button type="button" class="tg" data-act="ls-clr" data-k="${key}">Show all</button></p>` : ''}`;
+}
+function lsFilter(key, all, stage) {
+  const LS = UI.ls[key] || {}, q = String(LS.q || '').toLowerCase().trim(), qd = q.replace(/\D/g, '');
+  return all.filter(x => { if (LS.st && stage(x) !== LS.st) return false; if (!q) return true; const f = fam(x.family_id);
+    return [fname(f), (x.student_ids || []).map(id => sname(S._students[id])).join(' '), x.ref, x.reason, f.email].join(' ').toLowerCase().includes(q) || (qd.length >= 4 && String(f.mobile || '').replace(/\D/g, '').includes(qd)); });
+}
+const hcRow = (k, v) => `<p class="hc-row">${k ? `<span class="muted">${k}</span>` : ''}${v}</p>`;
+const whenTxt = (n, a, b) => n == null ? '' : n === 0 ? 'today' : n > 0 ? `${a} ${n} day${n === 1 ? '' : 's'}` : `${b} ${-n} day${n === -1 ? '' : 's'} ago`;
+function hlCard(h) {
+  const g = holdStage(h), f = fam(h.family_id), ss = h.student_ids.map(id => S._students[id]).filter(Boolean), sr = srOf(h), sg = signedOf(h), ext = h.extends && S.holds.find(x => x.id === h.extends);
+  const dups = dupOf(h, S.holds.filter(x => HOLD_OPEN.includes(x.status) && !x.extended_by && x.id !== h.extended_by && x.id !== h.extends));
+  const B = (a, t, main) => `<button type="button" class="${main ? 'btn pri sm' : 'tg'}" data-act="hl-${a}" data-id="${h.id}">${t}</button>`;
+  const open = UI.hlOpen && UI.hlOpen.id === h.id ? UI.hlOpen.mode : '', si = daysTo(h.start_date), ei = daysTo(h.end_date);
+  const canExt = HOLD_LIVE.includes(h.status) && !h.extended_by && h.end_date >= today();
+  return `<div class="box hlc"><div class="hc-top"><b>${esc(fname(f))} <span class="tsum">${esc(h.ref)}</span>${h.meets_terms || h.status === 'makeups' ? '' : ' <span class="tg static">Outside terms</span>'}${ext ? ` <span class="tg static">Extension of ${esc(ext.ref)}</span>` : ''}${dups.length ? ` <span class="tg static hot" title="The same family has another open hold. Check before you approve or action it in EFC.">Possible duplicate of ${esc(dups.join(', '))}</span>` : ''}</b><a class="tg" href="#/family/${f.id}">Family</a></div>
+    ${hcRow('', esc(listNames(ss.map(sname))) + (f.mobile ? ` · <a href="tel:${esc(f.mobile)}">${esc(f.mobile)}</a>` : ''))}
+    ${h.start_date ? hcRow('Hold ', `<b>${esc(fmtD(h.start_date))}</b> to <b>${esc(fmtD(h.end_date))}</b> (${wksOf(h.start_date, h.end_date)} weeks) · ${si > 0 ? whenTxt(si, 'starts in', '') : whenTxt(ei, 'ends in', 'ended')}`) : ''}
+    ${hcRow('Reason: ', esc(HR[h.reason] || h.reason) + (h.reason_note ? ' · ' + esc(h.reason_note) : '') + (h.next_payment ? ' · Next payment ' + esc(fmtD(h.next_payment)) : ''))}
+    ${hcRow('Logged by ', esc(staffNm(h.taken_by)) + ' ' + esc(fmtD((h.created_at || '').slice(0, 10))) + (h.approved_by ? ' · Approved: ' + esc(h.approved_by) : '') + (h.efc_done_at ? ' · In EFC ' + esc(fmtTS(h.efc_done_at)) + (h.efc_done_by ? ' by ' + esc(h.efc_done_by) : '') : '') + (h.resumed_at ? ' · Restarted ' + esc(fmtTS(h.resumed_at)) : ''))}
+    ${sg ? hcRow('Signed ', esc(fmtTS(sg.signed_at)) + ' by ' + esc(sg.signed_name) + ` · <a href="#" data-act="sr-view" data-id="${sg.id}">Signed copy</a>`) : g && g !== 'waiting' && h.status !== 'makeups' ? hcRow('Not signed yet · ', f.email ? `link ${sr ? (S.outbox.some(o => (o.related || '').startsWith('hold_sign:' + h.id) && o.status === 'sent') ? 'emailed' : 'ready') : 'not made'} for ${esc(f.email)}` + (sr ? ` · <a href="#" data-act="copy-link" data-token="${sr.token}">Copy signing link</a>` : '') : 'no email on file') : ''}
+    ${h.cert_file ? hcRow('Medical certificate ', `<a href="#" data-act="cert-view" data-id="${h.id}">Uploaded by the family</a>`) : ''}
+    ${h.words ? `<p class="note">Family's words: ${esc(h.words)}</p>` : ''}${h.staff_note ? `<p class="note">Staff notes: ${esc(h.staff_note)}</p>` : ''}
+    ${ext && g === 'efc' ? `<p class="note">Extension: in EFC, change the date billing restarts to ${esc(fmtD(h.end_date))}.</p>` : ''}
+    ${g ? `<div class="chips" style="margin-top:8px">${g === 'waiting' ? (isAdmin() ? B('approve', 'Approve', 1) + `<button type="button" class="tg" data-act="hl-open" data-id="${h.id}" data-m="dates">Change dates and approve</button>` + B('decline', 'Decline') : '<span class="tsum">The owner approves or declines this.</span>') : ''}
+      ${g === 'sign' ? B('resend', 'Resend signing link', 1) + B('paper', 'Signed on paper') + B('efc', 'Done in EFC anyway') : ''}${g === 'cert' ? B('cert', 'Certificate received', 1) : ''}${g === 'efc' ? B('efc', 'Done in EFC', 1) : ''}
+      ${g === 'resume' || g === 'onhold' ? B('resume', 'Restarted in EFC', g === 'resume') : ''}${canExt ? `<button type="button" class="tg" data-act="hl-open" data-id="${h.id}" data-m="extend">Extend this hold</button>` : ''}
+      <button type="button" class="tg" data-act="hl-open" data-id="${h.id}" data-m="edit">Edit hold</button>${B('cancelling', 'Cancelling instead')}</div>` : `<p class="tsum" style="margin-top:6px">${st(h.status)}</p>`}
+    ${open ? hlSub(h, open) : ''}</div>`;
+}
+function hlSub(h, mode) {
+  const x = `<button type="button" class="tg" data-act="hl-open" data-id="">Cancel</button>`;
+  if (mode === 'dates') return `<div class="hlf"><div class="hf-2"><label class="hf-l">Hold starts<input type="date" id="hl_s" value="${h.start_date}"></label><label class="hf-l">Hold ends<input type="date" id="hl_e" value="${h.end_date}"></label></div><div class="row" style="margin-top:8px"><button type="button" class="btn pri sm" data-act="hl-approve" data-id="${h.id}" data-dates="1">Approve with these dates</button>${x}</div></div>`;
+  if (mode === 'extend') {
+    const med = h.reason === 'medical';
+    return `<div class="hlf"><label class="hf-l">How much longer? (currently back on ${esc(fmtD(h.end_date))})<select id="hl_w" data-input="hlw" data-end="${h.end_date}">${[1, 2, 3, 4, 5, 6, 8, 10, 12].map(n => opt(n, n + (n === 1 ? ' more week' : ' more weeks'), 3)).join('')}</select></label><p class="tsum" id="hl_wd">New return date and billing restart: ${esc(fmtLong(addDays(h.end_date, 21)))}</p>
+      ${med ? `<label class="hf-l">Updated medical certificate<select id="hl_c">${opt('received', 'Received')}${opt('tofollow', 'To follow')}</select></label>` : '<p class="tsum">Not a medical hold, so this goes to the owner to approve.</p>'}
+      <label class="hf-l">In the family's words (printed on the extension agreement they sign)<textarea id="hl_t" rows="3"></textarea></label><label class="hf-l">Staff notes (hub only)<textarea id="hl_n" rows="2"></textarea></label>
+      <div class="row" style="margin-top:8px"><button type="button" class="btn pri sm" data-act="hl-extend" data-id="${h.id}">Send extension</button>${x}</div></div>`;
+  }
+  const sg = signedOf(h), sr = srOf(h);
+  return `<div class="hlf"><div class="hf-2"><label class="hf-l">Hold starts<input type="date" id="hl_s" value="${h.start_date || ''}"></label><label class="hf-l">Hold ends<input type="date" id="hl_e" value="${h.end_date || ''}"></label></div>
+    <label class="hf-l">Reason<select id="hl_r">${Object.entries(HR).map(([k, t]) => opt(k, t, h.reason)).join('')}</select></label><label class="hf-l">Detail<input id="hl_d" value="${esc(h.reason_note || '')}"></label>
+    <label class="hf-l">In the family's words (printed on the agreement they sign)<textarea id="hl_t" rows="3">${esc(h.words || '')}</textarea></label><label class="hf-l">Add a staff note (optional)<textarea id="hl_n" rows="2"></textarea></label>
+    ${sg ? `<p class="tsum">The family already signed for ${esc(fmtD(h.start_date))} to ${esc(fmtD(h.end_date))}. Changing it here does not send them a new agreement; use Extend for a longer hold.</p>` : sr ? '<p class="tsum">The signing link is already out. The family sees the new details when they open it; tap Resend signing link if you want them to get it again.</p>' : ''}
+    <div class="row" style="margin-top:8px"><button type="button" class="btn pri sm" data-act="hl-edit" data-id="${h.id}">Save changes</button>${x}</div></div>`;
+}
+function cxCard(c) {
+  const g = cxStage(c), f = fam(c.family_id), ss = c.student_ids.map(id => S._students[id]).filter(Boolean), sr = srOf(c), sg = signedOf(c), t = today();
+  const dups = dupOf(c, S.cancellations.filter(x => ['waiting', 'awaiting', 'sent', 'signed'].includes(x.status)));
+  const sg2 = g === 'waiting', act = g === 'notice' || g === 'early';
+  return `<div class="box cxc"><div class="hc-top"><b>${esc(fname(f))} <span class="tsum">${esc(c.ref)}</span>${c.complaint ? ' <span class="tg static hot">Complaint</span>' : ''}${dups.length ? ` <span class="tg static hot" title="The same family has another open cancellation. Check before you action it in EFC.">Possible duplicate of ${esc(dups.join(', '))}</span>` : ''}</b><a class="tg" href="#/family/${f.id}">Family</a></div>
+    ${hcRow('', esc(listNames(ss.map(sname))) + (f.mobile ? ` · <a href="tel:${esc(f.mobile)}">${esc(f.mobile)}</a>` : ''))}
+    ${hcRow('Reason: ', esc(c.reason) + ' · Logged ' + esc(fmtD((c.created_at || '').slice(0, 10))) + ' by ' + esc(staffNm(c.taken_by)) + (c.offered ? ' · Offered: ' + esc(c.offered) : ''))}
+    ${c.last_payment ? hcRow('Last payment ', `<b>${esc(fmtD(c.last_payment))}</b> · Last class <b>${esc(fmtD(c.last_class))}</b>${c.approved_by ? ' · ' + esc(c.approved_by) : ''}`) : ''}
+    ${c.wanted_last && g !== 'notice' ? hcRow('Wanted to stop ', esc(fmtD(c.wanted_last))) : ''}
+    ${c.efc_done_at ? hcRow('Done in EFC ', esc(fmtTS(c.efc_done_at)) + (c.efc_done_by ? ' by ' + esc(c.efc_done_by) : '')) : ''}
+    ${sg ? hcRow('Signed ', esc(fmtTS(sg.signed_at)) + ' by ' + esc(sg.signed_name) + ` · <a href="#" data-act="sr-view" data-id="${sg.id}">Signed copy</a>`) : sr ? hcRow('Not signed yet · ', `link for ${esc(f.email || 'no email')} · <a href="#" data-act="copy-link" data-token="${sr.token}">Copy signing link</a>`) : ''}
+    ${c.words ? `<p class="note">${esc(c.words)}</p>` : ''}${c.complaint_outcome ? hcRow('Complaint outcome: ', esc(c.complaint_outcome)) : ''}${c.staff_note ? `<p class="note">Staff notes: ${esc(c.staff_note)}</p>` : ''}
+    ${g ? `<div class="bkf">${c.complaint && !c.complaint_outcome ? `<label class="hf-l">Complaint: what happened, and how it was resolved<input id="cx_note_${c.id}"></label>` : ''}${sg2 ? `<label class="hf-l">Date their email came in<input type="date" id="cx_date_${c.id}" value="${t}" max="${t}"></label>` : ''}${c.last_payment && !sg2 && isAdmin() ? `<label class="hf-l">New last payment date (only if changing it)<input type="date" id="cx_date_${c.id}"></label>` : ''}
+      <label class="hf-l">Saved by<select id="cx_by_${c.id}">${opt('', 'Me')}${S.staff.filter(s => s.active && s.id !== S.me.id).map(s => opt(s.name.split(' ')[0], s.name.split(' ')[0])).join('')}</select></label></div>
+    <div class="chips" style="margin-top:8px">${g === 'awaiting' && isAdmin() ? `<button type="button" class="btn pri sm" data-act="cx-early" data-id="${c.id}" data-v="1">Approve early stop</button><button type="button" class="tg" data-act="cx-early" data-id="${c.id}" data-v="">Hold to ${noticeDays()} days</button>` : ''}
+      ${c.complaint && !c.complaint_outcome ? `<button type="button" class="tg" data-act="cx-a" data-a="complaint" data-id="${c.id}">Save complaint outcome</button>` : ''}${sg2 ? `<button type="button" class="btn pri sm" data-act="cx-a" data-a="email" data-id="${c.id}">Email received</button>` : ''}${c.last_payment && !sg2 && isAdmin() ? `<button type="button" class="tg" data-act="cx-a" data-a="lastpay" data-id="${c.id}">Change last payment</button>` : ''}
+      ${act ? `<button type="button" class="btn pri sm" data-act="cx-a" data-a="efc" data-id="${c.id}">Done in EFC</button>` : ''}${!sg && sr && f.email ? `<button type="button" class="tg" data-act="cx-a" data-a="resend" data-id="${c.id}">Resend signing link</button>` : ''}
+      ${['waiting', 'awaiting', 'sent', 'signed'].includes(c.status) ? `<button type="button" class="tg" data-act="cx-a" data-a="withdrawn" data-id="${c.id}">Changed their mind</button><button type="button" class="tg" data-act="cx-a" data-a="saved" data-id="${c.id}">Saved: they're staying</button>` : ''}</div>` : `<p class="tsum" style="margin-top:6px">${st(c.status)}</p>`}</div>`;
+}
+function holdsSection() {
+  const all = S.holds.filter(h => holdStage(h)), items = lsFilter('hold', all, holdStage);
+  let h = `<p class="note">In EFC: pause payments from the hold start date and set them to restart on the end date, then tap Done in EFC. When the hold ends, check billing has restarted and tap Restarted.</p>
+    ${UI.hf && UI.hf.kind === 'hold' ? '' : '<button type="button" class="btn pri" data-act="hf-new" data-k="hold" style="margin:4px 0 6px">Log a hold request</button>'}<div id="hfBox">${UI.hf && UI.hf.kind === 'hold' ? hfHtml() : ''}</div>` + lsBar('hold', all, HOLD_G, holdStage);
+  if (!items.length) h += '<div class="box"><p style="margin:0">Nothing to action.</p></div>';
+  HOLD_G.forEach(([k, l]) => { const it = items.filter(x => holdStage(x) === k).sort((a, b) => (a.start_date || '').localeCompare(b.start_date || '')); if (!it.length) return;
+    h += k === 'onhold' ? `<details style="margin-top:12px" ${UI.ls.hold && UI.ls.hold.st === 'onhold' ? 'open' : ''}><summary class="tday">On hold now: nothing to action (${it.length})</summary>${it.map(hlCard).join('')}</details>` : `<div class="tday">${esc(l)} (${it.length})</div>${it.map(hlCard).join('')}`; });
+  return h;
+}
+function cancelsSection() {
+  const sent = UI.cxTab === 'sent';
+  let h = `<div class="chips"><button type="button" class="tg" data-act="cx-tab" data-v="todo" aria-pressed="${!sent}">To action</button><button type="button" class="tg" data-act="cx-tab" data-v="sent" aria-pressed="${sent}">Forms sent</button></div>
+    ${UI.hf && UI.hf.kind === 'cx' ? '' : '<button type="button" class="btn pri" data-act="hf-new" data-k="cx" style="margin:8px 0 6px">Log a cancellation</button>'}<div id="hfBox">${UI.hf && UI.hf.kind === 'cx' ? hfHtml() : ''}</div>`;
+  if (sent) {
+    const list = S.cancellations.filter(c => srOf(c)).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')), sg = list.filter(signedOf).length;
+    return h + `<p class="note">${list.length} form${list.length === 1 ? '' : 's'} sent, ${sg} signed, ${list.length - sg} not signed yet. Newest first.</p>` + list.map(c => { const f = fam(c.family_id), s = signedOf(c);
+      return `<div class="box"><div class="hc-top"><b>${esc(fname(f))} <span class="tsum">(${esc(listNames(c.student_ids.map(id => (S._students[id] || {}).first).filter(Boolean)))})</span></b><span class="tg static">${s ? 'Signed ' + esc(fmtD(s.signed_at.slice(0, 10))) : 'Not signed yet'}</span></div>
+        ${hcRow('', [esc(c.ref), 'Sent ' + esc(fmtD((c.created_at || '').slice(0, 10))), f.mobile ? `<a href="tel:${esc(f.mobile)}">${esc(f.mobile)}</a>` : '', c.efc_done_at ? 'Done in EFC ' + esc(fmtD(c.efc_done_at.slice(0, 10))) : ''].filter(Boolean).join(' · '))}${hcRow('Status: ', st(c.status))}</div>`; }).join('');
+  }
+  const all = S.cancellations.filter(c => cxStage(c)), items = lsFilter('cx', all, cxStage);
+  h += lsBar('cx', all, CX_G, cxStage) + '<p class="note">In EFC: set the cancellation to the last class date and make sure the last payment matches. Then tap Done in EFC.</p>' + (items.length ? '' : '<div class="box"><p style="margin:0">Nothing to action.</p></div>');
+  CX_G.forEach(([k, l]) => { const it = items.filter(x => cxStage(x) === k); if (it.length) h += `<div class="tday">${esc(l)} (${it.length})</div>${it.map(cxCard).join('')}`; });
+  return h;
+}
+function historySection() {
+  const rows = [...S.holds.filter(h => !holdStage(h)).map(r => ({ r, k: 'hold' })), ...S.cancellations.filter(c => !cxStage(c)).map(r => ({ r, k: 'cancel' }))].sort((a, b) => (b.r.created_at || '').localeCompare(a.r.created_at || ''));
+  return rows.length ? rows.map(({ r, k }) => k === 'hold' ? hlCard(r) : cxCard(r)).join('') : '<div class="box"><p style="margin:0">Nothing here yet.</p></div>';
+}
+SCREENS.memberships = () => {
+  const tab = UI.memTab || 'holds';
+  const nH = S.holds.filter(h => { const g = holdStage(h); return g && g !== 'onhold'; }).length, nC = S.cancellations.filter(c => cxStage(c)).length, nM = S.changes.filter(c => ['sent', 'signed'].includes(c.status)).length;
+  const T = (k, l, n) => `<button type="button" class="tg" data-act="mem-tab" data-v="${k}" aria-pressed="${tab === k}">${l}${n ? ` <small>${n}</small>` : ''}</button>`;
+  let body;
+  if (tab === 'changes') {
+    const rows = S.changes.filter(r => UI.memHist ? !['sent', 'signed'].includes(r.status) : ['sent', 'signed'].includes(r.status)).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+    body = `<div class="row between"><button class="btn pri" data-act="pick-family" data-then="change-new">New plan change</button><div class="seg"><button data-act="mem-hist" data-v="" class="${UI.memHist ? '' : 'on'}">Open</button><button data-act="mem-hist" data-v="1" class="${UI.memHist ? 'on' : ''}">History</button></div></div>
+      <div class="card" style="margin-top:10px">${rows.length ? `<div class="list">${rows.map(r => recordItem(r, 'change', true)).join('')}</div>` : '<p class="empty">Nothing here.</p>'}</div>`;
+  } else body = tab === 'holds' ? holdsSection() : tab === 'cancels' ? cancelsSection() : historySection();
+  return `<div class="hcx">${head({ holds: 'Holds', cancels: 'Cancels', changes: 'Plan changes', hist: 'Holds & cancels: history' }[tab], '')}${efcNotice()}<div class="chips">${T('holds', 'Holds', nH)}${T('cancels', 'Cancels', nC)}${T('changes', 'Plan changes', nM)}${T('hist', 'History')}</div>${body}</div>`;
+};
+
+// ---------- actions ----------
+const byName = id => { const el = id && document.getElementById(id); return (el && el.value) || meFirst(); };
+const addNote = (old, t) => (old ? old + '\n' : '') + t;
+async function holdChainResume(h, by) {
+  const now = new Date().toISOString(), t = today();
+  let x = h; const seen = new Set();
+  while (x && !seen.has(x.id)) { seen.add(x.id); await DB.update('holds', x.id, { status: 'done', resumed_at: now, resumed_by: by, end_date: x.end_date > t && x.start_date < t ? t : x.end_date }); x = x.extends && S.holds.find(y => y.id === x.extends); }
+  await load(['holds']); await studentsBack(h.student_ids);
+}
+Object.assign(ACT, {
+  'hold-new': d => hfOpen('hold', d.f),
+  'cancel-new': d => hfOpen('cx', d.f),
+  'cancel-save': d => hfOpen('cx', d.f),
+  'hf-new': d => hfOpen(d.k, null),
+  'hf-close': () => { UI.hf = null; draw(); },
+  'hf-fam': d => { hfUse(d.f); UI.hf.msg = ''; hfRender(); },
+  'hf-efc': (d, b) => guard(async () => { b.disabled = true; const list = efcMissing().filter(m => efcKey(m) === d.k); if (!list.length) return; const r = await efcImport(list), fid = r.famOf.get(d.k); toast('Added from EFC'); if (fid && UI.hf) { hfUse(fid); hfRender(); } }),
+  'hf-clear': () => { const H = UI.hf; H.f = null; H.sids = []; H.v.q = ''; H.recent = []; hfRender(); setTimeout(() => { const q = $('#hf_q'); if (q) q.focus(); }, 30); },
+  'hf-kid': d => { const H = UI.hf; H.sids = H.sids.includes(d.s) ? H.sids.filter(x => x !== d.s) : H.sids.concat(d.s); hfRender(); },
+  'hf-set': d => { const H = UI.hf; H.v[d.k] = H.v[d.k] === d.v && ['outcome', 'push'].includes(d.k) ? '' : d.v; if (d.k === 'why' && H.kind === 'cx') { H.v.offer = ''; H.v.outcome = ''; } if (d.k === 'ein' && d.v === 'yes' && !H.v.edate) H.v.edate = today(); H.msg = ''; hfRender(); },
+  'hf-wk': d => { const v = UI.hf.v; if (!v.start) v.start = today(); v.end = addDays(v.start, 7 * Number(d.n)); hfRender(); },
+  'hf-tohold': () => { const H = UI.hf, fid = H.f, sids = H.sids.slice(), words = H.v.words; hfOpen('hold', fid); if (fid) { UI.hf.sids = sids; UI.hf.v.why = 'medical'; UI.hf.v.words = words || ''; draw(); } },
+  'hf-preview': () => { const H = UI.hf, m = hfCheck(H); H.msg = m ? esc(m) : ''; H.prev = !m; hfRender(); const b = $('#hfBox .fp'); if (b) b.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
+  'hf-back': () => { UI.hf.prev = false; UI.hf.msg = ''; hfRender(); },
+  'hf-save': (d, b) => guard(async () => { b.disabled = true; UI.hf.msg = ''; await hfSave(!!d.sep); }),
+  'ls-st': d => { const L = UI.ls[d.k] || (UI.ls[d.k] = {}); L.st = L.st === d.v ? '' : d.v; UI.keepScroll = true; draw(); },
+  'ls-clr': d => { UI.ls[d.k] = {}; UI.keepScroll = true; draw(); },
+  'cx-tab': d => { UI.cxTab = d.v; draw(); },
+  'hl-open': d => { UI.hlOpen = d.id ? { id: d.id, mode: d.m } : null; UI.keepScroll = true; draw(); },
+  'hl-approve': d => guard(async () => {
+    if (!isAdmin()) return toast('Only the owner or an admin can approve holds');
+    const h = S.holds.find(x => x.id === d.id); if (!h || h.status !== 'waiting') return;
+    const p = { status: 'sent', approved_by: meFirst(), approved_at: new Date().toISOString() };
+    if (d.dates) { const s0 = $('#hl_s').value, e0 = $('#hl_e').value; if (!s0 || !e0 || e0 <= s0) return toast('Check the dates: the hold must end after it starts.');
+      if (s0 !== h.start_date || e0 !== h.end_date) { Object.assign(p, { start_date: s0, end_date: e0 }); p.staff_note = addNote(h.staff_note, `Dates changed by ${meFirst()} when approving (${dShort()}): asked for ${fmtD(h.start_date)} to ${fmtD(h.end_date)}, approved ${fmtD(s0)} to ${fmtD(e0)} (${wksOf(s0, e0)} weeks).`); } }
+    await DB.update('holds', h.id, p); UI.hlOpen = null; await load(['holds', 'sign_requests']);
+    await holdSend(S.holds.find(x => x.id === h.id)); audit('hold_approved', { ref: h.ref }); await refresh();
+  }, 'Approved. The agreement is ready for the family to sign.'),
+  'hl-decline': d => { if (!confirm('Decline this hold? It is acted on straight away. Please call the family to let them know and talk through the options.')) return; guard(async () => {
+    const h = S.holds.find(x => x.id === d.id); await DB.update('holds', h.id, { status: 'declined', approved_by: meFirst() + ' (declined)', approved_at: new Date().toISOString() });
+    if (h.extends) await DB.update('holds', h.extends, { extended_by: null });
+    audit('hold_declined', { ref: h.ref }); await refresh();
+  }, 'Declined'); },
+  'hl-resend': d => { if (!confirm('Email the family their signing link again?')) return; guard(async () => { await holdSend(S.holds.find(x => x.id === d.id), true); await refresh(['outbox', 'sign_requests']); }, 'Signing link sent again'); },
+  'hl-paper': d => ACT['paper-signed']({ k: 'hold', id: d.id }),
+  'hl-efc': d => guard(async () => { await DB.update('holds', d.id, { efc_done_at: new Date().toISOString(), efc_done_by: meFirst() }); await refresh(['holds']); }, 'Done in EFC'),
+  'hl-cert': d => guard(async () => { await DB.update('holds', d.id, { cert: 'received' }); await refresh(['holds']); }, 'Certificate received'),
+  'hl-resume': d => guard(async () => { const h = S.holds.find(x => x.id === d.id); await holdChainResume(h, meFirst()); audit('hold_resumed', { ref: h.ref }); await refresh(); }, 'Welcome back: billing restarted'),
+  'hl-cancelling': d => { if (!confirm('Take this hold off the list? Only do this if the family is cancelling instead. Log the cancellation as usual.')) return; guard(async () => {
+    const h = S.holds.find(x => x.id === d.id); await DB.update('holds', h.id, { status: 'cancelling', staff_note: addNote(h.staff_note, `Family cancelling instead (${meFirst()}, ${dShort()}).`) });
+    for (const sr of S.sign_requests.filter(x => x.record_id === h.id && x.status === 'open')) await DB.update('sign_requests', sr.id, { status: 'void' });
+    await load(['holds']); await studentsBack(h.student_ids); await refresh();
+  }, 'Taken off the list'); },
+  'hl-edit': d => guard(async () => {
+    const h = S.holds.find(x => x.id === d.id), s0 = $('#hl_s').value, e0 = $('#hl_e').value; if (!s0 || !e0 || e0 <= s0) return toast('Check the dates: the hold must end after it starts.');
+    const p = { start_date: s0, end_date: e0, reason: $('#hl_r').value, reason_note: blank($('#hl_d').value.trim()), words: blank($('#hl_t').value.trim()) };
+    const ch = []; if (s0 !== h.start_date || e0 !== h.end_date) ch.push(`dates ${fmtD(h.start_date)}-${fmtD(h.end_date)} to ${fmtD(s0)}-${fmtD(e0)}`); if (p.reason !== h.reason) ch.push(`reason ${HR[h.reason]} to ${HR[p.reason]}`); if ((p.reason_note || '') !== (h.reason_note || '')) ch.push('detail'); if ((p.words || '') !== (h.words || '')) ch.push('family\'s words');
+    const note = $('#hl_n').value.trim(); if (!ch.length && !note) { UI.hlOpen = null; draw(); return toast('Nothing changed.'); }
+    if (ch.length || note) p.staff_note = addNote(h.staff_note, `${meFirst()} ${dShort()}: ${ch.length ? 'changed ' + ch.join(', ') + '. ' : ''}${note}`.trim());
+    await DB.update('holds', h.id, p); UI.hlOpen = null; await load(['holds']);
+    const nh = S.holds.find(x => x.id === h.id), sr = S.sign_requests.find(x => x.record_id === h.id && x.status === 'open'); if (sr) await DB.update('sign_requests', sr.id, { lines: holdLines(nh), terms: holdTerms(nh) });
+    await refresh();
+  }, 'Saved'),
+  'hl-extend': d => guard(async () => {
+    const h = S.holds.find(x => x.id === d.id), w = Number($('#hl_w').value), words = $('#hl_t').value.trim(); if (words.length < 5) return toast('Add what the family told you.');
+    let total = w, x = h; while (x) { total += wksOf(x.start_date, x.end_date); x = x.extends && S.holds.find(y => y.id === x.extends); }
+    const med = h.reason === 'medical', meets = med && total <= holdMax(), now = new Date().toISOString();
+    const n = await DB.insert('holds', { family_id: h.family_id, student_ids: h.student_ids, reason: h.reason, reason_note: h.reason_note, words, staff_note: blank($('#hl_n').value.trim()), cert: med ? $('#hl_c').value : null, cert_needed: med && $('#hl_c').value === 'tofollow',
+      meets_terms: meets, exception: meets ? null : med ? `${total} weeks in total is over the ${holdMax()}-week cap in the terms` : 'only injury or illness is a hold under the terms', start_date: h.end_date, end_date: addDays(h.end_date, 7 * w), next_payment: h.end_date,
+      extends: h.id, taken_by: S.me.id, status: meets ? 'sent' : 'waiting', approved_by: meets ? 'Terms' : null, approved_at: meets ? now : null });
+    await DB.update('holds', h.id, { extended_by: n.id }); UI.hlOpen = null; await load(['holds', 'sign_requests']);
+    if (meets) await holdSend(n); else await queue('hold_ask', fam(h.family_id), holdVars(n), 'hold_ask:' + n.id);
+    audit('hold_extended', { ref: h.ref, new: n.ref }); await refresh();
+    toast(meets ? `Saved as ${n.ref} (${total} weeks in total). The extension agreement is ready for the family to sign.` : `Saved as ${n.ref}. Sent to the owner to approve.`);
+  }),
+  'cx-early': d => guard(async () => {
+    if (!isAdmin()) return toast('Only the owner or an admin can decide this');
+    const c = S.cancellations.find(x => x.id === d.id), back = signedOf(c) ? 'signed' : 'sent';
+    if (d.v) { await DB.update('cancellations', c.id, { status: back, early: true, last_class: c.wanted_last, last_payment: c.wanted_last, approved_by: meFirst(), approved_at: new Date().toISOString() });
+      await load(['cancellations']); const nc = S.cancellations.find(x => x.id === c.id); await queue('cancel_earlystop', fam(c.family_id), cxVars(nc), 'cancel_earlystop:' + c.id); }
+    else await DB.update('cancellations', c.id, { status: back, approved_by: meFirst() + ` (held to ${noticeDays()} days)`, approved_at: new Date().toISOString() });
+    audit('cancel_decided', { ref: c.ref, early: !!d.v }); await refresh();
+  }, 'Saved'),
+  'cx-a': d => {
+    const c = S.cancellations.find(x => x.id === d.id), a = d.a, by = byName('cx_by_' + c.id), dt = ($('#cx_date_' + c.id) || {}).value || '';
+    if (a === 'resend' && !confirm('Email the family their signing link again?')) return;
+    if ((a === 'withdrawn' || a === 'saved') && !confirm(a === 'saved' ? 'Mark this family as saved (staying)?' : 'Mark this cancellation as withdrawn (they changed their mind)?')) return;
+    guard(async () => {
+      if (a === 'efc') await DB.update('cancellations', c.id, { efc_done_at: new Date().toISOString(), efc_done_by: by });
+      if (a === 'complaint') { const n = (($('#cx_note_' + c.id) || {}).value || '').trim(); if (!n) return toast('Add what happened.'); await DB.update('cancellations', c.id, { complaint_outcome: n + ` (${by}, ${dShort()})` }); }
+      if (a === 'email') { const d0 = dt || today(), e = addDays(d0, noticeDays());
+        await DB.update('cancellations', c.id, { status: 'sent', notice_via: 'yes', notice_start: d0, last_payment: e, last_class: c.wanted_last && c.wanted_last > e ? c.wanted_last : e, staff_note: addNote(c.staff_note, `Email received ${fmtD(d0)} (${by}).`) });
+        await load(['cancellations']); const nc = S.cancellations.find(x => x.id === c.id), sr = S.sign_requests.find(x => x.record_id === c.id && x.status === 'open'); if (sr) await DB.update('sign_requests', sr.id, { lines: cxLines(nc) }); }
+      if (a === 'lastpay') { if (!dt) return toast('Choose the new last payment date.'); await DB.update('cancellations', c.id, { last_payment: dt, staff_note: addNote(c.staff_note, `Last payment changed from ${fmtD(c.last_payment)} to ${fmtD(dt)} by ${by} (${dShort()}).`) }); }
+      if (a === 'resend') await cxSend(c, true);
+      if (a === 'saved' || a === 'withdrawn') {
+        await DB.update('cancellations', c.id, a === 'saved' ? { status: 'saved', saved_offer: `kept by ${by}` } : { status: 'withdrawn' });
+        for (const sr of S.sign_requests.filter(x => x.record_id === c.id && x.status === 'open')) await DB.update('sign_requests', sr.id, { status: 'void' });
+        await load(['cancellations']); await studentsBack(c.student_ids);
+      }
+      audit('cancel_' + a, { ref: c.ref, by }); await refresh();
+    }, { efc: 'Done in EFC', complaint: 'Saved', email: 'Notice started', lastpay: 'Last payment changed', resend: 'Signing link sent again', saved: 'Saved: they are staying', withdrawn: 'Withdrawn' }[a]);
+  },
+  'sr-view': d => {
+    const r = S.sign_requests.find(x => x.id === d.id); if (!r) return;
+    const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to see the signed copy');
+    w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(r.title)}</title><style>body{font:15px/1.5 system-ui,sans-serif;max-width:720px;margin:30px auto;padding:0 16px;color:#1f1830}h1{font-size:22px}table{border-collapse:collapse;width:100%}th{text-align:left;color:#666;font-weight:600;padding:6px 12px 6px 0;width:38%;vertical-align:top}td{padding:6px 0}.t{background:#f6f1fd;border-radius:10px;padding:12px 14px;white-space:pre-wrap;margin:16px 0}img{max-width:320px;border-bottom:1px solid #999}</style>
+      <img src="${location.origin}${location.pathname.replace(/[^/]*$/, '')}img/logo.png" alt="" style="height:54px;border:0"><h1>${esc(r.title)}</h1><table>${(r.lines || []).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table><div class="t">${esc(r.terms)}</div>
+      <p>Signed by <b>${esc(r.signed_name)}</b> on ${esc(new Date(r.signed_at).toLocaleString('en-AU', { dateStyle: 'long', timeStyle: 'short' }))}</p>${r.signature ? `<img src="${r.signature}" alt="Signature">` : ''}<p><button onclick="print()">Print or save as PDF</button></p>`);
+    w.document.close();
+  },
+  'cert-view': d => {
+    const h = S.holds.find(x => x.id === d.id); if (!h || !h.cert_file) return;
+    if (/^data:application\/pdf/.test(h.cert_file)) { fetch(h.cert_file).then(r => r.blob()).then(b => window.open(URL.createObjectURL(b), '_blank')); return; }
+    modal('Medical certificate: ' + h.ref, `<img src="${h.cert_file}" alt="Medical certificate" style="width:100%;border-radius:10px">`, { wide: true });
+  },
+});
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el.dataset && el.dataset.hf && UI.hf) {
+    UI.hf.v[el.dataset.hf] = el.type === 'checkbox' ? el.checked : el.value;
+    if (el.dataset.hf === 'q') { const r = $('#hfRes'); if (r) r.innerHTML = hfResults(el.value); }
+  }
+  if (el.dataset && el.dataset.input === 'ls') { const k = el.dataset.k; (UI.ls[k] || (UI.ls[k] = {})).q = el.value; clearTimeout(UI.lsT); UI.lsT = setTimeout(() => { UI.keepScroll = true; draw(); }, 250); }
+  if (el.dataset && el.dataset.input === 'hlw') { const p = $('#hl_wd'); if (p) p.textContent = 'New return date and billing restart: ' + fmtLong(addDays(el.dataset.end, 7 * Number(el.value))); }
+});
+document.addEventListener('change', e => { const el = e.target; if (el.dataset && el.dataset.hf && UI.hf && el.hasAttribute('data-re')) { UI.hf.v[el.dataset.hf] = el.type === 'checkbox' ? el.checked : el.value; hfRender(); } });
+UI.ls = {};
+
+// ---------- timed messages for holds and cancellations (from the sweep; each one once) ----------
+async function holdCxTick() {
+  const t = today();
+  // students on hold while a hold runs, back to active when it ends
+  const touched = new Set(); S.holds.filter(h => HOLD_LIVE.includes(h.status) || h.status === 'done').forEach(h => h.student_ids.forEach(id => touched.add(id)));
+  for (const id of touched) { const s = S._students[id]; if (!s) continue; const on = holdOn(id, t);
+    if (on && s.status === 'active') { await DB.update('students', id, { status: 'hold' }); const m = membership(id); if (m && m.status === 'active') await DB.update('memberships', m.id, { status: 'hold' }); }
+    if (!on && s.status === 'hold') { await DB.update('students', id, { status: 'active' }); const m = membership(id); if (m && m.status === 'hold') await DB.update('memberships', m.id, { status: 'active' }); } }
+  for (const h of S.holds) {
+    if (!HOLD_LIVE.includes(h.status) || !h.start_date) continue;
+    const f = fam(h.family_id), v = holdVars(h), len = (parse(h.end_date) - parse(h.start_date)) / 864e5;
+    if (!h.extends && h.start_date <= t && h.start_date >= addDays(t, -3) && h.end_date > t) await queue('hold_start', f, v, 'hold_start:' + h.id);
+    if (len >= 28 && t >= addDays(h.start_date, Math.floor(len / 2)) && t < addDays(h.end_date, -5)) await queue('hold_mid', f, v, 'hold_mid:' + h.id);
+    if (addDays(h.end_date, -5) <= t && h.end_date > t && !h.extended_by) await queue('hold_back', f, v, 'hold_back:' + h.id);
+    const sr = S.sign_requests.find(x => x.record_id === h.id && x.status === 'open');
+    if (h.status === 'sent' && sr && sr.created_at && addDays(sr.created_at.slice(0, 10), 3) <= t && addDays(sr.created_at.slice(0, 10), 30) >= t) await queue('hold_remind', f, Object.assign(v, { link: signUrl(sr.token) }), 'hold_remind:' + h.id);
+    if (signedOf(h)) await queue('hold_staff_signed', f, v, 'hold_staff_signed:' + h.id);
+  }
+  for (const c of S.cancellations) {
+    const f = fam(c.family_id), R = cxR(c.reason) || {};
+    if (['sent', 'signed'].includes(c.status) && c.notice_start && !c.complaint && CX_CHECKIN[R.k] && addDays(c.notice_start, 10) <= t && addDays(c.last_class, -3) >= t) await queue('cancel_checkin', f, cxVars(c), 'cancel_checkin:' + c.id);
+    if (c.status === 'done' && c.last_class && !c.complaint && R.k !== 'unhappy' && !kids(f.id).some(s => ['active', 'trial'].includes(s.status))) {
+      if (addDays(c.last_class, 60) <= t && addDays(c.last_class, 74) >= t) await queue('cancel_wb60', f, cxVars(c), 'cancel_wb60:' + c.id);
+      if (addDays(c.last_class, 180) <= t && addDays(c.last_class, 194) >= t) await queue('cancel_wb180', f, cxVars(c), 'cancel_wb180:' + c.id);
+    }
+  }
+}
 
 DB.auth.on(ev => { if (ev === 'SIGNED_IN' && !S.me) start(); if (ev === 'SIGNED_OUT') location.reload(); });
 window.HUB = { S, load, sweep, draw };

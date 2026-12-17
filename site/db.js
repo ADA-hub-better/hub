@@ -320,11 +320,18 @@
           const r = D.sign_requests.find(x => x.token === a.p_token); if (!r) return null;
           const f = D.families.find(x => x.id === r.family_id);
           const rec = (D.holds.concat(D.cancellations, D.changes)).find(x => x.id === r.record_id) || {};
-          return { title: r.title, lines: r.lines, terms: r.terms, status: r.status, signed_name: r.signed_name, signed_at: r.signed_at, ref: rec.ref, parent: f.parent_first + ' ' + f.parent_last, studio: (D.settings.find(s => s.key === 'studio') || {}).value };
+          return { title: r.title, lines: r.lines, terms: r.terms, status: r.status, kind: r.kind, rstatus: rec.status, cert: r.kind === 'hold' && rec.reason === 'medical' ? (rec.cert || 'received') : null, signed_name: r.signed_name, signed_at: r.signed_at, ref: rec.ref, parent: f.parent_first + ' ' + f.parent_last, first: f.parent_first, studio: (D.settings.find(s => s.key === 'studio') || {}).value };
+        }
+        if (n === 'sign_cert') {
+          const r = D.sign_requests.find(x => x.token === a.p_token && x.kind === 'hold'); if (!r) throw new Error('this link is not working');
+          const h = D.holds.find(x => x.id === r.record_id); if (h) Object.assign(h, { cert_file: a.p_file, cert: 'received' }); save(); return { ok: true };
         }
         if (n === 'sign_submit') {
           const r = D.sign_requests.find(x => x.token === a.p_token && x.status === 'open');
           if (!r) throw new Error('this link has already been used or is no longer valid');
+          const rec0 = (D.holds.concat(D.cancellations, D.changes)).find(x => x.id === r.record_id) || {};
+          if (r.kind === 'hold' && rec0.status === 'waiting') throw new Error('This hold is still being approved. We will email you as soon as it is ready to sign.');
+          if (r.kind === 'cancel' && rec0.status === 'waiting') { const nd = Number(((D.settings.find(s => s.key === 'studio') || {}).value || {}).notice_days) || 30, d0 = today(), e = new Date(d0 + 'T00:00:00'); e.setDate(e.getDate() + nd); const ee = e.getFullYear() + '-' + String(e.getMonth() + 1).padStart(2, '0') + '-' + String(e.getDate()).padStart(2, '0'); Object.assign(rec0, { status: 'sent', notice_start: d0, last_payment: ee, last_class: rec0.wanted_last && rec0.wanted_last > ee ? rec0.wanted_last : ee }); }
           Object.assign(r, { status: 'signed', signed_name: a.p_name.trim(), signature: a.p_signature, signed_at: now() });
           const tbl = { hold: 'holds', cancel: 'cancellations', change: 'changes' }[r.kind];
           const rec = D[tbl].find(x => x.id === r.record_id); if (rec && rec.status === 'sent') rec.status = 'signed';
