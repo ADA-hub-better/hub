@@ -24,9 +24,14 @@ a 7-day Unlimited Class Pass instead of a single trial, free make-ups, 1 month's
 | Incidents | Report an injury, illness or near miss (also from the class roll): who, when, what happened, first aid, parent told. Serious ones, or a parent not told yet, make a to-do; reports are kept on the family and can be printed |
 | Cancel → save step | Every cancellation first asks why and suggests the offer that usually keeps them (a hold, smaller plan, different time, try another style) with words to say. Saves are logged |
 | Dashboard | Owner and admins: students, weekly membership value, pass conversion, saves vs cancellations, check-ins, overdue, joining vs leaving by week, fullest and emptiest classes, why families leave, how new families found you |
+| Keep-in-touch texts | We miss you (2 weeks away), new family week 1 and week 4, happy birthday, level complete (sent when the last star of a level is ticked), re-enrolment reminder after 5 days. All start as Record only. Every text can use `{app}`, the family's parent app link |
 | Automatic messages | Every text and email the hub prepares: Ready to send, Record only, Sent, Skipped |
 | Automations | Each message is Off / Record only / Send; wording must be approved before a flow can send; no emoji in texts |
-| Settings | Studio details, staff and roles, membership plans, classes, skills, EFC (owner and admin only) |
+| Settings | Studio details, staff and roles, membership plans, classes, skills, call scripts, opening/closing checklists, EFC (owner and admin only) |
+| Teacher mode | Staff with the Teacher role get a simple hub: their classes today with medical and no-photo flags, one tap to the roll, their week, birthdays, the checklist, progress, shows and incidents. No money, messages or settings |
+| Checklists | Opening and closing checklists on My Day (switches to Closing after 3pm). Ticks show who and when. Edit the items in Settings |
+| Call scripts | "What to say" on Keep in touch and a Script button on class pass follow-ups: missed classes, new family check-ins, pass follow-up, overdue payment, phone enquiry, re-enrolment. Editable in Settings |
+| Run sheet | On each show: put routines in stage order, and quick changes (a child in two routines close together) are flagged. Prints backstage lists per routine, a no-photo list for the photographer and a medical list |
 | Settings → EFC | Pulls enrolled members from EFC Aquila (read only) and flags billing-not-training, possible ghosts, overdue, and members missing from the hub; family cards show their EFC row |
 | Parent app (`/me/?t=…`) | Each family's own page, no login: classes, make-ups (book and cancel online, only spare spots for their age group), shows, costumes and fees, medical and photo updates, message the studio, and their friend code. Link on the family page: copy, text, or make a new one |
 | Booking page (`/book/`) | Public 7-day class pass booking for the website: school year shows only the right classes, full classes go to the waitlist, `?ref=CODE` credits the friend. Spam trap and rate limits built in |

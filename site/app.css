@@ -312,3 +312,11 @@ a.kpi:hover{border-color:var(--brand);transform:translateY(-1px)}
   .tbl.entries td{border:0;padding:0}.tbl.entries td:first-child{grid-column:1/-1}
   .tbl.entries .mini{width:100%;min-width:0}
 }
+/* checklists, scripts, run sheet */
+.ck-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px}
+.check.ck{align-items:flex-start;padding:7px 8px;border-radius:8px}.check.ck.on span{color:var(--ink-3);text-decoration:line-through}
+.check.ck small{display:block;text-decoration:none;font-size:11px;color:var(--ink-3)}
+.check.ck input{width:20px;height:20px;flex:none}
+.script pre{white-space:pre-wrap;font:inherit;font-size:15px;line-height:1.55;margin:0}
+.run-row.hot{background:var(--err-soft);border-radius:8px}
+@media print{.no-print{display:none!important}}

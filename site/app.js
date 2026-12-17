@@ -41,11 +41,12 @@ const STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 
 // ---------- state ----------
 const S = { me: null };
 const TABLES = ['staff', 'settings', 'age_groups', 'programs', 'classes', 'plans', 'families', 'students', 'memberships', 'enrolments',
-  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'events', 'event_groups', 'event_entries', 'incidents', 'reenrol', 'pass_requests', 'waitlist', 'referrals'];
+  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'events', 'event_groups', 'event_entries', 'incidents', 'reenrol', 'pass_requests', 'waitlist', 'referrals', 'checklist_ticks'];
 async function load(list) {
   list = list || TABLES.concat(['attendance', 'outbox']);
   await Promise.all(list.map(async t => {
     if (t === 'attendance') S.attendance = await DB.all('attendance', { gte: { date: addDays(today(), -120) } });
+    else if (t === 'checklist_ticks') S.checklist_ticks = await DB.all('checklist_ticks', { gte: { date: addDays(today(), -1) } });
     else if (t === 'outbox') S.outbox = await DB.all('outbox', { order: 'created_at.desc', limit: 500 });
     else S[t] = await DB.all(t);
   }));
@@ -153,11 +154,11 @@ async function guard(fn, okMsg) {
 const SAMPLE = { parent: 'Jane', students: 'Leo', studio: 'Ascendance Academy', phone: '0432 997 949', ref: 'HLD-0123', link: 'https://hub.example/sign/?t=abc123',
   start: 'Monday 11 January 2027', end: 'Monday 8 February 2027', back: 'Monday 8 February 2027', notice_start: 'Monday 4 January 2027',
   last_payment: 'Wednesday 3 February 2027', last_class: 'Wednesday 3 February 2027', plan: '1 class a week', effective: 'Monday 11 January 2027',
-  pass_start: 'Mon 11 Jan', pass_end: 'Sun 17 Jan', first_class: 'Acro, Mon 11 Jan at 4:40pm', reason: 'Timing', staff: 'Sarah', class: 'Acro Mondays at 4:40pm', round: '2027' };
+  pass_start: 'Mon 11 Jan', pass_end: 'Sun 17 Jan', first_class: 'Acro, Mon 11 Jan at 4:40pm', reason: 'Timing', staff: 'Sarah', class: 'Acro Mondays at 4:40pm', round: '2027', app: 'https://hub.ascendance-online.com/me/?t=abc123', level: 'Level 1', discipline: 'acro' };
 const render = (tpl, v) => String(tpl || '').replace(/\{(\w+)\}/g, (m, k) => v[k] != null ? v[k] : m);
 const hasEmoji = s => /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}]/u.test(s);
 function vars(f, studs, extra) {
-  return Object.assign({ parent: f.parent_first, students: listNames(studs.map(s => s.first)), studio: S.studio.name, phone: S.studio.phone, staff: (S.me && S.me.name || '').split(' ')[0] }, extra || {});
+  return Object.assign({ parent: f.parent_first, students: listNames(studs.map(s => s.first)), studio: S.studio.name, phone: S.studio.phone, staff: (S.me && S.me.name || '').split(' ')[0], app: f.portal_token ? pageUrl('me', f.portal_token) : '' }, extra || {});
 }
 async function queue(key, f, v, related) {
   const a = S._auto[key]; if (!a || a.mode === 'off') return null;
@@ -231,6 +232,19 @@ async function sweep() {
       if (m.status === 'owed' && m.expires_on < t) { await DB.update('makeups', m.id, { status: 'expired' }); dirty = true; }
       if (m.status === 'owed' && m.missed_date === addDays(t, -1)) { const s = S._students[m.student_id]; if (s) await queue('makeup_owed', fam(s.family_id), vars(fam(s.family_id), [s]), 'makeup_owed:' + m.student_id + ':' + m.missed_date); }
     }
+    // keep-in-touch texts: each one once per family (or per absence / birthday)
+    const once = async (key, f, v, rel) => { if (!S._auto[key] || S._auto[key].mode === 'off' || S.outbox.some(o => o.related === rel)) return; await queue(key, f, v, rel); };
+    try {
+      for (const { s, f, last, days } of careLists().missing) if (days <= 21) await once('miss_you', f, vars(f, [s]), 'miss_you:' + s.id + ':' + last);
+      for (const f of S.families.filter(f => f.status === 'active')) {
+        const start = kids(f.id).map(s => (membership(s.id) || {}).start_date).filter(Boolean).sort()[0]; if (!start) continue;
+        const day = Math.round((parse(t) - parse(start)) / 864e5), ks = kids(f.id).filter(s => s.status === 'active');
+        if (day >= 7 && day <= 10) await once('new_week1', f, vars(f, ks), 'new_week1:' + f.id);
+        if (day >= 28 && day <= 31) await once('new_week4', f, vars(f, ks), 'new_week4:' + f.id);
+      }
+      for (const s of S.students.filter(s => s.dob && ['active', 'hold', 'trial'].includes(s.status) && s.dob.slice(5) === t.slice(5))) await once('birthday', fam(s.family_id), vars(fam(s.family_id), [s]), 'birthday:' + s.id + ':' + t.slice(0, 4));
+      for (const r of (S.reenrol || []).filter(r => r.status === 'sent' && (r.created_at || '').slice(0, 10) <= addDays(t, -5) && (r.created_at || '').slice(0, 10) >= addDays(t, -30))) { const f = fam(r.family_id); if (f.id) await once('reenrol_chase', f, vars(f, kids(f.id).filter(s => ['active', 'hold'].includes(s.status)), { link: pageUrl('enrol', r.token), round: r.round }), 'reenrol_chase:' + r.id); }
+    } catch (e) { console.error('care texts', e); }
     await load(dirty ? undefined : ['outbox']);
   } catch (e) { console.error('sweep', e); }
   sweeping = false;
@@ -260,9 +274,9 @@ function shell(inner) {
   return `${DB.demo ? `<div class="demo">Demo: sample families stored in this browser only. Nothing is sent. <button data-act="demo-reset">Reset demo</button></div>` : ''}
   <header class="topbar"><img src="img/logo.png" alt="Ascendance Academy"><button class="qs-btn" data-act="qs-open">${icon('search')}<span>Search families, classes…</span></button></header>
   <div class="shell"><aside class="side"><div class="logo"><img src="img/logo.png" alt="Ascendance Academy"></div><button class="qs-btn" data-act="qs-open" title="Search (Ctrl K)">${icon('search')}<span>Search</span><kbd>${/Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd></button><nav class="nav">
-  ${NAV.map(([k, t, sh]) => k === 'hd' ? `<div class="nav-hd">${t}</div>` : (['settings', 'dashboard'].includes(k) && !isAdmin()) ? '' :
-    `<a href="#/${k}" class="${navOn(r, k) ? 'on' : ''} ${MOBILE_NAV.includes(k) ? '' : 'mob-hide'}">${icon(k)}<span class="l">${t}</span><span class="sh">${sh}</span>${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join('')}
-  <a href="javascript:void 0" class="more ${MOBILE_NAV.includes(r.name) || ['family', 'class'].includes(r.name) ? '' : 'on'}" data-act="more-open">${icon('more')}<span class="sh">More</span>${NAV.filter(x => x[0] !== 'hd' && !MOBILE_NAV.includes(x[0])).some(x => n[x[0]]) ? '<span class="count">•</span>' : ''}</a>
+  ${navList().map(([k, t, sh]) => k === 'hd' ? `<div class="nav-hd">${t}</div>` :
+    `<a href="#/${k}" class="${navOn(r, k) ? 'on' : ''} ${mobNav().includes(k) ? '' : 'mob-hide'}">${icon(k)}<span class="l">${t}</span><span class="sh">${sh}</span>${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join('')}
+  <a href="javascript:void 0" class="more ${mobNav().includes(r.name) || ['family', 'class'].includes(r.name) ? '' : 'on'}" data-act="more-open">${icon('more')}<span class="sh">More</span>${navList().filter(x => x[0] !== 'hd' && !mobNav().includes(x[0])).some(x => n[x[0]]) ? '<span class="count">•</span>' : ''}</a>
   </nav><div class="me"><div class="b">${esc(S.me.name)}</div><div class="muted tiny">${esc(S.me.role)}</div>${DB.demo ? '' : '<button class="btn sm" style="margin-top:8px" data-act="signout">Sign out</button>'}${installBtn()}</div></aside>
   <main class="main" id="main">${inner}</main></div>`;
 }
@@ -286,6 +300,7 @@ const SCREENS = {};
 
 // ---------- My Day ----------
 SCREENS.today = () => {
+  if (isTeacher()) return teacherDay();
   const t = today(), d = dow(t), wk = addDays(t, 7);
   const todays = d < 6 ? S.classes.filter(c => c.active && c.day === d) : [];
   const studentsActive = S.students.filter(s => ['active', 'cancelling', 'hold'].includes(s.status)).length;
@@ -323,7 +338,7 @@ SCREENS.today = () => {
   return head(`${greet}, ${esc(S.me.name.split(' ')[0])}`, fmtLong(t), `<a class="btn" href="#/kiosk">${icon('kiosk')} Check-in kiosk</a><button class="btn pri" data-act="pass-new">${icon('plus')} Book a class pass</button>`) +
   `<section class="card need" style="margin-bottom:14px"><div class="sec-title"><h2>${need.length ? 'Needs you now' : 'All clear'}</h2>${need.length ? `<span class="muted small">${need.reduce((a, x) => a + x[0], 0)} things waiting</span>` : ''}</div>
     ${need.length ? `<div class="need-list">${need.map(([n, ic, l, h, k, v]) => `<a class="need-row" href="${h}" ${k ? `data-act="go" data-k="${k}" data-v="${v}" data-h="${h}"` : h === '#todo' ? 'data-act="go-todo"' : ''}><span class="ic">${icon(ic)}</span><b>${n}</b><span class="grow">${l}</span><span class="muted">›</span></a>`).join('')}</div>` : `<p class="muted" style="margin:0">Nothing is waiting on you. Replies, follow-ups and forms will show up here.</p>`}</section>
-  <div class="kpis">
+  ${checkCard()}<div class="kpis">
     ${kpi(studentsActive, 'students training', '#/families', 'famTab', 'current')}
     ${kpi(running.length, 'class passes running', '#/passes', 'passTab', 'running')}
     ${kpi(joined, 'joined from a pass this month', '#/passes', 'passTab', 'joined')}
@@ -478,7 +493,7 @@ function passItem(x, compact) {
   const open = ['booked', 'attended', 'no_show'].includes(x.status);
   return `<div class="item stack-m"><span class="av">${esc(s.first ? initials(s) : '?')}</span><div class="grow"><div class="t">${compact ? esc(sname(s)) : `<a href="#/family/${f.id}" style="color:inherit">${esc(sname(s))}</a>`} ${st(x.status)}</div>
     <div class="s">${compact ? '' : esc(fname(f)) + (f.mobile ? ` · <a href="tel:${esc(f.mobile)}">${esc(f.mobile)}</a>` : '') + ' · '}${fmtD(x.pass_start)} to ${fmtD(x.pass_end)} · ${visits.length} visit${visits.length === 1 ? '' : 's'}${c ? ' · first: ' + esc(c.name) + ' ' + fmtT(c.start_time) : ''}${x.outcome_note ? ' · ' + esc(x.outcome_note) : ''}</div></div>
-    ${open ? `<div class="acts">${!compact && f.mobile && ghlOn() ? `<button class="btn sm" data-act="text-family" data-id="${f.id}">${icon('text')} Text</button>` : ''}<button class="btn sm pri" data-act="join" data-s="${x.student_id}" data-t="${x.id}">Joined</button><button class="btn sm" data-act="pass-no" data-id="${x.id}">Not joining</button></div>` : ''}</div>`;
+    ${open ? `<div class="acts">${!compact && x.pass_end < today() ? `<button class="btn sm" data-act="script" data-k="pass" data-f="${f.id}" title="What to say on the call">${icon('phone')} Script</button>` : ''}${!compact && f.mobile && ghlOn() ? `<button class="btn sm" data-act="text-family" data-id="${f.id}">${icon('text')} Text</button>` : ''}<button class="btn sm pri" data-act="join" data-s="${x.student_id}" data-t="${x.id}">Joined</button><button class="btn sm" data-act="pass-no" data-id="${x.id}">Not joining</button></div>` : ''}</div>`;
 }
 SCREENS.passes = () => {
   const t = today(), tab = UI.passTab || 'running';
@@ -559,7 +574,7 @@ SCREENS.messages = () => {
 
 // ---------- Automations ----------
 SCREENS.automations = () => {
-  const flows = [['pass', 'Class passes'], ['hold', 'Holds'], ['cancel', 'Cancellations'], ['change', 'Plan changes'], ['makeup', 'Make-ups'], ['parents', 'Parent links']];
+  const flows = [['pass', 'Class passes'], ['hold', 'Holds'], ['cancel', 'Cancellations'], ['change', 'Plan changes'], ['makeup', 'Make-ups'], ['care', 'Keep in touch'], ['parents', 'Parent links']];
   return head('Automations', 'One owner per message: each flow is Off, Record only (prepared but never sent) or Send. Wording must be approved before a flow can send. No emoji in texts.') +
     flows.map(([k, l]) => `<h2 style="margin-top:18px">${l}</h2><div class="grid">${S.automations.filter(a => a.flow === k).map(a => `<article class="card"><div class="row between"><span class="chip ${a.channel === 'sms' ? 'brand' : ''}">${a.channel === 'sms' ? 'Text' : 'Email'}${a.audience === 'staff' ? ' to staff' : ''}</span>${a.approved_at ? chip('Approved ' + fmtD(a.approved_at.slice(0, 10)), 'ok') : chip('Not approved', 'warn')}</div>
       <h3 style="margin-top:8px">${esc(a.name)}</h3><p class="muted small" style="margin:2px 0 10px">${esc(a.description)}</p>
@@ -570,7 +585,7 @@ SCREENS.automations = () => {
 SCREENS.settings = () => {
   if (!isAdmin()) return '<p>Only the owner and admins can change settings.</p>';
   const tab = UI.setTab || 'studio';
-  const tabs = `<div class="tabs">${[['studio', 'Studio'], ['staff', 'Staff'], ['plans', 'Membership plans'], ['classes', 'Classes'], ['skills', 'Skills'], ['efc', 'EFC'], ['ghl', 'GHL']].map(([k, l]) => `<button data-act="set-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="tabs">${[['studio', 'Studio'], ['staff', 'Staff'], ['plans', 'Membership plans'], ['classes', 'Classes'], ['skills', 'Skills'], ['scripts', 'Call scripts'], ['checks', 'Checklists'], ['efc', 'EFC'], ['ghl', 'GHL']].map(([k, l]) => `<button data-act="set-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   let body = '';
   if (tab === 'studio') {
     const s = S.studio;
@@ -616,6 +631,8 @@ SCREENS.settings = () => {
       ${uniq(S.skills.map(x => x.discipline)).map(d => `<h3 style="margin-top:12px;text-transform:capitalize">${esc(d)}</h3><div class="list">${S.skills.filter(x => x.discipline === d).map(x => `<div class="item"><div class="grow">${esc(x.level)} · ${esc(x.name)}</div><button class="btn sm danger" data-act="skill-del" data-id="${x.id}">Remove</button></div>`).join('')}</div>`).join('')}
       <form class="form" data-form="skill" style="margin-top:14px">${field('Program', `<select name="discipline">${['dance', 'acro', 'circus', 'tiny'].map(d => opt(d, d)).join('')}</select>`)}${field('Level', inp('level', 'Level 1', 'text', 'required'))}${field('Skill', inp('name', '', 'text', 'required'), 'full')}<div class="full"><button class="btn pri">Add skill</button></div></form></div>`;
   }
+  if (tab === 'scripts') body = scriptsSettings();
+  if (tab === 'checks') body = checksSettings();
   return head('Settings', esc(S.studio.name)) + tabs + body;
 };
 
@@ -748,6 +765,7 @@ const ACT = {
     const ex = S.student_skills.find(x => x.student_id === d.s && x.skill_id === d.k);
     if (ex) await DB.del('student_skills', { student_id: d.s, skill_id: d.k }); else await DB.insert('student_skills', { student_id: d.s, skill_id: d.k, by: S.me.id, achieved_on: today() });
     await refresh(['student_skills']);
+    if (!ex) await levelDone(d.s, d.k);
   }),
   'skill-del': d => { if (confirm('Remove this skill? Stars already given for it are removed too.')) guard(async () => { await DB.del('skills', d.id); await refresh(['skills', 'student_skills']); }); },
   'staff-active': d => guard(async () => { const p = S._staff[d.id]; await DB.update('staff', d.id, { active: !p.active }); await refresh(['staff']); }),
@@ -1425,7 +1443,7 @@ SCREENS.care = () => {
     overdue: c.overdue.map(({ f, m, amount, who }) => `<div class="item stack-m"><span class="av" style="background:var(--err-soft);color:var(--err)">$</span><div class="grow"><div class="t">${f ? `<a href="#/family/${f.id}" style="color:inherit">${esc(fname(f))}</a>` : esc(m.parent || m.student || 'Unknown')} ${chip(money(amount) + ' overdue', 'err')} ${f ? '' : chip('Not in the hub')}</div><div class="s">${esc(listNames(uniq(who.filter(Boolean))))}${m.mobile ? ' · ' + esc(m.mobile) : ''}${m.last_attended ? ' · last in class ' + fmtD(m.last_attended) : ''}</div></div>${f ? contactBtns(f, `<button class="btn sm pri" data-act="care-log" data-k="overdue" data-f="${f.id}">${icon('check')} Chased</button>`) : m.mobile ? `<div class="acts"><a class="btn sm" href="tel:${esc(m.mobile)}">${icon('phone')} Call</a></div>` : ''}</div>`)
   }[tab];
   const help = { missing: 'Students who haven\'t been in class for 2 weeks or more (from the roll and EFC). A quick "we miss you" call keeps families. Holds are left out.', fresh: 'New families in their first 90 days. Check in at week 1, week 4 and week 8: how is it going, are the classes right, any questions?', overdue: 'Families EFC shows with an overdue balance. Mark one as chased and it drops off for a week.' }[tab];
-  return head('Keep in touch', 'The calls and texts that keep families happy and paying. Work down each list.') +
+  return head('Keep in touch', 'The calls and texts that keep families happy and paying. Work down each list.', `<button class="btn" data-act="script" data-k="${tab}">${icon('phone')} What to say</button>`) +
     `<div class="kpis">${tabs.map(([k, l, n]) => `<a href="javascript:void 0" data-act="care-tab" data-v="${k}" class="kpi ${tab === k ? 'hot' : n ? '' : 'zero'}"><b>${n}</b><span>${l.toLowerCase()}</span></a>`).join('')}</div>
     <div class="tabs">${tabs.map(([k, l, n]) => `<button data-act="care-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l} (${n})</button>`).join('')}</div>
     <p class="muted small" style="margin:-4px 0 12px">${help}</p>
@@ -1505,7 +1523,7 @@ Object.assign(ACT, {
   'more-open': () => {
     const n = counts(), r = route();
     const m = document.createElement('div'); m.className = 'sheet'; m.id = 'modal';
-    m.innerHTML = `<div class="box"><div class="grab"></div><button class="qs-btn" data-act="qs-open" style="margin-bottom:12px">${icon('search')}<span>Search families, classes…</span></button><div class="grid3">${NAV.filter(x => x[0] !== 'hd' && !MOBILE_NAV.includes(x[0]) && !(['settings', 'dashboard'].includes(x[0]) && !isAdmin())).map(([k, t]) => `<a href="#/${k}" data-act="close-go" data-v="${k}" style="${navOn(r, k) ? 'outline:2px solid var(--brand)' : ''}">${icon(k)}${esc(t)}${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join('')}</div>
+    m.innerHTML = `<div class="box"><div class="grab"></div><button class="qs-btn" data-act="qs-open" style="margin-bottom:12px">${icon('search')}<span>Search families, classes…</span></button><div class="grid3">${navList().filter(x => x[0] !== 'hd' && !mobNav().includes(x[0])).map(([k, t]) => `<a href="#/${k}" data-act="close-go" data-v="${k}" style="${navOn(r, k) ? 'outline:2px solid var(--brand)' : ''}">${icon(k)}${esc(t)}${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join('')}</div>
       <div class="row between" style="margin-top:14px"><span class="small muted">${esc(S.me.name)} · ${esc(S.me.role)}</span>${DB.demo ? '' : '<button class="btn sm" data-act="signout">Sign out</button>'}</div></div>`;
     m.addEventListener('mousedown', e => { if (e.target === m) closeModal(); });
     document.body.appendChild(m);
@@ -1589,9 +1607,10 @@ function eventView(id) {
   return head(esc(e.name), `${esc(EV_KIND[e.kind])} · ${e.date ? fmtLong(e.date) : 'no date yet'}${e.venue ? ' · ' + esc(e.venue) : ''}`, `<a class="btn" href="#/events">‹ All events</a><button class="btn" data-act="ev-edit" data-id="${id}">Edit</button><button class="btn pri" data-act="ev-group-new" data-id="${id}">${icon('plus')} ${exam ? 'Exam level' : 'Routine'}</button>`) +
     (e.notes ? `<p class="muted" style="margin-top:-8px">${esc(e.notes)}</p>` : '') +
     `<div class="kpis"><div class="kpi"><b>${x.kids}</b><span>students</span></div>${exam ? `<div class="kpi"><b>${es.filter(en => passedRes(en.result)).length}</b><span>passed</span></div>` : `<a href="javascript:void 0" data-act="ev-tab" data-v="order" class="kpi ${x.toOrder ? 'hot' : 'zero'}"><b>${x.toOrder}</b><span>costumes to order</span></a><div class="kpi ${x.noSize ? 'hot' : 'zero'}"><b>${x.noSize}</b><span>sizes missing</span></div>`}<a href="javascript:void 0" data-act="ev-tab" data-v="money" class="kpi ${unpaid.length ? 'hot' : 'zero'}"><b>${money(x.owed)}</b><span>not paid yet (${unpaid.length})</span></a></div>
-    <div class="tabs">${[['groups', exam ? 'Levels' : 'Routines'], ...(exam ? [] : [['order', 'Costume order']]), ['money', 'Not paid']].map(([k, l]) => `<button data-act="ev-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}<button data-act="ev-print" style="margin-left:auto">Print</button></div>
+    <div class="tabs">${[['groups', exam ? 'Levels' : 'Routines'], ...(exam ? [] : [['run', 'Run sheet'], ['order', 'Costume order']]), ['money', 'Not paid']].map(([k, l]) => `<button data-act="ev-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}<button data-act="ev-print" style="margin-left:auto">Print</button></div>
     <datalist id="sizes">${['Child XXS', 'Child XS', 'Child S', 'Child M', 'Child L', 'Child XL', 'Adult XS', 'Adult S', 'Adult M', 'Adult L'].map(z => `<option value="${z}">`).join('')}</datalist>
     ${tab === 'groups' ? (gs.length ? `<div class="stack">${groupsHtml}</div>` : `<div class="card">${emptyCard('events', exam ? 'Add the first exam level' : 'Add the first routine', exam ? 'Each level (e.g. Acro Level 2) holds the students sitting it.' : 'Each routine has a class, a costume and a fee. "Add whole class" fills in the students.')}</div>`)
+    : tab === 'run' && !exam ? runSheet(e, gs, es)
     : tab === 'order' ? `<div class="card">${order ? `<div class="list">${order}</div>` : emptyCard('events', 'No costumes yet', 'Add a costume to a routine to see the order list.')}</div>`
     : `<div class="card">${unpaid.length ? `<div class="list">${unpaid.map(en => { const s = S._students[en.student_id] || {}, f = fam(s.family_id), g = gs.find(g => g.id === en.group_id) || {}; return `<div class="item stack-m"><div class="grow"><div class="t">${esc(sname(s))} ${chip(money(g.fee), 'err')}</div><div class="s">${esc(g.name)} · ${esc(fname(f))}</div></div>${contactBtns(f, `<button class="btn sm pri" data-act="ev-paid" data-id="${en.id}">${icon('check')} Paid</button>`)}</div>`; }).join('')}</div>` : emptyCard('check', 'Everyone has paid')}</div>`}
     <p class="row" style="margin-top:16px">${e.status === 'done' ? `<button class="btn sm" data-act="ev-status" data-id="${id}" data-v="upcoming">Move back to upcoming</button>` : `<button class="btn sm" data-act="ev-status" data-id="${id}" data-v="done">Mark as done</button>`}${isAdmin() ? `<button class="btn sm danger" data-act="ev-del" data-id="${id}">Delete event</button>` : ''}</p>`;
@@ -1915,6 +1934,124 @@ FORMS['wl-add'] = async (f, v) => {
   closeModal(); await refresh(['waitlist']); toast('Added to the waitlist');
 };
 document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.input === 'wlq') { $('#wlSid').value = ''; const q = e.target.value.toLowerCase().trim(); $('#wlres').innerHTML = q.length < 2 ? '' : S.students.filter(s => s.status !== 'past' && sname(s).toLowerCase().includes(q)).slice(0, 6).map(s => `<button type="button" class="item btn" style="justify-content:flex-start" data-act="wl-pick" data-s="${s.id}"><b>${esc(sname(s))}</b>&nbsp;<span class="muted small">${esc(yearLabel(s.school_year))} · ${esc(fname(fam(s.family_id)))}</span></button>`).join(''); } });
+
+// ---------- teacher mode ----------
+const isTeacher = () => S.me && S.me.role === 'teacher';
+const TEACHER_NAV = ['today', 'timetable', 'families', 'progress', 'events', 'incidents', 'kiosk'];
+function navList() {
+  const ok = k => isTeacher() ? TEACHER_NAV.includes(k) : !(['settings', 'dashboard'].includes(k) && !isAdmin());
+  const out = [];
+  NAV.forEach(x => { if (x[0] === 'hd') out.push(x); else if (ok(x[0])) out.push(x); });
+  return out.filter((x, i) => x[0] !== 'hd' || (out[i + 1] && out[i + 1][0] !== 'hd'));
+}
+const mobNav = () => isTeacher() ? ['today', 'timetable', 'progress', 'incidents'] : MOBILE_NAV;
+function teacherDay() {
+  const t = today(), d = dow(t), mineAll = S.classes.filter(c => c.active && c.teacher_id === S.me.id);
+  const todays = d < 6 ? (mineAll.length ? mineAll : S.classes.filter(c => c.active)).filter(c => c.day === d) : [];
+  const now = nowHM(), greet = new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening';
+  const clsCard = c => {
+    const rs = roster(c.id, t), att = S.attendance.filter(a => a.class_id === c.id && a.date === t && a.status !== 'absent').length;
+    const med = rs.filter(r => r.s.medical), noPic = rs.filter(r => r.s.media_ok === false), extra = rs.filter(r => r.kind !== 'regular');
+    const past = c.end_time.slice(0, 5) < now;
+    return `<a class="item" href="#/class/${c.id}/${t}" style="text-decoration:none;color:inherit;${past ? 'opacity:.6' : ''}"><span class="bar" style="background:${esc(progOf(c).colour)}"></span><div class="grow"><div class="t">${fmtT(c.start_time)} · ${esc(c.name)} ${att ? chip(att + ' of ' + rs.length + ' here', 'ok') : chip(rs.length + ' booked')}</div>
+      <div class="s">${esc((S._age[c.age_group] || {}).name || '')}${extra.length ? ' · ' + extra.length + ' make-up or pass' : ''}${med.length ? ' · ' + chip('Medical: ' + med.map(r => r.s.first).join(', '), 'err') : ''}${noPic.length ? ' · ' + chip('No photos: ' + noPic.map(r => r.s.first).join(', '), 'warn') : ''}</div></div><span class="btn sm ${past ? '' : 'pri'}">Roll</span></a>`;
+  };
+  const week = mineAll.length ? DAYS.slice(0, 6).map((dn, i) => [dn, mineAll.filter(c => c.day === i)]).filter(x => x[1].length) : [];
+  const bdays = S.students.filter(s => s.dob && s.status !== 'past' && [0, 1, 2, 3, 4, 5, 6].some(i => addDays(t, i).slice(5) === s.dob.slice(5)) && (!mineAll.length || activeEnrol(s.id).some(e => mineAll.some(c => c.id === e.class_id))));
+  return head(`${greet}, ${esc(S.me.name.split(' ')[0])}`, fmtLong(t), `<a class="btn" href="#/kiosk">${icon('kiosk')} Check-in kiosk</a><button class="btn pri" data-act="inc-new">${icon('incidents')} Report an incident</button>`) +
+    checkCard() +
+    `<div class="grid two"><section class="card"><h2>${mineAll.length ? 'Your classes today' : 'Today\'s classes'}</h2>${todays.length ? `<div class="list">${todays.map(clsCard).join('')}</div>` : `<p class="empty">${d < 6 ? 'No classes for you today.' : 'No classes today. The studio runs Monday to Saturday.'}</p>`}
+      ${mineAll.length ? '' : '<p class="muted small">No classes are set to you yet, so this shows them all. The owner can set the teacher on each class in Settings, Classes.</p>'}</section>
+    <div class="stack">${week.length ? `<section class="card"><h2>Your week</h2><div class="list">${week.map(([dn, cs]) => `<div class="item"><div class="grow"><div class="t">${dn}</div><div class="s">${cs.map(c => `<a href="#/class/${c.id}">${fmtT(c.start_time)} ${esc(c.name)}</a>`).join(' · ')}</div></div></div>`).join('')}</div></section>` : ''}
+      ${bdays.length ? `<section class="card"><h2>Birthdays this week</h2><div class="list">${bdays.map(s => `<div class="item"><span class="av">${esc(initials(s))}</span><div class="grow"><div class="t">${esc(sname(s))}</div><div class="s">${fmtD(today().slice(0, 4) + s.dob.slice(4))}</div></div></div>`).join('')}</div></section>` : ''}
+      <section class="card"><h2>Quick links</h2><div class="row"><a class="btn" href="#/progress">${icon('progress')} Tick off skills</a><a class="btn" href="#/events">${icon('events')} Shows & exams</a></div></section></div></div>`;
+}
+
+// ---------- opening and closing checklists ----------
+const CHECK_DEF = {
+  open: ['Lights and aircon on', 'Unlock the doors and the parents\' waiting area', 'Mats out and checked for damage', 'First aid kit and ice packs stocked', 'Kiosk iPad on and charged', 'Check today\'s rolls for medical notes', 'Music and speakers working'],
+  close: ['Mats away and the floor clear', 'Lost property into the box', 'Bins emptied', 'Bathrooms checked', 'Kiosk iPad on charge', 'Aircon, lights and music off', 'Doors locked and alarm on']
+};
+const setting = k => ((S.settings || []).find(x => x.key === k) || {}).value;
+const checklists = () => Object.assign({}, CHECK_DEF, setting('checklists') || {});
+function checkCard() {
+  const t = today(); if (dow(t) > 5) return '';
+  const L = checklists(), list = UI.ckList || (new Date().getHours() < 15 ? 'open' : 'close');
+  const ticks = (S.checklist_ticks || []).filter(x => x.date === t), done = l => L[l].filter(i => ticks.some(x => x.list === l && x.item === i)).length;
+  if (!L.open.length && !L.close.length) return '';
+  const all = done(list) === L[list].length;
+  return `<section class="card" style="margin-bottom:14px"><div class="sec-title"><h2>${list === 'open' ? 'Opening' : 'Closing'} checklist ${all ? chip('Done', 'ok') : ''}</h2><div class="seg">${[['open', 'Opening'], ['close', 'Closing']].map(([k, l]) => `<button data-act="ck-list" data-v="${k}" class="${list === k ? 'on' : ''}">${l} ${done(k)}/${L[k].length}</button>`).join('')}</div></div>
+    <div class="ck-grid">${L[list].map(i => { const x = ticks.find(y => y.list === list && y.item === i); return `<label class="check ck ${x ? 'on' : ''}"><input type="checkbox" data-act="ck-tick" data-l="${list}" data-i="${esc(i)}" ${x ? 'checked' : ''}> <span>${esc(i)}${x ? `<small>${esc(((S._staff[x.by] || {}).name || '').split(' ')[0])} ${fmtTS(x.at).split(', ').pop()}</small>` : ''}</span></label>`; }).join('')}</div></section>`;
+}
+function checksSettings() {
+  const L = checklists();
+  return `<form class="card form" data-form="checks"><p class="muted small full" style="margin-top:0">One item per line. Staff tick these on My Day each day; ticks show who and when.</p>${field('Opening', `<textarea name="open" rows="9">${esc(L.open.join('\n'))}</textarea>`)}${field('Closing', `<textarea name="close" rows="9">${esc(L.close.join('\n'))}</textarea>`)}<div class="full"><button class="btn pri">Save checklists</button></div></form>`;
+}
+
+// ---------- call scripts ----------
+const SCRIPT_DEF = [
+  { k: 'missing', t: 'Missed classes', b: 'Hi {parent}, it\'s {staff} from Ascendance. We\'ve missed {students} the last couple of weeks and wanted to check everything is OK.\n\nIf busy or sick: No worries at all. Would a different day or time suit better? Members can come to any class for their age, so we can mix it up.\n\nIf thinking of stopping: That\'s OK, can I ask what\'s changed? (Listen. Then offer what fits: a hold while you\'re away, a smaller plan, or a different time.)\n\nClose: Great, we\'ll see {students} on ___. Thanks {parent}!' },
+  { k: 'fresh', t: 'New family check-in (week 1, 4, 8)', b: 'Hi {parent}, it\'s {staff} from Ascendance. Just a quick call to see how {students} is finding classes so far.\n\nAsk: What do they love? Anything they\'re unsure about? Is the time working for your family?\n\nTell them: they can come to any class for their age, and there\'s a parent app for make-ups and updates ({app}).\n\nWeek 4 and 8: Would they like to try another style? Acro and circus are a great add-on.\n\nClose: Thanks so much, we love having {students} here.' },
+  { k: 'pass', t: 'Class pass follow-up: did they join?', b: 'Hi {parent}, it\'s {staff} from Ascendance. How did {students} go with the class pass this week?\n\nIf they loved it: Amazing! The easiest way to keep going is a weekly membership: one class a week, or unlimited. Which classes did they enjoy most? I can lock in their spot now.\n\nIf unsure: What would help you decide? Would one more class help? (Offer a time.)\n\nIf cost: Our 1 class a week plan is the most popular way to start.\n\nIf no: No problem at all. Can I ask what didn\'t quite fit? (Log the reason.)' },
+  { k: 'overdue', t: 'Overdue payment', b: 'Hi {parent}, it\'s {staff} from Ascendance. Just a quick one: the last payment for {students} didn\'t go through. It happens all the time, usually a card has expired.\n\nCould you update the card in the EFC app, or I can take it over the phone now?\n\nIf money is tight: That\'s OK, thanks for telling me. Would a hold or a smaller plan help for a while?\n\nClose: Thanks {parent}, all sorted.' },
+  { k: 'enquiry', t: 'New enquiry on the phone', b: 'Thanks for calling Ascendance Academy, this is {staff}.\n\nAsk: Who is the class for, and what school year are they in? Have they done dance, acro or circus before?\n\nTell them: The best way to start is our 7-day Unlimited Class Pass. They can try every class for their age for a whole week and find what they love.\n\nBook it: What day would suit for their first class? Can I grab your name, mobile and email?\n\nClose: Wear comfy clothes, hair tied up, bring a water bottle. We\'ll text you the details. See you then!' },
+  { k: 'reenrol', t: 'Re-enrolment call', b: 'Hi {parent}, it\'s {staff} from Ascendance. We\'re locking in spots for next year and wanted to make sure {students} keeps theirs.\n\nAre you happy to stay on the same classes and times? (If yes: Wonderful, I\'ll lock that in.)\n\nIf changes: What would suit better? (Note the days and times.)\n\nIf not returning: Thank you for telling us. Can I ask why? (Listen, then thank them.)' }
+];
+const scripts = () => { const own = setting('scripts') || []; return SCRIPT_DEF.map(d => Object.assign({}, d, own.find(x => x.k === d.k) || {})); };
+function scriptsSettings() {
+  return `<div class="card"><p class="muted small" style="margin-top:0">What to say on the phone. Staff open these with the "What to say" and "Script" buttons. Fill-ins: <code>{parent}</code> <code>{students}</code> <code>{staff}</code> <code>{app}</code></p>
+    ${scripts().map(x => `<form class="form" data-form="script" data-k="${x.k}" style="margin-top:14px">${field('Title', inp('t', x.t, 'text', 'required'), 'full')}${field('Script', `<textarea name="b" rows="7">${esc(x.b)}</textarea>`, 'full')}<div class="full"><button class="btn sm pri">Save</button></div></form>`).join('')}</div>`;
+}
+
+// ---------- concert run sheet ----------
+function runSheet(e, gs, es) {
+  const gap = Number(UI.runGap ?? 2), kidsOf = g => es.filter(en => en.group_id === g.id).map(en => en.student_id);
+  const clash = gs.map((g, i) => { const mine = new Set(kidsOf(g)), out = []; for (let j = Math.max(0, i - gap); j < i; j++) kidsOf(gs[j]).forEach(sid => { if (mine.has(sid)) out.push({ sid, from: j }); }); return out; });
+  const n = clash.reduce((a, c) => a + c.length, 0);
+  const noPic = uniq(es.map(en => en.student_id)).map(id => S._students[id]).filter(s => s && s.media_ok === false);
+  const med = uniq(es.map(en => en.student_id)).map(id => S._students[id]).filter(s => s && s.medical);
+  return `<div class="card"><div class="row between"><p class="muted small" style="margin:0">The order routines go on stage. A <b>quick change</b> is a child in two routines within <select data-input="runGap" aria-label="Routines apart" style="width:auto;display:inline-block;padding:2px 6px">${[1, 2, 3, 4].map(k => opt(k, k, gap)).join('')}</select> of each other.</p>${n ? chip(n + ' quick change' + (n === 1 ? '' : 's'), 'err') : gs.length ? chip('No quick changes', 'ok') : ''}</div>
+    ${gs.length ? `<div class="list" style="margin-top:8px">${gs.map((g, i) => `<div class="item stack-m run-row ${clash[i].length ? 'hot' : ''}"><span class="av">${i + 1}</span><div class="grow"><div class="t">${esc(g.name)} <span class="muted small" style="font-weight:400">${kidsOf(g).length} on stage${g.costume ? ' · ' + esc(g.costume) : ''}</span></div>
+      ${clash[i].length ? `<div class="s" style="color:var(--err)">Quick change: ${clash[i].map(x => `${esc((S._students[x.sid] || {}).first || '')} (from #${x.from + 1})`).join(', ')}</div>` : ''}</div>
+      <div class="acts no-print"><button class="btn sm" data-act="ev-move" data-id="${g.id}" data-v="-1" ${i ? '' : 'disabled'} aria-label="Move up">↑</button><button class="btn sm" data-act="ev-move" data-id="${g.id}" data-v="1" ${i < gs.length - 1 ? '' : 'disabled'} aria-label="Move down">↓</button></div></div>`).join('')}</div>` : emptyCard('events', 'No routines yet', 'Add routines first, then put them in order here.')}</div>
+    ${gs.length ? `<h3 style="margin:16px 0 8px">Backstage lists</h3><div class="grid two">${gs.map((g, i) => `<section class="card"><h3 style="margin:0 0 6px">#${i + 1} ${esc(g.name)}</h3><div class="small">${kidsOf(g).map(id => S._students[id]).filter(Boolean).sort((a, b) => a.first.localeCompare(b.first)).map(s => `${esc(sname(s))}${s.medical ? ' ' + chip('Medical', 'err') : ''}${s.media_ok === false ? ' ' + chip('No photos', 'warn') : ''}`).join('<br>') || '<span class="muted">Nobody yet</span>'}</div></section>`).join('')}</div>
+      <div class="grid two" style="margin-top:14px"><section class="card"><h3 style="margin-top:0">No photos or video (for the photographer)</h3>${noPic.length ? noPic.map(s => esc(sname(s)) + ` <span class="muted small">${esc(gs.filter(g => kidsOf(g).includes(s.id)).map(g => '#' + (gs.indexOf(g) + 1)).join(', '))}</span>`).join('<br>') : '<p class="muted small">Everyone is OK for photos.</p>'}</section>
+      <section class="card"><h3 style="margin-top:0">Medical (for the backstage helpers)</h3>${med.length ? med.map(s => `<b>${esc(sname(s))}</b>: ${esc(s.medical)}`).join('<br>') : '<p class="muted small">No medical notes.</p>'}</section></div>` : ''}`;
+}
+
+async function levelDone(sid, skillId) {
+  const k = S.skills.find(x => x.id === skillId); if (!k) return;
+  const has = new Set(S.student_skills.filter(x => x.student_id === sid).map(x => x.skill_id));
+  if (!S.skills.filter(x => x.discipline === k.discipline && x.level === k.level).every(x => has.has(x.id))) return;
+  const s = S._students[sid], f = fam(s.family_id);
+  await queue('level_complete', f, vars(f, [s], { level: k.level, discipline: k.discipline }), 'level:' + sid + ':' + k.discipline + ':' + k.level);
+  toast(`${s.first} finished ${k.level} in ${k.discipline}!`); load(['outbox']);
+}
+
+Object.assign(ACT, {
+  'ck-list': d => { UI.ckList = d.v; draw(); },
+  'ck-tick': (d, el) => guard(async () => {
+    const t = today(), ex = (S.checklist_ticks || []).find(x => x.date === t && x.list === d.l && x.item === d.i);
+    if (el.checked && !ex) await DB.insert('checklist_ticks', { date: t, list: d.l, item: d.i, by: S.me.id });
+    if (!el.checked && ex) await DB.del('checklist_ticks', ex.id);
+    await refresh(['checklist_ticks']);
+  }),
+  script: d => {
+    const all = scripts(), x = all.find(s => s.k === d.k) || all[0], f = d.f ? fam(d.f) : null;
+    const v = f ? vars(f, kids(f.id).filter(s => s.status !== 'past')) : { parent: '(parent)', students: '(child)', staff: S.me.name.split(' ')[0], app: 'their parent app link' };
+    modal('What to say', `<div class="seg" style="flex-wrap:wrap;margin-bottom:10px">${all.map(s => `<button data-act="script" data-k="${s.k}" data-f="${d.f || ''}" class="${s.k === x.k ? 'on' : ''}">${esc(s.t)}</button>`).join('')}</div><div class="card flat script"><pre>${esc(render(x.b, v))}</pre></div>${f && f.mobile ? `<div class="row" style="margin-top:10px"><a class="btn pri" href="tel:${esc(f.mobile)}">${icon('phone')} Call ${esc(f.parent_first)}</a></div>` : ''}`, { wide: true, nofocus: true });
+  },
+  'ev-move': d => guard(async () => {
+    const g = S.event_groups.find(x => x.id === d.id), gs = evGroups(g.event_id), i = gs.indexOf(g), j = i + Number(d.v);
+    if (j < 0 || j >= gs.length) return;
+    [gs[i], gs[j]] = [gs[j], gs[i]];
+    for (let k = 0; k < gs.length; k++) if (gs[k].sort !== k) await DB.update('event_groups', gs[k].id, { sort: k });
+    await refresh(['event_groups']);
+  })
+});
+FORMS.checks = async (f, v) => { const lines = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 40); await DB.upsert('settings', { key: 'checklists', value: { open: lines(v.open), close: lines(v.close) } }, 'key'); await refresh(['settings']); toast('Checklists saved'); };
+FORMS.script = async (f, v) => { const own = (setting('scripts') || []).filter(x => x.k !== f.dataset.k).concat([{ k: f.dataset.k, t: v.t.trim(), b: v.b }]); await DB.upsert('settings', { key: 'scripts', value: own }, 'key'); await refresh(['settings']); toast('Script saved'); };
+document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.input === 'runGap') { UI.runGap = Number(e.target.value); draw(); } });
 
 DB.auth.on(ev => { if (ev === 'SIGNED_IN' && !S.me) start(); if (ev === 'SIGNED_OUT') location.reload(); });
 window.HUB = { S, load, sweep, draw };

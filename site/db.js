@@ -135,6 +135,17 @@
       if (D.pass_requests) return;
       D.families.forEach(f => { f.portal_token = f.portal_token || tok(); f.referral_code = f.referral_code || code(); });
       D.reenrol = []; D.waitlist = []; D.referrals = []; D.pass_requests = [];
+      D.checklist_ticks = [];
+      const A = (key, flow, name, description, body, sort) => { if (!D.automations.some(x => x.key === key)) D.automations.push({ key, flow, name, description, channel: 'sms', audience: 'family', subject: null, body, mode: 'record', approved_by: null, approved_at: null, sort }); };
+      A('portal_invite', 'parents', 'Parent app link', 'Sent when staff text a family their parent app link.', 'Hi {parent}, here is your Ascendance parent app: {link} See your classes, book make-ups and update medical details. Save it to your home screen.', 200);
+      A('reenrol_invite', 'parents', 'Re-enrolment', 'Sent when re-enrolment links are created for the new year.', "Hi {parent}, it's time to lock in {students}'s spot for {round} at Ascendance Academy. It takes 30 seconds: {link}", 210);
+      A('reenrol_chase', 'parents', 'Re-enrolment reminder', 'Sent 5 days after the re-enrolment link if there is no answer yet.', "Hi {parent}, just a reminder to lock in {students}'s {round} spot at Ascendance. It takes 30 seconds: {link}", 215);
+      A('spot_offer', 'parents', 'Waitlist spot offer', 'Sent when a spot opens and staff offer it to the next family on the waitlist.', 'Hi {parent}, great news: a spot has opened in {class} for {students}. We can hold it for 48 hours. Tap to say yes or no: {link}', 220);
+      A('miss_you', 'care', 'We miss you', 'Sent when a student has missed 2 weeks of class (not on a hold).', "Hi {parent}, we have missed {students} in class the last couple of weeks! Everything OK? If the times aren't working any more, just reply and we can find a better class.", 300);
+      A('new_week1', 'care', 'New family: week 1', 'Sent one week after a new family starts.', "Hi {parent}, it's the team at Ascendance. How was {students}'s first week? Any questions about classes, uniform or anything else, just reply here. Your parent app: {app}", 310);
+      A('new_week4', 'care', 'New family: week 4', 'Sent four weeks after a new family starts.', 'Hi {parent}, {students} has been with us a month now! We would love to hear how it is going. Want to try another style? Members can come to any class for their age.', 320);
+      A('birthday', 'care', 'Happy birthday', "Sent on a student's birthday.", 'Happy birthday {students}! Have the best day. From everyone at Ascendance Academy.', 330);
+      A('level_complete', 'care', 'Level complete', 'Sent when a student earns every star in a level.', 'Hi {parent}, big news: {students} has finished {level} in {discipline}! Every skill done. We are so proud. See their stars in your parent app: {app}', 340);
       const ago = h => new Date(Date.now() - h * 36e5).toISOString();
       const c3 = D.classes.find(c => c.active && c.age_group === 'shining'), cK = D.classes.find(c => c.active && c.age_group === 'shooting');
       const ref = D.families[2];
