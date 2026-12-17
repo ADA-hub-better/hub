@@ -2,82 +2,393 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<title>Ascendance parent app</title>
+<meta name="theme-color" content="#5f3aa6">
+<title>Ascendance Parent Hub</title>
 <link rel="icon" href="../img/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../img/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ascendance">
 <link rel="stylesheet" href="../app.css">
 <link rel="stylesheet" href="../parent.css">
+<style>
+/* Parent Hub: phone-first app with a bottom tab bar, like AMA OS's Member Hub, in Ascendance purple */
+body{background:var(--bg)}
+.ph{max-width:640px;margin:0 auto;padding:0 0 calc(86px + env(safe-area-inset-bottom))}
+.ph-hero{background:linear-gradient(135deg,#5f3aa6,#7e54c6 55%,#a46fe0);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 18px 22px;border-radius:0 0 22px 22px}
+.ph-hero .ptop{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ph-hero img{height:38px;filter:brightness(0) invert(1)}
+.ph-hero h1{font-size:26px;margin:14px 0 2px;color:#fff}
+.ph-hero p{margin:0;opacity:.9;font-size:14px}
+.ph-hero .ppill{background:rgba(255,255,255,.18);border-radius:99px;padding:4px 11px;font-size:12px;font-weight:600;color:#fff}
+.ph-body{padding:14px 14px 0}
+.ph-body .card{margin-bottom:14px}
+.ph-body h2{font-size:17px;margin:0 0 8px}
+.psec{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);margin:20px 4px 8px}
+.pkbar{display:flex;gap:8px;overflow:auto;padding:12px 14px 0;scrollbar-width:none}
+.pkbar button{border:1.5px solid var(--line-2);background:var(--panel);border-radius:99px;padding:6px 14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.pkbar button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.ptiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}
+.ptiles button{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 4px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;color:var(--ink);box-shadow:var(--sh)}
+.ptiles svg{width:24px;height:24px;color:var(--brand)}
+.pnote{display:flex;gap:12px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.pnote.gold{border-left-color:var(--star);background:var(--star-soft)}
+.pnote.err{border-left-color:var(--err)}
+.pnote b{display:block}.pnote p{margin:2px 0 0;font-size:14px;color:var(--ink-2)}
+.pnote .btn{margin-left:auto;flex:none}
+.pday{font-size:13px;font-weight:700;color:var(--brand-2);margin:16px 4px 6px}
+.pday.today{color:var(--pink)}
+.pses{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:center}
+.pses .ptm{width:58px;flex:none;font-weight:700;font-size:15px;line-height:1.2}
+.pses .ptm span{display:block;font-weight:500;font-size:12px;color:var(--ink-3)}
+.pses .pwhat{flex:1;min-width:0}
+.pses .pwhat b{display:block}
+.pses .pwhat .s{font-size:13px;color:var(--ink-3)}
+.pses .pacts{display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex:none}
+.pses.away{background:var(--panel-2);border-style:dashed}
+.pses.away .pwhat b{text-decoration:line-through;color:var(--ink-3)}
+.pses.mk{border-color:var(--star);background:var(--star-soft)}
+.pkid-h{display:flex;gap:12px;align-items:center}
+.pav{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--brand);color:#fff;font-weight:700;flex:none;font-size:17px}
+.plvl{margin:10px 0}
+.plvl .row{justify-content:space-between;font-size:14px}
+.pbar{height:9px;border-radius:9px;background:var(--panel-2);overflow:hidden;margin-top:4px;border:1px solid var(--line)}
+.pbar i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),#c08bf0)}
+.pbar.done i{background:var(--star)}
+.pfeed li{display:flex;gap:10px;align-items:center}
+.pfeed svg{width:18px;height:18px;color:var(--star);flex:none}
+.pdots{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0}
+.pdots i{width:14px;height:14px;border-radius:4px;background:var(--ok)}
+.pdots i.a{background:var(--err-soft);border:1px solid var(--err)}
+.pdots i.m{background:var(--star)}
+.ptabs{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:20}
+.ptabs div{display:flex;max-width:640px;width:100%}
+.ptabs button{flex:1;background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--ink-3);padding:6px 0;cursor:pointer;position:relative}
+.ptabs button svg{width:24px;height:24px}
+.ptabs button.on{color:var(--brand)}
+.ptabs .pbdg{position:absolute;top:2px;left:calc(50% + 6px);background:var(--pink);color:#fff;border-radius:99px;font-size:10px;padding:0 5px;line-height:16px}
+.psheet-bg{position:fixed;inset:0;background:rgba(20,10,40,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.psheet{background:var(--panel);width:100%;max-width:640px;max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 18px calc(22px + env(safe-area-inset-bottom));animation:up .18s ease-out}
+.psheet h2{font-size:19px;margin:0 0 4px}
+.psheet .px{float:right;background:var(--panel-2);border:0;border-radius:99px;width:32px;height:32px;font-size:18px;cursor:pointer}
+@keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+.ppick{display:grid;gap:8px;margin:12px 0}
+.ppick label,.ppick button.popt{display:flex;gap:10px;align-items:center;border:1.5px solid var(--line-2);border-radius:12px;padding:11px 13px;cursor:pointer;background:var(--panel);text-align:left;font:inherit;color:inherit;width:100%}
+.ppick label:has(input:checked){border-color:var(--brand);box-shadow:0 0 0 2px var(--brand) inset;background:var(--brand-soft)}
+.ppick .grow b{display:block}.ppick .s{font-size:13px;color:var(--ink-3)}
+.pf{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+.pf textarea,.pf input,.pf select{display:block;width:100%;margin-top:4px;padding:10px 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--panel);font-weight:400}
+.pbig{width:100%;padding:13px;font-size:16px;border-radius:12px;margin-top:12px}
+.pok-big{text-align:center;padding:8px 0}.pok-big svg{width:52px;height:52px;color:var(--star)}
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2a1d40;color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;z-index:60;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:90vw;text-align:center}
+.pempty{text-align:center;color:var(--ink-3);padding:18px 8px}
+</style>
 </head>
 <body>
-<div class="wrap" id="root"><p class="muted">Loading…</p></div>
+<div class="ph" id="root"><p class="muted" style="padding:30px;text-align:center">Loading…</p></div>
 <script src="../config.js"></script>
 <script src="../vendor/supabase.js"></script>
 <script src="../db.js"></script>
 <script src="../parent.js"></script>
 <script>
 (async () => {
-  const { esc, DAYS, time, date, longDate, year, busy, show, broken, contact, token, STAR } = P;
-  const ui = { open: null, opts: null, edit: null };
-  let r;
-  async function load() { try { r = await DB.rpc('portal_get', { p_token: token }); } catch (e) { r = null; } }
-  await load(); if (!r) { broken(); return; }
+  const { esc, DAYS, time, date, longDate, year, STAR } = P;
+  const KEY = 'ada_parent_t' + (DB.demo ? '_demo' : '');
+  let token = P.token;
+  try { if (token) localStorage.setItem(KEY, token); else token = localStorage.getItem(KEY) || ''; } catch (e) {}
+  const ui = { tab: (location.hash || '#home').slice(1), kid: null, days: 28, sheet: null };
+  if (!['home', 'classes', 'kids', 'more'].includes(ui.tab)) ui.tab = 'home';
+  let r = null, sess = [];
+  const root = document.getElementById('root');
+  const rpc = (n, a) => DB.rpc(n, Object.assign({ p_token: token }, a || {}));
+  async function load() {
+    try { [r, sess] = await Promise.all([rpc('portal_get'), rpc('portal_sessions', { p_days: ui.days })]); sess = sess || []; } catch (e) { r = null; }
+  }
+  await load();
+  if (!r) { root.innerHTML = '<div class="wrap">' + P.logo + '<div class="card"><h1>This link is not working</h1><p>Please open the full link from our message, or call us on 0432 997 949 and we will send a new one.</p></div></div>'; return; }
   const st = r.studio || {};
-  const shareUrl = () => new URL('../book/', location.href).href.split('?')[0] + '?ref=' + encodeURIComponent(r.referral_code || '') + P.demoQ;
+  const TODAY = r.today || new Date().toISOString().slice(0, 10);
+  const addDays = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+  const I = {
+    home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',
+    cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>',
+    kids: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3.5"/><path d="M2.5 21c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5"/><circle cx="17.5" cy="8.5" r="2.5"/><path d="M17 14.5c2.6.2 4.5 2.4 4.5 5"/></svg>',
+    more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
+    away: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M9.5 13.5l5 5M14.5 13.5l-5 5"/></svg>',
+    swap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>',
+    gift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v9h14v-9M12 8c-2-4-6-4-6-1.5S9 8 12 8zm0 0c2-4 6-4 6-1.5S15 8 12 8z"/></svg>',
+    chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/></svg>'
+  };
   const chip = (t, k) => `<span class="chip ${k || ''}">${esc(t)}</span>`;
-  function kidCard(k) {
-    const owed = k.makeups.filter(m => m.status === 'owed'), booked = k.makeups.filter(m => m.status === 'booked');
-    return `<section class="card"><div class="kid"><span class="av">${esc((k.first[0] || '') + (k.last[0] || ''))}</span><div><h2 style="margin:0">${esc(k.first)}</h2><div class="muted small">${esc(year(k.school_year))}${k.skills && k.skills.stars ? ` · <span class="stars">${STAR}${k.skills.stars} skills</span>` : ''}</div></div></div>
-      ${(k.levels || []).length ? `<p class="small" style="margin:4px 0">${k.levels.map(l => chip(l.level + ' ' + l.discipline + ' complete', 'warn')).join(' ')}</p>` : ''}
-      <h3 style="margin:12px 0 0">Classes</h3>
-      <ul class="lines">${k.classes.length ? k.classes.map(c => `<li><span>${DAYS[c.day]} ${time(c.start)}</span><span class="s">${esc(c.name)}</span></li>`).join('') : '<li class="s">No regular classes. Members can come to any class for their age.</li>'}</ul>
-      ${booked.length || owed.length ? `<h3 style="margin:12px 0 0">Make-up classes</h3><ul class="lines">
-        ${booked.map(m => `<li><span><b>Booked:</b> ${esc(longDate(m.booked_date))}<br><span class="s">${esc(m.booked || '')}</span></span><button class="btn sm" data-cancel="${m.id}">Cancel</button></li>`).join('')}
-        ${owed.map(m => `<li><span>Missed ${esc(date(m.missed))}<br><span class="s">Use by ${esc(date(m.expires))}</span></span><button class="btn sm pri" data-book="${m.id}">Book a make-up</button></li>${ui.open === m.id ? `<li style="display:block">${slots(m)}</li>` : ''}`).join('')}</ul>` : ''}
-      ${(k.shows || []).length ? `<h3 style="margin:12px 0 0">Shows & exams</h3><ul class="lines">${k.shows.map(s => `<li><span>${esc(s.event)}${s.date ? ' · ' + esc(date(s.date)) : ''}<br><span class="s">${esc(s.group)}${s.costume ? ' · ' + esc(s.costume) + (s.size ? ' (size ' + esc(s.size) + ')' : ' (size needed)') : ''}${s.venue ? ' · ' + esc(s.venue) : ''}${s.result ? ' · Result: ' + esc(s.result) : ''}</span></span>${s.fee ? (s.paid ? chip('Paid', 'ok') : chip('$' + s.fee + ' to pay', 'err')) : ''}</li>`).join('')}</ul>` : ''}
-      <h3 style="margin:12px 0 0">Health & photos</h3>
-      ${ui.edit === k.id ? `<form class="stack" data-save="${k.id}" style="margin-top:8px"><label class="f">Medical or allergies<textarea name="medical" rows="2" placeholder="None">${esc(k.medical || '')}</textarea></label><label class="check"><input type="checkbox" name="media_ok" ${k.media_ok ? 'checked' : ''}> OK for ${esc(k.first)} to appear in our photos and videos</label><div class="row"><button class="btn pri">Save</button><button type="button" class="btn" data-edit="">Cancel</button></div><p class="small" data-msg></p></form>`
-        : `<ul class="lines"><li><span class="s">Medical</span><span>${esc(k.medical || 'None')}</span></li><li><span class="s">Photos and videos</span><span>${k.media_ok ? 'OK' : 'Please leave out'}</span></li></ul><button class="btn sm" data-edit="${k.id}">Update</button>`}
-    </section>`;
+  const kids = () => r.kids || [];
+  const kidOn = k => !ui.kid || ui.kid === k.id;
+  const dayName = d => d === TODAY ? 'Today' : d === addDays(TODAY, 1) ? 'Tomorrow' : longDate(d);
+  const owedAll = () => kids().flatMap(k => k.makeups.filter(m => m.status === 'owed').map(m => Object.assign({ kid: k }, m)));
+  const mkFor = id => owedAll().find(m => m.id === id);
+
+  // ---------- one class coming up ----------
+  function sesHtml(x) {
+    const two = kids().length > 1, who = two ? `<span class="s">${esc(x.first)}</span>` : '';
+    const tm = `<div class="ptm">${time(x.start)}<span>${time(x.end)}</span></div>`;
+    const k = `data-s="${x.student_id}" data-c="${x.class_id}" data-d="${x.date}"`;
+    if (x.kind === 'makeup') {
+      return `<div class="pses mk">${tm}<div class="pwhat"><b>${esc(x.name)}</b><span class="s">${two ? esc(x.first) + ' · ' : ''}Make-up class</span></div>
+        <div class="pacts">${x.locked ? chip('Make-up', 'warn') : `<button class="btn sm" data-act="mk-cancel" data-m="${x.makeup_id}">Cancel make-up</button>`}</div></div>`;
+    }
+    let acts = '', note = '';
+    const m = x.makeup;
+    if (x.here) acts = chip('Checked in', 'ok');
+    else if (x.away) {
+      note = m && m.status === 'booked' ? `Away. Make-up booked: ${esc(m.booked || '')} ${esc(date(m.booked_date))}` : m && m.status === 'owed' ? 'Away. Make-up to use' : 'Away';
+      if (!x.locked) {
+        if (m && m.status === 'owed') acts = `<button class="btn sm pri" data-act="mk-book" data-m="${m.id}">Book make-up</button>`;
+        if (x.by_parent && (!m || m.status === 'owed')) acts += `<button class="btn sm" data-act="undo" ${k}>Undo</button>`;
+      } else acts = chip('Away', '');
+    } else if (x.locked) acts = chip(x.date === TODAY ? 'On now' : 'Done', '');
+    else acts = `<button class="btn sm" data-act="away" ${k}>Can't make it</button>`;
+    return `<div class="pses ${x.away ? 'away' : ''}">${tm}<div class="pwhat"><b>${esc(x.name)}</b>${note ? `<span class="s">${two ? esc(x.first) + ' · ' : ''}${note}</span>` : who}</div><div class="pacts">${acts}</div></div>`;
   }
-  function slots(m) {
-    if (!ui.opts) return '<p class="muted small">Finding classes…</p>';
-    if (!ui.opts.length) return `<p class="small">No spare spots in the next 3 weeks for this age group. Please ${contact(st)} and we will find one.</p>`;
-    const byDay = {}; ui.opts.forEach(o => (byDay[o.date] = byDay[o.date] || []).push(o));
-    return `<div class="slots">${Object.entries(byDay).slice(0, 10).map(([d, os]) => `<h3>${esc(longDate(d))}</h3>${os.map(o => `<button class="btn" data-pick="${m.id}" data-c="${o.class_id}" data-d="${o.date}"><span>${time(o.start)} · ${esc(o.name)}</span><span class="muted">Book</span></button>`).join('')}`).join('')}</div><p class="small" id="slotMsg"></p>`;
+  function sessList(list, empty) {
+    if (!list.length) return `<div class="card pempty">${empty}</div>`;
+    let out = '', last = '';
+    list.forEach(x => { if (x.date !== last) { out += `<div class="pday ${x.date === TODAY ? 'today' : ''}">${esc(dayName(x.date))}</div>`; last = x.date; } out += sesHtml(x); });
+    return out;
   }
+  const mySess = () => sess.filter(x => !ui.kid || x.student_id === ui.kid);
+
+  // ---------- screens ----------
+  function kbar() {
+    if (kids().length < 2) return '';
+    return `<div class="pkbar"><button data-act="kid" data-k="" class="${!ui.kid ? 'on' : ''}">Everyone</button>${kids().map(k => `<button data-act="kid" data-k="${k.id}" class="${ui.kid === k.id ? 'on' : ''}">${esc(k.first)}</button>`).join('')}</div>`;
+  }
+  function notices() {
+    const out = [];
+    (r.holds || []).forEach(h => out.push(`<div class="pnote"><div><b>Membership paused</b><p>${esc(longDate(h.start))} to ${esc(longDate(h.end))} (${esc(h.ref)}). Classes and billing restart when you are back.</p></div></div>`));
+    const owed = owedAll().filter(m => kidOn(m.kid));
+    if (owed.length) out.push(`<div class="pnote gold"><div><b>${owed.length === 1 ? '1 make-up class' : owed.length + ' make-up classes'} to use</b><p>Use by ${esc(date(owed[0].expires))}. Pick any class for their age with a spare spot.</p></div><button class="btn sm pri" data-act="mk-book" data-m="${owed[0].id}">Book</button></div>`);
+    kids().filter(kidOn).forEach(k => (k.shows || []).forEach(s => { if (s.fee && !s.paid) out.push(`<div class="pnote err"><div><b>${esc(s.event)}: $${esc(s.fee)} to pay</b><p>${esc(k.first)} · ${esc(s.group)}${s.date ? ' · ' + esc(date(s.date)) : ''}</p></div></div>`); else if (s.costume && !s.size) out.push(`<div class="pnote"><div><b>Costume size needed</b><p>${esc(k.first)} · ${esc(s.event)}. Please message us their size.</p></div></div>`); }));
+    return out.join('');
+  }
+  function home() {
+    const next = mySess().filter(x => x.date <= addDays(TODAY, 7));
+    const ks = kids().filter(kidOn);
+    return `${notices()}
+      <div class="ptiles">
+        <button data-act="tab" data-t="classes">${I.away}Can't make it</button>
+        <button data-act="pick-mk">${I.swap}Make-up</button>
+        <button data-act="friend">${I.gift}Bring a friend</button>
+        <button data-act="msg">${I.chat}Message us</button>
+      </div>
+      <div class="psec">Coming up this week</div>
+      ${sessList(next, 'No classes in the next 7 days.')}
+      ${next.length ? `<button class="btn" style="width:100%" data-act="tab" data-t="classes">See all upcoming classes</button>` : ''}
+      <div class="psec">Progress</div>
+      ${ks.map(k => { const cur = curLevels(k); return `<div class="card"><div class="pkid-h"><span class="pav">${esc(k.first[0] || '')}</span><div class="grow"><b>${esc(k.first)}</b><div class="small muted">${k.skills && k.skills.stars ? `<span class="stars">${STAR}${k.skills.stars} skills earned</span>` : 'Skills appear here as teachers tick them off'}</div></div><button class="btn sm" data-act="tab" data-t="kids" data-k="${k.id}">See all</button></div>
+        ${cur.map(lvBar).join('')}</div>`; }).join('')}
+      ${feed(ks)}`;
+  }
+  const curLevels = k => { const by = {}; (k.progress || []).forEach(p => { if (!by[p.discipline] && p.done < p.total) by[p.discipline] = p; }); return Object.values(by); };
+  const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
+  const lvBar = p => `<div class="plvl"><div class="row"><span><b>${esc(cap(p.discipline))}</b> · ${esc(p.level)}</span><span class="muted small">${p.done} of ${p.total}</span></div><div class="pbar ${p.done === p.total ? 'done' : ''}"><i style="width:${p.total ? Math.round(p.done / p.total * 100) : 0}%"></i></div></div>`;
+  function feed(ks) {
+    const items = ks.flatMap(k => (k.recent_skills || []).map(s => ({ k, s }))).sort((a, b) => (b.s.on || '').localeCompare(a.s.on || '')).slice(0, 6);
+    if (!items.length) return '';
+    return `<div class="psec">Latest stars</div><div class="card"><ul class="lines pfeed">${items.map(({ k, s }) => `<li><span class="row" style="gap:10px">${STAR}<span><b>${esc(k.first)}</b> earned <b>${esc(s.name)}</b><br><span class="s">${esc(cap(s.discipline))} ${esc(s.level)} · ${esc(date(s.on))}</span></span></span></li>`).join('')}</ul></div>`;
+  }
+  function classes() {
+    const owed = owedAll().filter(m => kidOn(m.kid));
+    const list = mySess();
+    return `<p class="muted small" style="margin:12px 4px 0">Tap <b>Can't make it</b> and ${esc(kids().length > 1 ? 'they get' : (kids()[0] || {}).first ? kids()[0].first + ' gets' : 'they get')} a free make-up class to use in any class for their age. You can change it until the class starts.</p>
+      ${owed.length ? `<div class="psec">Make-ups to use</div><div class="card"><ul class="lines">${owed.map(m => `<li><span>${kids().length > 1 ? `<b>${esc(m.kid.first)}</b> · ` : ''}Missed ${esc(m.missed_class || 'class')} ${esc(date(m.missed))}<br><span class="s">Use by ${esc(date(m.expires))}</span></span><button class="btn sm pri" data-act="mk-book" data-m="${m.id}">Book a class</button></li>`).join('')}</ul></div>` : ''}
+      <div class="psec">Upcoming classes</div>
+      ${sessList(list, 'No classes coming up. If that looks wrong, message us.')}
+      ${ui.days < 56 ? `<button class="btn" style="width:100%" data-act="more-days">Show more weeks</button>` : ''}
+      <div class="psec">Change a regular class</div>
+      <div class="card"><p class="small" style="margin:0 0 10px">Want a different day or time, or another class each week? Ask here and we will confirm with you.</p>
+        <div class="row"><button class="btn pri" data-act="req-move">Move to a different class</button><button class="btn" data-act="req-add">Add a class</button></div></div>`;
+  }
+  function kidsTab() {
+    const ks = kids().filter(kidOn);
+    if (!ks.length) return '<div class="card pempty">No children on file yet.</div>';
+    return ks.map(k => {
+      const att = k.att || [], here = att.filter(a => a.s !== 'absent').length, away = att.filter(a => a.s === 'absent').length;
+      return `<div class="card"><div class="pkid-h"><span class="pav">${esc((k.first[0] || '') + (k.last ? k.last[0] : ''))}</span><div class="grow"><h2 style="margin:0">${esc(k.first)} ${esc(k.last || '')}</h2><div class="muted small">${esc(year(k.school_year))}${k.skills && k.skills.stars ? ` · <span class="stars">${STAR}${k.skills.stars} skills</span>` : ''}</div></div></div>
+        ${(k.levels || []).length ? `<p class="small" style="margin:8px 0 0">${k.levels.map(l => chip(l.level + ' ' + l.discipline + ' complete', 'warn')).join(' ')}</p>` : ''}
+        <h3 style="margin:14px 0 0">Classes each week</h3>
+        <ul class="lines">${k.classes.length ? k.classes.map(c => `<li><span>${DAYS[c.day]} ${time(c.start)}${c.end ? '–' + time(c.end) : ''}</span><span class="s">${esc(c.name)}</span></li>`).join('') : '<li class="s">No regular class yet. Message us to choose one.</li>'}</ul>
+        ${(k.progress || []).length ? `<h3 style="margin:14px 0 0">Progress</h3>${k.progress.map(lvBar).join('')}` : ''}
+        ${(k.recent_skills || []).length ? `<h3 style="margin:14px 0 0">Latest stars</h3><ul class="lines pfeed">${k.recent_skills.map(s => `<li><span class="row" style="gap:8px">${STAR}${esc(s.name)}</span><span class="s">${esc(date(s.on))}</span></li>`).join('')}</ul>` : ''}
+        <h3 style="margin:14px 0 0">Attendance</h3>
+        ${att.length ? `<p class="small" style="margin:4px 0">Last 12 weeks: <b>${here}</b> classes${away ? `, ${away} away` : ''}.</p><div class="pdots">${att.slice().reverse().map(a => `<i class="${a.s === 'absent' ? 'a' : a.s === 'makeup' ? 'm' : ''}" title="${esc(date(a.d) + ' ' + a.n + ': ' + a.s)}"></i>`).join('')}</div>
+          <ul class="lines">${att.slice(0, 6).map(a => `<li><span>${esc(date(a.d))} · ${esc(a.n)}</span>${a.s === 'absent' ? chip('Away', '') : a.s === 'makeup' ? chip('Make-up', 'warn') : a.s === 'trial' ? chip('Trial', 'brand') : chip('Here', 'ok')}</li>`).join('')}</ul>` : '<p class="small muted">Nothing yet.</p>'}
+        ${(k.shows || []).length ? `<h3 style="margin:14px 0 0">Shows & exams</h3><ul class="lines">${k.shows.map(s => `<li><span>${esc(s.event)}${s.date ? ' · ' + esc(date(s.date)) : ''}<br><span class="s">${esc(s.group)}${s.costume ? ' · ' + esc(s.costume) + (s.size ? ' (size ' + esc(s.size) + ')' : ' (size needed)') : ''}${s.venue ? ' · ' + esc(s.venue) : ''}${s.result ? ' · Result: ' + esc(s.result) : ''}</span></span>${s.fee ? (s.paid ? chip('Paid', 'ok') : chip('$' + s.fee + ' to pay', 'err')) : ''}</li>`).join('')}</ul>` : ''}
+        <h3 style="margin:14px 0 0">Health & photos</h3>
+        <ul class="lines"><li><span class="s">Medical or allergies</span><span>${esc(k.medical || 'None')}</span></li><li><span class="s">Photos and videos</span><span>${k.media_ok ? 'OK' : 'Please leave out'}</span></li></ul>
+        <button class="btn sm" data-act="health" data-k="${k.id}">Update</button></div>`;
+    }).join('');
+  }
+  function more() {
+    const plans = kids().filter(k => k.plan);
+    const reqs = r.requests || [];
+    return `<div class="psec">Membership</div><div class="card">
+        ${plans.length ? `<ul class="lines">${plans.map(k => `<li><span><b>${esc(k.first)}</b><br><span class="s">${esc(k.plan.name)}${k.plan.since ? ' · since ' + esc(date(k.plan.since, { month: 'short', year: 'numeric' })) : ''}</span></span>${k.plan.weekly ? `<span>$${esc(Number(k.plan.weekly).toFixed(2))}/wk</span>` : ''}</li>`).join('')}</ul>` : '<p class="small muted" style="margin:0">Ask us about your plan and billing.</p>'}
+        ${(r.holds || []).map(h => `<p class="small" style="margin:6px 0 0">${chip('Paused', 'warn')} ${esc(date(h.start))} to ${esc(date(h.end))}</p>`).join('')}
+        <div class="row" style="margin-top:12px"><button class="btn" data-act="req-hold">Ask for a break</button><button class="btn" data-act="req-stop">Thinking of stopping?</button></div></div>
+      ${reqs.length ? `<div class="psec">Your recent requests</div><div class="card"><ul class="lines">${reqs.map(q => `<li><span class="small">${esc(q.title.replace(/^Parent hub:\s*/, '').replace(/\.\s*".*$/s, ''))}</span>${q.done ? chip('Done', 'ok') : chip('With the team', 'brand')}</li>`).join('')}</ul></div>` : ''}
+      <div class="psec">Bring a friend</div><div class="card"><p class="small" style="margin:0">Share your code with a friend.${st.reward ? ` When they join, you get <b>${esc(st.reward)}</b>.` : ''}</p><div class="code">${esc(r.referral_code || '')}</div><div class="row"><button class="btn pri" data-act="share">Share the booking link</button><button class="btn" data-act="copy">Copy link</button></div><p class="small" id="shareMsg"></p></div>
+      <div class="psec">Message us</div><div class="card"><form id="msgF"><textarea name="text" rows="3" style="width:100%;padding:10px 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--panel)" placeholder="Running late, a question, anything…" required></textarea><button class="btn pri pbig">Send</button><p class="small" id="mMsg"></p></form><p class="muted small">Or ${P.contact(st)}.</p></div>
+      <div class="psec">Your details</div><div class="card"><ul class="lines"><li><span class="s">Mobile</span><span>${esc(r.mobile || '-')}</span></li><li><span class="s">Email</span><span>${esc(r.email || '-')}</span></li></ul><button class="btn sm" data-act="contact">Update</button></div>
+      <div class="psec">The studio</div><div class="card"><b>${esc(st.name || 'Ascendance Academy')}</b><p class="small" style="margin:4px 0">${esc(st.address || '')}</p>
+        <div class="row">${st.phone ? `<a class="btn" href="tel:${esc(st.phone.replace(/\s/g, ''))}">Call</a>` : ''}${st.email ? `<a class="btn" href="mailto:${esc(st.email)}">Email</a>` : ''}${st.address ? `<a class="btn" target="_blank" rel="noopener" href="https://maps.google.com/?q=${encodeURIComponent(st.address)}">Directions</a>` : ''}</div></div>
+      <div class="card"><b>Keep this app handy</b><p class="small" style="margin:4px 0 0">On iPhone tap Share then <b>Add to Home Screen</b>. On Android tap the menu then <b>Add to home screen</b>.</p></div>
+      <p class="foot">Please keep this link private: it opens your family's details.</p>`;
+  }
+
+  // ---------- drawing ----------
   function draw() {
-    const holds = r.holds || [];
-    show(`<div class="card"><h1>Hi ${esc(r.parent)}</h1><p class="muted" style="margin:0">Your Ascendance parent app. Save this page to your home screen so it is always handy.</p></div>
-      ${holds.map(h => `<div class="card"><b>Membership paused</b><p class="small" style="margin:4px 0 0">${esc(longDate(h.start))} to ${esc(longDate(h.end))} (${esc(h.ref)}). Billing restarts when you are back.</p></div>`).join('')}
-      ${r.kids.map(kidCard).join('') || '<div class="card"><p>No children on file yet.</p></div>'}
-      <section class="card"><h2>Bring a friend</h2><p class="small" style="margin:0">Share your code with a friend.${st.reward ? ` When they join, you get <b>${esc(st.reward)}</b>.` : ''}</p><div class="code">${esc(r.referral_code || '')}</div><div class="row"><button class="btn pri" id="share">Share the booking link</button><button class="btn" id="copy">Copy link</button></div><p class="small" id="shareMsg"></p></section>
-      <section class="card"><h2>Send us a message</h2><form id="msgF" class="stack"><textarea name="text" rows="3" placeholder="Running late, a question, anything…" required></textarea><button class="btn pri">Send</button><p class="small" id="mMsg"></p></form><p class="muted small">Or ${contact(st)}.</p></section>
-      <p class="foot">${esc(st.name || 'Ascendance Academy')} · ${esc(st.address || '')}<br>Please keep this link private: it opens your family's details.</p>`);
+    const owedN = owedAll().length;
+    const sub = ui.tab === 'home' ? 'Your Ascendance Parent Hub' : ui.tab === 'classes' ? 'Upcoming classes' : ui.tab === 'kids' ? (kids().length > 1 ? 'Your kids' : 'Your dancer') : 'Membership & more';
+    root.innerHTML = `<div class="ph-hero"><div class="ptop"><img src="../img/logo.png" alt="Ascendance Academy">${owedN ? `<span class="ppill">${owedN} make-up${owedN > 1 ? 's' : ''} to use</span>` : ''}</div>
+        <h1>${ui.tab === 'home' ? 'Hi ' + esc(r.parent) + '!' : esc(sub)}</h1><p>${ui.tab === 'home' ? esc(sub) : esc(r.family)}</p></div>
+      ${ui.tab === 'more' ? '' : kbar()}
+      <div class="ph-body">${ui.tab === 'home' ? home() : ui.tab === 'classes' ? classes() : ui.tab === 'kids' ? kidsTab() : more()}</div>
+      <nav class="ptabs"><div>${[['home', 'Home', I.home], ['classes', 'Classes', I.cal], ['kids', kids().length > 1 ? 'My kids' : 'My dancer', I.kids], ['more', 'More', I.more]].map(([t, l, ic]) => `<button data-act="tab" data-t="${t}" class="${ui.tab === t ? 'on' : ''}">${ic}${l}${t === 'classes' && owedN ? `<span class="pbdg">${owedN}</span>` : ''}</button>`).join('')}</div></nav>
+      ${ui.sheet ? `<div class="psheet-bg" data-act="close-bg"><div class="psheet" role="dialog" aria-modal="true"><button class="px" data-act="close" aria-label="Close">×</button>${ui.sheet()}</div></div>` : ''}`;
   }
-  draw();
+  const open = fn => { ui.sheet = fn; draw(); };
+  const close = () => { ui.sheet = null; draw(); };
+  function toast(t) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 3000); }
+  async function reload() { await load(); if (!r) { location.reload(); return; } draw(); }
+  async function busy(btn, fn) {
+    const msg = document.getElementById('shMsg');
+    if (btn) btn.disabled = true; if (msg) { msg.textContent = 'Saving…'; msg.className = 'small'; }
+    try { await fn(); if (msg && msg.textContent === 'Saving…') msg.textContent = ''; }
+    catch (e) { const m2 = document.getElementById('shMsg'); if (m2) { m2.textContent = e.message || 'Something went wrong. Please try again.'; m2.className = 'small err-t'; } else alert(e.message || 'Something went wrong.'); }
+    finally { if (btn && document.body.contains(btn)) btn.disabled = false; }
+  }
+
+  // ---------- sheets ----------
+  function awaySheet(x) {
+    const k = kids().find(y => y.id === x.student_id);
+    return () => `<h2>Can't make it?</h2><p class="muted" style="margin:0">${esc(k.first)} · ${esc(x.name)} · ${esc(dayName(x.date))} ${time(x.start)}</p>
+      <label class="pf">Anything we should know? (optional)<textarea id="awNote" rows="2" placeholder="Sick, holiday, school event…"></textarea></label>
+      <p class="small">We will mark ${esc(k.first)} away and give them a free make-up class to use in another class for their age.</p>
+      <button class="btn pri pbig" data-act="away-go" data-s="${x.student_id}" data-c="${x.class_id}" data-d="${x.date}">Yes, mark ${esc(k.first)} away</button><p class="small" id="shMsg"></p>`;
+  }
+  function mkSheet(mid, opts, fresh) {
+    const m = mkFor(mid);
+    return () => {
+      const head = fresh ? `<div class="pok-big">${STAR}<h2>Done. ${esc(fresh)} is marked away</h2><p class="muted small" style="margin:4px 0 0">They have a make-up class to use${m ? ' by ' + esc(date(m.expires)) : ''}. Want to book it now?</p></div>`
+        : `<h2>Book a make-up class</h2><p class="muted" style="margin:0">${m ? esc(m.kid.first) + ' · missed ' + esc(m.missed_class || 'class') + ' ' + esc(date(m.missed)) + ' · use by ' + esc(date(m.expires)) : ''}</p>`;
+      if (!opts) return head + '<p class="muted small">Finding classes with a spare spot…</p>';
+      if (!opts.length) return head + `<p class="small">No spare spots in the next 3 weeks for their age. Please ${P.contact(st)} and we will find one. Your make-up stays here to use.</p>${fresh ? '<button class="btn pbig" data-act="close">Book it later</button>' : ''}`;
+      const by = {}; opts.forEach(o => (by[o.date] = by[o.date] || []).push(o));
+      return head + `<div class="ppick">${Object.entries(by).slice(0, 12).map(([d, os]) => `<div class="pday" style="margin:8px 0 0">${esc(dayName(d))}</div>${os.map(o => `<button class="popt" data-act="mk-pick" data-m="${mid}" data-c="${o.class_id}" data-d="${o.date}"><span class="grow"><b>${time(o.start)} · ${esc(o.name)}</b></span><span class="chip brand">Book</span></button>`).join('')}`).join('')}</div>
+        <p class="small" id="shMsg"></p>${fresh ? '<button class="btn pbig" data-act="close">Book it later</button>' : ''}`;
+    };
+  }
+  async function openMk(mid, fresh) {
+    open(mkSheet(mid, null, fresh));
+    let opts = []; try { opts = await rpc('portal_makeup_options', { p_makeup: mid }) || []; } catch (e) {}
+    if (ui.sheet) open(mkSheet(mid, opts, fresh));
+  }
+  function kidPick(name, sel) {
+    if (kids().length < 2) return `<input type="hidden" name="${name}" value="${(kids()[0] || {}).id || ''}">`;
+    return `<label class="pf">Who is it for?<select name="${name}" data-act-change="kid-opts">${kids().map(k => `<option value="${k.id}" ${k.id === sel ? 'selected' : ''}>${esc(k.first)}</option>`).join('')}</select></label>`;
+  }
+  function classReqSheet(kind, sid, opts) {
+    const k = kids().find(y => y.id === sid) || kids()[0] || {};
+    return () => `<h2>${kind === 'move' ? 'Move to a different class' : 'Add a class'}</h2>
+      <p class="muted" style="margin:0">${kind === 'move' ? `Now: ${esc(k.classes && k.classes.length ? k.classes.map(c => c.name + ' ' + DAYS[c.day].slice(0, 3) + ' ' + time(c.start)).join(', ') : 'no regular class')}` : 'Another class each week.'} We will confirm the change and any price change with you.</p>
+      <form id="reqF" data-kind="${kind}">${kidPick('student', k.id)}
+      ${!opts ? '<p class="muted small">Loading classes…</p>' : opts.length ? `<div class="ppick">${opts.map(o => `<label><input type="radio" name="cls" value="${o.id}"><span class="grow"><b>${DAYS[o.day]} ${time(o.start)}</b><span class="s">${esc(o.name)}</span></span>${o.full ? chip('Waitlist', '') : chip('Spots free', 'ok')}</label>`).join('')}</div>` : '<p class="small">No other classes for their age right now. Message us and we will help.</p>'}
+      <label class="pf">Starting from<input type="date" name="from" min="${TODAY}" value="${addDays(TODAY, 7)}"></label>
+      <label class="pf">Anything else? (optional)<textarea name="text" rows="2"></textarea></label>
+      <button class="btn pri pbig">Send request</button><p class="small" id="shMsg"></p></form>`;
+  }
+  async function openClassReq(kind, sid) {
+    sid = sid || ui.kid || (kids()[0] || {}).id;
+    open(classReqSheet(kind, sid, null));
+    let opts = []; try { opts = await rpc('portal_class_options', { p_student: sid }) || []; } catch (e) {}
+    if (ui.sheet) open(classReqSheet(kind, sid, opts));
+  }
+  const holdSheet = () => `<h2>Ask for a break</h2><p class="muted" style="margin:0">Injury, illness, travel or a busy patch? We can pause classes and billing. Tell us a bit and we will send you the form.</p>
+    <form id="reqF" data-kind="hold">${kids().length > 1 ? `<label class="pf">Who is it for?<select name="student"><option value="">Everyone</option>${kids().map(k => `<option value="${k.id}">${esc(k.first)}</option>`).join('')}</select></label>` : `<input type="hidden" name="student" value="${(kids()[0] || {}).id || ''}">`}
+    <label class="pf">From<input type="date" name="from" min="${TODAY}" value="${addDays(TODAY, 7)}"></label>
+    <label class="pf">How long and why?<textarea name="text" rows="3" required placeholder="e.g. 4 weeks, broken wrist"></textarea></label>
+    <button class="btn pri pbig">Send request</button><p class="small" id="shMsg"></p></form>`;
+  const stopSheet = () => `<h2>Thinking of stopping?</h2><p class="muted" style="margin:0">We would love the chance to help first: a different class, a break, or a chat with the teacher. Tell us what is going on and we will call you.</p>
+    <form id="reqF" data-kind="stop">${kids().length > 1 ? `<label class="pf">Who?<select name="student"><option value="">Everyone</option>${kids().map(k => `<option value="${k.id}">${esc(k.first)}</option>`).join('')}</select></label>` : `<input type="hidden" name="student" value="${(kids()[0] || {}).id || ''}">`}
+    <label class="pf">What is going on? (optional)<textarea name="text" rows="3"></textarea></label>
+    <button class="btn pri pbig">Ask us to call me</button><p class="small" id="shMsg"></p>
+    <p class="small muted">${st.notice ? 'Our notice period to cancel is ' + esc(st.notice) + '. ' : ''}We will send the cancellation form if you still want to stop.</p></form>`;
+  const msgSheet = () => `<h2>Message us</h2><form id="msgF"><textarea name="text" rows="4" style="width:100%;padding:10px 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--panel)" placeholder="Running late, a question, anything…" required></textarea><button class="btn pri pbig">Send</button><p class="small" id="mMsg"></p></form><p class="muted small">Or ${P.contact(st)}.</p>`;
+  const healthSheet = k => () => `<h2>${esc(k.first)}: health & photos</h2><form id="hF" data-k="${k.id}"><label class="pf">Medical or allergies<textarea name="medical" rows="3" placeholder="None">${esc(k.medical || '')}</textarea></label>
+    <label class="check" style="display:flex;gap:8px;margin-top:10px"><input type="checkbox" name="media_ok" ${k.media_ok ? 'checked' : ''}> OK for ${esc(k.first)} to appear in our photos and videos</label>
+    <button class="btn pri pbig">Save</button><p class="small" id="shMsg"></p></form>`;
+  const contactSheet = () => `<h2>Your details</h2><form id="cF"><label class="pf">Mobile<input name="mobile" type="tel" value="${esc(r.mobile || '')}" required></label><label class="pf">Email<input name="email" type="email" value="${esc(r.email || '')}"></label><button class="btn pri pbig">Save</button><p class="small" id="shMsg"></p></form>`;
+  const friendSheet = () => `<h2>Bring a friend</h2><p class="small" style="margin:0">Share your code with a friend.${st.reward ? ` When they join, you get <b>${esc(st.reward)}</b>.` : ''}</p><div class="code">${esc(r.referral_code || '')}</div><div class="row"><button class="btn pri" data-act="share">Share the booking link</button><button class="btn" data-act="copy">Copy link</button></div><p class="small" id="shareMsg"></p>`;
+  const pickMkSheet = () => { const o = owedAll(); return `<h2>Make-up classes</h2>${o.length ? `<p class="muted" style="margin:0">Choose which one to book.</p><div class="ppick">${o.map(m => `<button class="popt" data-act="mk-book" data-m="${m.id}"><span class="grow"><b>${esc(m.kid.first)}</b><span class="s">Missed ${esc(m.missed_class || 'class')} ${esc(date(m.missed))} · use by ${esc(date(m.expires))}</span></span><span class="chip brand">Book</span></button>`).join('')}</div>` : `<p>No make-ups to use right now.</p><p class="small muted">If you can't make a class, tap <b>Can't make it</b> on it in Classes and you will get one.</p><button class="btn pri pbig" data-act="tab" data-t="classes">Go to classes</button>`}`; };
+
+  // ---------- actions ----------
+  const shareUrl = () => new URL('../book/', location.href).href.split('?')[0] + '?ref=' + encodeURIComponent(r.referral_code || '') + P.demoQ;
+  const findSes = d => sess.find(x => x.kind === 'regular' && x.student_id === d.s && x.class_id === d.c && x.date === d.d);
   document.addEventListener('click', async e => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.book !== undefined) { ui.open = ui.open === b.dataset.book ? null : b.dataset.book; ui.opts = null; draw(); if (ui.open) { try { ui.opts = await DB.rpc('portal_makeup_options', { p_token: token, p_makeup: ui.open }) || []; } catch (err) { ui.opts = []; } draw(); } return; }
-    if (b.dataset.pick) { busy(b, document.getElementById('slotMsg'), async () => { await DB.rpc('portal_makeup_book', { p_token: token, p_makeup: b.dataset.pick, p_class: b.dataset.c, p_date: b.dataset.d }); ui.open = null; await load(); draw(); toast('Make-up booked. See you then!'); }); return; }
-    if (b.dataset.cancel) { if (!confirm('Cancel this make-up booking? You can book another time.')) return; busy(b, null, async () => { try { await DB.rpc('portal_makeup_cancel', { p_token: token, p_makeup: b.dataset.cancel }); await load(); draw(); toast('Cancelled. Your make-up is still there to use.'); } catch (err) { alert(err.message); } }); return; }
-    if (b.dataset.edit !== undefined) { ui.edit = b.dataset.edit || null; draw(); return; }
-    if (b.id === 'share' || b.id === 'copy') {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const d = b.dataset, a = d.act;
+    if (a === 'close-bg') { if (e.target === b) close(); return; }
+    if (a === 'close') return close();
+    if (a === 'tab') { ui.tab = d.t; ui.sheet = null; if (d.k) ui.kid = d.k; history.replaceState(null, '', '#' + d.t); draw(); window.scrollTo(0, 0); return; }
+    if (a === 'kid') { ui.kid = d.k || null; draw(); return; }
+    if (a === 'more-days') { ui.days = 56; b.disabled = true; await reload(); return; }
+    if (a === 'away') { const x = findSes(d); if (x) open(awaySheet(x)); return; }
+    if (a === 'away-go') return busy(b, async () => {
+      const res = await rpc('portal_away', { p_student: d.s, p_class: d.c, p_date: d.d, p_note: (document.getElementById('awNote') || {}).value || '' });
+      const first = (kids().find(k => k.id === d.s) || {}).first;
+      await load(); draw(); if (res && res.makeup) await openMk(res.makeup, first); else toast('Marked away');
+    });
+    if (a === 'undo') { if (!confirm('They can make it after all? We will take the away off and remove the make-up.')) return; return busy(b, async () => { await rpc('portal_away_undo', { p_student: d.s, p_class: d.c, p_date: d.d }); await reload(); toast('Done. See you in class!'); }); }
+    if (a === 'mk-book') return openMk(d.m);
+    if (a === 'pick-mk') return open(pickMkSheet);
+    if (a === 'mk-pick') return busy(b, async () => { await rpc('portal_makeup_book', { p_makeup: d.m, p_class: d.c, p_date: d.d }); ui.sheet = null; await reload(); toast('Make-up booked. See you then!'); });
+    if (a === 'mk-cancel') { if (!confirm('Cancel this make-up booking? The make-up stays for you to book another time.')) return; return busy(b, async () => { await rpc('portal_makeup_cancel', { p_makeup: d.m }); await reload(); toast('Cancelled. Your make-up is still there to use.'); }); }
+    if (a === 'req-move' || a === 'req-add') return openClassReq(a === 'req-move' ? 'move' : 'add');
+    if (a === 'req-hold') return open(holdSheet);
+    if (a === 'req-stop') return open(stopSheet);
+    if (a === 'msg') return open(msgSheet);
+    if (a === 'friend') return open(friendSheet);
+    if (a === 'health') { const k = kids().find(y => y.id === d.k); if (k) open(healthSheet(k)); return; }
+    if (a === 'contact') return open(contactSheet);
+    if (a === 'share' || a === 'copy') {
       const url = shareUrl(), text = `Come and try a class at ${st.name || 'Ascendance Academy'} with us! Book a 7-day class pass here:`;
-      if (b.id === 'share' && navigator.share) { try { await navigator.share({ title: st.name || 'Ascendance Academy', text, url }); } catch (err) {} return; }
-      try { await navigator.clipboard.writeText(url); document.getElementById('shareMsg').textContent = 'Link copied. Paste it in a message to your friend.'; } catch (err) { prompt('Copy this link', url); }
+      if (a === 'share' && navigator.share) { try { await navigator.share({ title: st.name || 'Ascendance Academy', text, url }); } catch (err) {} return; }
+      try { await navigator.clipboard.writeText(url); const m = document.getElementById('shareMsg'); if (m) m.textContent = 'Link copied. Paste it in a message to your friend.'; } catch (err) { prompt('Copy this link', url); }
     }
   });
-  document.addEventListener('submit', e => {
-    e.preventDefault(); const f = e.target;
-    if (f.dataset.save) { busy(f.querySelector('button.pri'), f.querySelector('[data-msg]'), async () => { await DB.rpc('portal_update', { p_token: token, p_student: f.dataset.save, p_medical: f.medical.value, p_media_ok: f.media_ok.checked }); ui.edit = null; await load(); draw(); toast('Saved. Thank you!'); }); return; }
-    if (f.id === 'msgF') busy(f.querySelector('button'), document.getElementById('mMsg'), async () => { await DB.rpc('portal_message', { p_token: token, p_text: f.text.value }); f.reset(); document.getElementById('mMsg').textContent = 'Sent. We will get back to you soon.'; });
+  document.addEventListener('change', e => {
+    const s = e.target.closest('[data-act-change="kid-opts"]'); if (!s) return;
+    const f = s.form; openClassReq(f.dataset.kind, s.value);
   });
-  function toast(t) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 2800); }
+  document.addEventListener('submit', e => {
+    e.preventDefault(); const f = e.target, btn = f.querySelector('button.pri');
+    if (f.id === 'reqF') return busy(btn, async () => {
+      const kind = f.dataset.kind, cls = f.cls ? (f.querySelector('input[name=cls]:checked') || {}).value : null;
+      if ((kind === 'move' || kind === 'add') && !cls) throw new Error('Please choose a class.');
+      await rpc('portal_request', { p_kind: kind, p_student: (f.student && f.student.value) || null, p_class: cls || null, p_from: (f.from && f.from.value) || null, p_text: (f.text && f.text.value) || '' });
+      ui.sheet = null; await reload(); toast(kind === 'stop' ? 'Thanks. We will call you soon.' : 'Request sent. We will be in touch to confirm.');
+    });
+    if (f.id === 'msgF') return busy(btn, async () => { const m = document.getElementById('mMsg'); try { await rpc('portal_message', { p_text: f.text.value }); f.reset(); if (ui.sheet) { ui.sheet = null; draw(); } toast('Sent. We will get back to you soon.'); } catch (err) { if (m) { m.textContent = err.message; m.className = 'small err-t'; } } });
+    if (f.id === 'hF') return busy(btn, async () => { await rpc('portal_update', { p_student: f.dataset.k, p_medical: f.medical.value, p_media_ok: f.media_ok.checked }); ui.sheet = null; await reload(); toast('Saved. Thank you!'); });
+    if (f.id === 'cF') return busy(btn, async () => { await rpc('portal_contact', { p_mobile: f.mobile.value, p_email: f.email.value }); ui.sheet = null; await reload(); toast('Saved. Thank you!'); });
+  });
+  window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (['home', 'classes', 'kids', 'more'].includes(t) && t !== ui.tab) { ui.tab = t; ui.sheet = null; draw(); window.scrollTo(0, 0); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.sheet) close(); });
+  draw();
+  // keep it fresh when they come back to the app
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !ui.sheet) reload(); });
 })();
 </script>
 </body>

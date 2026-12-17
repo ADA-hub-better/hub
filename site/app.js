@@ -219,7 +219,7 @@ async function sweep() {
     for (const m of S.makeups) {
       if (m.status === 'booked' && m.booked_date < t && !S.attendance.some(a => a.student_id === m.student_id && a.class_id === m.booked_class_id && a.date === m.booked_date && a.status !== 'absent')) { await DB.update('makeups', m.id, m.expires_on < t ? { status: 'expired' } : { status: 'owed', booked_class_id: null, booked_date: null }); dirty = true; }
       if (m.status === 'owed' && m.expires_on < t) { await DB.update('makeups', m.id, { status: 'expired' }); dirty = true; }
-      if (m.status === 'owed' && m.missed_date === addDays(t, -1)) { const s = S._students[m.student_id]; if (s) await queue('makeup_owed', fam(s.family_id), vars(fam(s.family_id), [s]), 'makeup_owed:' + m.student_id + ':' + m.missed_date); }
+      if (m.status === 'owed' && m.missed_date === addDays(t, -1) && !S.attendance.some(a => a.student_id === m.student_id && a.class_id === m.missed_class_id && a.date === m.missed_date && a.source === 'parent')) { const s = S._students[m.student_id]; if (s) await queue('makeup_owed', fam(s.family_id), vars(fam(s.family_id), [s]), 'makeup_owed:' + m.student_id + ':' + m.missed_date); }
     }
     // keep-in-touch texts: each one once per family (or per absence / birthday)
     const once = async (key, f, v, rel) => { if (!S._auto[key] || S._auto[key].mode === 'off' || S.outbox.some(o => o.related === rel)) return; await queue(key, f, v, rel); };
@@ -387,7 +387,7 @@ SCREENS.class = (id, d) => {
   `<div class="grid two"><section class="card roll"><div class="row between"><h2>Roll · ${present} of ${rs.length} here</h2><div class="row"><button class="btn sm" data-act="roll-all" data-id="${c.id}" data-d="${d}">Mark the rest here</button><button class="btn sm" data-act="roll-add" data-id="${c.id}" data-d="${d}">Add a student</button><button class="btn sm" data-act="inc-new" data-c="${c.id}">${icon('incidents')} Incident</button></div></div>
     ${rs.length ? `<div class="list">${rs.map(({ s, kind }) => {
       const a = att[s.id], m = membership(s.id), f = fam(s.family_id);
-      return `<div class="item"><span class="av">${esc(initials(s))}</span><div class="grow"><div class="t"><a href="#/family/${s.family_id}" style="color:inherit">${esc(sname(s))}</a> ${kind === 'pass' ? chip('Class pass', 'brand') : kind === 'makeup' ? chip('Make-up', 'warn') : ''} ${s.status === 'cancelling' ? chip('Finishing up', 'err') : ''} ${a && a.source === 'efc' ? chip('Checked in on EFC', 'ok') : a && a.efc_result && a.status !== 'absent' ? `<span class="tiny muted">EFC: ${esc(a.efc_result)}</span>` : ''}</div>
+      return `<div class="item"><span class="av">${esc(initials(s))}</span><div class="grow"><div class="t"><a href="#/family/${s.family_id}" style="color:inherit">${esc(sname(s))}</a> ${kind === 'pass' ? chip('Class pass', 'brand') : kind === 'makeup' ? chip('Make-up', 'warn') : ''} ${s.status === 'cancelling' ? chip('Finishing up', 'err') : ''} ${a && a.source === 'parent' && a.status === 'absent' ? chip('Parent told us', 'warn') : ''} ${a && a.source === 'efc' ? chip('Checked in on EFC', 'ok') : a && a.efc_result && a.status !== 'absent' ? `<span class="tiny muted">EFC: ${esc(a.efc_result)}</span>` : ''}</div>
         <div class="s">${esc(yearLabel(s.school_year))}${s.medical ? ' · ' + chip('Medical: ' + s.medical, 'err') : ''}${!s.media_ok ? ' · ' + chip('No photos', 'warn') : ''}${f.mobile ? ' · ' + esc(f.mobile) : ''}${m ? '' : ''}</div></div>
         <div class="mark"><button class="p ${a && a.status !== 'absent' ? 'on' : ''}" data-act="roll" data-v="present" data-s="${s.id}" data-id="${c.id}" data-d="${d}" data-k="${kind}">Here</button><button class="a ${a && a.status === 'absent' ? 'on' : ''}" data-act="roll" data-v="absent" data-s="${s.id}" data-id="${c.id}" data-d="${d}" data-k="${kind}">Away</button></div></div>`;
     }).join('')}</div>` : '<p class="empty">Nobody booked in yet. Use "Add a student" for make-ups and class passes.</p>'}
@@ -657,7 +657,7 @@ async function markAttendance(sid, cid, d, v, kind) {
     if (status === 'makeup') { const used = S.makeups.find(m => m.student_id === sid && m.booked_class_id === cid && m.booked_date === d); if (used) await DB.update('makeups', used.id, used.booked_date >= today() ? { status: 'booked' } : { status: 'owed', booked_class_id: null, booked_date: null }); }
     return;
   }
-  if (ex) await DB.update('attendance', ex.id, { status, at: new Date().toISOString(), by: S.me.id });
+  if (ex) await DB.update('attendance', ex.id, Object.assign({ status, at: new Date().toISOString(), by: S.me.id }, ex.source === 'parent' ? { source: 'hub' } : {}));
   else await DB.insert('attendance', { student_id: sid, class_id: cid, date: d, status, by: S.me.id });
   if (status === 'absent' && kind === 'regular' && !owedHere) await DB.insert('makeups', { student_id: sid, missed_class_id: cid, missed_date: d, expires_on: addDays(d, 7 * (Number(S.studio.makeup_weeks) || 8)), status: 'owed' });
   if (status !== 'absent' && owedHere && owedHere.status === 'owed') await DB.del('makeups', owedHere.id);
