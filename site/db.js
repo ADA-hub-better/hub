@@ -131,6 +131,17 @@
     // parent links: tokens on every family, and the new tables (made once)
     const tok = () => (uid() + uid()).replace(/-/g, '');
     const code = () => Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, '7');
+    function demoEfc() { // a few EFC members who aren't in the hub yet, so "Add from EFC" can be tried
+      if (D.efc_members && D.efc_members.length) return;
+      const d = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+      D.efc_members = [
+        { id: 'efc-1', reference: 'E1001', student: 'Ruby Castellano', age: 8, parent: 'Maria Castellano', mobile: '0411 222 301', mobile9: '411222301', email: 'maria.c@example.com', groups: 'Junior Acro', last_attended: d(3), month_classes: 3, next_invoice: d(-4), next_amount: 38, overdue: 0 },
+        { id: 'efc-2', reference: 'E1002', student: 'Leo Castellano', age: 6, parent: 'Maria Castellano', mobile: '0411 222 301', mobile9: '411222301', email: 'maria.c@example.com', groups: 'Mini Movers', last_attended: d(3), month_classes: 2, next_invoice: d(-4), next_amount: 32, overdue: 0 },
+        { id: 'efc-3', reference: 'E1003', student: 'Aria Nguyen', age: 11, parent: 'Thi Nguyen', mobile: '0422 555 919', mobile9: '422555919', email: 'thi.n@example.com', groups: 'Circus Tweens', last_attended: d(75), month_classes: 0, next_invoice: null, next_amount: null, overdue: 0 },
+      ];
+      D.settings = D.settings || []; if (!D.settings.some(x => x.key === 'efc')) D.settings.push({ key: 'efc', value: { location: 'Demo studio', members: 3, last_pull: new Date().toISOString() } });
+      save();
+    }
     function demoParents() {
       if (D.pass_requests) return;
       D.families.forEach(f => { f.portal_token = f.portal_token || tok(); f.referral_code = f.referral_code || code(); });
@@ -281,7 +292,7 @@
     const matches = (x, m) => typeof m === 'string' ? x.id === m : Object.entries(m).every(([k, v]) => x[k] === v);
     return {
       demo: true,
-      async all(t, o) { await ready(); demoExtra(); demoParents(); return applyOpts(D[t] || [], o); },
+      async all(t, o) { await ready(); demoExtra(); demoParents(); demoEfc(); return applyOpts(D[t] || [], o); },
       async insert(t, row) { await ready(); D[t] = D[t] || []; const rows = (Array.isArray(row) ? row : [row]).map(r => defaults(t, r)); D[t].push(...rows); save(); return Array.isArray(row) ? rows : rows[0]; },
       async update(t, m, patch) { await ready(); const out = []; (D[t] || []).forEach(x => { if (matches(x, m)) { Object.assign(x, patch); out.push(x); } }); save(); return out; },
       async upsert(t, row, onConflict) {
@@ -293,7 +304,7 @@
       async del(t, m) { await ready(); D[t] = (D[t] || []).filter(x => !matches(x, m)); save(); return []; },
       async rpc(n, a) {
         await ready();
-        demoExtra(); demoParents();
+        demoExtra(); demoParents(); demoEfc();
         const pr = parentRpc(n, a || {}); if (pr !== undefined) return pr;
         if (n === 'link_me') return D.staff[0];
         if (n === 'inbox_list' || n === 'inbox_counts') {

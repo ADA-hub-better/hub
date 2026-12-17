@@ -425,7 +425,7 @@ SCREENS.families = () => {
   if (q) fs = S.families.filter(f => [fname(f), f.email, f.mobile, ...kids(f.id).map(sname)].join(' ').toLowerCase().includes(q) || (f.mobile || '').replace(/\D/g, '').includes(q.replace(/\D/g, '') || '§'));
   fs.sort((a, b) => a.parent_last.localeCompare(b.parent_last) || a.parent_first.localeCompare(b.parent_first));
   return head('Families', `${S.families.filter(f => f.status === 'active').length} active families · ${S.students.filter(s => s.status !== 'past').length} students`, '<button class="btn pri" data-act="family-new">Add family</button>') +
-    `<div class="row" style="margin-bottom:12px"><input id="famQ" class="search" placeholder="Search parent, child, phone or email" value="${esc(UI.famQ || '')}" data-input="famQ" aria-label="Search families">
+    efcNotice() + `<div class="row" style="margin-bottom:12px"><input id="famQ" class="search" placeholder="Search parent, child, phone or email" value="${esc(UI.famQ || '')}" data-input="famQ" aria-label="Search families">
      <div class="tabs" style="margin:0;border:0">${[['current', 'Current'], ['lead', 'Leads'], ['past', 'Past'], ['everyone', 'Everyone']].map(([k, t]) => `<button data-act="fam-tab" data-v="${k}" class="${tab === k && !q ? 'on' : ''}">${t}</button>`).join('')}</div></div>
     <div class="card"><div class="list">${fs.slice(0, 300).map(f => {
       const ks = kids(f.id);
@@ -527,7 +527,7 @@ SCREENS.memberships = () => {
   const rows = conf[0].filter(r => hist ? !conf[2].includes(r.status) : conf[2].includes(r.status)).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
   return head('Holds & cancels', `Every hold, cancellation and plan change is signed online by the parent. Notice period: ${esc(S.studio.notice || '1 month')}.`,
     `<button class="btn" data-act="pick-family" data-then="hold-new">New hold</button><button class="btn" data-act="pick-family" data-then="cancel-save">New cancellation</button><button class="btn" data-act="pick-family" data-then="change-new">New plan change</button>`) +
-    `<div class="row between"><div class="tabs">${[['holds', 'Holds'], ['cancels', 'Cancellations'], ['changes', 'Plan changes']].map(([k, l]) => `<button data-act="mem-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    efcNotice() + `<div class="row between"><div class="tabs">${[['holds', 'Holds'], ['cancels', 'Cancellations'], ['changes', 'Plan changes']].map(([k, l]) => `<button data-act="mem-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="seg"><button data-act="mem-hist" data-v="" class="${hist ? '' : 'on'}">Open</button><button data-act="mem-hist" data-v="1" class="${hist ? 'on' : ''}">History</button></div></div>
     <div class="card">${rows.length ? `<div class="list">${rows.map(r => recordItem(r, conf[1], true)).join('')}</div>` : emptyCard('memberships', hist ? 'No history yet' : 'Nothing open', hist ? '' : 'New holds, cancellations and plan changes appear here until they are signed and done.')}</div>`;
 };
@@ -968,7 +968,11 @@ document.addEventListener('submit', e => {
 });
 const pickList = (q, act, attr) => {
   q = q.toLowerCase().trim(); if (q.length < 2) return '';
-  if (act === 'pick-go') return S.families.filter(f => [fname(f), ...kids(f.id).map(sname), f.mobile].join(' ').toLowerCase().includes(q)).slice(0, 12).map(f => `<button class="item btn" style="justify-content:flex-start" data-act="pick-go" data-f="${f.id}"><b>${esc(fname(f))}</b>&nbsp;<span class="muted small">${esc(kids(f.id).map(s => s.first).join(', '))}</span></button>`).join('') || '<p class="empty">No match.</p>';
+  if (act === 'pick-go') {
+    const dg = q.replace(/\D/g, '');
+    const hub = S.families.filter(f => [fname(f), f.email, ...kids(f.id).map(sname)].join(' ').toLowerCase().includes(q) || (dg.length >= 3 && [f.mobile, f.mobile2].join(' ').replace(/\D/g, '').includes(dg))).slice(0, 12).map(f => `<button class="item btn" style="justify-content:flex-start" data-act="pick-go" data-f="${f.id}"><b>${esc(fname(f))}</b>&nbsp;<span class="muted small">${esc(kids(f.id).map(s => s.first).join(', '))}</span></button>`).join('');
+    return (hub + efcPickList(q)) || '<p class="empty">No match in the hub or EFC. Add them with Families, Add family.</p>';
+  }
   return S.students.filter(s => s.status !== 'past' && sname(s).toLowerCase().includes(q)).slice(0, 12).map(s => `<button class="item btn" style="justify-content:flex-start" data-act="roll-pick" data-s="${s.id}"><b>${esc(sname(s))}</b>&nbsp;<span class="muted small">${esc(yearLabel(s.school_year))} · ${s.status === 'trial' ? 'class pass' : 'make-up'}${S.makeups.some(m => m.student_id === s.id && m.status === 'owed') ? ' (has one owed)' : ''}</span></button>`).join('') || '<p class="empty">No match.</p>';
 };
 document.addEventListener('input', e => {
@@ -2271,6 +2275,60 @@ Object.assign(ACT, {
   'push-off': () => guard(async () => { const sub = await pushSub(); if (sub) { await DB.del('push_subs', { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); } toast('Alerts are off for this device'); await pushModal(); }),
   'daily-test': (d, b) => guard(async () => { const m = $('#dailyMsg'); b.disabled = true; m.textContent = 'Sending…'; const r = await DB.fn('ghl', { act: 'daily-test' }); m.textContent = r.ok ? `Sent to ${r.sent} ${r.sent === 1 ? 'person' : 'people'}. Check the inbox.` : r.error; b.disabled = false; }),
   'daily-preview': () => guard(async () => { const r = await DB.fn('ghl', { act: 'daily-preview' }); if (!r.ok) return toast(r.error); modal(r.subject, `<iframe title="Daily email preview" style="width:100%;height:65vh;border:0;border-radius:10px" srcdoc="${esc(r.html)}"></iframe>`); }),
+});
+
+// ---------- EFC members into the hub (they're needed before a hold, cancellation or anything else) ----------
+const efcKey = m => m.mobile9 || (m.email || '').toLowerCase().trim() || m.id;
+const famForEfc = m => (m.mobile9 && famBy9(m.mobile9)) || (m.email && S.families.find(f => (f.email || '').toLowerCase().trim() === m.email.toLowerCase().trim())) || null;
+const efcMissing = () => (S.efc_members || []).filter(m => !famForEfc(m) || !kids(famForEfc(m).id).some(s => s.first.toLowerCase() === (m.student || '').trim().split(/\s+/)[0].toLowerCase()));
+const splitName = n => { const w = String(n || '').trim().split(/\s+/).filter(Boolean); return [w[0] || '', w.slice(1).join(' ')]; };
+/** Adds EFC members as hub families and students (grouped by the parent's mobile, else email). Never changes anything in EFC. */
+async function efcImport(list) {
+  const groups = new Map(); list.forEach(m => { const k = efcKey(m); groups.set(k, (groups.get(k) || []).concat(m)); });
+  const newFams = [], newKids = [], famOf = new Map();
+  for (const [k, ms] of groups) {
+    let f = famForEfc(ms[0]);
+    if (!f) {
+      const [pf, pl] = splitName(ms[0].parent), [, sl] = splitName(ms[0].student);
+      f = { id: crypto.randomUUID(), parent_first: pf || 'Parent', parent_last: pl || sl || '-', mobile: ms[0].mobile || null, email: ms[0].email || null, status: 'active', source: 'EFC', notes: 'Added from EFC' + (ms[0].reference ? ' (' + ms[0].reference + ')' : '') };
+      newFams.push(f);
+    }
+    famOf.set(k, f.id);
+    const have = new Set(kids(f.id).map(s => s.first.toLowerCase()));
+    for (const m of ms) {
+      const [sf, sl] = splitName(m.student); if (!sf || have.has(sf.toLowerCase())) continue; have.add(sf.toLowerCase());
+      newKids.push({ family_id: f.id, first: sf, last: sl || f.parent_last, status: 'active' });
+    }
+  }
+  for (let i = 0; i < newFams.length; i += 200) await DB.insert('families', newFams.slice(i, i + 200));
+  for (let i = 0; i < newKids.length; i += 200) await DB.insert('students', newKids.slice(i, i + 200));
+  await refresh(['families', 'students']);
+  return { fams: newFams.length, kids: newKids.length, famOf };
+}
+const efcNotice = () => { const n = efcMissing().length; return n && isAdmin() ? `<div class="card" style="border-color:var(--brand);margin-bottom:14px"><div class="row between"><div><b>${n} EFC ${n === 1 ? 'member isn\'t' : 'members aren\'t'} in the hub yet.</b><div class="small muted">Add them so you can find them for holds, cancellations, rolls and messages. Nothing changes in EFC.</div></div><button class="btn pri" data-act="efc-import-all">Add them to the hub</button></div></div>` : ''; };
+const efcPickList = q => {
+  const d = q.replace(/\D/g, ''), seen = new Set(), out = [];
+  for (const m of efcMissing()) {
+    const k = efcKey(m); if (seen.has(k)) continue;
+    const hit = [m.student, m.parent, m.email].join(' ').toLowerCase().includes(q) || (d.length >= 3 && (m.mobile || '').replace(/\D/g, '').includes(d));
+    if (!hit) continue; seen.add(k);
+    const kidsN = (S.efc_members || []).filter(x => efcKey(x) === k).map(x => splitName(x.student)[0]);
+    out.push(`<button class="item btn" style="justify-content:flex-start" data-act="pick-efc" data-k="${esc(k)}"><b>${esc(m.parent || 'Parent')}</b>&nbsp;<span class="muted small">${esc(uniq(kidsN).join(', '))}</span>&nbsp;${chip('Add from EFC', 'brand')}</button>`);
+    if (out.length >= 8) break;
+  }
+  return out.join('');
+};
+Object.assign(ACT, {
+  'efc-import-all': (d, b) => guard(async () => {
+    const list = efcMissing(); if (!list.length) return toast('Everyone from EFC is already in the hub');
+    if (!confirm(`Add ${list.length} EFC ${list.length === 1 ? 'member' : 'members'} to the hub as families and students? Nothing changes in EFC.`)) return;
+    if (b) b.disabled = true; const r = await efcImport(list); toast(`Added ${r.fams} families and ${r.kids} students from EFC`);
+  }),
+  'pick-efc': d => guard(async () => {
+    const list = efcMissing().filter(m => efcKey(m) === d.k); if (!list.length) return;
+    const r = await efcImport(list), f = r.famOf.get(d.k); toast('Added from EFC'); closeModal();
+    if (f && UI.pickThen && ACT[UI.pickThen]) ACT[UI.pickThen]({ f });
+  }),
 });
 
 DB.auth.on(ev => { if (ev === 'SIGNED_IN' && !S.me) start(); if (ev === 'SIGNED_OUT') location.reload(); });
