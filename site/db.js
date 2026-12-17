@@ -136,6 +136,14 @@
       D.families.forEach(f => { f.portal_token = f.portal_token || tok(); f.referral_code = f.referral_code || code(); });
       D.reenrol = []; D.waitlist = []; D.referrals = []; D.pass_requests = [];
       D.checklist_ticks = [];
+      const pid = () => uid(), pr = [['Ascendance leotard', 'Uniform', 'Child 6', 55, 4], ['Ascendance leotard', 'Uniform', 'Child 8', 55, 1], ['Ascendance leotard', 'Uniform', 'Child 10', 55, 6], ['Bike shorts', 'Uniform', 'Child S', 30, 8], ['Hoodie', 'Merch', 'Child 10', 65, 2], ['Drink bottle', 'Merch', null, 15, 12], ['Tan ballet shoes', 'Shoes', 'Size 12', 35, 0]];
+      D.products = pr.map(([name, category, size, price, stock]) => ({ id: pid(), name, category, size, price, stock, low_at: 2, active: true, created_at: now() }));
+      D.stock_moves = [{ id: uid(), product_id: D.products[0].id, change: -1, reason: 'sale', family_id: D.families[0].id, note: 'Paid by card', by: D.staff[0].id, at: new Date(Date.now() - 864e5).toISOString() }];
+      const mon = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; })(), dd = n => { const x = new Date(mon); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+      D.shifts = []; D.time_entries = [];
+      D.staff.forEach((p, i) => [0, 1, 2, 3, 4, 5].forEach(n => { if ((n + i) % 3 !== 2) D.shifts.push({ id: uid(), staff_id: p.id, date: dd(n), start_time: n === 5 ? '08:00:00' : '15:30:00', end_time: n === 5 ? '13:00:00' : '19:30:00', note: i === 0 ? 'Front desk' : 'Classes', created_at: now() }); }));
+      D.parties = [{ id: uid(), family_id: null, contact_name: 'Sophie Lee', mobile: '0412 555 666', email: null, child_name: 'Mila', child_age: 7, date: dd(12), start_time: '13:00:00', package: 'Acro party', guests: 14, room: 'Studio 1', total: 450, deposit: 100, deposit_paid: false, paid: false, status: 'booked', notes: 'Unicorn theme, one nut allergy', created_at: now() },
+        { id: uid(), family_id: null, contact_name: 'Ben Ortiz', mobile: '0413 777 888', email: null, child_name: 'Theo', child_age: 9, date: null, start_time: null, package: 'Circus party', guests: null, room: null, total: null, deposit: null, deposit_paid: false, paid: false, status: 'enquiry', notes: 'Wants a Saturday in February', created_at: now() }];
       const A = (key, flow, name, description, body, sort) => { if (!D.automations.some(x => x.key === key)) D.automations.push({ key, flow, name, description, channel: 'sms', audience: 'family', subject: null, body, mode: 'record', approved_by: null, approved_at: null, sort }); };
       A('portal_invite', 'parents', 'Parent app link', 'Sent when staff text a family their parent app link.', 'Hi {parent}, here is your Ascendance parent app: {link} See your classes, book make-ups and update medical details. Save it to your home screen.', 200);
       A('reenrol_invite', 'parents', 'Re-enrolment', 'Sent when re-enrolment links are created for the new year.', "Hi {parent}, it's time to lock in {students}'s spot for {round} at Ascendance Academy. It takes 30 seconds: {link}", 210);
@@ -251,7 +259,7 @@
     const unreadT = t => t.seen_at === '1970-01-01T00:00:00Z' || (t.last_in && (t.seen_at ? t.seen_at < t.last_at : t.unread > 0));
     const DEF = { events: { status: 'upcoming', kind: 'concert' }, event_groups: { fee: 0, sort: 0 }, event_entries: { costume_status: 'to_order', paid: false }, incidents: { status: 'open', severity: 'minor', kind: 'injury', parent_told: false }, families: { status: 'lead' }, students: { status: 'trial', media_ok: true }, memberships: { status: 'active' }, trials: { status: 'booked' },
       holds: { status: 'sent', cert_needed: false }, cancellations: { status: 'sent' }, changes: { status: 'sent' }, makeups: { status: 'owed' }, tasks: { done: false },
-      staff: { active: true, role: 'teacher' }, mail_jobs: { status: 'draft', design: {}, audience: {}, links: [], total: 0, html: '' }, classes: { active: true, capacity: 12 }, plans: { active: true, sort: 0 }, automations: { mode: 'record' }, reenrol: { status: 'sent', round: '2027' }, waitlist: { status: 'waiting' }, pass_requests: { status: 'new' }, referrals: { status: 'pending' } };
+      staff: { active: true, role: 'teacher' }, mail_jobs: { status: 'draft', design: {}, audience: {}, links: [], total: 0, html: '' }, classes: { active: true, capacity: 12 }, plans: { active: true, sort: 0 }, automations: { mode: 'record' }, reenrol: { status: 'sent', round: '2027' }, waitlist: { status: 'waiting' }, pass_requests: { status: 'new' }, referrals: { status: 'pending' }, parties: { status: 'enquiry', deposit_paid: false, paid: false }, products: { stock: 0, low_at: 2, active: true, category: 'Uniform' } };
     function defaults(t, r) {
       r = Object.assign({}, DEF[t] || {}, r);
       if (!keys[t] && !r.id) r.id = uid();
@@ -261,6 +269,8 @@
       if (t === 'cancellations' && !r.ref) r.ref = 'CX-' + pad(++D.seq.cancel);
       if (t === 'changes' && !r.ref) r.ref = 'MC-' + pad(++D.seq.change);
       if (['reenrol', 'waitlist'].includes(t) && !r.token) r.token = tok();
+      if (t === 'stock_moves') { const p = (D.products || []).find(x => x.id === r.product_id); if (p) p.stock += Number(r.change) || 0; r.at = r.at || now(); }
+      if (t === 'time_entries') r.clock_in = r.clock_in || now();
       if (t === 'families') { r.portal_token = r.portal_token || tok(); r.referral_code = r.referral_code || code(); }
       if (t === 'sign_requests') { r.token = r.token || (uid() + uid()).replace(/-/g, '').slice(0, 36); r.status = r.status || 'open'; }
       if (t === 'outbox' && r.related && D.outbox.some(o => o.related === r.related)) throw new Error('duplicate key value violates unique constraint "outbox_related_once"');

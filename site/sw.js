@@ -1,6 +1,6 @@
 // Ascendance Hub service worker: the app opens instantly and offline; data always comes live from Supabase.
 // Bump VERSION with every release so staff get the update prompt.
-const VERSION = 'hub-2026-12-17d';
+const VERSION = 'hub-2026-12-17e';
 const SHELL = ['./', 'app.css', 'app.js', 'db.js', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest',
   'img/logo.png', 'img/icon.svg', 'img/icon-192.png', 'img/icon-512.png', 'img/maskable-512.png', 'img/apple-touch-icon.png', 'img/favicon-32.png',
   'sign/', 'offline'];

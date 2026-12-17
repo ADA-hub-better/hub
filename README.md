@@ -35,6 +35,11 @@ a 7-day Unlimited Class Pass instead of a single trial, free make-ups, 1 month's
 | Settings → EFC | Pulls enrolled members from EFC Aquila (read only) and flags billing-not-training, possible ghosts, overdue, and members missing from the hub; family cards show their EFC row |
 | Parent app (`/me/?t=…`) | Each family's own page, no login: classes, make-ups (book and cancel online, only spare spots for their age group), shows, costumes and fees, medical and photo updates, message the studio, and their friend code. Link on the family page: copy, text, or make a new one |
 | Booking page (`/book/`) | Public 7-day class pass booking for the website: school year shows only the right classes, full classes go to the waitlist, `?ref=CODE` credits the friend. Spam trap and rate limits built in |
+| Roster & hours | The week's shifts per staff member (owners and admins add, edit and copy last week). Staff clock in and out on My Day; Hours shows clocked against rostered hours, two weeks at a time, for pay runs. Admins can fix a forgotten clock-out |
+| Birthday parties | Enquiry → booked → done, with package, guests, room, price, deposit and paid. Linked to a family when the mobile matches |
+| Shop & stock | Uniform, merch, shoes and costume pieces with stock counts. Sold and Restock buttons, low-stock warnings (menu badge), sales this month, stock value and a history of every movement |
+| Holiday workshops | A show of type Workshop: each day or session has its fee, and "Add a non-member" books children who aren't members (saved as lead families to invite to a class pass later) |
+| Foyer TV (`#/tv`) | For a screen in the waiting area: classes on now and next, birthdays, level shout-outs, coming events and a message you set in Settings. First names and initials only. Locked like the kiosk |
 | Check-in kiosk | A tablet screen: pick the class, tap your name. Not enrolled? It counts as a make-up or a pass visit. Locked: leaving needs the staff PIN set in Settings → Studio |
 
 Parents sign at `/sign/?t=…` (no login; the link works once).
