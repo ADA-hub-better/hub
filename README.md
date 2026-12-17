@@ -42,6 +42,7 @@ a 7-day Unlimited Class Pass instead of a single trial, free make-ups, 1 month's
 | Foyer TV (`#/tv`) | For a screen in the waiting area: classes on now and next, birthdays, level shout-outs, coming events and a message you set in Settings. First names and initials only. Locked like the kiosk |
 | Phone alerts | Each staff member taps **Phone alerts** (sidebar, or More on a phone) to get a buzz for new Inbox replies, website class pass bookings, parent app messages, waitlist and re-enrolment answers, incidents and failed messages. Teachers get incidents only. iPhones need the hub on the Home Screen first. Sent by the `push` function every minute; its keys are made on first use and the private half never leaves the database |
 | Daily email | Settings → Studio: a 7am summary for the owner (what needs you today, yesterday's numbers, today's classes, parties, events, low stock). Sent through GHL, so sending must be on. Preview and Send a test buttons |
+| EFC attendance sync | Every 10 minutes, children checked in on EFC are marked present in the right hub class (tagged "Checked in on EFC"). Optional, in Settings → EFC: hub roll and kiosk check-ins are checked in on EFC too (booking the class there first if needed). Sync now button and last result shown |
 | Check-in kiosk | A tablet screen: pick the class, tap your name. Not enrolled? It counts as a make-up or a pass visit. Locked: leaving needs the staff PIN set in Settings → Studio |
 
 Parents sign at `/sign/?t=…` (no login; the link works once).

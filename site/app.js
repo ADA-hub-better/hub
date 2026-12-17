@@ -402,7 +402,7 @@ SCREENS.class = (id, d) => {
   `<div class="grid two"><section class="card roll"><div class="row between"><h2>Roll · ${present} of ${rs.length} here</h2><div class="row"><button class="btn sm" data-act="roll-all" data-id="${c.id}" data-d="${d}">Mark the rest here</button><button class="btn sm" data-act="roll-add" data-id="${c.id}" data-d="${d}">Add a student</button><button class="btn sm" data-act="inc-new" data-c="${c.id}">${icon('incidents')} Incident</button></div></div>
     ${rs.length ? `<div class="list">${rs.map(({ s, kind }) => {
       const a = att[s.id], m = membership(s.id), f = fam(s.family_id);
-      return `<div class="item"><span class="av">${esc(initials(s))}</span><div class="grow"><div class="t"><a href="#/family/${s.family_id}" style="color:inherit">${esc(sname(s))}</a> ${kind === 'pass' ? chip('Class pass', 'brand') : kind === 'makeup' ? chip('Make-up', 'warn') : ''} ${s.status === 'cancelling' ? chip('Finishing up', 'err') : ''}</div>
+      return `<div class="item"><span class="av">${esc(initials(s))}</span><div class="grow"><div class="t"><a href="#/family/${s.family_id}" style="color:inherit">${esc(sname(s))}</a> ${kind === 'pass' ? chip('Class pass', 'brand') : kind === 'makeup' ? chip('Make-up', 'warn') : ''} ${s.status === 'cancelling' ? chip('Finishing up', 'err') : ''} ${a && a.source === 'efc' ? chip('Checked in on EFC', 'ok') : a && a.efc_result && a.status !== 'absent' ? `<span class="tiny muted">EFC: ${esc(a.efc_result)}</span>` : ''}</div>
         <div class="s">${esc(yearLabel(s.school_year))}${s.medical ? ' · ' + chip('Medical: ' + s.medical, 'err') : ''}${!s.media_ok ? ' · ' + chip('No photos', 'warn') : ''}${f.mobile ? ' · ' + esc(f.mobile) : ''}${m ? '' : ''}</div></div>
         <div class="mark"><button class="p ${a && a.status !== 'absent' ? 'on' : ''}" data-act="roll" data-v="present" data-s="${s.id}" data-id="${c.id}" data-d="${d}" data-k="${kind}">Here</button><button class="a ${a && a.status === 'absent' ? 'on' : ''}" data-act="roll" data-v="absent" data-s="${s.id}" data-id="${c.id}" data-d="${d}" data-k="${kind}">Away</button></div></div>`;
     }).join('')}</div>` : '<p class="empty">Nobody booked in yet. Use "Add a student" for make-ups and class passes.</p>'}
@@ -623,7 +623,8 @@ SCREENS.settings = () => {
     const cnt = k => rows.filter(r => r.flags.some(g => g[0].startsWith(k))).length;
     body = `<div class="card"><div class="row between"><div><h2 style="margin:0">EFC Aquila</h2><p class="muted small" style="margin:4px 0 0">${S.efc ? `Location: <b>${esc(S.efc.location)}</b> · ${S.efc.members} enrolled members · pulled ${fmtTS(S.efc.last_pull)}` : 'Not pulled yet. Add the EFC_KEY secret in Supabase (Edge Functions → Secrets), then check the connection.'}</p></div>
       <div class="row"><button class="btn" data-act="efc-check">Check connection</button><button class="btn pri" data-act="efc-pull">Pull members from EFC</button></div></div><p id="efcMsg" class="small"></p>
-      <p class="muted small">Read only: the hub never changes anything in EFC. The key stays in Supabase and is never shown here.</p></div>
+      <p class="muted small">The hub reads members and class bookings from EFC. It only writes check-ins, and only if you switch that on below. The key stays in Supabase and is never shown here.</p></div>
+      ${efcSyncCard()}
       ${rows.length ? `<div class="kpis" style="margin-top:14px"><div class="kpi"><b>${cnt('Billing, not training')}</b><span>billing, not training (30+ days)</span></div><div class="kpi"><b>${cnt('Possible ghost')}</b><span>possible ghosts (no invoice, 60+ days)</span></div><div class="kpi"><b>${cnt('Overdue')}</b><span>overdue</span></div><div class="kpi"><b>${cnt('Not in the hub')}</b><span>in EFC, not in the hub</span></div></div>
       <div class="row" style="margin-bottom:10px"><div class="seg">${[['flags', 'Needs a look'], ['missing', 'Not in the hub'], ['all', 'Everyone']].map(([k, l]) => `<button data-act="efc-f" data-v="${k}" class="${flt === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div class="card"><div class="list">${shown.slice(0, 400).map(({ m, days, flags, fm }) => `<div class="item"><div class="grow"><div class="t">${esc(m.student || '')} ${flags.map(g => chip(g[0], g[1])).join(' ')}</div><div class="s">${esc(m.parent || '')}${m.mobile ? ' · ' + esc(m.mobile) : ''} · ${esc(m.groups || 'No group')} · last in class ${m.last_attended ? fmtD(m.last_attended) + ` (${days} days)` : 'never'}${m.next_invoice ? ` · next ${money(m.next_amount)} ${fmtD(m.next_invoice)}` : ''}</div></div>${fm ? `<a class="btn sm" href="#/family/${fm.id}">Family</a>` : ''}</div>`).join('') || '<p class="empty">Nothing here.</p>'}</div></div>` : ''}`;
@@ -2297,7 +2298,7 @@ async function efcImport(list) {
     const have = new Set(kids(f.id).map(s => s.first.toLowerCase()));
     for (const m of ms) {
       const [sf, sl] = splitName(m.student); if (!sf || have.has(sf.toLowerCase())) continue; have.add(sf.toLowerCase());
-      newKids.push({ family_id: f.id, first: sf, last: sl || f.parent_last, status: 'active' });
+      newKids.push({ family_id: f.id, first: sf, last: sl || f.parent_last, status: 'active', efc_id: m.id });
     }
   }
   for (let i = 0; i < newFams.length; i += 200) await DB.insert('families', newFams.slice(i, i + 200));
@@ -2328,6 +2329,28 @@ Object.assign(ACT, {
     const list = efcMissing().filter(m => efcKey(m) === d.k); if (!list.length) return;
     const r = await efcImport(list), f = r.famOf.get(d.k); toast('Added from EFC'); closeModal();
     if (f && UI.pickThen && ACT[UI.pickThen]) ACT[UI.pickThen]({ f });
+  }),
+});
+
+// ---------- Attendance sync with EFC ----------
+function efcSyncCard() {
+  const e = S.efc || {}, r = e.last_sync_result || {}, t = r.to_efc && typeof r.to_efc === 'object' ? r.to_efc : null;
+  return `<div class="card" style="margin-top:14px"><div class="row between"><div><h2 style="margin:0">Attendance sync</h2>
+    <p class="muted small" style="margin:4px 0 0">Every 10 minutes: children checked in on EFC are marked here in the right class (tagged "Checked in on EFC").${e.last_sync ? ` Last sync ${fmtTS(e.last_sync)}: ${Number(r.from_efc) || 0} new from EFC${t ? `, ${t.checked_in} checked in on EFC${t.failed ? `, ${t.failed} not` : ''}` : ''}.` : ''}</p></div>
+    ${DB.demo ? '' : '<button class="btn" data-act="efc-sync">Sync now</button>'}</div>
+    <div class="item" style="margin-top:10px"><div class="grow"><div class="t">Check hub attendance in on EFC ${e.push_on ? chip('On', 'ok') : chip('Off')}</div>
+    <div class="s">When staff or the kiosk mark a child here, the hub checks them in on EFC too (it books the class in EFC first if they weren't booked). ${e.can_write === false ? '<b>The EFC key can\'t write yet:</b> give it write access in EFC, then Check again.' : e.can_write ? 'The EFC key can write.' : ''}</div></div>
+    <div class="row">${DB.demo ? '' : '<button class="btn sm" data-act="efc-writecheck">Check again</button>'}${e.can_write === false ? '' : `<button class="btn sm ${e.push_on ? '' : 'pri'}" data-act="efc-push" data-v="${e.push_on ? '' : '1'}">${e.push_on ? 'Turn off' : 'Turn on'}</button>`}</div></div>
+    <p id="efcSyncMsg" class="small"></p></div>`;
+}
+Object.assign(ACT, {
+  'efc-sync': (d, b) => guard(async () => { const m = $('#efcSyncMsg'); b.disabled = true; m.textContent = 'Syncing with EFC…'; const r = await DB.fn('efc', { act: 'sync' }); b.disabled = false;
+    if (!r.ok) { m.textContent = r.error; return; } await refresh(['attendance', 'settings']); toast(`${r.from_efc} new from EFC` + (r.to_efc && r.to_efc.checked_in ? `, ${r.to_efc.checked_in} checked in on EFC` : '')); }),
+  'efc-writecheck': (d, b) => guard(async () => { b.disabled = true; const r = await DB.fn('efc', { act: 'writecheck' }); await refresh(['settings']); toast(r.write ? 'The EFC key can write check-ins' : 'The EFC key is read only'); }),
+  'efc-push': d => guard(async () => {
+    if (d.v && !confirm('From now on, children marked here in the hub (roll or kiosk) will also be checked in on EFC, and booked into the class there if needed. Turn it on?')) return;
+    if (DB.demo) return toast('This works on the live hub only');
+    await DB.upsert('settings', { key: 'efc', value: Object.assign({}, S.efc, { push_on: !!d.v }) }, 'key'); await refresh(['settings']); toast(d.v ? 'Hub check-ins now go to EFC' : 'Hub check-ins no longer go to EFC');
   }),
 });
 
