@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Ascendance parent app</title>
+<link rel="icon" href="../img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../img/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ascendance">
+<link rel="stylesheet" href="../app.css">
+<link rel="stylesheet" href="../parent.css">
+</head>
+<body>
+<div class="wrap" id="root"><p class="muted">Loading…</p></div>
+<script src="../config.js"></script>
+<script src="../vendor/supabase.js"></script>
+<script src="../db.js"></script>
+<script src="../parent.js"></script>
+<script>
+(async () => {
+  const { esc, DAYS, time, date, longDate, year, busy, show, broken, contact, token, STAR } = P;
+  const ui = { open: null, opts: null, edit: null };
+  let r;
+  async function load() { try { r = await DB.rpc('portal_get', { p_token: token }); } catch (e) { r = null; } }
+  await load(); if (!r) { broken(); return; }
+  const st = r.studio || {};
+  const shareUrl = () => new URL('../book/', location.href).href.split('?')[0] + '?ref=' + encodeURIComponent(r.referral_code || '') + P.demoQ;
+  const chip = (t, k) => `<span class="chip ${k || ''}">${esc(t)}</span>`;
+  function kidCard(k) {
+    const owed = k.makeups.filter(m => m.status === 'owed'), booked = k.makeups.filter(m => m.status === 'booked');
+    return `<section class="card"><div class="kid"><span class="av">${esc((k.first[0] || '') + (k.last[0] || ''))}</span><div><h2 style="margin:0">${esc(k.first)}</h2><div class="muted small">${esc(year(k.school_year))}${k.skills && k.skills.stars ? ` · <span class="stars">${STAR}${k.skills.stars} skills</span>` : ''}</div></div></div>
+      ${(k.levels || []).length ? `<p class="small" style="margin:4px 0">${k.levels.map(l => chip(l.level + ' ' + l.discipline + ' complete', 'warn')).join(' ')}</p>` : ''}
+      <h3 style="margin:12px 0 0">Classes</h3>
+      <ul class="lines">${k.classes.length ? k.classes.map(c => `<li><span>${DAYS[c.day]} ${time(c.start)}</span><span class="s">${esc(c.name)}</span></li>`).join('') : '<li class="s">No regular classes. Members can come to any class for their age.</li>'}</ul>
+      ${booked.length || owed.length ? `<h3 style="margin:12px 0 0">Make-up classes</h3><ul class="lines">
+        ${booked.map(m => `<li><span><b>Booked:</b> ${esc(longDate(m.booked_date))}<br><span class="s">${esc(m.booked || '')}</span></span><button class="btn sm" data-cancel="${m.id}">Cancel</button></li>`).join('')}
+        ${owed.map(m => `<li><span>Missed ${esc(date(m.missed))}<br><span class="s">Use by ${esc(date(m.expires))}</span></span><button class="btn sm pri" data-book="${m.id}">Book a make-up</button></li>${ui.open === m.id ? `<li style="display:block">${slots(m)}</li>` : ''}`).join('')}</ul>` : ''}
+      ${(k.shows || []).length ? `<h3 style="margin:12px 0 0">Shows & exams</h3><ul class="lines">${k.shows.map(s => `<li><span>${esc(s.event)}${s.date ? ' · ' + esc(date(s.date)) : ''}<br><span class="s">${esc(s.group)}${s.costume ? ' · ' + esc(s.costume) + (s.size ? ' (size ' + esc(s.size) + ')' : ' (size needed)') : ''}${s.venue ? ' · ' + esc(s.venue) : ''}${s.result ? ' · Result: ' + esc(s.result) : ''}</span></span>${s.fee ? (s.paid ? chip('Paid', 'ok') : chip('$' + s.fee + ' to pay', 'err')) : ''}</li>`).join('')}</ul>` : ''}
+      <h3 style="margin:12px 0 0">Health & photos</h3>
+      ${ui.edit === k.id ? `<form class="stack" data-save="${k.id}" style="margin-top:8px"><label class="f">Medical or allergies<textarea name="medical" rows="2" placeholder="None">${esc(k.medical || '')}</textarea></label><label class="check"><input type="checkbox" name="media_ok" ${k.media_ok ? 'checked' : ''}> OK for ${esc(k.first)} to appear in our photos and videos</label><div class="row"><button class="btn pri">Save</button><button type="button" class="btn" data-edit="">Cancel</button></div><p class="small" data-msg></p></form>`
+        : `<ul class="lines"><li><span class="s">Medical</span><span>${esc(k.medical || 'None')}</span></li><li><span class="s">Photos and videos</span><span>${k.media_ok ? 'OK' : 'Please leave out'}</span></li></ul><button class="btn sm" data-edit="${k.id}">Update</button>`}
+    </section>`;
+  }
+  function slots(m) {
+    if (!ui.opts) return '<p class="muted small">Finding classes…</p>';
+    if (!ui.opts.length) return `<p class="small">No spare spots in the next 3 weeks for this age group. Please ${contact(st)} and we will find one.</p>`;
+    const byDay = {}; ui.opts.forEach(o => (byDay[o.date] = byDay[o.date] || []).push(o));
+    return `<div class="slots">${Object.entries(byDay).slice(0, 10).map(([d, os]) => `<h3>${esc(longDate(d))}</h3>${os.map(o => `<button class="btn" data-pick="${m.id}" data-c="${o.class_id}" data-d="${o.date}"><span>${time(o.start)} · ${esc(o.name)}</span><span class="muted">Book</span></button>`).join('')}`).join('')}</div><p class="small" id="slotMsg"></p>`;
+  }
+  function draw() {
+    const holds = r.holds || [];
+    show(`<div class="card"><h1>Hi ${esc(r.parent)}</h1><p class="muted" style="margin:0">Your Ascendance parent app. Save this page to your home screen so it is always handy.</p></div>
+      ${holds.map(h => `<div class="card"><b>Membership paused</b><p class="small" style="margin:4px 0 0">${esc(longDate(h.start))} to ${esc(longDate(h.end))} (${esc(h.ref)}). Billing restarts when you are back.</p></div>`).join('')}
+      ${r.kids.map(kidCard).join('') || '<div class="card"><p>No children on file yet.</p></div>'}
+      <section class="card"><h2>Bring a friend</h2><p class="small" style="margin:0">Share your code with a friend.${st.reward ? ` When they join, you get <b>${esc(st.reward)}</b>.` : ''}</p><div class="code">${esc(r.referral_code || '')}</div><div class="row"><button class="btn pri" id="share">Share the booking link</button><button class="btn" id="copy">Copy link</button></div><p class="small" id="shareMsg"></p></section>
+      <section class="card"><h2>Send us a message</h2><form id="msgF" class="stack"><textarea name="text" rows="3" placeholder="Running late, a question, anything…" required></textarea><button class="btn pri">Send</button><p class="small" id="mMsg"></p></form><p class="muted small">Or ${contact(st)}.</p></section>
+      <p class="foot">${esc(st.name || 'Ascendance Academy')} · ${esc(st.address || '')}<br>Please keep this link private: it opens your family's details.</p>`);
+  }
+  draw();
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.book !== undefined) { ui.open = ui.open === b.dataset.book ? null : b.dataset.book; ui.opts = null; draw(); if (ui.open) { try { ui.opts = await DB.rpc('portal_makeup_options', { p_token: token, p_makeup: ui.open }) || []; } catch (err) { ui.opts = []; } draw(); } return; }
+    if (b.dataset.pick) { busy(b, document.getElementById('slotMsg'), async () => { await DB.rpc('portal_makeup_book', { p_token: token, p_makeup: b.dataset.pick, p_class: b.dataset.c, p_date: b.dataset.d }); ui.open = null; await load(); draw(); toast('Make-up booked. See you then!'); }); return; }
+    if (b.dataset.cancel) { if (!confirm('Cancel this make-up booking? You can book another time.')) return; busy(b, null, async () => { try { await DB.rpc('portal_makeup_cancel', { p_token: token, p_makeup: b.dataset.cancel }); await load(); draw(); toast('Cancelled. Your make-up is still there to use.'); } catch (err) { alert(err.message); } }); return; }
+    if (b.dataset.edit !== undefined) { ui.edit = b.dataset.edit || null; draw(); return; }
+    if (b.id === 'share' || b.id === 'copy') {
+      const url = shareUrl(), text = `Come and try a class at ${st.name || 'Ascendance Academy'} with us! Book a 7-day class pass here:`;
+      if (b.id === 'share' && navigator.share) { try { await navigator.share({ title: st.name || 'Ascendance Academy', text, url }); } catch (err) {} return; }
+      try { await navigator.clipboard.writeText(url); document.getElementById('shareMsg').textContent = 'Link copied. Paste it in a message to your friend.'; } catch (err) { prompt('Copy this link', url); }
+    }
+  });
+  document.addEventListener('submit', e => {
+    e.preventDefault(); const f = e.target;
+    if (f.dataset.save) { busy(f.querySelector('button.pri'), f.querySelector('[data-msg]'), async () => { await DB.rpc('portal_update', { p_token: token, p_student: f.dataset.save, p_medical: f.medical.value, p_media_ok: f.media_ok.checked }); ui.edit = null; await load(); draw(); toast('Saved. Thank you!'); }); return; }
+    if (f.id === 'msgF') busy(f.querySelector('button'), document.getElementById('mMsg'), async () => { await DB.rpc('portal_message', { p_token: token, p_text: f.text.value }); f.reset(); document.getElementById('mMsg').textContent = 'Sent. We will get back to you soon.'; });
+  });
+  function toast(t) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 2800); }
+})();
+</script>
+</body>
+</html>

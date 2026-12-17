@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Book a 7-day class pass · Ascendance Academy</title>
+<meta name="description" content="Try every dance, acro and circus class for your child's age for 7 days at Ascendance Academy, Caringbah.">
+<link rel="icon" href="../img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../app.css">
+<link rel="stylesheet" href="../parent.css">
+</head>
+<body>
+<div class="wrap" id="root"><p class="muted">Loading…</p></div>
+<script src="../config.js"></script>
+<script src="../vendor/supabase.js"></script>
+<script src="../db.js"></script>
+<script src="../parent.js"></script>
+<script>
+(async () => {
+  const { esc, qs, DAYS, time, date, year, YEARS, groupsFor, busy, show, done, contact } = P;
+  let r;
+  try { r = await DB.rpc('public_classes', {}); } catch (e) { r = null; }
+  if (!r) { show('<div class="card"><h1>Booking is not available right now</h1><p>Please call us on 0432 997 949 and we will book you in.</p></div>'); return; }
+  const studio = r.studio || {}, classes = r.classes || [];
+  const ref = (qs.get('ref') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+  const pre = qs.get('class') || '';
+  const today = new Date(); const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const t0 = iso(today), max = iso(new Date(Date.now() + 120 * 864e5));
+  const nextOn = (day, from) => { const d = new Date(from + 'T12:00:00'); while (((d.getDay() + 6) % 7) !== day) d.setDate(d.getDate() + 1); return iso(d); };
+  show(`<div class="card"><h1>Book a 7-day class pass</h1><p class="muted">Try every class for your child's age for a whole week: dance, acro and circus. Pick a first class and we will text you to confirm.</p>
+    ${ref ? `<p class="small">${P.STAR.replace('<svg', '<svg style="width:16px;height:16px;color:var(--star);vertical-align:-3px"')} A friend sent you here (code <b>${esc(ref)}</b>).</p>` : ''}
+    <form id="f" class="stack" novalidate>
+      <h2 style="margin-top:6px">Your child</h2>
+      <div class="grid two" style="gap:10px"><label class="f">First name<input name="child_first" required autocomplete="off"></label><label class="f">Last name<input name="child_last" autocomplete="off"></label></div>
+      <div class="grid two" style="gap:10px"><label class="f">School year<select name="school_year" id="yr" required><option value="">Choose…</option>${YEARS.map(y => `<option value="${y}">${year(y)}</option>`).join('')}</select></label><label class="f">Date of birth<input name="dob" type="date"></label></div>
+      <label class="f">Medical or allergies (if any)<input name="medical"></label>
+      <h2 style="margin-top:6px">First class</h2>
+      <div class="grid two" style="gap:10px"><label class="f">Start date<input name="start_date" id="sd" type="date" min="${t0}" max="${max}" value="${t0}"></label><label class="f">Class<select name="class_id" id="cls"><option value="">Pick a school year first</option></select></label></div>
+      <p class="small muted" id="clsNote" style="margin:0"></p>
+      <h2 style="margin-top:6px">You</h2>
+      <div class="grid two" style="gap:10px"><label class="f">First name<input name="parent_first" required autocomplete="given-name"></label><label class="f">Last name<input name="parent_last" autocomplete="family-name"></label></div>
+      <div class="grid two" style="gap:10px"><label class="f">Mobile<input name="mobile" type="tel" required autocomplete="tel" inputmode="tel"></label><label class="f">Email<input name="email" type="email" autocomplete="email"></label></div>
+      <div class="grid two" style="gap:10px"><label class="f">Suburb<input name="suburb" autocomplete="address-level2"></label><label class="f">How did you hear about us?<select name="source">${['', 'Google', 'Instagram', 'Facebook', 'Friend or family', 'Drove past', 'School flyer', 'Birthday party', 'Other'].map(x => `<option ${ref && x === 'Friend or family' ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
+      <label class="f">Anything else we should know?<textarea name="note" rows="2"></textarea></label>
+      <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
+      <button class="btn pri big">Book the class pass</button><p id="msg" class="small"></p>
+    </form><p class="muted small">Questions? ${contact(studio)}.</p></div>
+    <p class="foot">${esc(studio.name || 'Ascendance Academy')} · ${esc(studio.address || '')}</p>`);
+  const f = document.getElementById('f'), yr = f.school_year, sd = f.start_date, cls = f.class_id, note = document.getElementById('clsNote');
+  const fill = () => {
+    const g = groupsFor(yr.value);
+    if (!g) { cls.innerHTML = '<option value="">Pick a school year first</option>'; note.textContent = ''; return; }
+    const from = sd.value || t0;
+    const list = classes.filter(c => g.includes(c.age_group)).map(c => ({ c, d: nextOn(c.day, from) })).sort((a, b) => a.d.localeCompare(b.d) || a.c.start.localeCompare(b.c.start));
+    const keep = cls.value || pre;
+    cls.innerHTML = '<option value="">Any class that suits, please call me</option>' + list.map(({ c, d }) => `<option value="${c.id}">${date(d)} ${time(c.start)} · ${esc(c.name)}${c.full ? ' (full: waitlist)' : ''}</option>`).join('');
+    const pick = list.find(x => x.c.id === keep) || list.find(x => !x.c.full);
+    if (pick) cls.value = pick.c.id;
+    note.textContent = list.length ? `${list.length} classes suit ${year(yr.value).toLowerCase()}. The pass covers all of them for 7 days.` : 'We will call you to find the right class.';
+  };
+  yr.addEventListener('change', fill); sd.addEventListener('change', fill); cls.addEventListener('change', () => { const c = classes.find(x => x.id === cls.value); if (c && c.full) note.textContent = 'That class is full right now. We will add you to its waitlist and suggest another time for the pass.'; });
+  f.addEventListener('submit', e => {
+    e.preventDefault(); const m = document.getElementById('msg');
+    if (!f.child_first.value.trim() || !f.parent_first.value.trim() || f.mobile.value.replace(/\D/g, '').length < 9 || !yr.value) { m.textContent = 'Please add your child\'s name and school year, your name and your mobile.'; m.className = 'small err-t'; return; }
+    const v = Object.fromEntries(new FormData(f)); v.ref = ref;
+    busy(f.querySelector('button.pri'), m, async () => {
+      const out = await DB.rpc('pass_request', { p: v });
+      const c = classes.find(x => x.id === v.class_id);
+      done('Thanks, ' + esc(v.parent_first.trim()) + '!', out && out.full ? `${esc(c ? c.name : 'That class')} is full right now, so we have noted it for the waitlist. We will text you shortly to book the pass into another class.` : `We have your booking for ${esc(v.child_first.trim())}${c ? ` starting ${esc(date(nextOn(c.day, v.start_date || t0)))} at ${time(c.start)} (${esc(c.name)})` : ''}. We will text you to confirm. Wear comfy clothes, hair tied up, and bring a water bottle.`);
+    });
+  });
+})();
+</script>
+</body>
+</html>

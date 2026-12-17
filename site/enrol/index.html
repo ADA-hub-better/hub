@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Re-enrolment · Ascendance Academy</title>
+<link rel="icon" href="../img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../app.css">
+<link rel="stylesheet" href="../parent.css">
+</head>
+<body>
+<div class="wrap" id="root"><p class="muted">Loading…</p></div>
+<script src="../config.js"></script>
+<script src="../vendor/supabase.js"></script>
+<script src="../db.js"></script>
+<script src="../parent.js"></script>
+<script>
+(async () => {
+  const { esc, DAYS, time, busy, show, broken, done, contact, token } = P;
+  let r; try { r = await DB.rpc('enrol_get', { p_token: token }); } catch (e) { r = null; }
+  if (!r) { broken(); return; }
+  const st = r.studio || {}, names = r.kids.map(k => k.first), who = names.length < 2 ? (names[0] || 'your child') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+  const ANS = { confirmed: ['Yes, keep our spots', 'Same classes and times in ' + r.round + '.'], changes: ['Yes, but with changes', 'Different days, times or classes. Tell us below.'], leaving: ['We won\'t be back', 'Sad to see you go. We would love to know why.'] };
+  let pick = r.status !== 'sent' ? r.status : '';
+  const draw = () => {
+    show(`${r.status !== 'sent' ? `<div class="card"><b>Thanks, we have your answer:</b> ${esc(ANS[r.status][0])}${r.note ? ' ("' + esc(r.note) + '")' : ''}. Need to change it? Just pick again below.</div>` : ''}<div class="card"><h1>${esc(r.round)} re-enrolment</h1><p class="muted">Hi ${esc(r.parent)}, we would love ${esc(who)} back in ${esc(r.round)}. Lock in your spots below. It takes 30 seconds.</p>
+      ${r.kids.map(k => `<h3 style="margin:12px 0 0">${esc(k.first)}</h3><ul class="lines">${k.classes.length ? k.classes.map(c => `<li><span>${DAYS[c.day]} ${time(c.start)}</span><span class="s">${esc(c.name)}</span></li>`).join('') : '<li class="s">No regular class times yet</li>'}</ul>`).join('')}
+      <form id="f"><div class="choice">${Object.entries(ANS).map(([k, [t, s]]) => `<button type="button" data-c="${k}" class="${pick === k ? 'on' : ''}"><b>${t}</b><span>${s}</span></button>`).join('')}</div>
+      <label class="f" ${pick && pick !== 'confirmed' ? '' : 'hidden'} id="noteL">${pick === 'leaving' ? 'Can you tell us why? (optional)' : 'What would you like to change?'}<textarea name="note" rows="3">${esc(r.note || '')}</textarea></label>
+      <button class="btn pri big" style="margin-top:12px" ${pick ? '' : 'disabled'}>Send my answer</button><p class="small" id="msg"></p></form>
+      <p class="muted small">Questions? ${contact(st)}.</p></div>`);
+  };
+  draw();
+  document.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; pick = b.dataset.c; const note = document.querySelector('[name=note]').value; draw(); document.querySelector('[name=note]').value = note; });
+  document.addEventListener('submit', e => {
+    e.preventDefault(); const f = e.target;
+    if (pick === 'changes' && !f.note.value.trim()) { const m = document.getElementById('msg'); m.textContent = 'Please tell us what you would like to change.'; m.className = 'small err-t'; return; }
+    busy(f.querySelector('button.pri'), document.getElementById('msg'), async () => {
+      await DB.rpc('enrol_submit', { p_token: token, p_choice: pick, p_note: f.note.value });
+      done(pick === 'leaving' ? 'Thank you for letting us know' : 'You are all set!', pick === 'confirmed' ? `${esc(who)}'s spots are locked in for ${esc(r.round)}. See you next year!` : pick === 'changes' ? 'Thanks! We will be in touch to sort out the new times.' : 'Thank you for being part of Ascendance. If anything changes, our door is always open.');
+    });
+  });
+})();
+</script>
+</body>
+</html>

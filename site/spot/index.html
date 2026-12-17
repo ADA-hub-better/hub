@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>A spot opened up · Ascendance Academy</title>
+<link rel="icon" href="../img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../app.css">
+<link rel="stylesheet" href="../parent.css">
+</head>
+<body>
+<div class="wrap" id="root"><p class="muted">Loading…</p></div>
+<script src="../config.js"></script>
+<script src="../vendor/supabase.js"></script>
+<script src="../db.js"></script>
+<script src="../parent.js"></script>
+<script>
+(async () => {
+  const { esc, DAYS, time, busy, show, broken, done, contact, token } = P;
+  let r; try { r = await DB.rpc('spot_get', { p_token: token }); } catch (e) { r = null; }
+  if (!r) { broken(); return; }
+  const st = r.studio || {}, cls = `${esc(r.class)} on ${DAYS[r.day]}s at ${time(r.start)}`;
+  if (r.status === 'accepted') { done('Spot taken!', `${esc(r.name)} has a spot in ${cls}. We will be in touch to confirm the start date.`); return; }
+  if (r.status === 'declined') { done('No worries', 'We have offered the spot to the next family. You are welcome to ask about other times any time.'); return; }
+  if (r.status !== 'offered' || r.expired) { show(`<div class="card"><h1>This offer has ended</h1><p>Offers are held for 48 hours. Please ${contact(st)} and we will check for another spot.</p></div>`); return; }
+  show(`<div class="card"><h1>A spot opened up!</h1><p>We have a spot for <b>${esc(r.name)}</b> in <b>${cls}</b>. We are holding it for 48 hours.</p>
+    <div class="choice"><button data-y="1"><b>Yes, we'll take it</b><span>We will confirm the start date with you.</span></button><button data-y="0"><b>No thanks</b><span>We will offer it to the next family.</span></button></div><p class="small" id="msg"></p>
+    <p class="muted small">Questions? ${contact(st)}.</p></div>`);
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-y]'); if (!b) return; const yes = b.dataset.y === '1';
+    busy(b, document.getElementById('msg'), async () => {
+      await DB.rpc('spot_answer', { p_token: token, p_yes: yes });
+      yes ? done('Spot taken!', `${esc(r.name)} has a spot in ${cls}. We will be in touch to confirm the start date.`) : done('No worries', 'We have offered the spot to the next family. Thanks for letting us know.');
+    });
+  });
+})();
+</script>
+</body>
+</html>

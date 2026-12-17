@@ -15,7 +15,9 @@ a 7-day Unlimited Class Pass instead of a single trial, free make-ups, 1 month's
 | Timetable | The 2027 timetable (84 classes, Mon–Sat), filter by Stars group or style; tap a class for the roll |
 | Class roll | Here / Away per student. Away gives a free make-up (8 weeks by default); make-ups and pass visitors can be added |
 | Families | Search, family card, children, membership, regular classes, make-ups owed, notes, to-dos, message history |
-| Class passes | Book a 7-day Unlimited Class Pass, track visits, mark Joined (plan + classes) or Not joining (with reason) |
+| Class passes | Book a 7-day Unlimited Class Pass, track visits, mark Joined (plan + classes) or Not joining (with reason). **From the website**: bookings from the public booking page, one tap to book the pass or put them on a class waitlist. **Referrals**: rewards earned when a friend joins |
+| Waitlists | On each class page: add a student or a new family, Offer spot (they get a link to say yes or no within 48 hours), then Enrol. My Day shows open spots and accepted offers |
+| Re-enrolment | Create a link for every current family; they confirm, ask for changes or say they're leaving. Changes and leavers become to-dos |
 | Holds & cancels | Holds, cancellations (1 month's notice worked out) and plan changes, each signed online by the parent |
 | Progress | Level pathway stars per class or per child (the starter skills list is a placeholder to replace) |
 | Shows & exams | Concerts, exams and competitions. Each routine (or exam level) has a class, costume and fee; "Add whole class" fills it in. Track sizes, costume order (a size tally to order from), handed out, paid and exam results. **Ready for an exam** lists students with every star in a level. No-photo and medical flags show next to each child |
@@ -26,6 +28,8 @@ a 7-day Unlimited Class Pass instead of a single trial, free make-ups, 1 month's
 | Automations | Each message is Off / Record only / Send; wording must be approved before a flow can send; no emoji in texts |
 | Settings | Studio details, staff and roles, membership plans, classes, skills, EFC (owner and admin only) |
 | Settings → EFC | Pulls enrolled members from EFC Aquila (read only) and flags billing-not-training, possible ghosts, overdue, and members missing from the hub; family cards show their EFC row |
+| Parent app (`/me/?t=…`) | Each family's own page, no login: classes, make-ups (book and cancel online, only spare spots for their age group), shows, costumes and fees, medical and photo updates, message the studio, and their friend code. Link on the family page: copy, text, or make a new one |
+| Booking page (`/book/`) | Public 7-day class pass booking for the website: school year shows only the right classes, full classes go to the waitlist, `?ref=CODE` credits the friend. Spam trap and rate limits built in |
 | Check-in kiosk | A tablet screen: pick the class, tap your name. Not enrolled? It counts as a make-up or a pass visit. Locked: leaving needs the staff PIN set in Settings → Studio |
 
 Parents sign at `/sign/?t=…` (no login; the link works once).
