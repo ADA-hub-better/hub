@@ -407,3 +407,5 @@ details>summary.tday{cursor:pointer}
 @media (max-width:860px){.mob-only{display:inline-block;margin-bottom:4px}}
 .av.ph{background-size:cover;background-position:center;background-color:var(--brand-soft)}
 .tile .av.big{width:64px;height:64px;margin:0 auto 6px;display:block;border-radius:50%}
+.evb-bar{height:6px;background:var(--line);border-radius:6px;margin:-6px 0 14px;max-width:760px;overflow:hidden}.evb-bar i{display:block;height:100%;background:linear-gradient(90deg,#742083,#ee2a7f)}
+.evb-pick.on{outline:2px solid var(--brand);outline-offset:-2px}

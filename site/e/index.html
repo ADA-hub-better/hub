@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Events · Ascendance Academy</title>
+<meta name="description" content="Holiday camps, workshops, shows and events at Ascendance Academy, Caringbah.">
+<link rel="icon" href="../img/favicon-32.png" type="image/png">
+<link rel="stylesheet" href="../app.css">
+<link rel="stylesheet" href="../parent.css">
+<style>
+.ev-hero{background:linear-gradient(135deg,#742083,#ee2a7f);color:#fff;border-radius:18px;padding:22px 20px;margin-bottom:14px}.ev-hero h1{color:#fff;margin:6px 0 4px}.ev-hero p{margin:0;opacity:.95}
+.ev-kv{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.ev-kv span{background:rgba(255,255,255,.18);border-radius:20px;padding:4px 11px;font-size:13px}
+.sess{display:flex;align-items:center;gap:10px;border:1px solid #e7dff2;border-radius:12px;padding:10px 12px;margin:6px 0;background:#fff;cursor:pointer}.sess.full{opacity:.5;cursor:not-allowed}.sess input{width:auto}
+.sess .g{flex:1}.sess .p{font-weight:700}.kidrow{border:1px solid #eee;border-radius:12px;padding:10px;margin:8px 0}.tot{font-size:20px;font-weight:800;color:#742083}
+.prev{background:#fff3c2;border:1px solid #f0dc7a;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap" id="root"><p class="muted">Loading…</p></div>
+<script src="../config.js"></script>
+<script src="../vendor/supabase.js"></script>
+<script src="../db.js"></script>
+<script src="../parent.js"></script>
+<script>
+// 22 Dec 2026 (Mark): an event's own page, made by the event builder: what it is, the days with places left, booking for one or more
+// children, and card payment on Stripe's page (or pay at the studio when card payment isn't on). Only live events show, unless opened
+// with the private preview link from the hub.
+(async () => {
+  const { esc, qs, time, date, show } = P;
+  const slug = qs.get('s') || '', prev = qs.get('p') || '';
+  let e; try { e = await DB.rpc('event_public', { p_slug: slug, p_preview: prev || null }); } catch (x) { e = null; }
+  if (!e) { show('<div class="card"><h1>This event isn\'t open for booking</h1><p>Please call us on 0432 997 949.</p></div>'); return; }
+  const d = e.details || {}, money = n => '$' + Number(n || 0).toFixed(Number(n) % 1 ? 2 : 0);
+  document.title = e.name + ' · Ascendance Academy';
+  if (qs.get('paid')) { show(`<div class="card"><h1>You're booked in!</h1><p>Thank you. Payment received for <b>${esc(e.name)}</b> (booking ${esc(qs.get('paid'))}). We'll email and text the details before the day.</p>${d.bring ? `<p><b>What to bring:</b> ${esc(d.bring)}</p>` : ''}<p class="muted small">Questions? Call 0432 997 949.</p></div>`); return; }
+  const sess = e.sessions || [];
+  const when = x => `${x.date ? date(x.date) : ''}${x.start ? ' · ' + time(x.start) + (x.end ? '–' + time(x.end) : '') : ''}`;
+  show(`${!e.live ? '<div class="prev">Preview: this page isn\'t live yet. Only people with this link can see it, and bookings are off.</div>' : ''}
+    ${qs.get('cancelled') ? '<div class="prev">Payment was cancelled, so you are not booked in yet. You can try again below.</div>' : ''}
+    <div class="ev-hero"><div class="small" style="opacity:.9">Ascendance Academy</div><h1>${esc(e.name)}</h1><p>${esc(d.tagline || '')}</p>
+      <div class="ev-kv">${d.ages ? `<span>Ages ${esc(d.ages)}</span>` : ''}${d.times ? `<span>${esc(d.times)}</span>` : ''}<span>${esc(e.venue || '9A Resolution Drive, Caringbah')}</span>${d.price_note ? `<span>${esc(d.price_note)}</span>` : ''}</div></div>
+    <div class="card">${d.about ? `<p style="margin-top:0;white-space:pre-line">${esc(d.about)}</p>` : ''}${d.bring ? `<p><b>What to bring:</b> ${esc(d.bring)}</p>` : ''}${d.members ? `<p class="small muted">${esc(d.members)}</p>` : ''}</div>
+    <div class="card"><h2 style="margin-top:0">Book</h2>
+    <form id="f" class="stack" novalidate>
+      <h3 style="margin:0">Pick the days</h3>
+      <div id="ss">${sess.map(x => { const full = x.left !== null && x.left < 1; return `<label class="sess ${full ? 'full' : ''}"><input type="checkbox" name="sid" value="${esc(x.id)}" ${full ? 'disabled' : ''}><div class="g"><b>${esc(x.name)}</b><div class="small muted">${esc(when(x))}${x.left !== null ? ` · ${full ? 'Full' : x.left + ' places left'}` : ''}</div></div><div class="p">${Number(x.fee) ? money(x.fee) : 'Free'}</div></label>`; }).join('') || '<p class="muted">No days open right now.</p>'}</div>
+      <h3 style="margin:8px 0 0">Your children</h3><div id="kids"></div><button type="button" class="btn sm" id="addKid">Add another child</button>
+      <h3 style="margin:8px 0 0">You</h3>
+      <div class="grid two" style="gap:10px"><label class="f">First name<input name="parent_first" required></label><label class="f">Last name<input name="parent_last"></label></div>
+      <div class="grid two" style="gap:10px"><label class="f">Mobile<input name="mobile" type="tel" required></label><label class="f">Email<input name="email" type="email" required></label></div>
+      <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
+      <div class="row between" style="margin-top:6px"><span>Total</span><span class="tot" id="tot">$0</span></div>
+      <button class="btn pri" id="go" ${e.live ? '' : 'disabled'} style="width:100%">${e.pay ? 'Book and pay by card' : 'Book now'}</button>
+      <p class="small muted" style="margin:0">${e.pay ? 'You pay securely on Stripe\'s page. Places are held for 30 minutes while you pay.' : 'Pay at the studio on the first day.'}</p>
+      <p class="small" id="msg"></p>
+    </form></div>`);
+  const kidHtml = i => `<div class="kidrow"><div class="grid two" style="gap:8px"><label class="f">Child's first name<input data-k="first" required></label><label class="f">Last name<input data-k="last"></label></div>
+    <div class="grid two" style="gap:8px"><label class="f">Age<input data-k="age" type="number" min="2" max="18"></label><label class="f">Medical or allergies<input data-k="medical"></label></div>
+    <label class="check small"><input type="checkbox" data-k="photo_ok" checked> Photos and videos of my child are OK</label></div>`;
+  const kids = document.getElementById('kids'); kids.insertAdjacentHTML('beforeend', kidHtml(0));
+  document.getElementById('addKid').onclick = () => { kids.insertAdjacentHTML('beforeend', kidHtml(kids.children.length)); total(); };
+  const picked = () => [...document.querySelectorAll('[name=sid]:checked')].map(x => x.value);
+  const nKids = () => [...kids.children].filter(k => k.querySelector('[data-k=first]').value.trim()).length || 1;
+  function total() { const t = picked().reduce((a, id) => a + Number((sess.find(x => x.id === id) || {}).fee || 0), 0) * nKids(); document.getElementById('tot').textContent = money(t); }
+  document.getElementById('f').addEventListener('input', total); document.getElementById('f').addEventListener('change', total);
+  document.getElementById('f').onsubmit = async ev => {
+    ev.preventDefault(); const f = ev.target, m = document.getElementById('msg'), b = document.getElementById('go');
+    const ks = [...kids.children].map(k => ({ first: k.querySelector('[data-k=first]').value, last: k.querySelector('[data-k=last]').value, age: k.querySelector('[data-k=age]').value, medical: k.querySelector('[data-k=medical]').value, photo_ok: k.querySelector('[data-k=photo_ok]').checked })).filter(k => k.first.trim());
+    if (!picked().length) { m.textContent = 'Pick at least one day.'; return; } if (!ks.length) { m.textContent = "Add your child's name."; return; }
+    b.disabled = true; m.textContent = 'Booking…';
+    try {
+      const r = await DB.rpc('event_book', { p: { slug, kids: ks, sessions: picked(), parent_first: f.parent_first.value, parent_last: f.parent_last.value, mobile: f.mobile.value, email: f.email.value, website: f.website.value } });
+      if (r.pay) { m.textContent = 'Taking you to secure payment…'; const c = await DB.fn('pay', { act: 'checkout', ref: r.ref }); if (c && c.ok && c.url) { location.href = c.url; return; } m.textContent = (c && c.error) || 'Card payment is not available. Your booking is saved: please pay at the studio.'; return; }
+      show(`<div class="card"><h1>You're booked in!</h1><p>${esc(ks.map(k => k.first).join(' and '))} ${ks.length > 1 ? 'are' : 'is'} booked for <b>${esc(e.name)}</b> (booking ${esc(r.ref)}). ${r.total ? 'Please pay ' + money(r.total) + ' at the studio on the first day.' : ''}</p>${d.bring ? `<p><b>What to bring:</b> ${esc(d.bring)}</p>` : ''}<p class="muted small">Questions? Call 0432 997 949.</p></div>`);
+    } catch (x) { m.textContent = x.message || 'Something went wrong. Please call us.'; b.disabled = false; }
+  };
+  total();
+})();
+</script>
+</body>
+</html>

@@ -42,7 +42,7 @@ const STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 
 // ---------- state ----------
 const S = { me: null };
 const TABLES = ['staff', 'settings', 'age_groups', 'programs', 'classes', 'plans', 'families', 'students', 'memberships', 'enrolments',
-  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'events', 'event_groups', 'event_entries', 'incidents', 'reenrol', 'pass_requests', 'waitlist', 'referrals', 'checklist_ticks', 'shifts', 'parties', 'products', 'stock_moves', 'time_entries', 'workflows', 'print_requests', 'report_cards'];
+  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'events', 'event_groups', 'event_entries', 'incidents', 'reenrol', 'pass_requests', 'waitlist', 'referrals', 'checklist_ticks', 'shifts', 'parties', 'products', 'stock_moves', 'time_entries', 'workflows', 'print_requests', 'report_cards', 'event_bookings'];
 async function load(list) {
   list = list || TABLES.concat(['attendance', 'outbox']);
   await Promise.all(list.map(async t => {
@@ -78,13 +78,13 @@ const isAdmin = () => S.me && ['owner', 'admin'].includes(S.me.role);
 const LEVELS = ['none', 'view', 'edit', 'approve'];
 const ROLE_NAMES = { admin: 'Manager', desk: 'Front desk', teacher: 'Teacher' };
 const ACCESS_AREAS = [
-  ['today', 'My Day', 'view'], ['inbox', 'Inbox (texts, GHL and info@ email)', 'edit'], ['care', 'Keep in touch', 'edit'], ['families', 'Families', 'edit'], ['timetable', 'Timetable and rolls', 'edit'],
+  ['today', 'My Day', 'view'], ['approvals', 'Approvals (things waiting on an owner)', 'view'], ['inbox', 'Inbox (texts, GHL and info@ email)', 'edit'], ['care', 'Keep in touch', 'edit'], ['families', 'Families', 'edit'], ['timetable', 'Timetable and rolls', 'edit'],
   ['passes', 'Class passes', 'edit'], ['memberships', 'Holds & cancellations', 'approve'], ['reenrol', 'Re-enrolment', 'edit'], ['progress', 'Progress', 'edit'], ['events', 'Shows & exams', 'edit'],
   ['automations', 'Texts & emails', 'approve'], ['workflows', 'Workflows', 'edit'], ['mail', 'Family emails', 'approve'], ['messages', 'Automatic messages', 'view'],
   ['dashboard', 'Dashboard (numbers and money)', 'view'], ['incidents', 'Incidents', 'edit'], ['roster', 'Roster & hours', 'edit'], ['payroll', 'Payroll and pay rates', 'edit'],
   ['parties', 'Birthday parties', 'edit'], ['shop', 'Shop & stock', 'edit'], ['prints', 'Print requests', 'approve'], ['settings', 'Settings', 'edit'], ['kiosk', 'Check-in kiosk', 'view'], ['tv', 'Foyer TV', 'view']];
 const ACCESS_DEFAULT = {
-  today: { admin: 'view', desk: 'view', teacher: 'view' }, inbox: { admin: 'edit', desk: 'edit', teacher: 'none' }, care: { admin: 'edit', desk: 'edit', teacher: 'none' },
+  today: { admin: 'view', desk: 'view', teacher: 'view' }, approvals: { admin: 'none', desk: 'none', teacher: 'none' }, inbox: { admin: 'edit', desk: 'edit', teacher: 'none' }, care: { admin: 'edit', desk: 'edit', teacher: 'none' },
   families: { admin: 'edit', desk: 'edit', teacher: 'view' }, timetable: { admin: 'edit', desk: 'edit', teacher: 'edit' }, passes: { admin: 'edit', desk: 'edit', teacher: 'none' },
   memberships: { admin: 'edit', desk: 'edit', teacher: 'none' }, reenrol: { admin: 'edit', desk: 'edit', teacher: 'none' }, progress: { admin: 'edit', desk: 'view', teacher: 'edit' },
   events: { admin: 'edit', desk: 'edit', teacher: 'edit' }, automations: { admin: 'edit', desk: 'view', teacher: 'none' }, workflows: { admin: 'edit', desk: 'view', teacher: 'none' },
@@ -270,7 +270,7 @@ async function sweep() {
 }
 
 // ---------- shell & router ----------
-const NAV = [['today', 'My Day', 'Today'], ['inbox', 'Inbox', 'Inbox'], ['care', 'Keep in touch', 'Keep in touch'],
+const NAV = [['today', 'My Day', 'Today'], ['approvals', 'Approvals', 'Approvals'], ['inbox', 'Inbox', 'Inbox'], ['care', 'Keep in touch', 'Keep in touch'],
   ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['reenrol', 'Re-enrolment', 'Re-enrol'], ['progress', 'Progress', 'Progress'], ['events', 'Shows & exams', 'Shows'],
   ['hd', 'Sending'], ['automations', 'Texts & emails', 'Texts & emails'], ['workflows', 'Workflows', 'Workflows'], ['mail', 'Family emails', 'Emails'], ['messages', 'Automatic messages', 'Auto texts'],
   ['hd', 'Studio'], ['dashboard', 'Dashboard', 'Dashboard'], ['incidents', 'Incidents', 'Incidents'], ['roster', 'Roster & hours', 'Roster'], ['parties', 'Birthday parties', 'Parties'], ['shop', 'Shop & stock', 'Shop'], ['prints', 'Print requests', 'Prints'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV']];
@@ -286,6 +286,7 @@ function counts() {
     incidents: (S.incidents || []).filter(i => i.status === 'open').length,
     shop: (S.products || []).filter(x => x.active && x.stock <= x.low_at).length,
     parties: (S.parties || []).filter(x => x.status === 'enquiry').length,
+    approvals: (() => { try { return approvalItems().length; } catch (e) { return 0; } })(),
     prints: can('prints', 'approve') ? (S.print_requests || []).filter(x => x.status === 'requested').length : (S.print_requests || []).filter(x => x.status === 'approved').length,
     events: (S.events || []).filter(e => e.status !== 'done').reduce((a, e) => a + evStats(e.id).toOrder, 0),
     care: (() => { try { const c = careLists(); return c.missing.length + c.fresh.length + c.overdue.length; } catch (e) { return 0; } })()
@@ -302,7 +303,7 @@ function shell(inner) {
   </nav><div class="me"><div class="b">${esc(S.me.name)}</div><div class="muted tiny">${esc(S.me.role)}</div><button class="btn sm" style="margin-top:8px" data-act="push-open">Phone alerts</button>${DB.demo || !window.PublicKeyCredential ? '' : '<button class="btn sm" style="margin-top:8px" data-act="pk-open">Passkeys</button>'}${DB.demo ? '' : '<button class="btn sm" style="margin-top:8px" data-act="signout">Sign out</button>'}${installBtn()}</div></aside>
   <main class="main" id="main">${inner}</main></div>`;
 }
-const navOn = (r, k) => r.name === k || (k === 'families' && r.name === 'family') || (k === 'timetable' && r.name === 'class');
+const navOn = (r, k) => r.name === k || (k === 'families' && r.name === 'family') || (k === 'timetable' && r.name === 'class') || (k === 'events' && ['build', 'eventpack'].includes(r.name));
 function head(title, sub, right = '') { return `<div class="head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div class="row">${right}</div></div>`; }
 const UI = { tab: {} };
 function draw() {
@@ -310,7 +311,7 @@ function draw() {
   if (r.name === 'kiosk') { sessionStorage.setItem('kiosk-lock', '1'); qsClose(); $('#app').innerHTML = kiosk(r.args); return; }
   if (r.name === 'tv') { sessionStorage.setItem('tv-lock', '1'); qsClose(); tvStart(); return; }
   tvStop();
-  const area = { family: 'families', class: 'timetable' }[r.name] || r.name;
+  const area = { family: 'families', class: 'timetable', build: 'events', eventpack: 'events' }[r.name] || r.name;
   const fn = (SCREENS[r.name] && (!ACCESS_DEFAULT[area] || can(area, 'view'))) ? SCREENS[r.name] : (SCREENS[r.name] ? () => head('No access', '') + '<div class="card"><p class="muted" style="margin:0">Your access level doesn\'t include this part of the hub. An owner can change it in Settings → Access levels.</p></div>' : SCREENS.today);
   let html; try { html = fn(...r.args); } catch (e) { console.error(e); html = `<div class="card">This screen hit a problem: ${esc(e.message)}</div>`; }
   const y = window.scrollY, focus = document.activeElement && document.activeElement.id;
@@ -605,7 +606,7 @@ SCREENS.messages = () => {
 SCREENS.settings = () => {
   if (!can('settings', 'view')) return '<p>Your access level doesn\'t include settings.</p>';
   const tab = UI.setTab || 'studio';
-  const tabs = `<div class="tabs">${[['studio', 'Studio'], ['staff', 'Staff'], ...(isOwner() ? [['access', 'Access levels']] : []), ['plans', 'Membership plans'], ['classes', 'Classes'], ['skills', 'Skills'], ['scripts', 'Call scripts'], ['checks', 'Checklists'], ['efc', 'EFC'], ['ghl', 'GHL']].map(([k, l]) => `<button data-act="set-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="tabs">${[['studio', 'Studio'], ['staff', 'Staff'], ...(isOwner() ? [['access', 'Access levels'], ['payments', 'Payments']] : []), ['plans', 'Membership plans'], ['classes', 'Classes'], ['skills', 'Skills'], ['scripts', 'Call scripts'], ['checks', 'Checklists'], ['efc', 'EFC'], ['ghl', 'GHL']].map(([k, l]) => `<button data-act="set-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   let body = '';
   if (tab === 'studio') {
     const s = S.studio;
@@ -619,6 +620,8 @@ SCREENS.settings = () => {
       ${field('Send it to (leave blank for the owners on the Staff tab; separate several with commas)', inp('daily_to', s.daily_to, 'text', 'placeholder="owner@example.com"'), 'full')}
       <div class="full row"><button class="btn pri">Save</button>${DB.demo ? '' : '<button type="button" class="btn" data-act="daily-preview">Preview the email</button><button type="button" class="btn" data-act="daily-test">Send a test now</button>'}<span class="small muted" id="dailyMsg"></span></div></form>`;
     body += closuresCard();
+  } else if (tab === 'payments' && isOwner()) {
+    body = paymentsCard();
   } else if (tab === 'access' && isOwner()) {
     const m = accessMap();
     body = `<div class="card"><h2 style="margin-top:0">Access levels</h2><p class="muted small">What each role can do. Owners always have everything. <b>View</b> sees it, <b>Edit</b> works in it, <b>Approve</b> makes the final call (holds and cancellations, texts and emails going live, print orders). Changes apply the next time each person opens the hub.</p>
@@ -1586,7 +1589,7 @@ Object.assign(ACT, {
 });
 
 // ---------- Concerts, exams & competitions ----------
-const EV_KIND = { concert: 'Concert / showcase', exam: 'Exam', competition: 'Competition', workshop: 'Workshop / holidays', other: 'Other' };
+const EV_KIND = { concert: 'Concert / showcase', exam: 'Exam', competition: 'Competition', workshop: 'Workshop / holidays', other: 'Other', camp: 'Holiday camp', demo: 'Demo day', party: 'Party', pno: "Parents' Night Out" };
 const COSTUME = [['to_order', 'To order'], ['ordered', 'Ordered'], ['arrived', 'Arrived'], ['handed_out', 'Handed out'], ['none', 'No costume']];
 const RESULTS = ['', 'Passed', 'Merit', 'Distinction', 'Not yet'];
 const passedRes = r => ['Passed', 'Merit', 'Distinction'].includes(r);
@@ -1620,7 +1623,7 @@ SCREENS.events = (id) => {
     return `<a class="card ev-card" href="#/events/${e.id}"><div class="row between"><span class="chip ${e.kind === 'exam' ? 'warn' : 'brand'}">${esc(EV_KIND[e.kind] || e.kind)}</span>${e.status === 'done' ? chip('Done') : days !== null ? `<span class="muted small">${days < 0 ? 'was ' + fmtD(e.date) : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : 'in ' + days + ' days'}</span>` : ''}</div>
       <h2 style="margin:8px 0 2px">${esc(e.name)}</h2><div class="muted small">${e.date ? fmtLong(e.date) : 'No date yet'}${e.venue ? ' · ' + esc(e.venue) : ''}</div>
       <div class="ev-nums"><span><b>${x.kids}</b> students</span>${e.kind !== 'exam' ? `<span class="${x.toOrder ? 'hot' : ''}"><b>${x.toOrder}</b> costumes to order</span>` : ''}<span class="${x.unpaid.length ? 'hot' : ''}"><b>${x.unpaid.length}</b> not paid${x.owed ? ' (' + money(x.owed) + ')' : ''}</span></div></a>`; };
-  return head('Shows & exams', 'Concerts, exams and competitions: who is in each routine or level, costume sizes and orders, fees and results.', `<button class="btn pri" data-act="ev-new">${icon('plus')} New event</button>`) +
+  return head('Shows & exams', 'Concerts, exams and competitions: who is in each routine or level, costume sizes and orders, fees and results.', `<button class="btn" data-act="ev-new">${icon('plus')} New event</button>${can('events', 'edit') ? `<button class="btn pri" data-act="evb-open">Build an event</button>` : ''}`) +
     `${evs.length ? `<div class="grid">${evs.filter(e => e.status !== 'done').map(card).join('')}</div>` : `<div class="card">${emptyCard('events', 'No events yet', 'Add your next concert, exam or competition. Then add each routine (or exam level) and the students in it.')}</div>`}
     ${ready.length ? `<section class="card" style="margin-top:14px"><div class="sec-title"><h2>Ready for an exam</h2><span class="muted small">Every star in the level, not entered yet</span></div><div class="list">${ready.slice(0, 60).map(r => `<div class="item stack-m"><span class="av">${esc(initials(r.s))}</span><div class="grow"><div class="t"><a href="#/family/${r.s.family_id}" style="color:inherit">${esc(sname(r.s))}</a> ${chip(r.disc[0].toUpperCase() + r.disc.slice(1) + ' ' + r.level, 'warn')}</div><div class="s">${esc(yearLabel(r.s.school_year))}</div></div><div class="acts"><button class="btn sm" data-act="ev-enter-exam" data-s="${r.s.id}" data-d="${esc(r.disc)}" data-l="${esc(r.level)}">Enter in an exam</button></div></div>`).join('')}</div></section>` : ''}
     ${evs.some(e => e.status === 'done') ? `<h2 style="margin:18px 0 10px">Past</h2><div class="grid">${evs.filter(e => e.status === 'done').map(card).join('')}</div>` : ''}`;
@@ -2218,6 +2221,8 @@ function tvPanels() {
   const ss = {}; S.student_skills.forEach(x => (ss[x.student_id] = ss[x.student_id] || []).push(x));
   Object.entries(ss).forEach(([sid, xs]) => { const s = S._students[sid]; if (!s || s.status === 'past') return; const have = new Map(xs.map(x => [x.skill_id, x.achieved_on || ''])); Object.entries(byLvl).forEach(([k, ids]) => { if (ids.every(id => have.has(id)) && ids.some(id => have.get(id) >= since)) wins.push([s, k.split('|')]); }); });
   if (wins.length) out.push(['Level complete!', `<div class="tv-names">${wins.slice(0, 12).map(([s, [dsc, l]]) => `<span>${STAR}${short(s)} <small>${esc(l)} ${esc(dsc)}</small></span>`).join('')}</div>`]);
+  (S.events || []).filter(e => e.pack === 'live' && (e.end_date || e.date) >= t).slice(0, 2).forEach(e => { const th = (typeof EVB_THEMES !== 'undefined' && EVB_THEMES[(e.details || {}).theme]) || ['', '#742083', '#ee2a7f'];
+    out.push(['Book now', `<div style="border-radius:18px;padding:26px;color:#fff;background:linear-gradient(135deg,${th[1]},${th[2]})"><div style="font-size:44px;font-weight:900">${esc(e.name)}</div><div style="font-size:24px">${esc((e.details || {}).tagline || '')}</div><div style="font-size:20px;margin-top:10px">Ask at the desk or book online</div></div>`]); });
   const ev = (S.events || []).filter(e => e.status !== 'done' && e.date && e.date >= t).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
   if (ev.length) out.push(['Coming up', `<div class="tv-list">${ev.map(e => `<div class="tv-row"><b>${fmtD(e.date)}</b><span>${esc(e.name)}<small>${esc(e.venue || '')}</small></span></div>`).join('')}</div>`]);
   out.push([S.studio.tv_message ? 'News' : 'Bring a friend', `<p class="tv-msg">${esc(S.studio.tv_message || 'Know someone who would love to dance, flip or fly? They can try every class for a week with a 7-day class pass. Ask at the desk!')}</p>`]);
@@ -3005,7 +3010,7 @@ const TRIGGERS = {
   cancel: [['cancel_last_before', 'before their last class', 'last class'], ['cancel_last_after', 'after their last class', 'last class']],
   makeup: [['makeup_expiry', 'before a make-up credit runs out', 'make-up credit runs out']],
   care: [['joined', 'after a family joins', 'family joins'], ['away', 'after a child last came to class', ''], ['birthday', "before a child's birthday", "child's birthday"]],
-  events: [['event_before', "before a show or exam they're in", 'show or exam'], ['event_after', 'after a show or exam they were in', 'show or exam']]
+  events: [['event_booked', 'after a family books an event', 'event booking'], ['event_before', "before an event they're in", 'event'], ['event_after', 'after an event they were in', 'event']]
 };
 const TRIG = Object.fromEntries(Object.values(TRIGGERS).flat().map(x => [x[0], x]));
 function trigText(trig, days) {
@@ -3153,7 +3158,7 @@ SCREENS.workflows = () => {
     return `<article class="wf"><div class="row between"><h3>${esc(w.name)}</h3>${isAdmin() ? `<button class="btn sm" data-act="wf-edit" data-id="${w.id}">Edit</button>` : ''}</div><p class="muted small" style="margin:0">${esc(secName(w.flow))}${w.notes ? ' · ' + esc(w.notes) : ''}</p>
       <div class="wf-flow"><div class="wf-node trig">${esc(trigFirst(w.trigger))}</div>
       ${steps.map(a => { const gap = prev == null ? a.trigger_days : Math.abs(a.trigger_days - prev); prev = a.trigger_days;
-        return `<div class="wf-line"></div><div class="wf-node wait">${esc(trigText(w.trigger, a.trigger_days))}</div><div class="wf-line"></div>
+        return `<div class="wf-line"></div><div class="wf-node wait">${esc(trigText(a.trigger || w.trigger, a.trigger_days))}</div><div class="wf-line"></div>
         <div class="wf-node" data-act="auto-edit" data-k="${esc(a.key)}"><div class="r"><span>${a.channel === 'sms' ? 'Text' : 'Email'}: <b>${esc(a.name)}</b></span><span>${apprChip(a)} ${modeChip(a)}</span></div></div>`; }).join('')}
       </div>${isAdmin() ? `<div class="row wf-add" style="gap:8px"><button class="btn sm" data-act="wf-step" data-id="${w.id}" data-ch="sms">${icon('plus')} Text</button><button class="btn sm" data-act="wf-step" data-id="${w.id}" data-ch="email">${icon('plus')} Email</button></div>` : ''}</article>`;
   }).join('');
@@ -3509,6 +3514,191 @@ FORMS['cl-new'] = async (f, v) => {
   await saveClosures(closures().concat([c])); audit('closure_added', Object.assign({ makeups: n }, c)); closeModal(); await refresh(['settings', 'makeups']);
   toast(`Saved${n ? `. ${n} make-up credit${n === 1 ? '' : 's'} extended by ${len} days` : ''}`);
 };
+
+// ---------- Event builder (22 Dec 2026, Mark) ----------
+// One question at a time, like an application form: the kind of event, what it's called, dates, times and ages, price and places,
+// what's included and what to bring, a bring-a-friend offer and the artwork style. Claude drafts every word from the answers
+// (or ready-made wording when Claude isn't set up). The hub then builds the whole pack: the landing page with Stripe booking, the
+// event's own workflow (booking confirmation, bring-a-friend, a week before, the day before, thank you), the family email, social
+// posts, the flyer, the foyer TV slide and the run sheet. It all goes to the owners as one review pack; nothing goes live or out
+// until an owner approves the whole event.
+const EVB_KINDS = {
+  camp: { label: 'Holiday camp', d: 'Full or half days over the school holidays', multi: true, start: '09:00', end: '15:00', fee: 80, cap: 30, ages: '5 to 12' },
+  workshop: { label: 'Workshop', d: 'A special class or a few sessions', multi: false, start: '10:00', end: '12:00', fee: 35, cap: 20, ages: '5 to 12' },
+  concert: { label: 'Concert or showcase', d: 'Students perform for families', multi: false, start: '17:00', end: '19:00', fee: 0, cap: 150, ages: 'All ages' },
+  demo: { label: 'Demo day', d: 'Families watch a class and see the progress', multi: false, start: '10:00', end: '13:00', fee: 0, cap: 100, ages: 'All ages' },
+  party: { label: 'Party', d: 'A studio party for students and friends', multi: false, start: '16:00', end: '18:00', fee: 25, cap: 40, ages: '4 to 12' },
+  pno: { label: "Parents' Night Out", d: 'Kids dance and play, parents get a night off', multi: false, start: '17:30', end: '21:00', fee: 45, cap: 30, ages: '4 to 12' }
+};
+const EVB_THEMES = { stars: ['Ascendance stars', '#742083', '#ee2a7f'], sunshine: ['Summer sunshine', '#ff8a00', '#ee2a7f'], night: ['Spotlight', '#1d1238', '#742083'], sea: ['Splash', '#0077b6', '#00b4a6'] };
+const hubBase = () => ((S.ghl && S.ghl.hub_url) || location.origin).replace(/\/$/, '');
+const eventUrl = e => e && e.slug ? hubBase() + '/e/?s=' + encodeURIComponent(e.slug) : '';
+const evPreviewUrl = e => eventUrl(e) + (e.pack === 'live' ? '' : '&p=' + encodeURIComponent(e.preview_token || ''));
+const EVB_STEPS = ['kind', 'name', 'dates', 'times', 'price', 'about', 'friend', 'art', 'review'];
+function evbDays(a) {
+  const k = EVB_KINDS[a.kind] || {}, out = []; if (!a.from) return out;
+  const to = k.multi ? (a.to || a.from) : a.from, wd = (a.wd || [0, 1, 2, 3, 4]).map(Number);
+  for (let d = a.from, i = 0; d <= to && i < 60; d = addDays(d, 1), i++) if (!k.multi || (wd.includes(dow(d)) && !closedOn(d))) out.push(d);
+  return out;
+}
+SCREENS.build = () => {
+  if (!can('events', 'edit')) return '<p>Your access level doesn\'t include building events.</p>';
+  const B = UI.evb = UI.evb || { step: 0, a: {} }, a = B.a, st = EVB_STEPS[B.step], k = EVB_KINDS[a.kind] || {};
+  const q = (t, h) => `<h2 style="margin:0 0 6px">${t}</h2>${h ? `<p class="muted" style="margin:0 0 14px">${h}</p>` : ''}`;
+  let body = '';
+  if (st === 'kind') body = q('What kind of event is it?') + `<div class="grid">${Object.entries(EVB_KINDS).map(([key, x]) => `<button class="card evb-pick ${a.kind === key ? 'on' : ''}" data-act="evb-kind" data-v="${key}" style="text-align:left;cursor:pointer"><b>${x.label}</b><div class="muted small">${x.d}</div></button>`).join('')}</div>`;
+  if (st === 'name') body = q('What is it called?', 'This is the heading on the page, the flyer and every message.') + field('Event name', inp('name', a.name || '', 'text', `data-evb placeholder="${k.multi ? 'e.g. Summer Holiday Camp' : 'e.g. ' + (k.label || 'Event')}"`), 'full') + field('Anything special about it? (optional, helps Claude write it)', `<textarea data-evb name="notes" rows="3" placeholder="e.g. circus and aerial focus, a show for parents on the last day, themed dress-up days">${esc(a.notes || '')}</textarea>`, 'full');
+  if (st === 'dates') body = q(k.multi ? 'Which days?' : 'Which day?', k.multi ? 'Closed days are left out by themselves.' : '') + `<div class="form">${field(k.multi ? 'First day' : 'Date', inp('from', a.from || '', 'date', 'data-evb'))}${k.multi ? field('Last day', inp('to', a.to || '', 'date', 'data-evb')) : ''}
+    ${k.multi ? `<div class="full"><span class="muted small">Which weekdays</span><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${DAYS.map((dn, i) => `<label class="check"><input type="checkbox" data-evb-wd value="${i}" ${(a.wd || [0, 1, 2, 3, 4]).map(Number).includes(i) ? 'checked' : ''}> ${dn.slice(0, 3)}</label>`).join('')}</div></div>` : ''}</div>
+    <p class="small">${evbDays(a).length ? `<b>${evbDays(a).length} day${evbDays(a).length === 1 ? '' : 's'}:</b> ${evbDays(a).map(fmtD).join(', ')}` : '<span class="muted">Pick the dates.</span>'}</p>`;
+  if (st === 'times') body = q('What times, and for what ages?') + `<div class="form">${field('Starts', inp('start', a.start || k.start, 'time', 'data-evb'))}${field('Finishes', inp('end', a.end || k.end, 'time', 'data-evb'))}${field('Ages', inp('ages', a.ages || k.ages, 'text', 'data-evb placeholder="e.g. 5 to 12"'), 'full')}${field('Where', inp('venue', a.venue || '9A Resolution Drive, Caringbah', 'text', 'data-evb'), 'full')}</div>`;
+  if (st === 'price') body = q('Price and places', k.multi ? 'Price and places are per day.' : '') + `<div class="form">${field(k.multi ? 'Price per day ($)' : 'Price ($, 0 for free)', inp('fee', a.fee ?? k.fee, 'number', 'data-evb min="0" step="1"'))}${field(k.multi ? 'Places per day' : 'Places', inp('cap', a.cap ?? k.cap, 'number', 'data-evb min="1"'))}
+    ${field('Anything about price for members? (optional)', inp('members', a.members || '', 'text', 'data-evb placeholder="e.g. Members save $10 a day: use code MEMBER"'), 'full')}</div>`;
+  if (st === 'about') body = q("What's included, and what should they bring?") + `<div class="form">${field("What's included (one per line)", `<textarea data-evb name="includes" rows="4" placeholder="Dance, acro and circus every day&#10;Craft and games&#10;A mini show for parents on the last day">${esc(a.includes || '')}</textarea>`, 'full')}${field('What to bring', inp('bring', a.bring || (k.multi ? 'Lunch, snacks, a water bottle, comfy clothes and a hat' : ''), 'text', 'data-evb'), 'full')}</div>`;
+  if (st === 'friend') body = q('Bring a friend', 'Shown on the page and texted to families after they book.') + `<div class="form">${field('The offer (optional)', inp('friend', a.friend ?? 'Bring a friend: share the link so they can book too', 'text', 'data-evb'), 'full')}<p class="muted small full">Don't promise a discount here unless you've set it up. Leave it as a plain invite if you're not sure.</p></div>`;
+  if (st === 'art') body = q('Artwork style', 'Used for the landing page, the flyer and the TV slide.') + `<div class="grid">${Object.entries(EVB_THEMES).map(([key, [l, c1, c2]]) => `<button class="card evb-pick ${(a.theme || 'stars') === key ? 'on' : ''}" data-act="evb-theme" data-v="${key}" style="cursor:pointer;text-align:left"><div style="height:70px;border-radius:10px;background:linear-gradient(135deg,${c1},${c2});margin-bottom:8px;display:grid;place-items:center;color:#fff;font-weight:800">${esc(a.name || 'Your event')}</div><b>${l}</b></button>`).join('')}</div>`;
+  if (st === 'review') { const ds = evbDays(a);
+    body = q('Ready to build it?', 'Claude writes the page, the texts, the email, the social posts and the flyer. Nothing goes live or out until an owner approves the whole event.') +
+      `<div class="card flat"><b>${esc(a.name || '')}</b> · ${esc(k.label || '')}<div class="small">${ds.length} day${ds.length === 1 ? '' : 's'}: ${ds.map(fmtD).join(', ')}</div><div class="small">${fmtT(a.start || k.start)}–${fmtT(a.end || k.end)} · ages ${esc(a.ages || k.ages)} · ${Number(a.fee ?? k.fee) ? money(a.fee ?? k.fee) + (k.multi ? ' a day' : '') : 'free'} · ${a.cap ?? k.cap} places${k.multi ? ' a day' : ''}</div></div>
+      <button class="btn pri" style="margin-top:14px" data-act="evb-build" ${B.busy ? 'disabled' : ''}>${B.busy ? esc(B.busy) : 'Build the whole event'}</button>`; }
+  const ok = { kind: !!a.kind, name: !!(a.name || '').trim(), dates: evbDays(a).length > 0, times: true, price: true, about: true, friend: true, art: true, review: true }[st];
+  return head('Build an event', `Step ${B.step + 1} of ${EVB_STEPS.length}`, '<a class="btn" href="#/events">Cancel</a>') +
+    `<div class="evb-bar"><i style="width:${Math.round(100 * (B.step + 1) / EVB_STEPS.length)}%"></i></div><section class="card" style="max-width:760px">${body}
+    ${st !== 'review' ? `<div class="row" style="gap:8px;margin-top:16px">${B.step ? '<button class="btn" data-act="evb-step" data-v="-1">Back</button>' : ''}<button class="btn pri" data-act="evb-step" data-v="1" ${ok ? '' : 'disabled'}>Next</button></div>` : (B.step ? '<button class="btn" style="margin-top:8px" data-act="evb-step" data-v="-1">Back</button>' : '')}</section>`;
+};
+document.addEventListener('input', e => { if (!UI.evb) return; const el = e.target;
+  if (el.matches('[data-evb]')) { UI.evb.a[el.name] = el.type === 'number' ? (el.value === '' ? '' : Number(el.value)) : el.value; if (['from', 'to', 'name'].includes(el.name)) { clearTimeout(UI.evbT); UI.evbT = setTimeout(() => { UI.keepScroll = true; draw(); }, el.name === 'name' ? 600 : 50); } }
+  if (el.matches('[data-evb-wd]')) { UI.evb.a.wd = [...document.querySelectorAll('[data-evb-wd]:checked')].map(x => Number(x.value)); UI.keepScroll = true; draw(); } });
+function evbTemplate(a, link) {
+  const k = EVB_KINDS[a.kind], ds = evbDays(a), when = ds.length > 1 ? `${fmtD(ds[0])} to ${fmtD(ds[ds.length - 1])}` : fmtD(ds[0]), fee = Number(a.fee ?? k.fee), times = `${fmtT(a.start || k.start)} to ${fmtT(a.end || k.end)}`;
+  const inc = (a.includes || '').split('\n').map(x => x.trim()).filter(Boolean);
+  return { tagline: `${k.label} at Ascendance, ${when}`, about: `${a.name} is ${k.d.toLowerCase()} at Ascendance Academy for ages ${a.ages || k.ages}.${inc.length ? ' ' + inc.join('. ') + '.' : ''}${a.notes ? ' ' + a.notes : ''}`,
+    sms_confirm: `Hi {parent}, {students} is booked for ${a.name}. We'll text the details before the day. Ascendance`,
+    sms_friend: `Hi {parent}, ${a.friend || 'know a friend who would love ' + a.name + '?'} Book here: {link} Ascendance`,
+    sms_week: `Hi {parent}, ${a.name} is a week away. ${a.bring ? 'Please bring ' + a.bring.toLowerCase() + '. ' : ''}See you there! Ascendance`,
+    sms_day: `Hi {parent}, see {students} tomorrow at ${a.name}, ${times}. Ascendance`,
+    sms_after: `Hi {parent}, thank you for joining us at ${a.name}! We hope {students} had a great time. Ascendance`,
+    email: { subject: `${a.name}: bookings are open`, kicker: k.label, heading: a.name, subheading: `${when} · ${times} · ages ${a.ages || k.ages}`, body: `We'd love to see you at ${a.name}.${a.notes ? ' ' + a.notes : ''}\n\nPlaces are limited, so book early.`, highlights: inc.map(x => x + ' | ').join('\n'), btn_label: 'Book now' },
+    social: [`${a.name} is on at Ascendance! ${when}, ${times}, ages ${a.ages || k.ages}. ${fee ? '$' + fee + (k.multi ? ' a day' : '') + '. ' : ''}Book: ${link}`, `Spots are filling for ${a.name}. ${inc[0] || 'Dance, play and make friends'}. Book now: ${link}`],
+    flyer: { headline: a.name, sub: k.label, line: inc.slice(0, 3).join(' · ') } };
+}
+function flyerHtml(e) {
+  const d = e.details || {}, [, c1, c2] = EVB_THEMES[d.theme || 'stars'] || EVB_THEMES.stars, fl = d.flyer || {}, gs = evGroups(e.id), fee = gs.length ? Number(gs[0].fee) : 0;
+  const when = gs.length > 1 ? `${fmtD(gs[0].date)} to ${fmtD(gs[gs.length - 1].date)}` : gs[0] && gs[0].date ? fmtLong(gs[0].date) : '';
+  return `<div style="width:595px;height:842px;margin:0 auto;border-radius:18px;overflow:hidden;font-family:-apple-system,Segoe UI,Arial,sans-serif;background:linear-gradient(160deg,${c1},${c2});color:#fff;position:relative;display:flex;flex-direction:column;padding:44px;box-sizing:border-box">
+    <div style="background:#fff;border-radius:12px;padding:8px 12px;align-self:flex-start"><img src="${location.origin}/img/logo.png" alt="Ascendance Academy" style="height:40px;display:block"></div>
+    <div style="margin-top:auto"><div style="font-size:18px;opacity:.9;letter-spacing:.04em;text-transform:uppercase">${esc(fl.sub || EV_KIND[e.kind] || '')}</div>
+    <div style="font-size:58px;font-weight:900;line-height:1.02;margin:8px 0 14px">${esc(fl.headline || e.name)}</div>
+    <div style="font-size:22px;font-weight:600">${esc(when)}</div><div style="font-size:18px;margin-top:4px">${esc(d.times || '')}${d.ages ? ' · ages ' + esc(d.ages) : ''}</div>
+    ${fl.line ? `<div style="font-size:17px;margin-top:16px;opacity:.95">${esc(fl.line)}</div>` : ''}
+    <div style="margin-top:26px;background:rgba(255,255,255,.95);color:${c1};border-radius:14px;padding:14px 18px;font-weight:800;font-size:20px">${fee ? '$' + fee + (gs.length > 1 ? ' a day' : '') + ' · ' : ''}Book at ${esc(eventUrl(e).replace(/^https?:\/\//, ''))}</div>
+    <div style="font-size:13px;margin-top:12px;opacity:.85">9A Resolution Drive, Caringbah · 0432 997 949</div></div></div>`;
+}
+Object.assign(ACT, {
+  'evb-open': () => { UI.evb = { step: 0, a: {} }; location.hash = '#/build'; },
+  'evb-kind': d => { UI.evb.a.kind = d.v; UI.evb.step = 1; draw(); },
+  'evb-theme': d => { UI.evb.a.theme = d.v; draw(); },
+  'evb-step': d => { UI.evb.step = Math.max(0, Math.min(EVB_STEPS.length - 1, UI.evb.step + Number(d.v))); window.scrollTo(0, 0); draw(); },
+  'evb-build': () => guard(async () => {
+    const B = UI.evb, a = Object.assign({ theme: 'stars' }, B.a), k = EVB_KINDS[a.kind], ds = evbDays(a); if (!ds.length) return toast('Pick the dates first');
+    if (a.friend === undefined) a.friend = 'Bring a friend: share the link so they can book too'; if (a.bring === undefined && k.multi) a.bring = 'Lunch, snacks, a water bottle, comfy clothes and a hat';
+    B.busy = 'Claude is writing the page, texts and email…'; draw();
+    const slug = (a.name || 'event').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) + '-' + ds[0].slice(0, 7) + '-' + Math.random().toString(36).slice(2, 6);
+    const link = hubBase() + '/e/?s=' + slug;
+    let p = evbTemplate(a, link);
+    if (!DB.demo) { try { const r = await DB.fn('ai', { act: 'event_pack', a: Object.assign({}, a, { kind_label: k.label, days: ds, link }) }); if (r && r.ok && r.pack) p = Object.assign(p, r.pack, { email: Object.assign({}, p.email, r.pack.email || {}), flyer: Object.assign({}, p.flyer, r.pack.flyer || {}) }); } catch (e) { console.warn('ai pack', e); } }
+    B.busy = 'Building the page, workflow, email and flyer…'; draw();
+    const times = `${fmtT(a.start || k.start)} to ${fmtT(a.end || k.end)}`, fee = Number(a.fee ?? k.fee) || 0, cap = Number(a.cap ?? k.cap) || null;
+    const e = [].concat(await DB.insert('events', { name: a.name.trim(), kind: a.kind, date: ds[0], end_date: ds[ds.length - 1], venue: a.venue || '9A Resolution Drive, Caringbah', slug, pack: 'review', status: 'upcoming',
+      details: { theme: a.theme, tagline: p.tagline, about: p.about, bring: a.bring || '', ages: a.ages || k.ages, times, includes: a.includes || '', members: a.members || '', friend: a.friend || '', price_note: fee ? '$' + fee + (k.multi ? ' a day' : '') : 'Free', social: p.social || [], flyer: p.flyer, built_by: S.me.id } }))[0];
+    let i = 0; for (const d of ds) await DB.insert('event_groups', { event_id: e.id, name: k.multi ? fmtD(d) : a.name.trim(), date: d, start_time: a.start || k.start, end_time: a.end || k.end, fee, capacity: cap, sort: i++ });
+    const w = [].concat(await DB.insert('workflows', { name: a.name.trim(), flow: 'events', trigger: 'event_booked', event_id: e.id, notes: 'Built with the event builder', created_by: S.me.id }))[0];
+    let max = S.automations.reduce((m, x) => Math.max(m, x.sort || 0), 0);
+    const step = async (name, trig, days, body) => DB.insert('automations', { key: 'wf_' + Math.random().toString(36).slice(2, 10), flow: 'events', name, description: 'Event: ' + a.name, channel: 'sms', audience: 'family', mode: 'record', body: String(body || '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, ''), sort: ++max, custom: true, workflow: w.id, trigger: trig, trigger_days: days, created_by: S.me.id });
+    await step('Booking confirmed', 'event_booked', 0, p.sms_confirm); if (a.friend) await step('Bring a friend', 'event_booked', 2, p.sms_friend);
+    await step('A week before', 'event_before', 7, p.sms_week); await step('The day before', 'event_before', 1, p.sms_day); await step('Thank you', 'event_after', 1, p.sms_after);
+    const em = p.email || {}, design = { mode: 'simple', kicker: em.kicker || k.label, heading: em.heading || a.name, subheading: em.subheading || '', preheader: em.preheader || p.tagline, body: em.body || '', highlights_title: em.highlights ? "What's included" : '', highlights: em.highlights || '', btn_label: em.btn_label || 'Book now', btn_url: link, signoff: 'See you there,\nThe Ascendance team' };
+    const j = [].concat(await DB.insert('mail_jobs', { name: a.name + ' (event)', subject: em.subject || a.name, status: 'draft', design, audience: { status: ['active'], ages: [] }, html: '' }))[0];
+    if (j && j.id) await DB.update('mail_jobs', j.id, { html: buildEmail(design) });
+    await DB.update('events', e.id, { details: Object.assign({}, e.details || {}, { theme: a.theme, tagline: p.tagline, about: p.about, bring: a.bring || '', ages: a.ages || k.ages, times, includes: a.includes || '', members: a.members || '', friend: a.friend || '', price_note: fee ? '$' + fee + (k.multi ? ' a day' : '') : 'Free', social: p.social || [], flyer: p.flyer, mail_job: j && j.id, workflow: w.id, built_by: S.me.id }) });
+    for (const o of S.staff.filter(x => x.role === 'owner' && x.active && x.id !== S.me.id)) await DB.insert('tasks', { title: `Review the new event pack: ${a.name} (Approvals)`, assigned_to: o.id, created_by: S.me.id });
+    audit('event_built', { id: e.id, name: a.name }); UI.evb = null; await refresh(); location.hash = '#/eventpack/' + e.id;
+  }).finally(() => { if (UI.evb) { UI.evb.busy = ''; draw(); } })
+});
+
+// ---------- the event pack: everything the builder made, for an owner to look at and approve in one go ----------
+SCREENS.eventpack = id => {
+  const e = (S.events || []).find(x => x.id === id); if (!e) return '<div class="card">Event not found.</div>';
+  const d = e.details || {}, gs = evGroups(id), wf = (S.workflows || []).find(w => w.id === d.workflow || w.event_id === id), steps = wf ? S.automations.filter(a => a.workflow === wf.id && a.flow !== 'archived') : [];
+  const bk = (S.event_bookings || []).filter(b => b.event_id === id && ['paid', 'pay_at_studio'].includes(b.status)), live = e.pack === 'live';
+  const st = { review: ['Waiting for an owner', 'warn'], live: ['Live: bookings open', 'ok'], closed: ['Closed', ''], draft: ['Draft', ''] }[e.pack] || ['', ''];
+  const sec = (t, h) => `<section class="card" style="margin-bottom:12px"><h2 style="margin-top:0">${t}</h2>${h}</section>`;
+  if (!MAIL.jobs && !UI.evpMail) { UI.evpMail = 1; DB.all('mail_jobs').then(r => { MAIL.jobs = MAIL.jobs || r; UI.keepScroll = true; draw(); }).catch(() => {}); }
+  const job = (MAIL.jobs || []).find(j => j.id === d.mail_job);
+  return head(esc(e.name), `${esc(EV_KIND[e.kind] || '')} · ${gs.length ? fmtD(gs[0].date) + (gs.length > 1 ? ' to ' + fmtD(gs[gs.length - 1].date) : '') : ''} · ${chip(st[0], st[1])}`,
+      `<a class="btn" href="#/events/${id}">Bookings & days</a>${can('events', 'approve') && !live ? `<button class="btn pri" data-act="evp-approve" data-id="${id}">Approve everything and go live</button>` : ''}${live && can('events', 'approve') ? `<button class="btn" data-act="evp-close" data-id="${id}">Close bookings</button>` : ''}`) +
+    (live ? '' : `<div class="card" style="margin-bottom:12px;background:#fff8e6"><b>Nothing is live yet.</b> Look through every piece below. ${can('events', 'approve') ? 'Approve everything and go live opens bookings and switches the event\'s texts on (they still follow the master sending switch).' : 'An owner approves the whole event.'}</div>`) +
+    sec('Summary', `<div class="list"><div class="item"><div class="grow"><div class="t">${esc(d.tagline || '')}</div><div class="s">${gs.length} day${gs.length === 1 ? '' : 's'} · ${esc(d.times || '')} · ages ${esc(d.ages || '')} · ${esc(d.price_note || '')} · ${gs[0] && gs[0].capacity ? gs[0].capacity + ' places' + (gs.length > 1 ? ' a day' : '') : 'no limit'}</div></div></div>
+      <div class="item"><div class="grow"><div class="t">${bk.length} booked so far</div><div class="s">${gs.map(g => `${esc(g.name)}: ${bk.filter(b => b.group_id === g.id).length}${g.capacity ? '/' + g.capacity : ''}`).join(' · ')}</div></div></div></div>
+      <button class="btn sm" data-act="evp-edit" data-id="${id}">Edit the words</button>`) +
+    sec('Landing page', `<p class="small" style="margin-top:0"><a href="${esc(evPreviewUrl(e))}" target="_blank" rel="noopener">${esc(eventUrl(e))}</a>${live ? '' : ' (preview link: works before it\'s live, bookings off)'} <button class="btn sm" data-act="copy-text" data-v="${esc(eventUrl(e))}">Copy link</button></p>
+      <iframe src="${esc(evPreviewUrl(e))}" style="width:100%;height:620px;border:1px solid var(--line);border-radius:12px" title="Landing page preview"></iframe>`) +
+    sec('Texts to families (the event\'s workflow)', steps.length ? `<div class="list">${steps.map(a => `<div class="item" data-act="auto-edit" data-k="${esc(a.key)}" style="cursor:pointer"><div class="grow"><div class="t">${esc(a.name)} <span class="muted small">${esc(trigText(a.trigger, a.trigger_days))}</span></div><div class="s" style="white-space:pre-wrap">${esc(render(a.body, Object.assign({}, SAMPLE, { event: e.name, link: eventUrl(e) })))}</div></div>${apprChip(a)}</div>`).join('')}</div><p class="muted tiny">Tap one to change it or ask Claude for better wording.</p>` : '<p class="muted">None.</p>') +
+    sec('Family email', job ? `<p class="small" style="margin-top:0"><b>Subject:</b> ${esc(job.subject)} · <a href="#/mail/${job.id}">Open in Family emails</a> (an owner sends it from there)</p><iframe srcdoc="${esc(job.html || buildEmail(job.design || {}))}" style="width:100%;height:560px;border:1px solid var(--line);border-radius:12px" title="Email preview"></iframe>` : '<p class="muted small">The email draft is in Family emails.</p>') +
+    sec('Flyer', `<div style="transform:scale(.6);transform-origin:top left;height:510px">${flyerHtml(e)}</div><button class="btn sm" data-act="evp-flyer" data-id="${id}">Print or save as PDF</button> <button class="btn sm" data-act="evp-print-req" data-id="${id}">Ask for it to be printed</button>`) +
+    sec('Social posts', (d.social || []).length ? (d.social || []).map(t => `<div class="card flat" style="margin-bottom:8px"><p style="margin:0;white-space:pre-wrap">${esc(t)}</p><button class="btn sm" style="margin-top:6px" data-act="copy-text" data-v="${esc(t)}">Copy</button></div>`).join('') : '<p class="muted">None.</p>') +
+    sec('Bring a friend', d.friend ? `<p style="margin:0">${esc(d.friend)}</p><p class="muted small">On the page, and texted to families two days after they book.</p>` : '<p class="muted">No bring-a-friend offer.</p>') +
+    sec('Foyer TV slide', `<div style="border-radius:14px;padding:22px;color:#fff;background:linear-gradient(135deg,${(EVB_THEMES[d.theme] || EVB_THEMES.stars)[1]},${(EVB_THEMES[d.theme] || EVB_THEMES.stars)[2]})"><div style="opacity:.9">Book now</div><div style="font-size:28px;font-weight:800">${esc(e.name)}</div><div>${esc(d.tagline || '')}</div></div><p class="muted small">Shows on the foyer TV once it's live.</p>`) +
+    sec('Run sheet', `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Day</th><th>Time</th><th>Booked</th><th>Staff needed (1 per 10)</th></tr></thead><tbody>${gs.map(g => { const n = bk.filter(b => b.group_id === g.id).length; return `<tr><td>${esc(g.name)}</td><td>${g.start_time ? fmtT(g.start_time) + '–' + fmtT(g.end_time) : ''}</td><td>${n}${g.capacity ? ' / ' + g.capacity : ''}</td><td>${Math.max(2, Math.ceil(n / 10))}</td></tr>`; }).join('')}</tbody></table></div>${d.bring ? `<p class="small"><b>Families bring:</b> ${esc(d.bring)}</p>` : ''}`);
+};
+Object.assign(ACT, {
+  'copy-text': d => { navigator.clipboard.writeText(d.v).then(() => toast('Copied')); },
+  'evp-approve': d => { const e = S.events.find(x => x.id === d.id); if (!confirm(`Approve "${e.name}" and put it live? Bookings open and its texts are switched on (they follow the master sending switch). The family email stays a draft for you to send.`)) return;
+    guard(async () => { const now = new Date().toISOString(), wf = (S.workflows || []).find(w => w.event_id === e.id);
+      if (wf) for (const a of S.automations.filter(a => a.workflow === wf.id && a.flow !== 'archived')) await DB.update('automations', { key: a.key }, { approved_by: S.me.id, approved_at: now, mode: 'send' });
+      await DB.update('events', e.id, { pack: 'live', approved_by: S.me.id, approved_at: now, published_at: now }); audit('event_live', { id: e.id, name: e.name }); await refresh(['events', 'automations']);
+      if (!(S.ghl && S.ghl.send_on)) toast('Live. Note: sending is switched off overall, so its texts are only recorded until you switch sending on.'); }, 'Live: bookings are open'); },
+  'evp-close': d => { if (!confirm('Close bookings for this event? The page will stop taking bookings.')) return; guard(async () => { await DB.update('events', d.id, { pack: 'closed' }); await refresh(['events']); }, 'Bookings closed'); },
+  'evp-flyer': d => { const e = S.events.find(x => x.id === d.id), w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to print'); w.document.write(`<!doctype html><title>${esc(e.name)} flyer</title><style>@page{size:A4;margin:0}body{margin:0;padding:20px;background:#eee}@media print{body{padding:0;background:#fff}}</style>${flyerHtml(e)}<script>setTimeout(()=>print(),400)<\/script>`); w.document.close(); },
+  'evp-print-req': d => guard(async () => { const e = S.events.find(x => x.id === d.id); await DB.insert('print_requests', { title: `${e.name} flyer`, qty: '50', size: 'A4 colour', details: 'Made by the event builder. Print or save as PDF from the event pack: ' + location.origin + '/#/eventpack/' + e.id, requested_by: S.me.id, status: 'requested', requested_at: new Date().toISOString() }); await refresh(['print_requests']); }, 'Print request sent'),
+  'evp-edit': d => { const e = S.events.find(x => x.id === d.id), x = e.details || {};
+    modal('Edit the words', `<form class="form" data-form="evp-edit" data-id="${e.id}">${field('Tagline', inp('tagline', x.tagline || ''), 'full')}${field('About', `<textarea name="about" rows="5">${esc(x.about || '')}</textarea>`, 'full')}${field('What to bring', inp('bring', x.bring || ''), 'full')}${field('Members note', inp('members', x.members || ''), 'full')}${field('Bring a friend', inp('friend', x.friend || ''), 'full')}
+      ${field('Social posts (one per line)', `<textarea name="social" rows="4">${esc((x.social || []).join('\n'))}</textarea>`, 'full')}${field('Flyer headline', inp('fh', (x.flyer || {}).headline || e.name), 'full')}${field('Flyer line', inp('fl', (x.flyer || {}).line || ''), 'full')}<div class="full"><button class="btn pri">Save</button></div></form>`, { wide: true }); }
+});
+FORMS['evp-edit'] = async (f, v) => { const e = S.events.find(x => x.id === f.dataset.id); await DB.update('events', e.id, { details: Object.assign({}, e.details || {}, { tagline: v.tagline, about: v.about, bring: v.bring, members: v.members, friend: v.friend, social: v.social.split('\n').map(x => x.trim()).filter(Boolean), flyer: Object.assign({}, (e.details || {}).flyer || {}, { headline: v.fh, line: v.fl }) }) }); closeModal(); await refresh(['events']); toast('Saved'); };
+
+// ---------- Approvals: everything waiting on an owner, at the top ----------
+function approvalItems() {
+  if (!can('memberships', 'approve') && !can('events', 'approve') && !can('prints', 'approve')) return [];
+  const out = [];
+  (S.events || []).filter(e => e.pack === 'review').forEach(e => out.push(['events', `New event pack: ${e.name}`, 'Landing page, texts, email, flyer and social posts to look at', '#/eventpack/' + e.id]));
+  S.holds.filter(h => h.status === 'waiting').forEach(h => out.push(['memberships', `Hold ${h.ref}: ${fname(fam(h.family_id))}`, (h.staff_note || '').split('\n').filter(l => /^Recommended/.test(l)).pop() || 'Waiting for your yes or no', '#/memberships']));
+  S.cancellations.filter(c => c.status === 'awaiting').forEach(c => out.push(['memberships', `Early stop ${c.ref}: ${fname(fam(c.family_id))}`, (c.staff_note || '').split('\n').filter(l => /^Recommended/.test(l)).pop() || 'Waiting for your decision', '#/memberships']));
+  (S.print_requests || []).filter(x => x.status === 'requested').forEach(x => out.push(['prints', `Print: ${x.title}`, `Asked by ${staffNm2(x.requested_by)}`, '#/prints']));
+  (S.report_cards || []).filter(r => r.status === 'ready').forEach(r => out.push(['events', `Report card: ${sname(S._students[r.student_id] || {})}`, 'Ready for you', '#/events/' + r.event_id]));
+  return out.filter(x => can(x[0], 'approve'));
+}
+SCREENS.approvals = () => {
+  const items = approvalItems(), un = S.automations.filter(a => a.audience === 'family' && !a.approved_at && a.flow !== 'archived').length;
+  return head('Approvals', 'Everything waiting on an owner. Nothing here has gone out to anyone.') +
+    `<section class="card">${items.length ? `<div class="list">${items.map(([, t, s2, h]) => `<a class="item" href="${h}" style="text-decoration:none;color:inherit"><div class="grow"><div class="t">${esc(t)}</div><div class="s">${esc(s2)}</div></div><span class="muted">›</span></a>`).join('')}</div>` : '<p class="empty">Nothing waiting on you.</p>'}</section>
+    <section class="card" style="margin-top:12px"><a href="#/automations" style="text-decoration:none;color:inherit" class="row between"><div><b>Texts & emails</b><div class="muted small">${un} family message${un === 1 ? '' : 's'} not approved yet · sending is ${S.ghl && S.ghl.send_on ? 'on' : 'off'}</div></div><span class="muted">›</span></a></section>`;
+};
+ICON.approvals = '<path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/>';
+ICON.build = '<path d="M12 5v14M5 12h14"/>';
+
+// ---------- Settings → Payments: Stripe card payments for event bookings (owners) ----------
+async function payStatus() { try { UI.payS = await DB.fn('pay', { act: 'status' }); } catch (e) { UI.payS = { ok: false, error: e.message }; } UI.keepScroll = true; draw(); }
+function paymentsCard() {
+  const on = !!(((S.settings || []).find(x => x.key === 'stripe') || {}).value || {}).stripe_on, ps = UI.payS;
+  if (!ps && !DB.demo) payStatus();
+  return `<div class="card"><h2 style="margin-top:0">Card payments (Stripe)</h2><p class="muted small">Families pay for event bookings by card on Stripe's own page. ADA's Stripe keys stay in Supabase, never in the hub.</p>
+    <div class="list"><div class="item"><div class="grow"><div class="t">Stripe key ${ps && ps.key ? chip(ps.live ? 'Saved (live)' : 'Saved (test)', 'ok') : chip('Not saved', 'warn')}</div><div class="s">Supabase → Edge Functions → Secrets: STRIPE_SECRET_KEY</div></div></div>
+    <div class="item"><div class="grow"><div class="t">Payment confirmations ${ps && ps.webhook ? chip('Saved', 'ok') : chip('Not saved', 'warn')}</div><div class="s">In Stripe: Developers → Webhooks → add endpoint <code>${esc((ps && ps.hook_url) || '…/functions/v1/pay')}</code> for <code>checkout.session.completed</code>, then save its signing secret as STRIPE_WEBHOOK_SECRET</div></div></div>
+    <div class="item"><div class="grow"><div class="t">Card payments on event pages ${on ? chip('On', 'ok') : chip('Off: families pay at the studio')}</div></div>${isOwner() ? `<button class="btn sm ${on ? '' : 'pri'}" data-act="pay-on" data-v="${on ? '' : '1'}" ${!on && !(ps && ps.key && ps.webhook) ? 'disabled title="Save both keys first"' : ''}>${on ? 'Switch off' : 'Switch on'}</button>` : ''}</div></div></div>`;
+}
+Object.assign(ACT, { 'pay-on': d => guard(async () => { await DB.upsert('settings', { key: 'stripe', value: { stripe_on: !!d.v } }, 'key'); await refresh(['settings']); }, d.v ? 'Card payments on' : 'Card payments off') });
+
 // ---------- Claude suggestions (the ai function: counts and wording only, never family details) ----------
 const AI = { opts: [], sugg: [] };
 Object.assign(ACT, {
@@ -3587,10 +3777,14 @@ async function customSweep(t) {
         let bd = t.slice(0, 4) + s.dob.slice(4); if (bd < addDays(t, -2)) bd = (+t.slice(0, 4) + 1) + s.dob.slice(4);
         if (due(addDays(bd, -n))) await fire(a, fam(s.family_id), [s], {}, s.id + ':' + bd.slice(0, 4));
       }
-      if (a.trigger === 'event_before' || a.trigger === 'event_after') for (const ev of (S.events || []).filter(e => e.date)) {
+      const wfEv = (wfOf(a.workflow) || {}).event_id || null;
+      if (a.trigger === 'event_booked') { const by = {}; (S.event_bookings || []).filter(b => ['paid', 'pay_at_studio'].includes(b.status) && (!wfEv || b.event_id === wfEv) && b.family_id).forEach(b => (by[b.ref] = by[b.ref] || []).push(b));
+        for (const [ref, bs] of Object.entries(by)) { const ev = (S.events || []).find(x => x.id === bs[0].event_id) || {}; const day = (bs[0].paid_at || bs[0].created_at || '').slice(0, 10); if (!day || !due(addDays(day, n))) continue;
+          await fire(a, fam(bs[0].family_id), uniq(bs.map(b => S._students[b.student_id]).filter(Boolean)), { event: ev.name, event_date: ev.date ? fmtLong(ev.date) : '', link: eventUrl(ev), ref }, ref); } }
+      if (a.trigger === 'event_before' || a.trigger === 'event_after') for (const ev of (S.events || []).filter(e => e.date && (!wfEv || e.id === wfEv))) {
         const base = a.trigger === 'event_before' ? addDays(ev.date, -n) : addDays(ev.end_date || ev.date, n); if (!due(base)) continue;
         const byFam = {}; (S.event_entries || []).filter(x => x.event_id === ev.id).forEach(x => { const s = S._students[x.student_id]; if (s) (byFam[s.family_id] = byFam[s.family_id] || []).includes(s) || byFam[s.family_id].push(s); });
-        for (const [fid, ss] of Object.entries(byFam)) await fire(a, fam(fid), ss, { event: ev.name, event_date: fmtLong(ev.date) }, ev.id + ':' + fid);
+        for (const [fid, ss] of Object.entries(byFam)) await fire(a, fam(fid), ss, { event: ev.name, event_date: fmtLong(ev.date), link: eventUrl(ev) }, ev.id + ':' + fid);
       }
     } catch (e) { console.error('workflow', a.key, e); }
   }

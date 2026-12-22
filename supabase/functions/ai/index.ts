@@ -1,5 +1,6 @@
 // Ascendance Hub: Claude suggestions for Texts & emails and Workflows (22 Dec 2026, Mark).
 //  - act "wording": three better versions of one message, keeping its fill-ins. Owners and admins.
+//  - act "event_pack": every word for one event from the event builder's answers (no family details).
 //  - act "report": a report card after a grading (first name, level, result and stars only).
 //  - act "workflows": new workflows worth adding, from the studio's own numbers (counts only) and the messages already set up.
 // Nothing here sends or saves anything: staff pick a suggestion, it's saved switched off, and an owner approves it.
@@ -89,6 +90,15 @@ Answer with JSON only: {"suggestions":[{"name":"...","flow":"pass","trigger":"pa
 Write three short parts: what went really well (2 to 3 sentences), what to work on next (1 to 2 concrete sentences), and a warm teacher's comment to the family (2 to 3 sentences). Keep the teacher's own notes if there are any.
 Answer with JSON only: {"strengths":"...","working_on":"...","comment":"..."}`, 1200);
       return json({ ok: true, strengths: String(out.strengths ?? ""), working_on: String(out.working_on ?? ""), comment: String(out.comment ?? "") });
+    }
+    if (body.act === "event_pack") { // the event builder: every word for one event, from the owner's answers (no family details)
+      const a = (body.a ?? {}) as Record<string, unknown>;
+      const out = await claude(VOICE + `\nYou now write everything for one Ascendance event: its landing page, its texts to families, a family email, social posts and a flyer. Use only the facts given. Never invent prices, discounts, offers or activities.`,
+        `The event: ${JSON.stringify({ kind: a.kind_label, name: a.name, notes: a.notes, days: a.days, start: a.start, end: a.end, ages: a.ages, price_per_day_or_ticket: a.fee, places: a.cap, includes: a.includes, bring: a.bring, members_note: a.members, bring_a_friend: a.friend, link: a.link })}
+Texts must be under 300 characters, no emoji, and may use {parent}, {students}, {event}, {event_date} and {link}. Sign texts "Ascendance".
+Answer with JSON only: {"tagline":"one line for under the heading","about":"2 short paragraphs for the page","sms_confirm":"after they book","sms_friend":"2 days after booking, the bring-a-friend invite with {link}","sms_week":"a week before, with what to bring","sms_day":"the day before, with the time","sms_after":"thank you the day after",
+"email":{"subject":"...","kicker":"2 to 3 words","heading":"...","subheading":"dates, times, ages","preheader":"...","body":"2 short paragraphs","highlights":"up to 4 lines, each 'Title | one line'","btn_label":"Book now"},"social":["post 1 with the link","post 2 with the link","a short story caption"],"flyer":{"headline":"max 5 words","sub":"2 to 4 words","line":"what's included in one short line"}}`, 3500);
+      return json({ ok: true, pack: out });
     }
     return json({ ok: false, error: "Unknown request." }, 400);
   } catch (e) { return json({ ok: false, error: e instanceof Error ? e.message : String(e) }); }
