@@ -241,9 +241,8 @@ function personalise(html: string, first: string, token: string, fnUrl: string, 
   const pixel = test ? "" : `<img src="${fnUrl}?k=o&t=${token}" width="1" height="1" alt="" style="display:block;border:0">`;
   return /<\/body>/i.test(h) ? h.replace(/<\/body>/i, foot + pixel + "</body>") : h + foot + pixel;
 }
-async function mailTick(db: SupabaseClient, budgetMs: number, fnUrl: string, unsubUrl: string, ghlSet: Row) {
+async function mailTick(db: SupabaseClient, budgetMs: number, fnUrl: string, unsubUrl: string) {
   const T0 = Date.now(), out = { sent: 0, failed: 0 };
-  if (!ghlSet.send_on) return { ...out, note: "Sending through GHL is switched off." }; // family emails wait for the master switch too
   // start any scheduled email whose time has come
   await db.from("mail_jobs").update({ status: "sending", started_at: new Date().toISOString() }).eq("status", "scheduled").lte("send_at", new Date().toISOString());
   const { data: jobs } = await db.from("mail_jobs").select("id, subject, html").eq("status", "sending").order("send_at");
@@ -452,7 +451,7 @@ Deno.serve(async (req) => {
     try {
       out.auto = await autoSend(db, ghlSet).catch((e) => ({ error: String(e).slice(0, 200) }));
       out.daily = await dailyTick(db, studio, ghlSet, hubBase).catch((e) => ({ error: String(e).slice(0, 200) }));
-      out.mail = await mailTick(db, 35000, fnUrl, unsubUrl, ghlSet).catch((e) => ({ error: String(e).slice(0, 200) }));
+      out.mail = await mailTick(db, 35000, fnUrl, unsubUrl).catch((e) => ({ error: String(e).slice(0, 200) }));
       out.inbox = await inboxSync(db, 70000).catch((e) => ({ error: String(e).slice(0, 200) }));
     } finally { await db.rpc("drop_lock", { p_name: "ghl_tick" }); }
     return json({ ok: true, ...out });
@@ -570,8 +569,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, to: who.email });
     }
     if (act === "mail-start") {
-      const { data: owner } = await user.rpc("is_owner");
-      if (!owner) return json({ ok: false, error: "Only an owner can send family emails." }, 403);
+      if (!admin) return json({ ok: false, error: "Only the owner or an admin can send family emails." }, 403);
       const { data: j } = await db.from("mail_jobs").select("id, status, subject, html").eq("id", s(body.job)).maybeSingle();
       if (!j || j.status !== "draft") return json({ ok: false, error: "This email has already been sent or scheduled." });
       if (!s(j.subject).trim() || !s(j.html).trim()) return json({ ok: false, error: "Add a subject and the email first." });
