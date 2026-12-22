@@ -1817,7 +1817,7 @@ function authScreen(msg = '') {
     e.preventDefault(); const v = data(e.target), m = $('#authMsg'), b = e.target.querySelector('button');
     if (b.disabled) return; b.disabled = true; m.textContent = v.password ? 'Signing in…' : 'Sending…';
     try { if (v.password) { await DB.auth.password(v.email, v.password); start(); } else { await DB.auth.link(v.email); codeBox(v.email); setTimeout(() => { b.disabled = false; }, 60000); return; } }
-    catch (err) { m.textContent = /saving new user|rate limit/i.test(err.message) ? 'A sign-in email is already on its way. Check your inbox (and junk folder).' : err.message; }
+    catch (err) { m.textContent = /rate limit|over_email/i.test(err.message) ? 'The hub has sent too many sign-in emails in the last hour, so this one wasn\'t sent. Please wait an hour and try once more.' : /saving new user/i.test(err.message) ? 'A sign-in email is already on its way. Check your inbox (and junk folder).' : err.message; }
     b.disabled = false;
   };
 }
