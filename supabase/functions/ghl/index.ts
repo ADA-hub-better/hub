@@ -463,6 +463,9 @@ Deno.serve(async (req) => {
   if (!staff) return json({ ok: false, error: "Staff only." }, 403);
   const { data: admin } = await user.rpc("is_admin");
   const { data: me } = await user.rpc("my_staff_id");
+  // the same access levels as the hub's screens, checked in the database
+  const may = async (area: string, level: string) => !!(await user.rpc("can_area", { p_area: area, p_level: level })).data;
+  const noAccess = () => json({ ok: false, error: "Your access level doesn't include this. An owner can change it in Settings, Access levels." }, 403);
   const act = s(body.act || "check");
   if (!TOKEN) return json({ ok: false, connected: false, error: "No GHL token yet. Add GHL_TOKEN in Supabase: Edge Functions, Secrets." });
   if (!LOC) return json({ ok: false, connected: false, error: "No GHL location ID yet. Add it in Settings, GHL." });
@@ -510,11 +513,13 @@ Deno.serve(async (req) => {
 
     // the Inbox: fetch now (the screen calls this when it opens), and reply in a conversation
     if (act === "sync") {
+      if (!(await may("inbox", "view"))) return noAccess();
       const { data: lock } = await db.rpc("take_lock", { p_name: "ghl_tick" });
       if (!lock) return json({ ok: true, busy: true });
       try { return json({ ok: true, ...(await inboxSync(db, 25000)) }); } finally { await db.rpc("drop_lock", { p_name: "ghl_tick" }); }
     }
     if (act === "reply") {
+      if (!(await may("inbox", "edit"))) return noAccess();
       const { data: t } = await db.from("msg_threads").select("id, contact_id, name, phone, email, handler").eq("id", s(body.conv)).maybeSingle();
       if (!t?.contact_id) return json({ ok: false, error: "Conversation not found." }, 404);
       const ch = s(body.channel || "sms");
@@ -539,12 +544,14 @@ Deno.serve(async (req) => {
 
     // one prepared message, now
     if (act === "send-one") {
+      if (!(await may("messages", "view"))) return noAccess();
       const { data: m } = await db.from("outbox").select(OUTCOLS).eq("id", s(body.id)).maybeSingle();
       if (!m) return json({ ok: false, error: "Message not found." }, 404);
       return json(await sendRow(db, m as Msg, (me as string | null) ?? null));
     }
     // a staff member writes to one family: a text, or an email
     if (act === "text" || act === "email") {
+      if (!(await may("inbox", "edit"))) return noAccess();
       const text = s(body.text).trim(), subject = s(body.subject).trim();
       if (!text) return json({ ok: false, error: "Write a message first." }, 400);
       if (act === "text" && text.length > 640) return json({ ok: false, error: "Keep texts under 640 characters." }, 400);
@@ -559,6 +566,7 @@ Deno.serve(async (req) => {
 
     // family emails
     if (act === "mail-test") {
+      if (!(await may("mail", "edit"))) return noAccess();
       const { data: j } = await db.from("mail_jobs").select("subject, html").eq("id", s(body.job)).maybeSingle();
       if (!j) return json({ ok: false, error: "Email not found." }, 404);
       const { data: who } = await db.from("staff").select("name, email, mobile").eq("id", me).maybeSingle();
@@ -586,7 +594,8 @@ Deno.serve(async (req) => {
       for (let i = 0; i < items.length; i += 500) { const { error } = await db.from("mail_items").insert(items.slice(i, i + 500)); if (error) return json({ ok: false, error: error.message }); }
       const at = body.send_at ? new Date(s(body.send_at)) : new Date();
       if (isNaN(at.getTime()) || at.getTime() > Date.now() + 60 * 864e5) return json({ ok: false, error: "Pick a time in the next 60 days." });
-      await db.from("mail_jobs").update({ status: "scheduled", send_at: at.toISOString(), total: items.length, links, approved_by: me, audience: body.audience ?? {} }).eq("id", j.id);
+      const { error: startErr } = await db.from("mail_jobs").update({ status: "scheduled", send_at: at.toISOString(), total: items.length, links, approved_by: me, audience: body.audience ?? {} }).eq("id", j.id);
+      if (startErr) { await db.from("mail_items").delete().eq("job", j.id); return json({ ok: false, error: startErr.message }); }
       await db.from("audit").insert({ action: "mail_start", detail: { job: j.id, total: items.length, send_at: at.toISOString() }, by: me });
       return json({ ok: true, total: items.length, send_at: at.toISOString() });
     }

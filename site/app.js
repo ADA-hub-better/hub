@@ -213,14 +213,15 @@ async function sweep() {
   if (sweeping) return; sweeping = true;
   const t = today(); const recent = d => d >= addDays(t, -3); let dirty = false;
   try {
-    await holdCxTick();
+    // teachers can't change holds or cancellations, so another device does that part
+    if (can('memberships', 'edit')) await holdCxTick();
     for (const r of S.sign_requests.filter(r => r.status === 'signed')) {
       const rec = (r.kind === 'hold' ? S.holds : r.kind === 'cancel' ? S.cancellations : S.changes).find(x => x.id === r.record_id); if (!rec) continue;
       const f = fam(r.family_id), ss = (rec.student_ids || [rec.student_id]).map(id => S._students[id]).filter(Boolean);
       const v = vars(f, ss, { ref: rec.ref, start: fmtLong(rec.start_date), back: fmtLong(rec.end_date), notice_start: fmtLong(rec.notice_start), last_payment: fmtLong(rec.last_payment), last_class: fmtLong(rec.last_class) });
       if (S._auto[r.kind + '_signed']) await queue(r.kind + '_signed', f, v, r.kind + '_signed:' + rec.id);
     }
-    for (const c of S.cancellations) {
+    if (can('memberships', 'edit')) for (const c of S.cancellations) {
       const f = fam(c.family_id), ss = c.student_ids.map(id => S._students[id]).filter(Boolean);
       const v = vars(f, ss, { ref: c.ref, last_class: fmtLong(c.last_class), reason: c.reason });
       if (['sent', 'signed'].includes(c.status) && c.last_class && addDays(c.last_class, -2) <= t && c.last_class >= t) await queue('cancel_sendoff', f, v, 'cancel_sendoff:' + c.id);
@@ -252,7 +253,7 @@ async function sweep() {
     }
     // keep-in-touch texts: each one once per family (or per absence / birthday)
     const once = async (key, f, v, rel) => { if (!S._auto[key] || S._auto[key].mode === 'off' || S.outbox.some(o => o.related === rel)) return; await queue(key, f, v, rel); };
-    try {
+    if (can('messages')) try {
       for (const { s, f, last, days } of careLists().missing) if (days <= 21) await once('miss_you', f, vars(f, [s]), 'miss_you:' + s.id + ':' + last);
       for (const f of S.families.filter(f => f.status === 'active')) {
         const start = kids(f.id).map(s => (membership(s.id) || {}).start_date).filter(Boolean).sort()[0]; if (!start) continue;
@@ -475,7 +476,7 @@ SCREENS.family = (id) => {
   const tasks = S.tasks.filter(x => x.family_id === id && !x.done);
   const passes = S.trials.filter(x => x.family_id === id);
   return head(esc(fname(f)), `${f.mobile ? `<a href="tel:${esc(f.mobile)}">${esc(f.mobile)}</a>` : ''}${f.email ? ` · <a href="mailto:${esc(f.email)}">${esc(f.email)}</a>` : ''}${f.suburb ? ' · ' + esc(f.suburb) : ''} · ${st(f.status)}`,
-    `${f.mobile ? `<a class="btn" href="tel:${esc(f.mobile)}">${icon('phone')} Call</a>` : ''}${ghlOn() && f.mobile ? `<button class="btn pri" data-act="text-family" data-id="${id}">${icon('text')} Text</button>` : ''}${ghlOn() && f.email ? `<button class="btn" data-act="email-family" data-id="${id}">${icon('mail')} Email</button>` : ''}<button class="btn" data-act="family-edit" data-id="${id}">Edit details</button><button class="btn" data-act="student-new" data-id="${id}">${icon('plus')} Add child</button>`) +
+    `${f.mobile ? `<a class="btn" href="tel:${esc(f.mobile)}">${icon('phone')} Call</a>` : ''}${ghlOn() && can('inbox', 'edit') && f.mobile ? `<button class="btn pri" data-act="text-family" data-id="${id}">${icon('text')} Text</button>` : ''}${ghlOn() && can('inbox', 'edit') && f.email ? `<button class="btn" data-act="email-family" data-id="${id}">${icon('mail')} Email</button>` : ''}<button class="btn" data-act="family-edit" data-id="${id}">Edit details</button><button class="btn" data-act="student-new" data-id="${id}">${icon('plus')} Add child</button>`) +
   `<div class="grid two"><div class="stack">${ks.map(s => studentCard(s)).join('') || '<div class="card"><p class="empty">No children yet.</p></div>'}
     ${passes.length ? `<section class="card"><h2>Class passes</h2><div class="list">${passes.map(x => passItem(x, true)).join('')}</div></section>` : ''}</div>
   <div class="stack">
@@ -1470,7 +1471,7 @@ function careLists() {
   overdue.sort((a, b) => b.amount - a.amount);
   return { missing, fresh, overdue };
 }
-const contactBtns = (f, extra = '') => !f ? '' : `<div class="acts">${f.mobile ? `<a class="btn sm" href="tel:${esc(f.mobile)}">${icon('phone')} Call</a>` : ''}${ghlOn() && f.mobile ? `<button class="btn sm" data-act="text-family" data-id="${f.id}">${icon('text')} Text</button>` : ''}${extra}</div>`;
+const contactBtns = (f, extra = '') => !f ? '' : `<div class="acts">${f.mobile ? `<a class="btn sm" href="tel:${esc(f.mobile)}">${icon('phone')} Call</a>` : ''}${ghlOn() && can('inbox', 'edit') && f.mobile ? `<button class="btn sm" data-act="text-family" data-id="${f.id}">${icon('text')} Text</button>` : ''}${extra}</div>`;
 SCREENS.care = () => {
   const c = careLists(), tab = UI.careTab || (c.missing.length ? 'missing' : c.fresh.length ? 'fresh' : c.overdue.length ? 'overdue' : 'missing');
   const tabs = [['missing', 'Missing classes', c.missing.length], ['fresh', 'New families', c.fresh.length], ['overdue', 'Overdue payments', c.overdue.length]];
@@ -1884,7 +1885,7 @@ function famParent(f) {
   const t = f.portal_token, round = S.studio.reenrol_round || reRound(), re = (S.reenrol || []).find(r => r.family_id === f.id && r.round === round);
   const by = f.referred_by && S._families[f.referred_by], brought = (S.referrals || []).filter(r => r.referrer_family_id === f.id), wl = (S.waitlist || []).filter(w => w.family_id === f.id && ['waiting', 'offered', 'accepted'].includes(w.status));
   return `<section class="card"><h2>Parent app</h2><p class="muted small" style="margin-top:0">Their own page: classes, make-up booking, medical and photo details, shows and fees, and their friend code.</p>
-    ${t ? `<div class="row"><button class="btn sm pri" data-act="portal-copy" data-id="${f.id}">${icon('link')} Copy link</button>${ghlOn() && f.mobile ? `<button class="btn sm" data-act="portal-text" data-id="${f.id}">${icon('text')} Text it</button>` : ''}<a class="btn sm" target="_blank" rel="noopener" href="${esc(pageUrl('me', t))}">Open</a><button class="btn sm" data-act="portal-new" data-id="${f.id}" title="Stops the old link working">New link</button></div>` : '<p class="small">No link yet.</p>'}
+    ${t ? `<div class="row"><button class="btn sm pri" data-act="portal-copy" data-id="${f.id}">${icon('link')} Copy link</button>${ghlOn() && can('inbox', 'edit') && f.mobile ? `<button class="btn sm" data-act="portal-text" data-id="${f.id}">${icon('text')} Text it</button>` : ''}<a class="btn sm" target="_blank" rel="noopener" href="${esc(pageUrl('me', t))}">Open</a><button class="btn sm" data-act="portal-new" data-id="${f.id}" title="Stops the old link working">New link</button></div>` : '<p class="small">No link yet.</p>'}
     <div class="list" style="margin-top:8px">
       <div class="item"><div class="grow small">Friend code <b>${esc(f.referral_code || '')}</b>${by ? ` · referred by <a href="#/family/${by.id}">${esc(fname(by))}</a>` : ''}${brought.length ? ` · brought ${brought.length} famil${brought.length === 1 ? 'y' : 'ies'}${brought.some(r => r.status === 'earned') ? ' ' + chip('Reward to give', 'warn') : ''}` : ''}</div></div>
       ${re ? `<div class="item"><div class="grow small">${esc(round)} re-enrolment: ${chip({ sent: 'No answer yet', confirmed: 'Coming back', changes: 'Wants changes', leaving: 'Not returning' }[re.status], { confirmed: 'ok', changes: 'warn', leaving: 'err' }[re.status] || '')}${re.note ? ' "' + esc(re.note) + '"' : ''}</div><button class="btn sm" data-act="re-copy" data-id="${re.id}">Copy link</button></div>` : ''}
@@ -2313,7 +2314,7 @@ Object.assign(ACT, {
   'push-test': (d, b) => guard(async () => { const m = $('#pushMsg'); b.disabled = true; m.textContent = 'Sending…'; const r = await DB.fn('push', { act: 'test' }); m.textContent = r.sent ? 'Sent. It should arrive in a few seconds.' : 'Nothing was sent: ' + (r.error || 'no devices found. Turn alerts off and on again.'); b.disabled = false; }),
   'push-off': () => guard(async () => { const sub = await pushSub(); if (sub) { await DB.del('push_subs', { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); } toast('Alerts are off for this device'); await pushModal(); }),
   'daily-test': (d, b) => guard(async () => { const m = $('#dailyMsg'); b.disabled = true; m.textContent = 'Sending…'; const r = await DB.fn('ghl', { act: 'daily-test' }); m.textContent = r.ok ? `Sent to ${r.sent} ${r.sent === 1 ? 'person' : 'people'}. Check the inbox.` : r.error; b.disabled = false; }),
-  'daily-preview': () => guard(async () => { const r = await DB.fn('ghl', { act: 'daily-preview' }); if (!r.ok) return toast(r.error); modal(r.subject, `<iframe title="Daily email preview" style="width:100%;height:65vh;border:0;border-radius:10px" srcdoc="${esc(r.html)}"></iframe>`); }),
+  'daily-preview': () => guard(async () => { const r = await DB.fn('ghl', { act: 'daily-preview' }); if (!r.ok) return toast(r.error); modal(r.subject, `<iframe title="Daily email preview" sandbox="" style="width:100%;height:65vh;border:0;border-radius:10px" srcdoc="${esc(r.html)}"></iframe>`); }),
 });
 
 // ---------- EFC members into the hub (they're needed before a hold, cancellation or anything else) ----------
@@ -2939,13 +2940,13 @@ Object.assign(ACT, {
     const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to see the signed copy');
     w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(r.title)}</title><style>body{font:15px/1.5 system-ui,sans-serif;max-width:720px;margin:30px auto;padding:0 16px;color:#1f1830}h1{font-size:22px}table{border-collapse:collapse;width:100%}th{text-align:left;color:#666;font-weight:600;padding:6px 12px 6px 0;width:38%;vertical-align:top}td{padding:6px 0}.t{background:#f6f1fd;border-radius:10px;padding:12px 14px;white-space:pre-wrap;margin:16px 0}img{max-width:320px;border-bottom:1px solid #999}</style>
       <img src="${location.origin}${location.pathname.replace(/[^/]*$/, '')}img/logo.png" alt="" style="height:54px;border:0"><h1>${esc(r.title)}</h1><table>${(r.lines || []).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table><div class="t">${esc(r.terms)}</div>
-      <p>Signed by <b>${esc(r.signed_name)}</b> on ${esc(new Date(r.signed_at).toLocaleString('en-AU', { dateStyle: 'long', timeStyle: 'short' }))}</p>${r.signature ? `<img src="${r.signature}" alt="Signature">` : ''}<p><button onclick="print()">Print or save as PDF</button></p>`);
+      <p>Signed by <b>${esc(r.signed_name)}</b> on ${esc(new Date(r.signed_at).toLocaleString('en-AU', { dateStyle: 'long', timeStyle: 'short' }))}</p>${r.signature ? `<img src="${esc(r.signature)}" alt="Signature">` : ''}<p><button onclick="print()">Print or save as PDF</button></p>`);
     w.document.close();
   },
   'cert-view': d => {
     const h = S.holds.find(x => x.id === d.id); if (!h || !h.cert_file) return;
     if (/^data:application\/pdf/.test(h.cert_file)) { fetch(h.cert_file).then(r => r.blob()).then(b => window.open(URL.createObjectURL(b), '_blank')); return; }
-    modal('Medical certificate: ' + h.ref, `<img src="${h.cert_file}" alt="Medical certificate" style="width:100%;border-radius:10px">`, { wide: true });
+    modal('Medical certificate: ' + h.ref, `<img src="${esc(h.cert_file)}" alt="Medical certificate" style="width:100%;border-radius:10px">`, { wide: true });
   },
 });
 document.addEventListener('input', e => {
@@ -3382,7 +3383,7 @@ SCREENS.prints = () => {
   const row = x => { const [t, k] = PR_ST[x.status] || [x.status, ''];
     return `<div class="item stack-m"><span class="av">${icon('prints')}</span><div class="grow"><div class="t">${esc(x.title)} ${chip(t, k)} <span class="muted tiny">${esc(x.ref)}</span></div>
       <div class="s">${[x.qty && 'Qty ' + esc(x.qty), x.size && esc(x.size), x.needed_by && 'Needed by ' + fmtD(x.needed_by), x.est_cost != null && 'About $' + Number(x.est_cost).toFixed(2)].filter(Boolean).join(' · ')}</div>
-      ${x.details ? `<div class="s">${esc(x.details)}</div>` : ''}${x.link ? `<div class="s"><a href="${esc(x.link)}" target="_blank" rel="noopener">The file or design</a></div>` : ''}
+      ${x.details ? `<div class="s">${esc(x.details)}</div>` : ''}${/^https?:\/\//i.test(x.link || '') ? `<div class="s"><a href="${esc(x.link)}" target="_blank" rel="noopener">The file or design</a></div>` : ''}
       <div class="s muted">Asked by ${esc(staffNm2(x.requested_by))} ${fmtD((x.requested_at || '').slice(0, 10))}${x.decided_by ? ` · ${x.status === 'declined' ? 'Declined' : 'Approved'} by ${esc(staffNm2(x.decided_by))}${x.decision_note ? ': ' + esc(x.decision_note) : ''}` : ''}${x.ordered_at ? ` · Ordered by ${esc(staffNm2(x.ordered_by))} ${fmtD(x.ordered_at.slice(0, 10))}${x.order_no ? ' (#' + esc(x.order_no) + ')' : ''}${x.cost != null ? ', $' + Number(x.cost).toFixed(2) : ''}` : ''}${x.received_at ? ' · Received ' + fmtD(x.received_at.slice(0, 10)) : ''}</div></div>
       <div class="row" style="gap:6px;flex-wrap:wrap">${x.status === 'requested' && can('prints', 'approve') ? `<button class="btn sm pri" data-act="pr-decide" data-id="${x.id}" data-v="approved">Approve</button><button class="btn sm" data-act="pr-decide" data-id="${x.id}" data-v="declined">Decline</button>` : ''}
       ${x.status === 'approved' && can('prints', 'edit') ? `<a class="btn sm" href="https://www.officeworks.com.au/" target="_blank" rel="noopener">Officeworks</a><button class="btn sm pri" data-act="pr-ordered" data-id="${x.id}">Mark ordered</button>` : ''}
@@ -3630,7 +3631,8 @@ Object.assign(ACT, {
 
 
 // ---------- event photos (22 Dec 2026, Mark): uploaded in the builder or the pack; used on the flyer, booking page, email and TV ----------
-const artBg = (url, c1, c2) => url ? `linear-gradient(180deg,${c1}55,${c2}cc),url('${String(url).replace(/'/g, '%27')}') center/cover` : `linear-gradient(135deg,${c1},${c2})`;
+const cssUrl = u => String(u).replace(/["'()\\<>\s]/g, c => '%' + c.charCodeAt(0).toString(16).padStart(2, '0')); // safe inside url('…')
+const artBg = (url, c1, c2) => url ? `linear-gradient(180deg,${c1}55,${c2}cc),url('${cssUrl(url)}') center/cover` : `linear-gradient(135deg,${c1},${c2})`;
 function artPicker(photos, cover, where, id) {
   return `<div class="art-pick">${photos.map(u => `<div class="art-th ${u === cover || (!cover && u === photos[0]) ? 'on' : ''}"><img src="${esc(u)}" alt=""><div class="art-tools">${u === cover || (!cover && u === photos[0]) ? '<span class="chip ok">Main photo</span>' : `<button class="btn sm" data-act="art-cover" data-w="${where}" data-id="${id || ''}" data-u="${esc(u)}">Make main</button>`}<button class="btn sm" data-act="art-del" data-w="${where}" data-id="${id || ''}" data-u="${esc(u)}" aria-label="Remove photo">Remove</button></div></div>`).join('')}
     ${photos.length < 6 ? `<button class="art-add" data-act="art-add" data-w="${where}" data-id="${id || ''}" ${UI.artBusy ? 'disabled' : ''}>${UI.artBusy ? 'Uploading…' : '+ Add photos'}<span class="muted small">Up to 6. Photos from past events or classes work best.</span></button>` : ''}</div>
@@ -3672,7 +3674,7 @@ SCREENS.eventpack = id => {
     sec('Landing page', `<p class="small" style="margin-top:0"><a href="${esc(evPreviewUrl(e))}" target="_blank" rel="noopener">${esc(eventUrl(e))}</a>${live ? '' : ' (preview link: works before it\'s live, bookings off)'} <button class="btn sm" data-act="copy-text" data-v="${esc(eventUrl(e))}">Copy link</button></p>
       <iframe src="${esc(evPreviewUrl(e))}" style="width:100%;height:620px;border:1px solid var(--line);border-radius:12px" title="Landing page preview"></iframe>`) +
     sec('Texts to families (the event\'s workflow)', steps.length ? `<div class="list">${steps.map(a => `<div class="item" data-act="auto-edit" data-k="${esc(a.key)}" style="cursor:pointer"><div class="grow"><div class="t">${esc(a.name)} <span class="muted small">${esc(trigText(a.trigger, a.trigger_days))}</span></div><div class="s" style="white-space:pre-wrap">${esc(render(a.body, Object.assign({}, SAMPLE, { event: e.name, link: eventUrl(e) })))}</div></div>${apprChip(a)}</div>`).join('')}</div><p class="muted tiny">Tap one to change it or ask Claude for better wording.</p>` : '<p class="muted">None.</p>') +
-    sec('Family email', job ? `<p class="small" style="margin-top:0"><b>Subject:</b> ${esc(job.subject)} · <a href="#/mail/${job.id}">Open in Family emails</a> (an owner sends it from there)</p><iframe srcdoc="${esc(job.html || buildEmail(job.design || {}))}" style="width:100%;height:560px;border:1px solid var(--line);border-radius:12px" title="Email preview"></iframe>` : '<p class="muted small">The email draft is in Family emails.</p>') +
+    sec('Family email', job ? `<p class="small" style="margin-top:0"><b>Subject:</b> ${esc(job.subject)} · <a href="#/mail/${job.id}">Open in Family emails</a> (an owner sends it from there)</p><iframe sandbox="" srcdoc="${esc(job.html || buildEmail(job.design || {}))}" style="width:100%;height:560px;border:1px solid var(--line);border-radius:12px" title="Email preview"></iframe>` : '<p class="muted small">The email draft is in Family emails.</p>') +
     sec('Photos', artPicker(d.photos || [], d.cover, 'p', id) + '<p class="muted small" style="margin:8px 0 0">The main photo goes on the flyer, the top of the booking page, the email and the foyer TV. The others show on the booking page.</p>') +
     sec('Flyer', `<div style="transform:scale(.6);transform-origin:top left;height:510px">${flyerHtml(e)}</div><button class="btn sm" data-act="evp-flyer" data-id="${id}">Print or save as PDF</button> <button class="btn sm" data-act="evp-print-req" data-id="${id}">Ask for it to be printed</button>`) +
     sec('Social posts', (d.social || []).length ? (d.social || []).map(t => `<div class="card flat" style="margin-bottom:8px"><p style="margin:0;white-space:pre-wrap">${esc(t)}</p><button class="btn sm" style="margin-top:6px" data-act="copy-text" data-v="${esc(t)}">Copy</button></div>`).join('') : '<p class="muted">None.</p>') +

@@ -1,0 +1,26 @@
+// Runs one of the hub's real edge functions locally. The database is the test one (through PostgREST) and Stripe is pretend.
+const name = Deno.args[0], pg = Deno.env.get("PGPORT"), rest = Number(Deno.env.get("PORT")) + 100, secret = "local-test-secret-local-test-secret-1234";
+const b64 = (x: string | Uint8Array) => btoa(typeof x === "string" ? x : String.fromCharCode(...x)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+async function jwt(c: Record<string, unknown>) {
+  const h = b64('{"alg":"HS256","typ":"JWT"}') + "." + b64(JSON.stringify(c)), k = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return h + "." + b64(new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(h))));
+}
+const pr = new Deno.Command(Deno.env.get("POSTGREST") || "postgrest", { stdout: "null", stderr: "inherit", env: { PGRST_DB_URI: `postgres://postgres@127.0.0.1:${pg}/hub_test`, PGRST_DB_SCHEMAS: "public", PGRST_DB_ANON_ROLE: "anon", PGRST_JWT_SECRET: secret, PGRST_SERVER_PORT: String(rest), PGRST_SERVER_HOST: "127.0.0.1" } }).spawn();
+Deno.addSignalListener("SIGTERM", () => { pr.kill(); Deno.exit(); });
+Deno.env.set("SUPABASE_URL", "http://supabase.test"); Deno.env.set("SUPABASE_ANON_KEY", await jwt({ role: "anon" })); Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", await jwt({ role: "service_role" }));
+const real = globalThis.fetch, made = new Map<string, Record<string, string>>();
+globalThis.fetch = async (i: string | URL | Request, o?: RequestInit) => {
+  const r = new Request(i, o), u = new URL(r.url);
+  if (u.host === "supabase.test") { const h = new Headers(r.headers); if (!(h.get("Authorization") || "").replace("Bearer", "").trim()) h.set("Authorization", "Bearer " + h.get("apikey")); return real(`http://127.0.0.1:${rest}` + u.pathname.replace("/rest/v1", "") + u.search, { method: r.method, headers: h, body: r.body ? await r.text() : undefined }); }
+  if (u.host === "api.stripe.com") { // like Stripe: the same Idempotency-Key gives the same page back
+    const key = r.headers.get("Idempotency-Key") || crypto.randomUUID(), form = Object.fromEntries(new URLSearchParams(await r.text())), had = made.get(key);
+    if (had && JSON.stringify({ ...had }) !== JSON.stringify(form)) return Response.json({ error: { message: "Keys for idempotent requests can only be used with the same parameters." } }, { status: 400 });
+    made.set(key, form); const n = [...made.keys()].indexOf(key) + 1; return Response.json({ id: "cs_" + n, url: "https://checkout.test/" + n });
+  }
+  throw new Error("The tests don't go online: " + u.host);
+};
+const serve = Deno.serve;
+// deno-lint-ignore no-explicit-any
+(Deno as any).serve = (h: (r: Request) => Promise<Response>) => serve({ port: Number(Deno.env.get("PORT")), hostname: "127.0.0.1", onListen() {} }, (r) => new URL(r.url).pathname === "/__made" ? Response.json([...made.values()]) : h(r));
+for (let i = 0; i < 50; i++) { try { await (await real(`http://127.0.0.1:${rest}/`)).body?.cancel(); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
+await import(new URL(`../../supabase/functions/${name}/index.ts`, import.meta.url).href);

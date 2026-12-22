@@ -45,7 +45,8 @@ Deno.serve(async (req) => {
   const url = Deno.env.get("SUPABASE_URL")!, anon = Deno.env.get("SUPABASE_ANON_KEY")!, svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const user = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
   if (!(await user.rpc("is_admin")).data) return json({ ok: false, error: "Owners and admins only." }, 403);
-  const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+  const raw = await req.text(); if (raw.length > 20000) return json({ ok: false, error: "That's too long for Claude. Shorten it and try again." }, 400);
+  let body: Record<string, unknown> = {}; try { body = JSON.parse(raw) ?? {}; } catch { /* unknown request below */ }
   const db = createClient(url, svc);
   try {
     if (body.act === "wording") {
