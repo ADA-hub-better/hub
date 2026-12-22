@@ -42,7 +42,7 @@ const STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 
 // ---------- state ----------
 const S = { me: null };
 const TABLES = ['staff', 'settings', 'age_groups', 'programs', 'classes', 'plans', 'families', 'students', 'memberships', 'enrolments',
-  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'events', 'event_groups', 'event_entries', 'incidents', 'reenrol', 'pass_requests', 'waitlist', 'referrals', 'checklist_ticks', 'shifts', 'parties', 'products', 'stock_moves', 'time_entries', 'workflows'];
+  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'events', 'event_groups', 'event_entries', 'incidents', 'reenrol', 'pass_requests', 'waitlist', 'referrals', 'checklist_ticks', 'shifts', 'parties', 'products', 'stock_moves', 'time_entries', 'workflows', 'print_requests'];
 async function load(list) {
   list = list || TABLES.concat(['attendance', 'outbox']);
   await Promise.all(list.map(async t => {
@@ -273,7 +273,7 @@ async function sweep() {
 const NAV = [['today', 'My Day', 'Today'], ['inbox', 'Inbox', 'Inbox'], ['care', 'Keep in touch', 'Keep in touch'],
   ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['reenrol', 'Re-enrolment', 'Re-enrol'], ['progress', 'Progress', 'Progress'], ['events', 'Shows & exams', 'Shows'],
   ['hd', 'Sending'], ['automations', 'Texts & emails', 'Texts & emails'], ['workflows', 'Workflows', 'Workflows'], ['mail', 'Family emails', 'Emails'], ['messages', 'Automatic messages', 'Auto texts'],
-  ['hd', 'Studio'], ['dashboard', 'Dashboard', 'Dashboard'], ['incidents', 'Incidents', 'Incidents'], ['roster', 'Roster & hours', 'Roster'], ['parties', 'Birthday parties', 'Parties'], ['shop', 'Shop & stock', 'Shop'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV']];
+  ['hd', 'Studio'], ['dashboard', 'Dashboard', 'Dashboard'], ['incidents', 'Incidents', 'Incidents'], ['roster', 'Roster & hours', 'Roster'], ['parties', 'Birthday parties', 'Parties'], ['shop', 'Shop & stock', 'Shop'], ['prints', 'Print requests', 'Prints'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV']];
 const MOBILE_NAV = ['today', 'timetable', 'families', 'inbox'];
 function route() { const h = location.hash.replace(/^#\/?/, '').split('/'); return { name: h[0] || 'today', args: h.slice(1).map(decodeURIComponent) }; }
 function counts() {
@@ -286,6 +286,7 @@ function counts() {
     incidents: (S.incidents || []).filter(i => i.status === 'open').length,
     shop: (S.products || []).filter(x => x.active && x.stock <= x.low_at).length,
     parties: (S.parties || []).filter(x => x.status === 'enquiry').length,
+    prints: can('prints', 'approve') ? (S.print_requests || []).filter(x => x.status === 'requested').length : (S.print_requests || []).filter(x => x.status === 'approved').length,
     events: (S.events || []).filter(e => e.status !== 'done').reduce((a, e) => a + evStats(e.id).toOrder, 0),
     care: (() => { try { const c = careLists(); return c.missing.length + c.fresh.length + c.overdue.length; } catch (e) { return 0; } })()
   };
@@ -3333,6 +3334,49 @@ Object.assign(ACT, {
     m.textContent = `Levels pulled for ${done} students${failed ? ` (${failed} EFC didn't answer for)` : ''}.`; b.disabled = false; await refresh(['efc_members', 'settings']);
   })
 });
+
+// ---------- Print requests (22 Dec 2026, Mark): managers ask, owners approve, ordered on Officeworks, all kept on record ----------
+ICON.prints = '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>';
+const PR_ST = { requested: ['Waiting on an owner', 'warn'], approved: ['Approved: to order', 'brand'], declined: ['Declined', ''], ordered: ['Ordered', 'brand'], received: ['Received', 'ok'], cancelled: ['Cancelled', ''] };
+const staffNm2 = id => ((S._staff[id] || {}).name || '').split(' ')[0] || 'Someone';
+SCREENS.prints = () => {
+  const list = (S.print_requests || []).slice().sort((a, b) => (b.requested_at || '').localeCompare(a.requested_at || '')), tab = UI.prTab || 'open';
+  const open = list.filter(x => ['requested', 'approved', 'ordered'].includes(x.status)), shown = tab === 'open' ? open : list;
+  const row = x => { const [t, k] = PR_ST[x.status] || [x.status, ''];
+    return `<div class="item stack-m"><span class="av">${icon('prints')}</span><div class="grow"><div class="t">${esc(x.title)} ${chip(t, k)} <span class="muted tiny">${esc(x.ref)}</span></div>
+      <div class="s">${[x.qty && 'Qty ' + esc(x.qty), x.size && esc(x.size), x.needed_by && 'Needed by ' + fmtD(x.needed_by), x.est_cost != null && 'About $' + Number(x.est_cost).toFixed(2)].filter(Boolean).join(' · ')}</div>
+      ${x.details ? `<div class="s">${esc(x.details)}</div>` : ''}${x.link ? `<div class="s"><a href="${esc(x.link)}" target="_blank" rel="noopener">The file or design</a></div>` : ''}
+      <div class="s muted">Asked by ${esc(staffNm2(x.requested_by))} ${fmtD((x.requested_at || '').slice(0, 10))}${x.decided_by ? ` · ${x.status === 'declined' ? 'Declined' : 'Approved'} by ${esc(staffNm2(x.decided_by))}${x.decision_note ? ': ' + esc(x.decision_note) : ''}` : ''}${x.ordered_at ? ` · Ordered by ${esc(staffNm2(x.ordered_by))} ${fmtD(x.ordered_at.slice(0, 10))}${x.order_no ? ' (#' + esc(x.order_no) + ')' : ''}${x.cost != null ? ', $' + Number(x.cost).toFixed(2) : ''}` : ''}${x.received_at ? ' · Received ' + fmtD(x.received_at.slice(0, 10)) : ''}</div></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap">${x.status === 'requested' && can('prints', 'approve') ? `<button class="btn sm pri" data-act="pr-decide" data-id="${x.id}" data-v="approved">Approve</button><button class="btn sm" data-act="pr-decide" data-id="${x.id}" data-v="declined">Decline</button>` : ''}
+      ${x.status === 'approved' && can('prints', 'edit') ? `<a class="btn sm" href="https://www.officeworks.com.au/" target="_blank" rel="noopener">Officeworks</a><button class="btn sm pri" data-act="pr-ordered" data-id="${x.id}">Mark ordered</button>` : ''}
+      ${x.status === 'ordered' && can('prints', 'edit') ? `<button class="btn sm" data-act="pr-recv" data-id="${x.id}">Received</button>` : ''}
+      ${['requested', 'approved'].includes(x.status) && (x.requested_by === S.me.id || can('prints', 'approve')) ? `<button class="btn sm" data-act="pr-cancel" data-id="${x.id}">Cancel</button>` : ''}</div></div>`; };
+  return head('Print requests', 'Ask for anything that needs printing. An owner approves it, then it\'s ordered on Officeworks. Every request is kept here.', can('prints', 'edit') ? `<button class="btn pri" data-act="pr-new">${icon('plus')} New request</button>` : '') +
+    `<div class="tabs">${[['open', `Open (${open.length})`], ['all', `All (${list.length})`]].map(([k, l]) => `<button data-act="pr-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <section class="card">${shown.length ? `<div class="list">${shown.map(row).join('')}</div>` : '<p class="empty">Nothing here.</p>'}</section>`;
+};
+Object.assign(ACT, {
+  'pr-tab': d => { UI.prTab = d.v; draw(); },
+  'pr-new': () => modal('New print request', `<form class="form" data-form="pr-new">${field('What needs printing', inp('title', '', 'text', 'required placeholder="e.g. Concert programmes"'), 'full')}
+    ${field('Quantity', inp('qty', '', 'text', 'placeholder="e.g. 150"'))}${field('Size and paper', inp('size', '', 'text', 'placeholder="e.g. A5, colour, double-sided"'))}
+    ${field('Needed by', inp('needed_by', '', 'date'))}${field('Rough cost ($, if known)', inp('est_cost', '', 'number', 'step="0.01" min="0"'))}
+    ${field('Link to the file or design (Canva, Google Drive…)', inp('link', '', 'url', 'placeholder="https://"'), 'full')}${field('Anything else', '<textarea name="details" rows="3"></textarea>', 'full')}
+    <div class="full"><button class="btn pri">Send to the owners</button></div></form>`, { wide: true }),
+  'pr-decide': d => { const note = prompt(d.v === 'approved' ? 'Approve this request. Any note? (optional)' : 'Decline this request. Why?'); if (note === null) return;
+    guard(async () => { await DB.update('print_requests', d.id, { status: d.v, decided_by: S.me.id, decided_at: new Date().toISOString(), decision_note: note || null }); audit('print_' + d.v, { id: d.id });
+      const x = S.print_requests.find(r => r.id === d.id); if (x && d.v === 'approved' && x.requested_by && x.requested_by !== S.me.id) await DB.insert('tasks', { title: `Order the print: ${x.title} (${x.ref}) on Officeworks`, assigned_to: x.requested_by, created_by: S.me.id });
+      await refresh(['print_requests', 'tasks']); }, d.v === 'approved' ? 'Approved' : 'Declined'); },
+  'pr-ordered': d => modal('Mark as ordered', `<form class="form" data-form="pr-ordered" data-id="${d.id}">${field('Officeworks order number', inp('order_no'))}${field('Cost ($)', inp('cost', '', 'number', 'step="0.01" min="0"'))}<div class="full"><button class="btn pri">Save</button></div></form>`),
+  'pr-recv': d => guard(async () => { await DB.update('print_requests', d.id, { status: 'received', received_at: new Date().toISOString() }); await refresh(['print_requests']); }, 'Marked received'),
+  'pr-cancel': d => { if (!confirm('Cancel this print request?')) return; guard(async () => { await DB.update('print_requests', d.id, { status: 'cancelled' }); await refresh(['print_requests']); }, 'Cancelled'); }
+});
+FORMS['pr-new'] = async (f, v) => {
+  const [x] = [].concat(await DB.insert('print_requests', { title: v.title, qty: blank(v.qty), size: blank(v.size), needed_by: blank(v.needed_by), est_cost: v.est_cost ? Number(v.est_cost) : null, link: blank(v.link), details: blank(v.details), requested_by: S.me.id, status: 'requested', requested_at: new Date().toISOString() }));
+  if (!isOwner()) for (const o of S.staff.filter(s => s.role === 'owner' && s.active)) await DB.insert('tasks', { title: `Approve a print request: ${v.title}${x && x.ref ? ' (' + x.ref + ')' : ''}`, assigned_to: o.id, created_by: S.me.id });
+  audit('print_request', { title: v.title }); closeModal(); await refresh(['print_requests', 'tasks']); toast(isOwner() ? 'Saved. Approve it when you\'re ready.' : 'Sent to the owners');
+};
+FORMS['pr-ordered'] = async (f, v) => { await DB.update('print_requests', f.dataset.id, { status: 'ordered', ordered_by: S.me.id, ordered_at: new Date().toISOString(), order_no: blank(v.order_no), cost: v.cost ? Number(v.cost) : null }); closeModal(); await refresh(['print_requests']); toast('Marked ordered'); };
+
 // ---------- Claude suggestions (the ai function: counts and wording only, never family details) ----------
 const AI = { opts: [], sugg: [] };
 Object.assign(ACT, {
