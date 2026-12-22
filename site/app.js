@@ -3010,6 +3010,7 @@ function autoForm(a) {
     ${a.channel === 'email' ? field('Subject', inp('subject', a.subject, 'text', ro + ' data-preview'), 'full') : ''}
     ${field(a.channel === 'sms' ? 'Text' : 'Email', `<textarea name="body" rows="10" ${ro} data-preview style="min-height:${a.channel === 'sms' ? 120 : 260}px">${esc(a.body)}</textarea>`, 'full')}
     <p class="muted small full">Fill-ins: ${vars}</p>
+    ${isAdmin() && !DB.demo ? `<div class="full"><button type="button" class="btn sm" data-act="ai-wording" data-k="${esc(a.key)}">Ask Claude for better wording</button><div id="aiOpts"></div></div>` : ''}
     <div class="full"><h3>Exactly what the family gets (Sample family)</h3><div class="card flat msg" style="margin-top:6px" id="autoPrev"></div></div>
     ${isAdmin() ? `<div class="full row" style="flex-wrap:wrap;gap:8px"><button class="btn pri">Save wording</button>
       ${isOwner() && !a.approved_at ? `<button type="button" class="btn" data-act="auto-approve" data-k="${esc(a.key)}">Approve as is</button>` : ''}
@@ -3082,7 +3083,7 @@ SCREENS.workflows = () => {
       </div>${isAdmin() ? `<div class="row wf-add" style="gap:8px"><button class="btn sm" data-act="wf-step" data-id="${w.id}" data-ch="sms">${icon('plus')} Text</button><button class="btn sm" data-act="wf-step" data-id="${w.id}" data-ch="email">${icon('plus')} Email</button></div>` : ''}</article>`;
   }).join('');
   return head('Workflows', 'How each part of the hub talks to families: what starts it, the wait, and each text or email in order. Build your own below. Everything here follows Texts & emails: nothing sends until it is approved and switched on.',
-    `<a class="btn" href="#/automations">Texts & emails</a>${isAdmin() ? `<button class="btn pri" data-act="wf-new">${icon('plus')} New workflow</button>` : ''}`) +
+    `<a class="btn" href="#/automations">Texts & emails</a>${isAdmin() && !DB.demo ? `<button class="btn" data-act="ai-wf">Suggest workflows</button>` : ''}${isAdmin() ? `<button class="btn pri" data-act="wf-new">${icon('plus')} New workflow</button>` : ''}`) +
     `<h2 style="margin-top:6px">Your workflows</h2>${mine ? `<div class="wf-grid">${mine}</div>` : `<div class="card"><p class="empty" style="margin:0">None yet. ${isAdmin() ? 'Press New workflow: pick a section, what starts it, then add texts and emails with a wait before each.' : ''}</p></div>`}
     <h2 style="margin-top:22px">Built into the hub</h2><div class="wf-grid">${built}</div>`;
 };
@@ -3138,6 +3139,45 @@ FORMS['wf-step'] = async (f, v) => {
     body: v.body, sort: max + 1, custom: true, workflow: w.id, trigger: w.trigger, trigger_days: Math.max(0, parseInt(v.trigger_days, 10) || 0), created_by: S.me.id });
   audit('workflow_step', { workflow: w.id, key }); closeModal(); await refresh(['automations', 'workflows']);
   toast('Added, switched off. An owner approves it and switches it on.');
+};
+
+// ---------- Claude suggestions (the ai function: counts and wording only, never family details) ----------
+const AI = { opts: [], sugg: [] };
+Object.assign(ACT, {
+  'ai-wording': (d, btn) => guard(async () => {
+    const f = document.querySelector('[data-form=auto]'), a = S._auto[d.k], box = $('#aiOpts'); if (!f || !box) return;
+    btn.disabled = true; box.innerHTML = '<p class="muted small">Claude is writing three versions…</p>';
+    const r = await DB.fn('ai', { act: 'wording', channel: a.channel, flow: secName(a.flow), when: whenText(a), subject: f.subject ? f.subject.value : null, body: f.body.value });
+    btn.disabled = false;
+    if (!r.ok) { box.innerHTML = `<p class="small" style="color:var(--err)">${esc(r.error || 'Claude is not available right now.')}</p>`; return; }
+    AI.opts = r.options || [];
+    box.innerHTML = AI.opts.map((o, i) => `<div class="card flat" style="margin-top:8px"><div class="row between"><b>${esc(o.label || 'Option ' + (i + 1))}</b><button type="button" class="btn sm" data-act="ai-use" data-i="${i}">Use this</button></div>
+      ${o.subject ? `<div class="small"><b>Subject:</b> ${esc(o.subject)}</div>` : ''}<pre style="white-space:pre-wrap;margin:6px 0">${esc(o.body)}</pre><p class="muted tiny" style="margin:0">${esc(o.why || '')}</p></div>`).join('') +
+      (r.notes ? `<p class="muted small">${esc(r.notes)}</p>` : '') + '<p class="muted tiny">Using one only fills in the wording above. Save it, then an owner approves it.</p>';
+  }),
+  'ai-use': d => { const o = AI.opts[+d.i], f = document.querySelector('[data-form=auto]'); if (!o || !f) return; f.body.value = o.body; if (o.subject && f.subject) f.subject.value = o.subject; autoPreview(); toast('Filled in. Save wording to keep it.'); },
+  'ai-wf': () => {
+    modal('Suggest workflows', `<form class="form" data-form="ai-wf">${field('What do you want help with? (optional)', inp('focus', '', 'text', 'placeholder="e.g. more class passes joining, fewer cancellations, re-engaging families on hold"'), 'full')}
+      <p class="muted small full">Claude looks at the hub's numbers (counts only, never names or contact details) and the messages already set up, and suggests workflows with the wording. Adding one saves it switched off for an owner to approve.</p>
+      <div class="full"><button class="btn pri">Suggest</button></div><div class="full" id="aiWf"></div></form>`, { wide: true });
+  },
+  'ai-wf-add': d => guard(async () => {
+    const sg = AI.sugg[+d.i]; if (!sg) return;
+    const [w] = [].concat(await DB.insert('workflows', { name: sg.name, flow: sg.flow, trigger: sg.trigger, notes: 'Suggested by Claude: ' + (sg.why || '').slice(0, 200), created_by: S.me.id }));
+    let max = S.automations.reduce((m, a) => Math.max(m, a.sort || 0), 0);
+    for (const st of sg.steps) await DB.insert('automations', { key: 'wf_' + Math.random().toString(36).slice(2, 10), flow: sg.flow, name: st.name || sg.name, description: 'Workflow: ' + sg.name, channel: st.channel, audience: 'family', mode: 'record',
+      subject: st.channel === 'email' ? (st.subject || sg.name) : null, body: st.body, sort: ++max, custom: true, workflow: w.id, trigger: sg.trigger, trigger_days: st.days || 0, created_by: S.me.id });
+    audit('workflow_ai_add', { id: w.id, name: sg.name }); closeModal(); location.hash = '#/workflows'; await refresh(['automations', 'workflows']);
+  }, 'Added, switched off. Check the wording, then approve each step.')
+});
+FORMS['ai-wf'] = async (f, v) => {
+  const box = $('#aiWf'); box.innerHTML = '<p class="muted small">Claude is looking at your numbers and messages…</p>';
+  const r = await DB.fn('ai', { act: 'workflows', focus: v.focus || '' });
+  if (!r.ok) { box.innerHTML = `<p class="small" style="color:var(--err)">${esc(r.error || 'Claude is not available right now.')}</p>`; return; }
+  AI.sugg = r.suggestions || [];
+  box.innerHTML = AI.sugg.length ? AI.sugg.map((sg, i) => `<div class="card flat" style="margin-top:10px"><div class="row between"><div><b>${esc(sg.name)}</b><div class="muted small">${esc(secName(sg.flow))} · ${esc(trigFirst(sg.trigger))}</div></div><button type="button" class="btn sm pri" data-act="ai-wf-add" data-i="${i}">Add as draft</button></div>
+    <p class="small" style="margin:6px 0">${esc(sg.why || '')}</p>${sg.steps.map(st => `<div class="small" style="margin-top:6px"><span class="chip">${esc(trigText(sg.trigger, st.days))}</span> ${st.channel === 'sms' ? 'Text' : 'Email'}: <b>${esc(st.name || '')}</b>${st.subject ? `<div class="muted">Subject: ${esc(st.subject)}</div>` : ''}<pre style="white-space:pre-wrap;margin:4px 0">${esc(st.body)}</pre></div>`).join('')}</div>`).join('')
+    : '<p class="muted small">No new suggestions this time.</p>';
 };
 
 // ---------- the workflows' timing (runs in the hub's sweep, any signed-in device; each message once, kept on record unless on) ----------

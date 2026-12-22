@@ -1,0 +1,87 @@
+// Ascendance Hub: Claude suggestions for Texts & emails and Workflows (22 Dec 2026, Mark).
+//  - act "wording": three better versions of one message, keeping its fill-ins. Owners and admins.
+//  - act "workflows": new workflows worth adding, from the studio's own numbers (counts only) and the messages already set up.
+// Nothing here sends or saves anything: staff pick a suggestion, it's saved switched off, and an owner approves it.
+// Claude only ever sees counts and wording: no family names, mobiles or emails. The key lives in the secret ANTHROPIC_API_KEY.
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+const MODEL = "claude-sonnet-5-5";
+const FILLS = ["parent", "students", "studio", "phone", "ref", "link", "start", "end", "back", "notice_start", "last_payment", "last_class", "plan", "effective", "pass_start", "pass_end", "first_class", "reason", "staff", "class", "round", "app", "level", "discipline", "event", "event_date"];
+const TRIGGERS: Record<string, string[]> = {
+  pass: ["pass_start", "pass_end_nojoin"], hold: ["hold_start", "hold_end"], cancel: ["cancel_last_before", "cancel_last_after"],
+  makeup: ["makeup_expiry"], care: ["joined", "away", "birthday"], events: ["event_before", "event_after"]
+};
+const VOICE = `You write texts and emails for Ascendance Academy, a small community dance, circus and acro school at Caringbah in Sydney, run by its owner Natasha.
+Its values: Confidence, Respect, Inclusivity, Enjoyment, Friendship. Families join any time (rolling memberships, no terms: never say "term" or "new term").
+New families start with a 7-day Unlimited Class Pass. Missed classes earn free make-ups. Notice to cancel is 1 month.
+Write warm, plain Australian English, like a friendly front desk: short sentences, the child's name, one clear next step. Sign off as the Ascendance team.
+Rules: texts have no emoji and stay under 300 characters (one or two SMS). Never invent prices, discounts, offers, dates or policies.
+Don't use "you don't have an X problem, you have a Y problem" style contrasts. Only use these fill-ins, in curly brackets: ${FILLS.map((f) => "{" + f + "}").join(" ")}.`;
+
+async function claude(system: string, user: string, max = 2500) {
+  const key = Deno.env.get("ANTHROPIC_API_KEY");
+  if (!key) throw new Error("No Claude key yet. Add ANTHROPIC_API_KEY in Supabase: Edge Functions, Secrets.");
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST", signal: AbortSignal.timeout(90000),
+    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: MODEL, max_tokens: max, system, messages: [{ role: "user", content: user }] })
+  });
+  const b = await r.json().catch(() => null);
+  if (!r.ok) throw new Error("Claude answered " + r.status + ": " + String(b?.error?.message ?? "").slice(0, 160));
+  const text = (b?.content ?? []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("");
+  const m = text.match(/\{[\s\S]*\}/); if (!m) throw new Error("Claude didn't return suggestions. Try again.");
+  return JSON.parse(m[0]);
+}
+const emoji = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}\u{FE0F}]/u;
+const okFills = (t: string) => (t.match(/\{(\w+)\}/g) ?? []).every((x) => FILLS.includes(x.slice(1, -1)));
+const days = (n: number) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  const url = Deno.env.get("SUPABASE_URL")!, anon = Deno.env.get("SUPABASE_ANON_KEY")!, svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const user = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
+  if (!(await user.rpc("is_admin")).data) return json({ ok: false, error: "Owners and admins only." }, 403);
+  const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+  const db = createClient(url, svc);
+  try {
+    if (body.act === "wording") {
+      const ch = body.channel === "email" ? "email" : "sms";
+      const out = await claude(VOICE, `Improve this ${ch === "sms" ? "text message" : "email"}. When it sends: ${String(body.when ?? "")}. Section: ${String(body.flow ?? "")}.
+${body.subject ? "Subject: " + String(body.subject) + "\n" : ""}Current wording:
+${String(body.body ?? "")}
+
+Keep every fill-in that matters (especially {link} and {app} if present). Give three different versions: one close to the original but better, one shorter, one warmer.
+Answer with JSON only: {"options":[{"label":"...","subject":${ch === "email" ? '"..."' : "null"},"body":"...","why":"one short sentence"}],"notes":"anything the owner should check, or empty"}`);
+      const options = (out.options ?? []).filter((o: { body?: string }) => o.body && okFills(o.body) && !(ch === "sms" && emoji.test(o.body))).slice(0, 3);
+      return json({ ok: true, options, notes: String(out.notes ?? "") });
+    }
+    if (body.act === "workflows") {
+      const c = async (t: string, f: (q: any) => any) => (await f(db.from(t).select("id", { count: "exact", head: true }))).count ?? 0;
+      const [students, passes90, joined90, notJoining90, noShow90, holds180, cx180, events] = await Promise.all([
+        c("students", (q) => q.eq("status", "active")), c("trials", (q) => q.gte("pass_start", days(90))), c("trials", (q) => q.gte("pass_start", days(90)).eq("status", "joined")),
+        c("trials", (q) => q.gte("pass_start", days(90)).eq("status", "not_joining")), c("trials", (q) => q.gte("pass_start", days(90)).eq("status", "no_show")),
+        c("holds", (q) => q.gte("created_at", days(180))), c("cancellations", (q) => q.gte("created_at", days(180))), c("events", (q) => q.eq("status", "upcoming"))]);
+      const { data: why } = await db.from("cancellations").select("reason").gte("created_at", days(180));
+      const reasons: Record<string, number> = {}; (why ?? []).forEach((r: { reason: string }) => { reasons[r.reason] = (reasons[r.reason] ?? 0) + 1; });
+      const { data: autos } = await db.from("automations").select("flow, name, description, channel, trigger, trigger_days, custom").neq("flow", "archived");
+      const { data: wfs } = await db.from("workflows").select("name, flow, trigger");
+      const facts = { active_students: students, class_passes_last_90_days: passes90, joined_from_pass: joined90, not_joining: notJoining90, no_shows: noShow90,
+        holds_last_180_days: holds180, cancellations_last_180_days: cx180, cancellation_reasons: reasons, upcoming_shows_or_exams: events };
+      const out = await claude(VOICE + `\nYou also advise the owner on which automatic family messages are worth adding.`,
+        `The studio's numbers (counts only): ${JSON.stringify(facts)}
+Messages already set up: ${JSON.stringify((autos ?? []).map((a: Record<string, unknown>) => [a.flow, a.channel, a.name, a.custom ? a.trigger + " " + a.trigger_days + " days" : a.description]))}
+Workflows already built: ${JSON.stringify(wfs ?? [])}
+${body.focus ? "The owner wants ideas for: " + String(body.focus) + "\n" : ""}
+Suggest up to 4 new workflows that would most help: more class passes turning into members, keeping families, fewer cancellations, and families feeling looked after. Don't repeat what's already set up. Keep it light: families mustn't get too many messages.
+Each workflow uses one section and one trigger from this list: ${JSON.stringify(TRIGGERS)} (pass_start: days after a class pass starts; pass_end_nojoin: days after a pass ends without joining; hold_start: days after a hold starts; hold_end: days before a hold ends; cancel_last_before / cancel_last_after: days before / after their last class; makeup_expiry: days before a make-up credit runs out; joined: days after a family joins; away: days since a child last came; birthday: days before a birthday; event_before / event_after: days before / after a show or exam they're in).
+Answer with JSON only: {"suggestions":[{"name":"...","flow":"pass","trigger":"pass_start","why":"one or two sentences, tied to the numbers","steps":[{"days":3,"channel":"sms","name":"...","subject":null,"body":"..."}]}]}`, 4000);
+      const sugg = (out.suggestions ?? []).filter((s: { flow: string; trigger: string; steps?: unknown[] }) => TRIGGERS[s.flow]?.includes(s.trigger) && Array.isArray(s.steps) && s.steps.length)
+        .map((s: { steps: { channel: string; body: string; days: number }[] }) => ({ ...s, steps: s.steps.filter((x) => x.body && okFills(x.body) && !(x.channel === "sms" && emoji.test(x.body))).map((x) => ({ ...x, channel: x.channel === "email" ? "email" : "sms", days: Math.max(0, Math.min(400, Math.round(+x.days || 0))) })) }))
+        .filter((s: { steps: unknown[] }) => s.steps.length).slice(0, 4);
+      return json({ ok: true, suggestions: sugg, facts });
+    }
+    return json({ ok: false, error: "Unknown request." }, 400);
+  } catch (e) { return json({ ok: false, error: e instanceof Error ? e.message : String(e) }); }
+});
