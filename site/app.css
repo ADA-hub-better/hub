@@ -405,3 +405,5 @@ details>summary.tday{cursor:pointer}
 .hf-2 > div > .hf-l:first-child{margin-top:12px}
 .mob-only{display:none}
 @media (max-width:860px){.mob-only{display:inline-block;margin-bottom:4px}}
+.av.ph{background-size:cover;background-position:center;background-color:var(--brand-soft)}
+.tile .av.big{width:64px;height:64px;margin:0 auto 6px;display:block;border-radius:50%}
