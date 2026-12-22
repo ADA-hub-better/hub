@@ -44,7 +44,8 @@ const S = { me: null };
 const TABLES = ['staff', 'settings', 'age_groups', 'programs', 'classes', 'plans', 'families', 'students', 'memberships', 'enrolments',
   'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'events', 'event_groups', 'event_entries', 'incidents', 'reenrol', 'pass_requests', 'waitlist', 'referrals', 'checklist_ticks', 'shifts', 'parties', 'products', 'stock_moves', 'time_entries', 'workflows', 'print_requests', 'report_cards', 'event_bookings'];
 async function load(list) {
-  if (!list && DB.load) { Object.assign(S, await DB.load(today())); index(); return; } // opening the hub: one request (hub_load in the database)
+  // opening the hub: one request (hub_load in the database); table by table if the database doesn't have it yet
+  if (!list && DB.load) { const d = await DB.load(today()).catch(e => { if (/hub_load/.test(e.message)) return null; throw e; }); if (d) { Object.assign(S, d); index(); return; } }
   list = list || TABLES.concat(['attendance', 'outbox']);
   await Promise.all(list.map(async t => {
     if (t === 'attendance') S.attendance = await DB.all('attendance', { gte: { date: addDays(today(), -120) } });

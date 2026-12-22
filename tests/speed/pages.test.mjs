@@ -41,6 +41,10 @@ describe('speed', { concurrency: 3 }, () => {
     const o = await open('/#/families', { signedIn: '00000000-0000-0000-0000-0000000000a1' }); await o.p.waitForSelector('nav');
     assert.equal(o.urls.filter(u => u.includes('/rpc/hub_load')).length, 1); assert.ok(o.urls.filter(u => /^GET .*\/rest\//.test(u)).length <= 3, o.urls.join('\n')); assert.ok(await o.p.locator('a[href^="#/family/"]').count()); assert.ok(!o.has('demo')); assert.deepEqual(o.errs, []); await o.c.close();
   });
+  it('the staff hub still opens when the database does not have the one-request version yet', async () => {
+    const o = await open('/#/families', { signedIn: '00000000-0000-0000-0000-0000000000a1', prep: p => p.route(/rpc\/hub_load/, r => r.fulfill({ status: r.request().method() === 'OPTIONS' ? 200 : 404, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization, apikey, content-type, x-client-info, content-profile' }, contentType: 'application/json', body: '{"code":"PGRST202","message":"Could not find the function public.hub_load(p_today) in the schema cache"}' })) }); await o.p.waitForSelector('nav');
+    assert.ok(o.urls.filter(u => /^GET .*\/rest\//.test(u)).length > 30); assert.ok(await o.p.locator('a[href^="#/family/"]').count()); assert.deepEqual(o.errs, []); await o.c.close();
+  });
   it('someone not on the staff list sees no families', async () => { const o = await open('/#/families', { signedIn: '00000000-0000-0000-0000-0000000000a5' }); assert.equal(await o.p.locator('nav').count(), 0); await o.c.close(); });
   it('a parent link works for real, and the game arrives after the page', async () => {
     const o = await open('/me/?t=' + 'a'.repeat(64)); await o.p.waitForSelector('.ptabs'); assert.deepEqual(o.errs, []); assert.ok(!o.has('supabase.js')); await o.p.waitForFunction(() => window.StarStage, null, { timeout: 5000 }); assert.ok(o.urls.indexOf('/a/game.js') > o.urls.findIndex(u => u.includes('portal_get')));
