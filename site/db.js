@@ -83,7 +83,7 @@
       if (D) return;
       const s = localStorage.getItem(KEY);
       if (s) { D = JSON.parse(s); return; }
-      const base = document.querySelector('script[src$="db.js"]').src.replace(/db\.js.*$/, '');
+      const base = document.querySelector('script[src*="db.js"]').src.replace(/db\.js.*$/, '');
       D = await (await fetch(base + 'demo/seed.json')).json();
       // move the sample dates to this week, keeping weekdays lined up
       const days = Math.round((Date.parse(today()) - Date.parse(D.base)) / 864e5 / 7) * 7;

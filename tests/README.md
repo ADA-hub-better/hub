@@ -5,3 +5,5 @@ Needs Postgres 16, Playwright, and these on the PATH (or named in `DENO` and `PO
 To see a test fail without the fix: `UPTO=0037 node --test tests/security/db.test.mjs`.
 
 `npm run test:back` checks the back button on every screen at phone size, and that a form sent twice is saved once. Same needs, without deno and postgrest.
+
+Before each release run `node tests/version.mjs 2026-12-23a` (today's date and a letter).

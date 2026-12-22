@@ -1,9 +1,9 @@
 // Ascendance Hub service worker: the app opens instantly and offline; data always comes live from Supabase.
-// Bump VERSION with every release so staff get the update prompt.
-const VERSION = 'hub-2026-12-22o';
+// Every release: node tests/version.mjs <version> (this and the ?v= on every page's scripts), so staff get the update prompt.
+const VERSION = 'hub-2026-12-22p';
 const SHELL = ['./', 'app.css', 'app.js', 'back.js', 'db.js', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest',
   'img/logo.png', 'img/icon-192.png', 'img/icon-512.png', 'img/maskable-512.png', 'img/apple-touch-icon.png', 'img/favicon-32.png',
-  'sign/', 'offline'];
+  'sign/', 'offline'].map(u => /\.(js|css)$/.test(u) ? u + '?v=' + VERSION.slice(4) : u);
 // Cloudflare Pages serves pages without .html (offline.html redirects to offline), and a service worker must not answer with a redirect.
 const page = res => res.redirected ? new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers }) : res;
 
@@ -25,7 +25,12 @@ self.addEventListener('fetch', e => {
       .catch(async () => (await caches.match(r, { ignoreSearch: true })) || (u.pathname === '/' || u.pathname.endsWith('/index.html') ? caches.match('./') : null) || caches.match('offline')));
     return;
   }
-  // files: the saved copy straight away, refreshed in the background
+  // scripts and styles carry their release (?v=): only that exact one will do, or any saved one when there is no signal
+  if (u.searchParams.has('v')) {
+    e.respondWith(caches.open(VERSION).then(async c => await c.match(r) || fetch(r).then(res => { if (res.ok) c.put(r, res.clone()); return res; }).catch(async () => (await caches.match(r, { ignoreSearch: true })) || Response.error())));
+    return;
+  }
+  // other files: the saved copy straight away, refreshed in the background
   e.respondWith(caches.open(VERSION).then(async c => {
     const hit = await c.match(r, { ignoreSearch: true });
     const net = fetch(r).then(res => { if (res.ok) c.put(r, res.clone()); return res; }).catch(() => hit);

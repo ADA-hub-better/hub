@@ -12,8 +12,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ascendance">
-<link rel="stylesheet" href="../app.css">
-<link rel="stylesheet" href="../parent.css">
+<link rel="stylesheet" href="../app.css?v=2026-12-22p">
+<link rel="stylesheet" href="../parent.css?v=2026-12-22p">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -120,12 +120,14 @@ body{background:var(--bg);font-family:Nunito,system-ui,-apple-system,"Segoe UI",
 </head>
 <body>
 <div class="ph" id="root"><p class="muted" style="padding:30px;text-align:center">Loading…</p></div>
-<script src="../config.js"></script>
-<script src="../vendor/supabase.js"></script>
-<script src="../db.js"></script>
-<script src="../parent.js"></script>
-<script src="../back.js"></script>
-<script src="game.js"></script>
+<script src="../config.js?v=2026-12-22p"></script>
+<script src="../vendor/supabase.js?v=2026-12-22p"></script>
+<script src="../db.js?v=2026-12-22p"></script>
+<script src="../parent.js?v=2026-12-22p"></script>
+<script src="../back.js?v=2026-12-22p"></script>
+<script src="game.js?v=2026-12-22p"></script>
+<script>// a phone that saved an older copy of the app: clear it and load this page again, once
+if (!(window.Back && window.P && P.draft && window.StarStage && StarStage.depth) && window.caches && !sessionStorage.getItem('fresh')) { sessionStorage.setItem('fresh', '1'); caches.keys().then(k => Promise.all(k.map(x => caches.delete(x)))).then(() => location.reload()); }</script>
 <script>
 (async () => {
   const { esc, DAYS, time, date, longDate, year, STAR } = P;
