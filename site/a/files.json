@@ -1,0 +1,17 @@
+{
+ "version": "2026-12-22q",
+ "files": {
+  "demo.js": "demo.0b9fd2c3.js",
+  "game.js": "game.c43b2d5e.js",
+  "config.js": "config.523fda64.js",
+  "supabase.js": "supabase.cd6b2c20.js",
+  "db.js": "db.54102d33.js",
+  "pub.js": "pub.7dba512a.js",
+  "parent.js": "parent.5d5be6f6.js",
+  "back.js": "back.a92b3b7a.js",
+  "app.js": "app.d55e564d.js",
+  "app.css": "app.4d330cc6.css",
+  "parent.css": "parent.8442ae4d.css"
+ },
+ "before": []
+}
