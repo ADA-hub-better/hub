@@ -1,6 +1,14 @@
 {
   "name": "ascendance-hub",
   "private": true,
-  "description": "Only for running the tests. The site itself has no build step.",
-  "scripts": { "test:security": "node --test --test-concurrency=1 tests/security/*.test.mjs", "test:back": "node --test --test-concurrency=1 tests/back/*.test.mjs" }
+  "description": "Tests, and the build that makes site/a/ (committed, so Cloudflare Pages just serves site/).",
+  "scripts": {
+    "test:security": "node --test --test-concurrency=1 tests/security/*.test.mjs",
+    "test:back": "node --test --test-concurrency=1 tests/back/*.test.mjs",
+    "test:speed": "node --test --test-concurrency=1 tests/speed/*.test.mjs",
+    "build": "node tools/build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
 }

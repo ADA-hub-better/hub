@@ -1,15 +1,15 @@
 // A phone with the last release saved opens the new one: pages and scripts must match. Run: npm run test:back
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, globSync } from 'node:fs';
+import { readFileSync, globSync, existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const OLD = '234c631', T = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', webmanifest: 'application/manifest+json' };
-test('every page asks for the scripts of this release', () => {
-  const v = readFileSync('site/sw.js', 'utf8').match(/'hub-([^']+)'/)[1];
-  for (const f of globSync('site/**/*.html')) for (const m of readFileSync(f, 'utf8').matchAll(/(?:src|href)="(?!https?:)([^"]+\.(?:js|css)[^"]*)"/g)) assert.ok(m[1].endsWith('?v=' + v), f + ' ' + m[1]);
+test('the built files match their sources, and every page asks for them by name', () => {
+  execFileSync('node', ['tools/build.mjs', 'check']);
+  for (const f of globSync('site/**/index.html')) for (const m of readFileSync(f, 'utf8').matchAll(/<(?:script|link)[^>]+(?:src|href)="(?!https?:)([^"]+\.(?:js|css))"/g)) { assert.match(m[1], /^\/a\/[\w-]+\.[0-9a-f]{8}\.(js|css)$/, f); assert.ok(existsSync('site' + m[1]), m[1]); }
 });
 test('a phone with the old release saved: parent pages open without errors, then offline works', { timeout: 60000 }, async () => {
   let old = true;

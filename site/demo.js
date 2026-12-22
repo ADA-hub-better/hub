@@ -1,0 +1,461 @@
+// The demo's data layer: sample families kept in this browser only. Loaded by demoDB() in config.js when a page is opened with ?demo=1.
+(function () {
+  function applyOpts(rows, o = {}) {
+    let r = rows.slice();
+    for (const [k, v] of Object.entries(o.eq || {})) r = r.filter(x => x[k] === v);
+    for (const [k, v] of Object.entries(o.gte || {})) r = r.filter(x => x[k] != null && x[k] >= v);
+    for (const [k, v] of Object.entries(o.lte || {})) r = r.filter(x => x[k] != null && x[k] <= v);
+    for (const [k, v] of Object.entries(o.in || {})) r = r.filter(x => v.includes(x[k]));
+    if (o.order) { const [c, dir] = o.order.split('.'); r.sort((a, b) => (a[c] > b[c] ? 1 : a[c] < b[c] ? -1 : 0) * (dir === 'desc' ? -1 : 1)); }
+    if (o.limit) r = r.slice(0, o.limit);
+    return r;
+  }
+
+  // ---------------- demo (this browser only) ----------------
+  function local() {
+    const KEY = 'ascendance-hub-demo-v1';
+    let D = null;
+    const save = () => localStorage.setItem(KEY, JSON.stringify(D));
+    const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'x' + Math.random().toString(16).slice(2) + Date.now());
+    const now = () => new Date().toISOString();
+    const pad = n => String(n).padStart(4, '0');
+    const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    const keys = { student_skills: ['student_id', 'skill_id'], settings: ['key'], automations: ['key'], age_groups: ['id'] };
+    async function ready() {
+      if (D) return;
+      const s = localStorage.getItem(KEY);
+      if (s) { D = JSON.parse(s); return; }
+            D = await (await fetch('/demo/seed.json')).json();
+      // move the sample dates to this week, keeping weekdays lined up
+      const days = Math.round((Date.parse(today()) - Date.parse(D.base)) / 864e5 / 7) * 7;
+      if (days) {
+        const shift = v => v.replace(/^(\d{4}-\d{2}-\d{2})/, d => { const x = new Date(Date.parse(d) + days * 864e5); return x.toISOString().slice(0, 10); });
+        const walk = o => { for (const k in o) { const v = o[k]; if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) o[k] = shift(v); else if (v && typeof v === 'object') walk(v); } };
+        walk(D);
+      }
+      save();
+    }
+    // sample conversations for the Inbox demo (made once from the sample families)
+    function demoInbox() {
+      if (D.msg_threads) return;
+      const ago = m => new Date(Date.now() - m * 6e4).toISOString();
+      const said = [
+        [['in', 'Hi, is there class on Saturday with the long weekend?', 50], ['out', 'Hi! Yes, Saturday classes are on as normal. See you then.', 40], ['in', 'Great thanks!', 35]],
+        [['in', 'Hi, Mia is sick today so she will miss Dance Tuesday', 130]],
+        [['out', 'Hi, just a reminder that the 7-day class pass ends on Sunday. Reply if you have any questions.', 2900, 1], ['in', 'Can we book her into the Thursday acro class too?', 300]],
+        [['in', 'Thanks for a great class last night, she loved it', 4000], ['out', 'So glad to hear it! See you next week.', 3900]],
+        [['in', 'Do you have holiday workshops in January?', 20, 0, 'email', 'Holiday workshops']],
+        [['in', 'What do I need to bring for the first circus class?', 900], ['out', 'Comfy clothes they can move in, a water bottle and bare feet is fine. See you there!', 880]]
+      ];
+      D.msg_threads = []; D.msg_messages = []; D.msg_notes = [];
+      D.families.slice(0, said.length).forEach((f, i) => {
+        const id = 'demo-conv-' + i, msgs = said[i];
+        msgs.forEach(([dir, body, m, auto, ch, subj], k) => D.msg_messages.push({ id: id + '-' + k, conv_id: id, dir, channel: ch || 'sms', subject: subj || null, body, at: ago(m), auto: !!auto, by_name: dir === 'out' && !auto ? 'Staff' : '', status: 'delivered' }));
+        const lastM = msgs[msgs.length - 1];
+        D.msg_threads.push({ id, contact_id: 'demo', name: f.parent_first + ' ' + f.parent_last, phone: f.mobile || '', mobile9: String(f.mobile || '').replace(/\D/g, '').slice(-9), email: (f.email || '').toLowerCase() || null,
+          n: msgs.length, last_at: ago(lastM[2]), last_in: lastM[0] === 'in', last_body: (lastM[5] ? lastM[5] + ': ' : '') + lastM[1], last_auto: !!lastM[3], last_channel: lastM[4] || 'sms',
+          channels: lastM[4] || 'sms', unread: lastM[0] === 'in' ? 1 : 0, status: 'open', handler: null, seen_at: null });
+      });
+      save();
+    }
+    // sample concert, exam and incidents for the demo (made once)
+    function demoExtra() {
+      if (D.events) return;
+      const day = n => { const d = new Date(Date.now() + n * 864e5); return d.toISOString().slice(0, 10); };
+      D.events = []; D.event_groups = []; D.event_entries = []; D.incidents = D.incidents || [];
+      const ev = { id: uid(), name: 'End of Year Concert', kind: 'concert', date: day(12), venue: 'Sutherland Entertainment Centre', notes: 'Dress rehearsal the day before, 4pm.', status: 'upcoming', created_at: now() };
+      const ex = { id: uid(), name: 'Acro exams', kind: 'exam', date: day(30), venue: 'In the studio', notes: '', status: 'upcoming', created_at: now() };
+      D.events.push(ev, ex);
+      const sizes = ['Child XS', 'Child S', 'Child M', 'Child L', 'Adult XS'], st = ['to_order', 'to_order', 'ordered', 'arrived', 'handed_out'];
+      const picks = D.classes.filter(c => c.active).filter((c, i) => i % 9 === 0).slice(0, 4);
+      picks.forEach((c, gi) => {
+        const g = { id: uid(), event_id: ev.id, name: c.name + ' routine', class_id: c.id, costume: ['Purple sequin leotard', 'Black jazz pants and gold top', 'Pink tutu and crown', 'Circus stripes'][gi], fee: [65, 45, 80, 55][gi], sort: gi, created_at: now() };
+        D.event_groups.push(g);
+        D.enrolments.filter(e => e.class_id === c.id && !e.end_date).slice(0, 6).forEach((e, k) => D.event_entries.push({ id: uid(), event_id: ev.id, group_id: g.id, student_id: e.student_id, size: k % 3 === 2 ? null : sizes[(k + gi) % 5], costume_status: st[(k + gi) % 5], paid: (k + gi) % 3 !== 0, result: null, notes: null, created_at: now() }));
+      });
+      const g2 = { id: uid(), event_id: ex.id, name: 'Acro Level 1', class_id: null, discipline: 'acro', level: (D.skills.find(k => k.discipline === 'acro') || {}).level || 'Level 1', costume: null, fee: 40, sort: 0, created_at: now() };
+      D.event_groups.push(g2);
+      D.students.filter(x => x.status === 'active').slice(3, 6).forEach(x => D.event_entries.push({ id: uid(), event_id: ex.id, group_id: g2.id, student_id: x.id, size: null, costume_status: 'none', paid: false, result: null, notes: null, created_at: now() }));
+      const kid = D.students[4], kid2 = D.students[9];
+      D.incidents.push({ id: uid(), occurred_at: new Date(Date.now() - 2 * 864e5).toISOString(), student_id: kid.id, family_id: kid.family_id, class_id: picks[0] && picks[0].id, kind: 'injury', severity: 'minor', what: 'Rolled her ankle landing a cartwheel on the mat.', action: 'Ice pack for 10 minutes, sat out the rest of class. Walking fine at pick-up.', parent_told: true, parent_told_how: 'Told mum at pick-up', witnesses: 'Mia Coach', follow_up: '', status: 'closed', closed_note: 'Back in class, no issues.', by: D.staff[0].id, created_at: now() },
+        { id: uid(), occurred_at: new Date(Date.now() - 3 * 36e5).toISOString(), student_id: kid2.id, family_id: kid2.family_id, class_id: picks[1] && picks[1].id, kind: 'illness', severity: 'moderate', what: 'Felt dizzy and sick halfway through class.', action: 'Sat with a teacher, water, called parent to collect early.', parent_told: true, parent_told_how: 'Phoned dad', witnesses: '', follow_up: 'Check in tomorrow how she is.', status: 'open', closed_note: null, by: D.staff[0].id, created_at: now() });
+      save();
+    }
+    // parent links: tokens on every family, and the new tables (made once)
+    const tok = () => (uid() + uid()).replace(/-/g, '');
+    const code = () => Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, '7');
+    function demoEfc() { // a few EFC members who aren't in the hub yet, so "Add from EFC" can be tried
+      if (D.efc_members && D.efc_members.length) return;
+      const d = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+      D.efc_members = [
+        { id: 'efc-1', reference: 'E1001', student: 'Ruby Castellano', age: 8, parent: 'Maria Castellano', mobile: '0411 222 301', mobile9: '411222301', email: 'maria.c@example.com', groups: 'Junior Acro', last_attended: d(3), month_classes: 3, next_invoice: d(-4), next_amount: 38, overdue: 0 },
+        { id: 'efc-2', reference: 'E1002', student: 'Leo Castellano', age: 6, parent: 'Maria Castellano', mobile: '0411 222 301', mobile9: '411222301', email: 'maria.c@example.com', groups: 'Mini Movers', last_attended: d(3), month_classes: 2, next_invoice: d(-4), next_amount: 32, overdue: 0 },
+        { id: 'efc-3', reference: 'E1003', student: 'Aria Nguyen', age: 11, parent: 'Thi Nguyen', mobile: '0422 555 919', mobile9: '422555919', email: 'thi.n@example.com', groups: 'Circus Tweens', last_attended: d(75), month_classes: 0, next_invoice: null, next_amount: null, overdue: 0 },
+      ];
+      D.settings = D.settings || []; if (!D.settings.some(x => x.key === 'efc')) D.settings.push({ key: 'efc', value: { location: 'Demo studio', members: 3, last_pull: new Date().toISOString() } });
+      save();
+    }
+    function demoParents() {
+      if (D.pass_requests) return;
+      D.families.forEach(f => { f.portal_token = f.portal_token || tok(); f.referral_code = f.referral_code || code(); });
+      D.reenrol = []; D.waitlist = []; D.referrals = []; D.pass_requests = [];
+      D.checklist_ticks = [];
+      const pid = () => uid(), pr = [['Ascendance leotard', 'Uniform', 'Child 6', 55, 4], ['Ascendance leotard', 'Uniform', 'Child 8', 55, 1], ['Ascendance leotard', 'Uniform', 'Child 10', 55, 6], ['Bike shorts', 'Uniform', 'Child S', 30, 8], ['Hoodie', 'Merch', 'Child 10', 65, 2], ['Drink bottle', 'Merch', null, 15, 12], ['Tan ballet shoes', 'Shoes', 'Size 12', 35, 0]];
+      D.products = pr.map(([name, category, size, price, stock]) => ({ id: pid(), name, category, size, price, stock, low_at: 2, active: true, created_at: now() }));
+      D.stock_moves = [{ id: uid(), product_id: D.products[0].id, change: -1, reason: 'sale', family_id: D.families[0].id, note: 'Paid by card', by: D.staff[0].id, at: new Date(Date.now() - 864e5).toISOString() }];
+      const mon = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; })(), dd = n => { const x = new Date(mon); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+      D.shifts = []; D.time_entries = [];
+      D.staff.forEach((p, i) => [0, 1, 2, 3, 4, 5].forEach(n => { if ((n + i) % 3 !== 2) D.shifts.push({ id: uid(), staff_id: p.id, date: dd(n), start_time: n === 5 ? '08:00:00' : '15:30:00', end_time: n === 5 ? '13:00:00' : '19:30:00', note: i === 0 ? 'Front desk' : 'Classes', created_at: now() }); }));
+      D.parties = [{ id: uid(), family_id: null, contact_name: 'Sophie Lee', mobile: '0412 555 666', email: null, child_name: 'Mila', child_age: 7, date: dd(12), start_time: '13:00:00', package: 'Acro party', guests: 14, room: 'Studio 1', total: 450, deposit: 100, deposit_paid: false, paid: false, status: 'booked', notes: 'Unicorn theme, one nut allergy', created_at: now() },
+        { id: uid(), family_id: null, contact_name: 'Ben Ortiz', mobile: '0413 777 888', email: null, child_name: 'Theo', child_age: 9, date: null, start_time: null, package: 'Circus party', guests: null, room: null, total: null, deposit: null, deposit_paid: false, paid: false, status: 'enquiry', notes: 'Wants a Saturday in February', created_at: now() }];
+      const A = (key, flow, name, description, body, sort) => { if (!D.automations.some(x => x.key === key)) D.automations.push({ key, flow, name, description, channel: 'sms', audience: 'family', subject: null, body, mode: 'record', approved_by: null, approved_at: null, sort }); };
+      A('portal_invite', 'parents', 'Parent app link', 'Sent when staff text a family their parent app link.', 'Hi {parent}, here is your Ascendance parent app: {link} See your classes, book make-ups and update medical details. Save it to your home screen.', 200);
+      A('reenrol_invite', 'parents', 'Re-enrolment', 'Sent when re-enrolment links are created for the new year.', "Hi {parent}, it's time to lock in {students}'s spot for {round} at Ascendance Academy. It takes 30 seconds: {link}", 210);
+      A('reenrol_chase', 'parents', 'Re-enrolment reminder', 'Sent 5 days after the re-enrolment link if there is no answer yet.', "Hi {parent}, just a reminder to lock in {students}'s {round} spot at Ascendance. It takes 30 seconds: {link}", 215);
+      A('spot_offer', 'parents', 'Waitlist spot offer', 'Sent when a spot opens and staff offer it to the next family on the waitlist.', 'Hi {parent}, great news: a spot has opened in {class} for {students}. We can hold it for 48 hours. Tap to say yes or no: {link}', 220);
+      A('miss_you', 'care', 'We miss you', 'Sent when a student has missed 2 weeks of class (not on a hold).', "Hi {parent}, we have missed {students} in class the last couple of weeks! Everything OK? If the times aren't working any more, just reply and we can find a better class.", 300);
+      A('new_week1', 'care', 'New family: week 1', 'Sent one week after a new family starts.', "Hi {parent}, it's the team at Ascendance. How was {students}'s first week? Any questions about classes, uniform or anything else, just reply here. Your parent app: {app}", 310);
+      A('new_week4', 'care', 'New family: week 4', 'Sent four weeks after a new family starts.', 'Hi {parent}, {students} has been with us a month now! We would love to hear how it is going. Want to try another style? Members can come to any class for their age.', 320);
+      A('birthday', 'care', 'Happy birthday', "Sent on a student's birthday.", 'Happy birthday {students}! Have the best day. From everyone at Ascendance Academy.', 330);
+      A('level_complete', 'care', 'Level complete', 'Sent when a student earns every star in a level.', 'Hi {parent}, big news: {students} has finished {level} in {discipline}! Every skill done. We are so proud. See their stars in your parent app: {app}', 340);
+      const ago = h => new Date(Date.now() - h * 36e5).toISOString();
+      const c3 = D.classes.find(c => c.active && c.age_group === 'shining'), cK = D.classes.find(c => c.active && c.age_group === 'shooting');
+      const ref = D.families[2];
+      D.pass_requests.push(
+        { id: uid(), parent_first: 'Priya', parent_last: 'Nair', mobile: '0411 222 333', email: 'priya@example.com', suburb: 'Miranda', child_first: 'Asha', child_last: 'Nair', school_year: '3', dob: null, medical: null, class_id: c3 && c3.id, start_date: today(), source: 'Friend or family', ref_code: ref.referral_code, referrer_family_id: ref.id, note: 'She has done some gymnastics before.', status: 'new', family_id: null, created_at: ago(3) },
+        { id: uid(), parent_first: 'Tom', parent_last: 'Baker', mobile: '0422 333 444', email: null, suburb: 'Sylvania', child_first: 'Ivy', child_last: 'Baker', school_year: 'K', dob: null, medical: 'Asthma, has a puffer', class_id: cK && cK.id, start_date: null, source: 'Instagram', ref_code: null, referrer_family_id: null, note: null, status: 'new', family_id: null, created_at: ago(20) });
+      const full = D.classes.find(c => c.active && c.age_group !== 'star'), waitKid = D.students.find(s => s.status === 'active' && !D.enrolments.some(e => e.student_id === s.id && e.class_id === full.id));
+      D.waitlist.push({ id: uid(), class_id: full.id, student_id: waitKid.id, family_id: waitKid.family_id, name: waitKid.first, mobile: null, note: 'Wants a second class', status: 'waiting', offered_at: null, token: tok(), created_at: ago(200) },
+        { id: uid(), class_id: full.id, student_id: null, family_id: null, name: 'Lily Chen', mobile: '0433 444 555', note: 'New family, Year 4', status: 'waiting', offered_at: null, token: tok(), created_at: ago(90) });
+      save();
+    }
+    const regulars = cid => D.enrolments.filter(e => e.class_id === cid && (!e.end_date || e.end_date >= today())).filter(e => { const s = D.students.find(x => x.id === e.student_id); return s && s.status !== 'past'; }).length;
+    const studioPub = () => { const v = (D.settings.find(s => s.key === 'studio') || {}).value || {}; return { name: v.name, phone: v.phone, email: v.email, address: v.address, reward: v.referral_reward || null }; };
+    const hm = t => (t || '').slice(0, 5);
+    const famByTok = t => t && t.length >= 32 ? D.families.find(f => f.portal_token === t) : null;
+    const kidClasses = sid => D.enrolments.filter(e => e.student_id === sid && (!e.end_date || e.end_date >= today())).map(e => D.classes.find(c => c.id === e.class_id)).filter(Boolean)
+      .sort((a, b) => a.day - b.day || a.start_time.localeCompare(b.start_time)).map(c => ({ id: c.id, day: c.day, start: hm(c.start_time), end: hm(c.end_time), name: c.name }));
+    const fmtAm = t => { let [h, m] = t.split(':').map(Number); const ap = h >= 12 ? 'pm' : 'am'; return (h % 12 || 12) + ':' + String(m).padStart(2, '0') + ap; };
+    const addD = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+    function makeupOptions(t, mid) {
+      const f = famByTok(t); if (!f) return [];
+      const m = D.makeups.find(x => x.id === mid && x.status === 'owed'); if (!m) return [];
+      const s = D.students.find(x => x.id === m.student_id); if (!s || s.family_id !== f.id) return [];
+      const mine = D.enrolments.filter(e => e.student_id === s.id), groups = new Set(mine.map(e => (D.classes.find(c => c.id === e.class_id) || {}).age_group));
+      const out = [];
+      for (let i = 1; i <= 21; i++) {
+        const d = addD(today(), i); if (d > m.expires_on) break;
+        const wd = (new Date(d + 'T12:00:00').getDay() + 6) % 7;
+        D.classes.filter(c => c.active && c.day === wd && groups.has(c.age_group) && !mine.some(e => e.class_id === c.id && (!e.end_date || e.end_date >= d)))
+          .filter(c => regulars(c.id) + D.makeups.filter(b => b.booked_class_id === c.id && b.booked_date === d && b.status === 'booked').length < c.capacity)
+          .sort((a, b) => a.start_time.localeCompare(b.start_time)).forEach(c => out.push({ class_id: c.id, date: d, name: c.name, start: hm(c.start_time) }));
+      }
+      return out;
+    }
+    function sessions(t, days) {
+      const f = famByTok(t); if (!f) return [];
+      const n = Math.min(Math.max(Number(days) || 28, 1), 63), nowT = new Date().toTimeString().slice(0, 5), out = [];
+      const kids = D.students.filter(s => s.family_id === f.id && s.status !== 'past');
+      for (let i = 0; i <= n; i++) {
+        const d = addD(today(), i), wd = (new Date(d + 'T12:00:00').getDay() + 6) % 7;
+        kids.forEach(k => {
+          if (D.holds.some(h => (h.student_ids || []).includes(k.id) && ['sent', 'signed', 'active', 'ended'].includes(h.status) && h.start_date <= d && h.end_date > d)) return;
+          D.enrolments.filter(e => e.student_id === k.id && (e.start_date || '') <= d && (!e.end_date || e.end_date >= d)).forEach(e => {
+            const c = D.classes.find(x => x.id === e.class_id); if (!c || !c.active || c.day !== wd) return;
+            const at = D.attendance.find(x => x.student_id === k.id && x.class_id === c.id && x.date === d);
+            const m = D.makeups.filter(x => x.student_id === k.id && x.missed_class_id === c.id && x.missed_date === d).pop(), bc = m && D.classes.find(x => x.id === m.booked_class_id);
+            out.push({ kind: 'regular', student_id: k.id, first: k.first, class_id: c.id, name: c.name, start: hm(c.start_time), end: hm(c.end_time), date: d,
+              away: !!at && at.status === 'absent', here: !!at && at.status !== 'absent', by_parent: !!at && at.source === 'parent',
+              makeup: m ? { id: m.id, status: m.status, booked_date: m.booked_date, booked: bc ? bc.name + ' ' + fmtAm(hm(bc.start_time)) : null } : null,
+              locked: d < today() || (d === today() && hm(c.start_time) <= nowT) });
+          });
+        });
+      }
+      D.makeups.filter(m => m.status === 'booked' && m.booked_date >= today() && m.booked_date <= addD(today(), 63)).forEach(m => {
+        const k = kids.find(x => x.id === m.student_id), c = D.classes.find(x => x.id === m.booked_class_id); if (!k || !c) return;
+        out.push({ kind: 'makeup', student_id: k.id, first: k.first, class_id: c.id, name: c.name, start: hm(c.start_time), end: hm(c.end_time), date: m.booked_date, makeup_id: m.id, locked: m.booked_date <= today() });
+      });
+      return out.sort((x, y) => x.date.localeCompare(y.date) || x.start.localeCompare(y.start) || x.first.localeCompare(y.first));
+    }
+    // Star Stage (the parent app game): same rules as the database
+    const GITEMS = { 'outfit:purple': 0, 'outfit:pink': 60, 'outfit:teal': 60, 'outfit:tutu': 150, 'outfit:jazz': 150, 'outfit:stripes': 220, 'outfit:gold': 350, 'outfit:galaxy': 600,
+      'hair:bun': 0, 'hair:short': 0, 'hair:pony': 40, 'hair:pigtails': 60, 'hair:curly': 80, 'hair:long': 80, 'hair:crown': 400,
+      'stage:studio': 0, 'stage:theatre': 150, 'stage:spot': 250, 'stage:bigtop': 300, 'stage:night': 450, 'stage:beach': 350,
+      'fx:hearts': 0, 'fx:stars': 120, 'fx:confetti': 200, 'fx:bubbles': 160, 'outfit:sash': -1 };
+    function gameView(sid) {
+      D.game_state = D.game_state || {};
+      const classes = D.attendance.filter(x => x.student_id === sid && ['present', 'makeup', 'trial'].includes(x.status)).length;
+      const mySk = D.student_skills.filter(k => k.student_id === sid);
+      const discs = new Set([...kidClasses(sid).map(c => (D.programs.find(p => p.id === (D.classes.find(x => x.id === c.id) || {}).program_id) || {}).discipline).filter(d => d && d !== 'mixed'), ...mySk.map(k => (D.skills.find(x => x.id === k.skill_id) || {}).discipline).filter(Boolean)]);
+      if (!discs.size) discs.add('dance');
+      const worlds = [...discs].sort().map(d => { const lv = {}; D.skills.filter(k => k.discipline === d).forEach(k => { const o = lv[k.level] = lv[k.level] || { name: k.level, ms: k.sort, done: 0, total: 0 }; o.total++; o.ms = Math.min(o.ms, k.sort); if (mySk.some(x => x.skill_id === k.id)) o.done++; });
+        return { id: d, levels: Object.values(lv).sort((x, y) => x.ms - y.ms).map(o => ({ name: o.name, done: o.done, total: o.total, complete: o.done === o.total })),
+          tricks: mySk.slice().sort((x, y) => (x.achieved_on || '').localeCompare(y.achieved_on || '')).map(k => D.skills.find(x => x.id === k.skill_id)).filter(k => k && k.discipline === d).map(k => k.name) }; });
+      const s = D.students.find(x => x.id === sid);
+      return { student: { id: s.id, first: s.first }, state: JSON.parse(JSON.stringify(D.game_state[sid] || {})), classes, start: 5, per_class: 3, items: GITEMS, worlds };
+    }
+    function gameOpen(v, w, stg) {
+      const wd = v.worlds.find(x => x.id === w); if (!wd || !/^\d{1,2}-(\d{1,2}|S)$/.test(stg)) return false;
+      const [chS, n] = stg.split('-'), ch = +chS, lv = wd.levels, nl = Math.max(lv.length, 1), best = v.state.best || {};
+      if (ch < 1 || ch > nl + 1) return false;
+      if (ch > 1 && lv.length >= ch - 1 && !lv[ch - 2].complete) return false;
+      if (ch === nl + 1 && (!lv.length || !lv[nl - 1].complete)) return false;
+      if (n === 'S') { for (let i = 1; i <= 8; i++) if (!best[w + ':' + ch + '-' + i]) return false; return true; }
+      if (+n < 1 || +n > (ch === nl + 1 ? 30 : 8)) return false;
+      return (ch - 1) * 8 + +n <= v.start + v.per_class * v.classes;
+    }
+    function gameRpc(n, a) {
+      const f = famByTok(a.p_token), s = f && D.students.find(x => x.id === a.p_student && x.family_id === f.id && x.status !== 'past'); if (!s) throw new Error('Link not valid.');
+      const v = gameView(s.id), st = v.state, put = () => { D.game_state[s.id] = st; save(); };
+      if (n === 'portal_game') return v;
+      if (n === 'portal_game_save') {
+        if (!gameOpen(v, a.p_world, a.p_stage)) throw new Error('That stage is not open yet.');
+        if (st.last_save && Date.parse(st.last_save) > Date.now() - 15000) throw new Error('Slow down, superstar!');
+        const key = a.p_world + ':' + a.p_stage; let add = Math.min(Math.max(a.p_coins | 0, 0), /-S$/.test(a.p_stage) ? 150 : 60); if ((a.p_stars | 0) < 1) add = Math.min(add, 5);
+        st.best = st.best || {}; if ((a.p_stars | 0) >= 1 && (!st.best[key] || st.best[key].score < a.p_score)) st.best[key] = { score: a.p_score, stars: Math.min(3, a.p_stars), on: today() };
+        st.coins = (st.coins || 0) + add; st.last_save = now(); put(); return { ok: true, added: add, coins: st.coins, best: st.best };
+      }
+      if (n === 'portal_game_buy') {
+        const price = GITEMS[a.p_item]; if (price == null || price < 0) throw new Error('That is not in the shop.');
+        st.owned = st.owned || []; if (price === 0 || st.owned.includes(a.p_item)) throw new Error('You already have this.');
+        if ((st.coins || 0) < price) throw new Error('Not enough coins yet. Play more stages!');
+        st.coins -= price; st.owned.push(a.p_item); put(); return { ok: true, coins: st.coins, owned: st.owned };
+      }
+      if (n === 'portal_game_wear') {
+        const own = st.owned || [], anyLevel = v.worlds.some(w => w.levels.some(l => l.complete)), look = {};
+        ['outfit', 'hair', 'stage', 'fx'].forEach(sl => { const it = a.p_look[sl]; if (it == null) return; const id = sl + ':' + it, pr = GITEMS[id];
+          if (pr == null) throw new Error('Unknown item.'); if (pr > 0 && !own.includes(id)) throw new Error('Buy it in the shop first.'); if (pr < 0 && !anyLevel) throw new Error('Finish a level at the studio to wear the sash.'); look[sl] = it; });
+        ['skin', 'hc'].forEach(k => { if (a.p_look[k] != null) look[k] = Math.min(5, Math.max(0, a.p_look[k] | 0)); });
+        if (a.p_look.name != null) look.name = String(a.p_look.name).replace(/[^A-Za-z0-9 '-]/g, '').slice(0, 16);
+        st.look = Object.assign(st.look || {}, look); put(); return { ok: true, look: st.look };
+      }
+      if (n === 'portal_game_quiz') {
+        if (st.quiz_on === today()) return { ok: true, added: 0, coins: st.coins || 0, done: true };
+        const add = Math.min(5, Math.max(0, a.p_right | 0)) * 6; st.coins = (st.coins || 0) + add; st.quiz_on = today(); put(); return { ok: true, added: add, coins: st.coins };
+      }
+    }
+    const task = (title, fid) => D.tasks.push({ id: uid(), title, due: today(), family_id: fid || null, assigned_to: null, done: false, done_at: null, created_by: null, created_at: now() });
+    function parentRpc(n, a) {
+      if (n === 'studio_public') return studioPub();
+      if (n === 'portal_reports') { const f = (D.families || []).find(x => x.portal_token === a.p_token); if (!f) return []; const ids = D.students.filter(x => x.family_id === f.id).map(x => x.id);
+        return (D.report_cards || []).filter(r => r.status === 'shared' && ids.includes(r.student_id)).map(r => { const e = (D.events || []).find(x => x.id === r.event_id) || {}; return { id: r.id, student: r.student_id, event: e.name, date: e.date, level: r.level, result: r.result, strengths: r.strengths, working_on: r.working_on, comment: r.comment, teacher: 'Demo', shared: r.shared_at }; }); }
+      if (n === 'public_classes') return { studio: studioPub(), classes: D.classes.filter(c => c.active && c.age_group !== 'star').sort((a, b) => a.day - b.day || a.start_time.localeCompare(b.start_time)).map(c => { const g = D.age_groups.find(x => x.id === c.age_group) || {}, p = D.programs.find(x => x.id === c.program_id) || {}; return { id: c.id, name: c.name, day: c.day, start: hm(c.start_time), end: hm(c.end_time), age_group: c.age_group, group: g.name, label: g.label, style: p.discipline, full: regulars(c.id) >= c.capacity }; }) };
+      if (n === 'pass_request') {
+        const p = a.p || {}; if (p.website) return { ok: true };
+        if (!String(p.parent_first || '').trim() || String(p.mobile || '').replace(/\D/g, '').length < 9 || !String(p.child_first || '').trim()) throw new Error('Please fill in your name, mobile and your child\'s name.');
+        const ref = p.ref ? D.families.find(f => f.referral_code === String(p.ref).toUpperCase()) : null, c = D.classes.find(x => x.id === p.class_id);
+        D.pass_requests.push({ id: uid(), parent_first: p.parent_first.trim(), parent_last: (p.parent_last || '').trim() || null, mobile: p.mobile.trim(), email: p.email || null, suburb: p.suburb || null, child_first: p.child_first.trim(), child_last: (p.child_last || '').trim() || null, school_year: p.school_year || null, dob: p.dob || null, medical: p.medical || null, class_id: c ? c.id : null, start_date: p.start_date || null, source: p.source || null, ref_code: p.ref || null, referrer_family_id: ref ? ref.id : null, note: p.note || null, status: 'new', family_id: null, created_at: now() });
+        save(); return { ok: true, full: !!c && regulars(c.id) >= c.capacity };
+      }
+      if (n === 'portal_get') {
+        const f = famByTok(a.p_token); if (!f) return null;
+        return { parent: f.parent_first, family: f.parent_first + ' ' + f.parent_last, referral_code: f.referral_code, studio: studioPub(), mobile: f.mobile, email: f.email, today: today(),
+          kids: D.students.filter(s => s.family_id === f.id && s.status !== 'past').sort((x, y) => x.first.localeCompare(y.first)).map(s => {
+            const mySk = D.student_skills.filter(k => k.student_id === s.id), has = id => mySk.some(k => k.skill_id === id);
+            const discs = new Set([...mySk.map(k => (D.skills.find(x => x.id === k.skill_id) || {}).discipline), ...kidClasses(s.id).map(c => { const cl = D.classes.find(x => x.id === c.id); return (D.programs.find(p => p.id === cl.program_id) || {}).discipline; })]);
+            const lv = {}; D.skills.filter(k => discs.has(k.discipline)).forEach(k => { const key = k.discipline + '|' + k.level; const o = lv[key] = lv[key] || { discipline: k.discipline, level: k.level, sort: k.sort, done: 0, total: 0 }; o.total++; if (has(k.id)) o.done++; o.sort = Math.min(o.sort, k.sort); });
+            const ms = D.memberships.filter(m => m.student_id === s.id && m.status !== 'ended').sort((x, y) => (y.start_date || '').localeCompare(x.start_date || ''))[0], pl = ms && D.plans.find(p => p.id === ms.plan_id);
+            return { id: s.id, first: s.first, last: s.last, school_year: s.school_year, medical: s.medical, media_ok: s.media_ok, status: s.status,
+            classes: kidClasses(s.id),
+            makeups: D.makeups.filter(m => m.student_id === s.id && ((m.status === 'owed' && m.expires_on >= today()) || (m.status === 'booked' && m.booked_date >= today()))).sort((x, y) => x.expires_on.localeCompare(y.expires_on)).map(m => { const c = D.classes.find(x => x.id === m.booked_class_id), mc = D.classes.find(x => x.id === m.missed_class_id); return { id: m.id, missed: m.missed_date, missed_class: mc ? mc.name : null, expires: m.expires_on, status: m.status, booked: c ? c.name + ' ' + fmtAm(hm(c.start_time)) : null, booked_date: m.booked_date }; }),
+            skills: { stars: mySk.length }, levels: Object.values(lv).filter(o => o.done === o.total).map(o => ({ discipline: o.discipline, level: o.level })),
+            progress: Object.values(lv).sort((x, y) => x.discipline.localeCompare(y.discipline) || x.sort - y.sort),
+            recent_skills: mySk.slice().sort((x, y) => (y.achieved_on || '').localeCompare(x.achieved_on || '')).slice(0, 8).map(k => { const sk = D.skills.find(x => x.id === k.skill_id) || {}; return { name: sk.name, level: sk.level, discipline: sk.discipline, on: k.achieved_on }; }),
+            att: D.attendance.filter(x => x.student_id === s.id && x.date <= today() && x.date >= addD(today(), -84)).sort((x, y) => y.date.localeCompare(x.date)).slice(0, 40).map(x => { const c = D.classes.find(y => y.id === x.class_id) || {}; return { d: x.date, n: c.name, t: hm(c.start_time), s: x.status }; }),
+            plan: pl ? { name: pl.name, weekly: pl.weekly_price, since: ms.start_date, status: ms.status } : null,
+            shows: (D.event_entries || []).filter(e => e.student_id === s.id).map(e => { const ev = D.events.find(x => x.id === e.event_id) || {}, g = D.event_groups.find(x => x.id === e.group_id) || {}; return ev.status === 'done' ? null : { event: ev.name, date: ev.date, venue: ev.venue, kind: ev.kind, group: g.name, costume: g.costume, size: e.size, fee: g.fee, paid: e.paid, result: e.result }; }).filter(Boolean) }; }),
+          holds: D.holds.filter(h => h.family_id === f.id && ['sent', 'signed', 'active', 'ended'].includes(h.status) && h.end_date >= today()).map(h => ({ ref: h.ref, start: h.start_date, end: h.end_date })),
+          requests: D.tasks.filter(t => t.family_id === f.id && t.title.startsWith('Parent hub:') && Date.parse(t.created_at) > Date.now() - 30 * 864e5).sort((x, y) => y.created_at.localeCompare(x.created_at)).slice(0, 6).map(t => ({ title: t.title, at: t.created_at, done: t.done })) };
+      }
+      if (n === 'portal_sessions') return sessions(a.p_token, a.p_days);
+      if (n === 'portal_away') {
+        const f = famByTok(a.p_token), s = f && D.students.find(x => x.id === a.p_student && x.family_id === f.id); if (!s) throw new Error('Link not valid.');
+        if (!sessions(a.p_token, 63).some(x => x.kind === 'regular' && x.student_id === a.p_student && x.class_id === a.p_class && x.date === a.p_date && !x.locked)) throw new Error('This class can no longer be changed online. Please call us.');
+        const c = D.classes.find(x => x.id === a.p_class), ex = D.attendance.find(x => x.student_id === s.id && x.class_id === c.id && x.date === a.p_date);
+        if (ex && ex.status !== 'absent') throw new Error(s.first + ' is already marked in for this class.');
+        if (!ex) D.attendance.push({ id: uid(), student_id: s.id, class_id: c.id, date: a.p_date, status: 'absent', source: 'parent', at: now(), by: null });
+        let m = D.makeups.find(x => x.student_id === s.id && x.missed_class_id === c.id && x.missed_date === a.p_date);
+        if (!m) { const wk = Number(((D.settings.find(x => x.key === 'studio') || {}).value || {}).makeup_weeks) || 8; m = { id: uid(), student_id: s.id, missed_class_id: c.id, missed_date: a.p_date, booked_class_id: null, booked_date: null, status: 'owed', expires_on: addD(a.p_date, wk * 7), created_at: now() }; D.makeups.push(m); }
+        D.notes.push({ id: uid(), family_id: f.id, body: s.first + " can't make " + c.name + ' on ' + a.p_date + ' (parent hub)' + (String(a.p_note || '').trim() ? ': ' + String(a.p_note).trim().slice(0, 200) : '.'), by: null, created_at: now() });
+        save(); return { ok: true, makeup: m.id };
+      }
+      if (n === 'portal_away_undo') {
+        const f = famByTok(a.p_token), s = f && D.students.find(x => x.id === a.p_student && x.family_id === f.id); if (!s) throw new Error('Link not valid.');
+        const c = D.classes.find(x => x.id === a.p_class);
+        if (a.p_date < today() || (a.p_date === today() && hm(c.start_time) <= new Date().toTimeString().slice(0, 5))) throw new Error('This class can no longer be changed online. Please call us.');
+        if (D.makeups.some(x => x.student_id === s.id && x.missed_class_id === c.id && x.missed_date === a.p_date && x.status !== 'owed')) throw new Error('The make-up for this class is booked. Cancel that make-up first.');
+        const at = D.attendance.find(x => x.student_id === s.id && x.class_id === c.id && x.date === a.p_date && x.status === 'absent' && x.source === 'parent');
+        if (!at) throw new Error('The studio changed this one. Please call us.');
+        D.attendance = D.attendance.filter(x => x !== at);
+        D.makeups = D.makeups.filter(x => !(x.student_id === s.id && x.missed_class_id === c.id && x.missed_date === a.p_date && x.status === 'owed'));
+        D.notes.push({ id: uid(), family_id: f.id, body: s.first + ' can make ' + c.name + ' on ' + a.p_date + ' after all (parent hub).', by: null, created_at: now() });
+        save(); return { ok: true };
+      }
+      if (n === 'portal_class_options') {
+        const f = famByTok(a.p_token), s = f && D.students.find(x => x.id === a.p_student && x.family_id === f.id); if (!s) return [];
+        const cur = kidClasses(s.id), grp = new Set(cur.length ? cur.map(c => D.classes.find(x => x.id === c.id).age_group) : (window.P && P.groupsFor(s.school_year)) || ['open']);
+        return D.classes.filter(c => c.active && grp.has(c.age_group) && !cur.some(x => x.id === c.id)).sort((x, y) => x.day - y.day || x.start_time.localeCompare(y.start_time))
+          .map(c => ({ id: c.id, day: c.day, start: hm(c.start_time), end: hm(c.end_time), name: c.name, full: regulars(c.id) >= c.capacity }));
+      }
+      if (n === 'portal_request') {
+        const f = famByTok(a.p_token); if (!f) throw new Error('Link not valid.');
+        const s = a.p_student && D.students.find(x => x.id === a.p_student && x.family_id === f.id), c = a.p_class && D.classes.find(x => x.id === a.p_class);
+        const DY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], cl = x => x.name + ' ' + DY[x.day] + ' ' + fmtAm(hm(x.start_time));
+        if (['move', 'add'].includes(a.p_kind) && !c) throw new Error('Please choose a class.');
+        const txt = String(a.p_text || '').trim(); if (a.p_kind === 'other' && !txt) throw new Error('Please write a message.');
+        const cur = s ? kidClasses(s.id).map(x => cl(D.classes.find(y => y.id === x.id))).join(', ') : '';
+        let t = a.p_kind === 'move' ? 'Parent hub: move ' + s.first + ' from ' + (cur || 'their class') + ' to ' + cl(c) : a.p_kind === 'add' ? 'Parent hub: add ' + cl(c) + ' for ' + s.first
+          : a.p_kind === 'hold' ? 'Parent hub: ' + (s ? s.first : 'Whole family') + ' needs a break (hold)' : a.p_kind === 'stop' ? 'Parent hub: thinking of stopping' + (s ? ' (' + s.first + ')' : '') + '. Please call them' : 'Parent hub: message';
+        if (a.p_from) t += ' from ' + a.p_from; if (txt) t += '. "' + txt.slice(0, 600) + '"';
+        task(t, f.id); save(); return { ok: true };
+      }
+      if (n && n.startsWith('portal_game')) return gameRpc(n, a);
+      if (n === 'portal_contact') {
+        const f = famByTok(a.p_token); if (!f) throw new Error('Link not valid.');
+        if (String(a.p_mobile || '').replace(/\D/g, '').length < 9) throw new Error('Please check the mobile number.');
+        if (a.p_email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a.p_email)) throw new Error('Please check the email address.');
+        D.notes.push({ id: uid(), family_id: f.id, body: 'Parent updated their contact details in the parent hub (was ' + (f.mobile || '-') + ', ' + (f.email || '-') + ').', by: null, created_at: now() });
+        f.mobile = a.p_mobile.trim(); f.email = (a.p_email || '').trim() || null; save(); return { ok: true };
+      }
+      if (n === 'portal_makeup_options') return makeupOptions(a.p_token, a.p_makeup);
+      if (n === 'portal_makeup_book') {
+        if (!makeupOptions(a.p_token, a.p_makeup).some(o => o.class_id === a.p_class && o.date === a.p_date)) throw new Error('That class is no longer available. Please pick another.');
+        Object.assign(D.makeups.find(m => m.id === a.p_makeup), { status: 'booked', booked_class_id: a.p_class, booked_date: a.p_date }); save(); return { ok: true };
+      }
+      if (n === 'portal_makeup_cancel') {
+        const f = famByTok(a.p_token), m = D.makeups.find(x => x.id === a.p_makeup && x.status === 'booked' && x.booked_date > today());
+        const s = m && D.students.find(x => x.id === m.student_id);
+        if (!f || !s || s.family_id !== f.id) throw new Error('This make-up can no longer be changed online. Please call us.');
+        Object.assign(m, { status: 'owed', booked_class_id: null, booked_date: null }); save(); return { ok: true };
+      }
+      if (n === 'portal_update') {
+        const f = famByTok(a.p_token), s = f && D.students.find(x => x.id === a.p_student && x.family_id === f.id); if (!s) throw new Error('Link not valid.');
+        s.medical = String(a.p_medical || '').trim() || null; s.media_ok = a.p_media_ok;
+        D.notes.push({ id: uid(), family_id: f.id, body: 'Parent updated medical / photo details in the parent app.', by: null, created_at: now() }); save(); return { ok: true };
+      }
+      if (n === 'portal_message') {
+        const f = famByTok(a.p_token); if (!f) throw new Error('Link not valid.');
+        if (String(a.p_text || '').trim().length < 2) throw new Error('Please write a message.');
+        task('Message from the parent app: ' + a.p_text.trim(), f.id); save(); return { ok: true };
+      }
+      if (n === 'enrol_get') {
+        const r = a.p_token && a.p_token.length >= 32 && D.reenrol.find(x => x.token === a.p_token); if (!r) return null;
+        const f = D.families.find(x => x.id === r.family_id);
+        return { round: r.round, status: r.status, note: r.note, parent: f.parent_first, studio: studioPub(), kids: D.students.filter(s => s.family_id === f.id && ['active', 'hold', 'cancelling'].includes(s.status)).map(s => ({ first: s.first, classes: kidClasses(s.id) })) };
+      }
+      if (n === 'enrol_submit') {
+        if (!['confirmed', 'changes', 'leaving'].includes(a.p_choice)) throw new Error('Please choose an option.');
+        const r = D.reenrol.find(x => x.token === a.p_token); if (!r) throw new Error('This link is not working. Please call us.');
+        Object.assign(r, { status: a.p_choice, note: String(a.p_note || '').trim() || null, responded_at: now() });
+        if (a.p_choice !== 'confirmed') task('Re-enrolment ' + r.round + ': ' + (a.p_choice === 'changes' ? 'wants changes' : 'not returning') + (r.note ? ' - ' + r.note : ''), r.family_id);
+        save(); return { ok: true };
+      }
+      if (n === 'spot_get') {
+        const w = a.p_token && D.waitlist.find(x => x.token === a.p_token); if (!w) return null;
+        const c = D.classes.find(x => x.id === w.class_id), s = D.students.find(x => x.id === w.student_id);
+        return { name: s ? s.first : w.name, class: c.name, day: c.day, start: hm(c.start_time), status: w.status, expired: w.status === 'offered' && Date.parse(w.offered_at) < Date.now() - 48 * 36e5, studio: studioPub() };
+      }
+      if (n === 'spot_answer') {
+        const w = D.waitlist.find(x => x.token === a.p_token && x.status === 'offered' && Date.parse(x.offered_at) > Date.now() - 48 * 36e5);
+        if (!w) throw new Error('This offer has expired. Please call us and we will check for another spot.');
+        const c = D.classes.find(x => x.id === w.class_id); w.status = a.p_yes ? 'accepted' : 'declined';
+        task('Waitlist: ' + (w.name || 'family') + (a.p_yes ? ' accepted a spot in ' : ' said no to ') + c.name + ' ' + fmtAm(hm(c.start_time)) + (a.p_yes ? '. Enrol them.' : '. Offer the next person.'), w.family_id);
+        save(); return { ok: true };
+      }
+      return undefined;
+    }
+    const unreadT = t => t.seen_at === '1970-01-01T00:00:00Z' || (t.last_in && (t.seen_at ? t.seen_at < t.last_at : t.unread > 0));
+    const DEF = { events: { status: 'upcoming', kind: 'concert' }, event_groups: { fee: 0, sort: 0 }, event_entries: { costume_status: 'to_order', paid: false }, incidents: { status: 'open', severity: 'minor', kind: 'injury', parent_told: false }, families: { status: 'lead' }, students: { status: 'trial', media_ok: true }, memberships: { status: 'active' }, trials: { status: 'booked' },
+      holds: { status: 'sent', cert_needed: false }, cancellations: { status: 'sent' }, changes: { status: 'sent' }, makeups: { status: 'owed' }, tasks: { done: false },
+      staff: { active: true, role: 'teacher' }, mail_jobs: { status: 'draft', design: {}, audience: {}, links: [], total: 0, html: '' }, classes: { active: true, capacity: 12 }, plans: { active: true, sort: 0 }, automations: { mode: 'record' }, reenrol: { status: 'sent', round: '2027' }, waitlist: { status: 'waiting' }, pass_requests: { status: 'new' }, referrals: { status: 'pending' }, parties: { status: 'enquiry', deposit_paid: false, paid: false }, products: { stock: 0, low_at: 2, active: true, category: 'Uniform' } };
+    function defaults(t, r) {
+      r = Object.assign({}, DEF[t] || {}, r);
+      if (!keys[t] && !r.id) r.id = uid();
+      if (!r.created_at && t !== 'settings') r.created_at = now();
+      D.seq = D.seq || { hold: 0, cancel: 0, change: 0 };
+      if (t === 'holds' && !r.ref) r.ref = 'HLD-' + pad(++D.seq.hold);
+      if (t === 'cancellations' && !r.ref) r.ref = 'CX-' + pad(++D.seq.cancel);
+      if (t === 'changes' && !r.ref) r.ref = 'MC-' + pad(++D.seq.change);
+      if (['reenrol', 'waitlist'].includes(t) && !r.token) r.token = tok();
+      if (t === 'stock_moves') { const p = (D.products || []).find(x => x.id === r.product_id); if (p) p.stock += Number(r.change) || 0; r.at = r.at || now(); }
+      if (t === 'time_entries') r.clock_in = r.clock_in || now();
+      if (t === 'families') { r.portal_token = r.portal_token || tok(); r.referral_code = r.referral_code || code(); }
+      if (t === 'sign_requests') { r.token = r.token || (uid() + uid()).replace(/-/g, '').slice(0, 36); r.status = r.status || 'open'; }
+      if (t === 'outbox' && r.related && D.outbox.some(o => o.related === r.related)) throw new Error('duplicate key value violates unique constraint "outbox_related_once"');
+      if (t === 'attendance' && D.attendance.some(a => a.student_id === r.student_id && a.class_id === r.class_id && a.date === r.date)) throw new Error('duplicate key value (attendance)');
+      if (t === 'enrolments' && !r.start_date) r.start_date = today();
+      return r;
+    }
+    const matches = (x, m) => typeof m === 'string' ? x.id === m : Object.entries(m).every(([k, v]) => x[k] === v);
+    return {
+      demo: true,
+      async all(t, o) { await ready(); demoExtra(); demoParents(); demoEfc(); return applyOpts(D[t] || [], o); },
+      async insert(t, row) { await ready(); D[t] = D[t] || []; const rows = (Array.isArray(row) ? row : [row]).map(r => defaults(t, r)); D[t].push(...rows); save(); return Array.isArray(row) ? rows : rows[0]; },
+      async update(t, m, patch) { await ready(); const out = []; (D[t] || []).forEach(x => { if (matches(x, m)) { Object.assign(x, patch); out.push(x); } }); save(); return out; },
+      async upsert(t, row, onConflict) {
+        await ready(); const cols = (onConflict || 'id').split(',');
+        const ex = (D[t] || []).find(x => cols.every(c => x[c] === row[c]));
+        if (ex) { Object.assign(ex, row); save(); return [ex]; }
+        return [await this.insert(t, row)];
+      },
+      async del(t, m) { await ready(); D[t] = (D[t] || []).filter(x => !matches(x, m)); save(); return []; },
+      async artUp(path, blob) { return new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); }); },
+      async artDel() {},
+      async photoUp(path, blob) { const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); }); const ph = JSON.parse(localStorage.getItem('demo-photos') || '{}'); ph[path] = url; localStorage.setItem('demo-photos', JSON.stringify(ph)); },
+      async photoUrls(paths) { const ph = JSON.parse(localStorage.getItem('demo-photos') || '{}'); const o = {}; paths.forEach(p => { if (ph[p]) o[p] = ph[p]; }); return o; },
+      async photoDel(path) { const ph = JSON.parse(localStorage.getItem('demo-photos') || '{}'); delete ph[path]; localStorage.setItem('demo-photos', JSON.stringify(ph)); },
+      async rpc(n, a) {
+        await ready();
+        demoExtra(); demoParents(); demoEfc();
+        const key = a && (a.p_key || (n === 'pass_request' && a.p && a.p.key)); if (key) { D.sent_keys = D.sent_keys || []; if (D.sent_keys.includes(n + key)) return { ok: true, again: true }; }
+        const pr = parentRpc(n, a || {}); if (key && pr !== undefined) { D.sent_keys.push(n + key); save(); }
+        if (pr !== undefined) return pr;
+        if (n === 'link_me') return D.staff[0];
+        if (n === 'inbox_list' || n === 'inbox_counts') {
+          demoInbox(); const me = D.staff[0].id, q = (a.p_q || '').toLowerCase();
+          const base = D.msg_threads.filter(t => !a.p_chan || t.channels.includes(a.p_chan));
+          const box = { open: t => t.status === 'open', unread: unreadT, reply: t => t.status === 'open' && t.last_in, mine: t => t.status === 'open' && t.handler === me, done: t => t.status === 'done', all: () => true };
+          if (n === 'inbox_counts') return Object.fromEntries(Object.entries(box).map(([k, f]) => [k, base.filter(f).length]));
+          return base.filter(box[a.p_box] || box.all).filter(t => !q || [t.name, t.phone, t.email].join(' ').toLowerCase().includes(q) || D.msg_messages.some(m => m.conv_id === t.id && m.body.toLowerCase().includes(q)))
+            .sort((x, y) => y.last_at.localeCompare(x.last_at)).slice(0, a.p_limit || 50).map(t => Object.assign({}, t, { unread: unreadT(t) }));
+        }
+        if (n === 'mail_stats') return [];
+        if (n === 'sign_get') {
+          const r = D.sign_requests.find(x => x.token === a.p_token); if (!r) return null;
+          const f = D.families.find(x => x.id === r.family_id);
+          const rec = (D.holds.concat(D.cancellations, D.changes)).find(x => x.id === r.record_id) || {};
+          return { title: r.title, lines: r.lines, terms: r.terms, status: r.status, kind: r.kind, rstatus: rec.status, cert: r.kind === 'hold' && rec.reason === 'medical' ? (rec.cert || 'received') : null, signed_name: r.signed_name, signed_at: r.signed_at, ref: rec.ref, parent: f.parent_first + ' ' + f.parent_last, first: f.parent_first, studio: (D.settings.find(s => s.key === 'studio') || {}).value };
+        }
+        if (n === 'sign_cert') {
+          const r = D.sign_requests.find(x => x.token === a.p_token && x.kind === 'hold'); if (!r) throw new Error('this link is not working');
+          const h = D.holds.find(x => x.id === r.record_id); if (h) Object.assign(h, { cert_file: a.p_file, cert: 'received' }); save(); return { ok: true };
+        }
+        if (n === 'sign_submit') {
+          const r = D.sign_requests.find(x => x.token === a.p_token && x.status === 'open');
+          if (!r) throw new Error('this link has already been used or is no longer valid');
+          const rec0 = (D.holds.concat(D.cancellations, D.changes)).find(x => x.id === r.record_id) || {};
+          if (r.kind === 'hold' && rec0.status === 'waiting') throw new Error('This hold is still being approved. We will email you as soon as it is ready to sign.');
+          if (r.kind === 'cancel' && rec0.status === 'waiting') { const nd = Number(((D.settings.find(s => s.key === 'studio') || {}).value || {}).notice_days) || 30, d0 = today(), e = new Date(d0 + 'T00:00:00'); e.setDate(e.getDate() + nd); const ee = e.getFullYear() + '-' + String(e.getMonth() + 1).padStart(2, '0') + '-' + String(e.getDate()).padStart(2, '0'); Object.assign(rec0, { status: 'sent', notice_start: d0, last_payment: ee, last_class: rec0.wanted_last && rec0.wanted_last > ee ? rec0.wanted_last : ee }); }
+          Object.assign(r, { status: 'signed', signed_name: a.p_name.trim(), signature: a.p_signature, signed_at: now() });
+          const tbl = { hold: 'holds', cancel: 'cancellations', change: 'changes' }[r.kind];
+          const rec = D[tbl].find(x => x.id === r.record_id); if (rec && rec.status === 'sent') rec.status = 'signed';
+          save(); return { ok: true, signed_at: r.signed_at };
+        }
+        throw new Error('unknown rpc ' + n);
+      },
+      async fn(name, body) {
+        await ready();
+        if (name === 'ghl' && body && body.act === 'reply') { // the demo never sends: it only adds the reply to this browser's sample
+          const t = D.msg_threads.find(x => x.id === body.conv); if (!t) return { ok: false, error: 'Conversation not found.' };
+          D.msg_messages.push({ id: uid(), conv_id: t.id, dir: 'out', channel: body.channel, subject: body.channel === 'email' ? (body.subject || 'Re: your email') : null, body: body.text, at: now(), auto: false, by_name: D.staff[0].name, status: 'demo' });
+          Object.assign(t, { n: t.n + 1, last_at: now(), last_in: false, last_body: body.text, last_auto: false, handler: t.handler || D.staff[0].id }); save(); return { ok: true };
+        }
+        throw new Error('EFC and GHL are only available in the live hub, not the demo.');
+      },
+      reset() { localStorage.removeItem(KEY); D = null; },
+      auth: { async session() { return { user: { email: 'demo@ascendance.local' } }; }, async password() {}, async link() {}, async out() {}, on() {} }
+    };
+  }
+
+  window.DEMO = local();
+})();

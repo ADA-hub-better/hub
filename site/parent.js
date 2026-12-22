@@ -7,7 +7,7 @@ window.P = (function () {
   const date = (d, o) => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-AU', o || { weekday: 'short', day: 'numeric', month: 'short' }) : '';
   const longDate = d => date(d, { weekday: 'long', day: 'numeric', month: 'long' });
   const STAR = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.8l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 17l-5.8 3.3 1.4-6.4L2.7 9.5l6.5-.7z"/></svg>';
-  const logo = '<img class="logo" src="../img/logo.png" alt="Ascendance Academy">';
+  const logo = '<img class="logo" src="../img/logo.png" width="188" height="80" alt="Ascendance Academy">';
   const root = () => document.getElementById('root');
   const contact = st => { st = st || {}; return [st.phone ? `call <a href="tel:${esc(st.phone.replace(/\s/g, ''))}">${esc(st.phone)}</a>` : '', st.email ? `email <a href="mailto:${esc(st.email)}">${esc(st.email)}</a>` : ''].filter(Boolean).join(' or ') || 'contact the studio'; };
   const show = html => { root().innerHTML = logo + html; window.scrollTo(0, 0); };

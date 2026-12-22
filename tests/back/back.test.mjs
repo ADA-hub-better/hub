@@ -64,7 +64,7 @@ phone('check-in stays locked: back, refresh and opening the installed app again'
 phone('after signing out, back shows the sign-in and no family details', '/?demo=1#/families', async p => {
   await link(p, '#/passes'); assert.ok(await p.locator('nav').count()); await press(p, 'signout'); await wait(p, 900);
   for (let i = 0; i < 2; i++) { assert.match(await p.innerText('body'), /sign in/i); assert.equal(await p.locator('a[href^="#/family/"], nav').count(), 0); await back(p); }
-}, async p => p.route(/\/db\.js/, async r => { const x = await r.fetch(); await r.fulfill({ response: x, body: await x.text() + `;DB.demo=false;DB.auth.session=async()=>sessionStorage.out?null:{user:{email:'a@example.com'}};DB.auth.out=async()=>{sessionStorage.out='1'};` }); }));
+}, async p => p.route(/\/a\/db\./, async r => { const x = await r.fetch(); await r.fulfill({ response: x, body: await x.text() + `;DB.demo=false;DB.auth.session=async()=>sessionStorage.out?null:{user:{email:'a@example.com'}};DB.auth.out=async()=>{sessionStorage.out='1'};` }); }));
 
 // ---- parent app
 phone('parents: a tab goes back to Home, one step', parent(''), async p => { for (const t of ['classes', 'more']) { await p.locator(`.ptabs [data-t=${t}]`).click(); await wait(p); } assert.equal(await at(p), '/me/#more'); await back(p); assert.equal(await at(p), '/me/#home'); await fwd(p); assert.equal(await at(p), '/me/#more'); await p.locator('.ptabs [data-t=home]').click(); await wait(p); await back(p); assert.equal(await at(p), '/spot/'); });
@@ -94,7 +94,7 @@ phone('class pass: leaving and coming back keeps every answer; sent once', '/boo
   await p.click('button.pri'); await p.waitForSelector('.done'); await p.reload(); await wait(p, 700); assert.equal(await p.inputValue('[name=child_first]'), '', 'sent: starts empty'); await go(); await p.selectOption('#cls', c); await p.click('button.pri'); await p.waitForSelector('.done');
   await p.goto(web.url + '/?demo=1'); await p.waitForSelector('nav'); assert.equal((await demo(p)).pass_requests.filter(r => r.mobile === '0400000001').length, 1);
 });
-const event = p => p.route(/\/db\.js/, async r => { const x = await r.fetch(); await r.fulfill({ response: x, body: await x.text() + `;{const o=DB.rpc;DB.rpc=async(n,a)=>n==='event_public'?{id:'e',name:'Test Camp',kind:'camp',date:'2027-01-20',live:true,pay:false,details:{},studio:{},sessions:[{id:'d1',name:'Day 1',date:'2027-01-20',start:'09:00',end:'15:00',fee:80,left:5}]}:o.call(DB,n,a)}` }); });
+const event = p => p.route(/\/a\/pub\./, async r => { const x = await r.fetch(); await r.fulfill({ response: x, body: await x.text() + `;{const o=DB.rpc;DB.rpc=async(n,a)=>n==='event_public'?{id:'e',name:'Test Camp',kind:'camp',date:'2027-01-20',live:true,pay:false,details:{},studio:{},sessions:[{id:'d1',name:'Day 1',date:'2027-01-20',start:'09:00',end:'15:00',fee:80,left:5}]}:o.call(DB,n,a)}` }); });
 phone('events: leaving and coming back keeps both children and the days', '/e/?demo=1&s=test-camp', async p => {
   await p.locator('[name=sid]').first().check(); await p.click('#addKid'); await p.locator('[data-k=first]').nth(0).fill('Mia'); await p.locator('[data-k=first]').nth(1).fill('Leo'); await p.fill('[name=parent_first]', 'Jo'); const tot = await p.innerText('#tot');
   await p.goto(web.url + '/spot/'); await p.goto(web.url + '/e/?demo=1&s=test-camp'); await wait(p, 900); assert.equal(await p.locator('[data-k=first]').nth(1).inputValue(), 'Leo'); assert.ok(await p.locator('[name=sid]').first().isChecked()); assert.equal(await p.innerText('#tot'), tot);

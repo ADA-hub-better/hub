@@ -1,7 +1,7 @@
 /* Parent pages: phone-first, big tap targets, one column */
 body{background:var(--bg)}
 .wrap{max-width:620px;margin:0 auto;padding:24px 16px 70px}
-.wrap img.logo{height:56px;margin-bottom:16px}
+.wrap img.logo{height:56px;width:auto;margin-bottom:16px}
 .wrap h1{font-size:24px;margin:0 0 6px}
 .wrap h2{font-size:18px;margin:0 0 8px}
 .wrap .card{margin-bottom:14px}
