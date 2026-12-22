@@ -995,12 +995,14 @@ function inSync(force) {
 }
 const inTyping = () => { const a = document.activeElement; return a && ['inMsg', 'inSubj', 'inNote', 'inQ'].includes(a.id); };
 SCREENS.inbox = (sel) => {
+  if (IN.src === 'gm' && !sel) return gmScreen();
   if (!DB.demo && !ghlOn()) return head('Inbox', '') + '<div class="card"><p class="muted">Connect GHL first: Settings → GHL.</p></div>';
   if (sel !== IN.sel) { IN.sel = sel || null; IN.thread = null; IN.msgs = []; IN.notes = []; if (sel) inThread(sel, false).then(() => { UI.keepScroll = true; draw(); }); }
   if (!IN.last && !IN.loading) { inLoad().then(() => { UI.keepScroll = true; draw(); }); inSync(); }
   const syncSt = ((S.settings || []).find(x => x.key === 'ghl_sync') || {}).value || {};
   const boxes = `<div class="inbox-boxes">${BOXES.map(([k, l]) => `<button class="${IN.box === k ? 'on' : ''}" data-act="in-box" data-v="${k}">${l}<span>${IN.counts[k] ?? ''}</span></button>`).join('')}
     <div class="sep"></div>${[['', 'All channels'], ['sms', 'Texts'], ['email', 'Email'], ['fb', 'Facebook'], ['ig', 'Instagram'], ['call', 'Calls']].map(([k, l]) => `<button class="${IN.chan === k ? 'on' : ''}" data-act="in-chan" data-v="${k}">${l}</button>`).join('')}
+    ${gmFolders()}
     <p class="muted tiny" style="margin-top:12px">${syncSt.last ? `Synced ${ago(syncSt.last)} ago${syncSt.left ? ` · ${syncSt.left} still importing` : ''}` : 'First import starts within 2 minutes.'} New messages every 2 minutes.</p></div>`;
   const rows = IN.list.map((t, i) => { const h = t.handler && S._staff[t.handler];
     return `<a class="inbox-row ${t.unread ? 'unread' : ''} ${IN.sel === t.id ? 'on' : ''}" href="#/inbox/${encodeURIComponent(t.id)}" data-i="${i}">
@@ -1059,8 +1061,8 @@ function openThings(f) {
   return out;
 }
 Object.assign(ACT, {
-  'in-box': d => { IN.box = d.v; IN.limit = 50; inLoad().then(draw); },
-  'in-chan': d => { IN.chan = d.v; IN.limit = 50; inLoad().then(draw); },
+  'in-box': d => { IN.src = 'ghl'; IN.box = d.v; IN.limit = 50; inLoad().then(draw); },
+  'in-chan': d => { IN.src = 'ghl'; IN.chan = d.v; IN.limit = 50; inLoad().then(draw); },
   'in-more': () => { IN.limit += 50; inLoad().then(() => { UI.keepScroll = true; draw(); }); },
   'in-ch': d => { IN.draftCh = d.v; UI.keepScroll = true; draw(); },
   'in-unread': () => guard(async () => { await DB.update('msg_threads', IN.sel, { seen_at: '1970-01-01T00:00:00Z' }); IN.sel = null; location.hash = '#/inbox'; await inLoad(); draw(); }),
@@ -3140,6 +3142,100 @@ FORMS['wf-step'] = async (f, v) => {
   audit('workflow_step', { workflow: w.id, key }); closeModal(); await refresh(['automations', 'workflows']);
   toast('Added, switched off. An owner approves it and switches it on.');
 };
+
+
+// ---------- the info@ Gmail inbox (22 Dec 2026, Mark): owners, managers and front desk; ported from AMA OS ----------
+const GM = { box: 'inbox', list: [], next: '', st: null, sel: null, th: null, loading: false, q: '', reply: '', hint: '', busy: false, err: '' };
+const canMail = () => !!(S.me && ['owner', 'admin', 'desk'].includes(S.me.role)) && !DB.demo;
+function gmFolders() {
+  if (!canMail()) return '';
+  return `<div class="sep"></div><div class="muted tiny" style="padding:2px 10px 4px;font-weight:600">info@ email</div>${[['inbox', 'Inbox'], ['unread', 'Unread'], ['starred', 'Starred'], ['sent', 'Sent'], ['all', 'All mail']].map(([k, l]) =>
+    `<button class="${IN.src === 'gm' && GM.box === k ? 'on' : ''}" data-act="gm-box" data-v="${k}">${l}<span>${k === 'inbox' && IN.src === 'gm' ? (GM.list.filter(x => x.unread).length || '') : ''}</span></button>`).join('')}`;
+}
+async function gmStatus() { try { GM.st = await DB.fn('gmail', { op: 'status' }); } catch (e) { GM.st = { ok: false, error: e.message }; } }
+async function gmLoad(more) {
+  GM.loading = true; GM.err = '';
+  try { const r = await DB.fn('gmail', { op: 'list', box: GM.box, q: GM.q, page: more ? GM.next : '' }); if (!r.ok) { GM.err = r.error; if (r.notConnected) GM.st = { ok: true, connected: false }; } else { GM.list = more ? GM.list.concat(r.items) : r.items; GM.next = r.next; } }
+  catch (e) { GM.err = e.message; }
+  GM.loading = false;
+}
+async function gmOpen(id) { GM.sel = id; GM.th = null; GM.reply = ''; draw(); const r = await DB.fn('gmail', { op: 'thread', id }); GM.th = r.ok ? r : { error: r.error }; const x = GM.list.find(t => t.id === id); if (x) x.unread = false; UI.keepScroll = true; draw(); }
+const gmName = f => (f || '').replace(/<[^>]+>/g, '').replace(/"/g, '').trim() || f || 'Unknown';
+const gmWhen = ms => { const d = new Date(ms), t = iso(d); return t === today() ? fmtT(p2(d.getHours()) + ':' + p2(d.getMinutes())) : fmtD(t); };
+function gmScreen() {
+  if (!GM.st) { gmStatus().then(() => { if (GM.st && GM.st.connected) gmLoad().then(draw); else draw(); }); }
+  const back = new URLSearchParams(location.search).get('gm'); if (back && !GM.shown) { GM.shown = 1; setTimeout(() => toast(back), 300); }
+  const folders = `<div class="inbox-boxes">${BOXES.map(([k, l]) => `<button data-act="in-box" data-v="${k}">${l}<span>${IN.counts[k] ?? ''}</span></button>`).join('')}${gmFolders()}</div>`;
+  let mid, right;
+  if (!GM.st) mid = '<p class="empty">Loading…</p>';
+  else if (!GM.st.connected) {
+    mid = `<div style="padding:18px"><h3 style="margin-top:0">Connect info@</h3><p class="small">The info@ inbox comes into the hub once an owner allows it, signed in to Google as info@ascendanceacademy.com.au.</p>
+      ${GM.st.owner ? (GM.st.setup ? '<button class="btn pri" data-act="gm-connect">Connect info@</button>' : '<p class="small muted">First, ADA\'s Google app needs its ID and secret saved in Supabase (GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET).</p>') : '<p class="small muted">Ask an owner to connect it.</p>'}${GM.st.why ? `<p class="small" style="color:var(--err)">${esc(GM.st.why)}</p>` : ''}</div>`;
+  } else {
+    const rows = GM.list.map(t => { const f = t.family_id && fam(t.family_id);
+      return `<a class="inbox-row ${t.unread ? 'unread' : ''} ${GM.sel === t.id ? 'on' : ''}" href="javascript:void 0" data-act="gm-open" data-id="${esc(t.id)}">
+        <span class="av" style="background:${avatarCol(gmName(t.who))}">${esc(ini(gmName(t.who)))}</span>
+        <span class="grow"><span class="row between"><b class="nm">${esc(f && f.id ? fname(f) : gmName(t.who))}${t.n > 1 ? ` <span class="muted tiny">${t.n}</span>` : ''}</b><span class="muted tiny">${gmWhen(t.at)}</span></span>
+        <span class="snip"><b style="font-weight:600">${esc(t.subject)}</b> · ${esc(t.snippet)}</span><span class="tags">${f && f.id ? chip('ADA family', 'brand') : ''}${t.starred ? chip('Starred') : ''}</span></span></a>`; }).join('');
+    mid = `<input class="search" placeholder="Search info@ (Gmail search works)" value="${esc(GM.q)}" data-gm-q><div class="rows">${rows || `<p class="empty">${GM.loading ? 'Loading…' : GM.err ? esc(GM.err) : 'Nothing here.'}</p>`}${GM.next ? '<button class="btn sm" style="margin:10px" data-act="gm-more">Show more</button>' : ''}</div>`;
+  }
+  right = GM.sel ? gmThreadView() : `<div class="inbox-thread empty-thread"><p class="muted">${GM.st && GM.st.connected ? 'Pick an email.' : ''}</p>${GM.st && GM.st.connected ? '<button class="btn sm" data-act="gm-new">New email</button>' : ''}</div>`;
+  return `<div class="inbox ${GM.sel ? 'has-sel' : ''}">${folders}<div class="inbox-list">${mid}</div>${right}</div>`;
+}
+function gmThreadView() {
+  const th = GM.th; if (!th) return '<div class="inbox-thread"><p class="muted" style="padding:20px">Loading…</p></div>';
+  if (th.error) return `<div class="inbox-thread"><p style="padding:20px;color:var(--err)">${esc(th.error)}</p></div>`;
+  const last = th.messages[th.messages.length - 1] || {}, f = th.family && th.family.id && fam(th.family.id);
+  const msgs = th.messages.map((m, i) => `<div class="card flat" style="margin:0 0 10px"><div class="row between"><div><b>${esc(gmName(m.from))}</b> <span class="muted tiny">${esc((m.from.match(/<([^>]+)>/) || [])[1] || '')}</span><div class="muted tiny">to ${esc(m.to)}${m.cc ? ' · cc ' + esc(m.cc) : ''}</div></div><span class="muted tiny">${new Date(m.at).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })}</span></div>
+    ${m.html ? `<iframe class="gm-html" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" data-i="${i}" style="width:100%;border:0;min-height:120px;margin-top:8px"></iframe>` : `<pre style="white-space:pre-wrap;font:inherit;margin:8px 0 0">${esc(m.text)}</pre>`}
+    ${m.files.length ? `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${m.files.map(x => `<button class="btn sm" data-act="gm-att" data-msg="${esc(m.id)}" data-att="${esc(x.id)}" data-name="${esc(x.name)}" data-type="${esc(x.type)}">${esc(x.name)}</button>`).join('')}</div>` : ''}</div>`).join('');
+  return `<div class="inbox-thread"><div class="row between" style="padding:12px 16px;border-bottom:1px solid var(--line);gap:8px;flex-wrap:wrap"><div style="min-width:0"><a href="javascript:void 0" data-act="gm-close" class="mob-only">‹ Back</a><h3 style="margin:0">${esc(th.messages[0] ? th.messages[0].subject || '(no subject)' : '')}</h3>
+      ${f && f.id ? `<a class="small" href="#/family/${f.id}">${esc(fname(f))}: open the family</a>` : th.email ? `<span class="muted small">${esc(th.email)} isn't linked to an ADA family</span>` : ''}</div>
+      <div class="row" style="gap:6px"><button class="btn sm" data-act="gm-mod" data-v="${th.starred ? 'unstar' : 'star'}">${th.starred ? 'Unstar' : 'Star'}</button><button class="btn sm" data-act="gm-mod" data-v="unread">Mark unread</button><button class="btn sm" data-act="gm-mod" data-v="archive">Archive</button></div></div>
+    <div style="padding:14px 16px;overflow:auto;flex:1">${msgs}
+      <div class="card flat"><h3 style="margin-top:0">Reply to ${esc(gmName(last.from && (last.from.toLowerCase().includes('info@ascendanceacademy') ? last.to : last.from)))}</h3>
+        <textarea id="gmReply" rows="7" style="width:100%" placeholder="Write your reply">${esc(GM.reply)}</textarea>
+        <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn pri" data-act="gm-send" ${GM.busy ? 'disabled' : ''}>Send from info@</button>
+        <input id="gmHint" placeholder="What should the reply say? (optional)" value="${esc(GM.hint)}" style="flex:1;min-width:180px"><button class="btn" data-act="gm-draft" ${GM.busy ? 'disabled' : ''}>Draft with Claude</button></div>
+        <p class="muted tiny" style="margin:6px 0 0">Claude drafts, you check: anything in [check: …] needs filling in before you send.</p></div></div></div>`;
+}
+function gmFillFrames() {
+  document.querySelectorAll('iframe.gm-html').forEach(fr => { const m = GM.th && GM.th.messages[+fr.dataset.i]; if (!m || fr.dataset.done) return; fr.dataset.done = 1;
+    fr.srcdoc = '<base target="_blank"><style>body{font:14px/1.5 -apple-system,Segoe UI,Arial,sans-serif;margin:0;color:#221d2b;word-wrap:break-word}img{max-width:100%;height:auto}</style>' + m.html.replace(/<script[\s\S]*?<\/script>/gi, '');
+    fr.onload = () => { try { fr.style.height = Math.min(2400, fr.contentDocument.body.scrollHeight + 20) + 'px'; } catch (e) { fr.style.height = '480px'; } }; });
+}
+new MutationObserver(() => { if (IN.src === 'gm') gmFillFrames(); }).observe(document.documentElement, { childList: true, subtree: true });
+document.addEventListener('input', e => { if (e.target.id === 'gmReply') GM.reply = e.target.value; if (e.target.id === 'gmHint') GM.hint = e.target.value; });
+document.addEventListener('keydown', e => { if (e.target.matches && e.target.matches('[data-gm-q]') && e.key === 'Enter') { GM.q = e.target.value.trim(); GM.sel = null; gmLoad().then(draw); } });
+Object.assign(ACT, {
+  'gm-box': d => { IN.src = 'gm'; GM.box = d.v; GM.sel = null; GM.list = []; if (location.hash !== '#/inbox') location.hash = '#/inbox'; draw(); if (GM.st && GM.st.connected) gmLoad().then(draw); },
+  'gm-open': d => gmOpen(d.id),
+  'gm-close': () => { GM.sel = null; draw(); },
+  'gm-more': () => gmLoad(true).then(draw),
+  'gm-connect': () => guard(async () => { const r = await DB.fn('gmail', { op: 'connect' }); if (!r.ok) { toast(r.error); return; } location.href = r.url; }),
+  'gm-mod': d => guard(async () => { const r = await DB.fn('gmail', { op: 'modify', id: GM.sel, action: d.v }); if (!r.ok) { toast(r.error); return; }
+    if (d.v === 'archive') { GM.list = GM.list.filter(t => t.id !== GM.sel); GM.sel = null; }
+    else if (d.v === 'unread') { const x = GM.list.find(t => t.id === GM.sel); if (x) x.unread = true; GM.sel = null; }
+    else { GM.th.starred = d.v === 'star'; const x = GM.list.find(t => t.id === GM.sel); if (x) x.starred = GM.th.starred; }
+    draw(); }, d.v === 'archive' ? 'Archived' : ''),
+  'gm-draft': () => guard(async () => { GM.busy = true; draw(); const r = await DB.fn('gmail', { op: 'draft', id: GM.sel, hint: GM.hint }); GM.busy = false; if (r.ok) GM.reply = r.text; else toast(r.error); UI.keepScroll = true; draw(); }),
+  'gm-send': () => guard(async () => {
+    const th = GM.th, ms = th.messages, last = ms[ms.length - 1], body = (GM.reply || '').trim();
+    if (!body) { toast('Write the reply first'); return; }
+    if (/\[check:/i.test(body)) { toast('Fill in the [check: …] parts first'); return; }
+    const other = [...ms].reverse().find(m => !/info@ascendanceacademy\.com\.au/i.test(m.from)), to = other ? other.from : last.to;
+    if (!confirm(`Send this reply from info@ to ${gmName(to)}?`)) return;
+    GM.busy = true; draw();
+    const subj = (ms[0].subject || '').replace(/^(re:\s*)*/i, ''), r = await DB.fn('gmail', { op: 'send', to, subject: 'Re: ' + subj, body, threadId: th.id, inReplyTo: last.msgId, refs: last.refs });
+    GM.busy = false; if (!r.ok) { toast(r.error); draw(); return; }
+    GM.reply = ''; GM.hint = ''; await gmOpen(th.id); toast('Sent from info@');
+  }),
+  'gm-new': () => modal('New email from info@', `<form class="form" data-form="gm-new">${field('To', inp('to', '', 'email', 'required'), 'full')}${field('Subject', inp('subject', '', 'text', 'required'), 'full')}${field('Message', '<textarea name="body" rows="9" required></textarea>', 'full')}<div class="full"><button class="btn pri">Send from info@</button></div></form>`, { wide: true }),
+  'gm-att': d => guard(async () => { const r = await DB.fn('gmail', { op: 'attachment', msg: d.msg, att: d.att }); if (!r.ok) { toast(r.error); return; }
+    const bin = atob(r.data.replace(/-/g, '+').replace(/_/g, '/')), u8 = Uint8Array.from(bin, c => c.charCodeAt(0)), a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([u8], { type: d.type || 'application/octet-stream' })); a.download = d.name || 'file'; a.click(); })
+});
+FORMS['gm-new'] = async (f, v) => { const r = await DB.fn('gmail', { op: 'send', to: v.to, subject: v.subject, body: v.body }); if (!r.ok) { toast(r.error); return; } closeModal(); toast('Sent from info@'); if (GM.box === 'sent') gmLoad().then(draw); };
 
 // ---------- Claude suggestions (the ai function: counts and wording only, never family details) ----------
 const AI = { opts: [], sugg: [] };

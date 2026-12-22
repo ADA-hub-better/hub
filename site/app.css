@@ -403,3 +403,5 @@ details>summary.tday{cursor:pointer}
 .hlf .hf-l,.bkf .hf-l{font-weight:600}
 .hf-ck input,.hf-fam input[type=checkbox]{width:auto!important;flex:none;margin:0}
 .hf-2 > div > .hf-l:first-child{margin-top:12px}
+.mob-only{display:none}
+@media (max-width:860px){.mob-only{display:inline-block;margin-bottom:4px}}
