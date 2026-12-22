@@ -72,6 +72,30 @@ function index() {
   S.automations.sort((a, b) => a.sort - b.sort);
 }
 const isAdmin = () => S.me && ['owner', 'admin'].includes(S.me.role);
+// ---------- Access levels (22 Dec 2026, Mark): by role, owners change them in Settings → Access levels ----------
+// Levels: none < view < edit < approve. Owners always have everything. Managers (admin) see holds and cancellations and recommend;
+// owners approve. Front desk takes holds and cancellations. Payroll and money stay with owners. The database checks approvals too.
+const LEVELS = ['none', 'view', 'edit', 'approve'];
+const ROLE_NAMES = { admin: 'Manager', desk: 'Front desk', teacher: 'Teacher' };
+const ACCESS_AREAS = [
+  ['today', 'My Day', 'view'], ['inbox', 'Inbox (texts, GHL and info@ email)', 'edit'], ['care', 'Keep in touch', 'edit'], ['families', 'Families', 'edit'], ['timetable', 'Timetable and rolls', 'edit'],
+  ['passes', 'Class passes', 'edit'], ['memberships', 'Holds & cancellations', 'approve'], ['reenrol', 'Re-enrolment', 'edit'], ['progress', 'Progress', 'edit'], ['events', 'Shows & exams', 'edit'],
+  ['automations', 'Texts & emails', 'approve'], ['workflows', 'Workflows', 'edit'], ['mail', 'Family emails', 'approve'], ['messages', 'Automatic messages', 'view'],
+  ['dashboard', 'Dashboard (numbers and money)', 'view'], ['incidents', 'Incidents', 'edit'], ['roster', 'Roster & hours', 'edit'], ['payroll', 'Payroll and pay rates', 'edit'],
+  ['parties', 'Birthday parties', 'edit'], ['shop', 'Shop & stock', 'edit'], ['prints', 'Print requests', 'approve'], ['settings', 'Settings', 'edit'], ['kiosk', 'Check-in kiosk', 'view'], ['tv', 'Foyer TV', 'view']];
+const ACCESS_DEFAULT = {
+  today: { admin: 'view', desk: 'view', teacher: 'view' }, inbox: { admin: 'edit', desk: 'edit', teacher: 'none' }, care: { admin: 'edit', desk: 'edit', teacher: 'none' },
+  families: { admin: 'edit', desk: 'edit', teacher: 'view' }, timetable: { admin: 'edit', desk: 'edit', teacher: 'edit' }, passes: { admin: 'edit', desk: 'edit', teacher: 'none' },
+  memberships: { admin: 'edit', desk: 'edit', teacher: 'none' }, reenrol: { admin: 'edit', desk: 'edit', teacher: 'none' }, progress: { admin: 'edit', desk: 'view', teacher: 'edit' },
+  events: { admin: 'edit', desk: 'edit', teacher: 'edit' }, automations: { admin: 'edit', desk: 'view', teacher: 'none' }, workflows: { admin: 'edit', desk: 'view', teacher: 'none' },
+  mail: { admin: 'edit', desk: 'none', teacher: 'none' }, messages: { admin: 'view', desk: 'view', teacher: 'none' }, dashboard: { admin: 'view', desk: 'none', teacher: 'none' },
+  incidents: { admin: 'edit', desk: 'edit', teacher: 'edit' }, roster: { admin: 'edit', desk: 'view', teacher: 'view' }, payroll: { admin: 'none', desk: 'none', teacher: 'none' },
+  parties: { admin: 'edit', desk: 'edit', teacher: 'none' }, shop: { admin: 'edit', desk: 'edit', teacher: 'none' }, prints: { admin: 'edit', desk: 'view', teacher: 'none' },
+  settings: { admin: 'edit', desk: 'none', teacher: 'none' }, kiosk: { admin: 'view', desk: 'view', teacher: 'view' }, tv: { admin: 'view', desk: 'view', teacher: 'none' } };
+const accessMap = () => { const saved = ((S.settings || []).find(x => x.key === 'access') || {}).value || {}; const out = {}; ACCESS_AREAS.forEach(([k]) => out[k] = Object.assign({}, ACCESS_DEFAULT[k], saved[k] || {})); return out; };
+function levelOf(area, role) { role = role || (S.me && S.me.role); if (role === 'owner') return 'approve'; const a = accessMap()[area]; return a ? (a[role] || 'none') : (role === 'admin' ? 'edit' : 'none'); }
+const can = (area, lvl = 'view') => !!S.me && LEVELS.indexOf(levelOf(area)) >= LEVELS.indexOf(lvl);
+
 const fam = id => S._families[id] || {};
 const kids = fid => S.students.filter(s => s.family_id === fid).sort((a, b) => a.first.localeCompare(b.first));
 const sname = s => s ? `${s.first} ${s.last}` : '';
@@ -280,7 +304,8 @@ function draw() {
   if (r.name === 'kiosk') { sessionStorage.setItem('kiosk-lock', '1'); qsClose(); $('#app').innerHTML = kiosk(r.args); return; }
   if (r.name === 'tv') { sessionStorage.setItem('tv-lock', '1'); qsClose(); tvStart(); return; }
   tvStop();
-  const fn = SCREENS[r.name] || SCREENS.today;
+  const area = { family: 'families', class: 'timetable' }[r.name] || r.name;
+  const fn = (SCREENS[r.name] && (!ACCESS_DEFAULT[area] || can(area, 'view'))) ? SCREENS[r.name] : (SCREENS[r.name] ? () => head('No access', '') + '<div class="card"><p class="muted" style="margin:0">Your access level doesn\'t include this part of the hub. An owner can change it in Settings → Access levels.</p></div>' : SCREENS.today);
   let html; try { html = fn(...r.args); } catch (e) { console.error(e); html = `<div class="card">This screen hit a problem: ${esc(e.message)}</div>`; }
   const y = window.scrollY, focus = document.activeElement && document.activeElement.id;
   $('#app').innerHTML = shell(html);
@@ -557,9 +582,9 @@ SCREENS.messages = () => {
 
 // ---------- Settings ----------
 SCREENS.settings = () => {
-  if (!isAdmin()) return '<p>Only the owner and admins can change settings.</p>';
+  if (!can('settings', 'view')) return '<p>Your access level doesn\'t include settings.</p>';
   const tab = UI.setTab || 'studio';
-  const tabs = `<div class="tabs">${[['studio', 'Studio'], ['staff', 'Staff'], ['plans', 'Membership plans'], ['classes', 'Classes'], ['skills', 'Skills'], ['scripts', 'Call scripts'], ['checks', 'Checklists'], ['efc', 'EFC'], ['ghl', 'GHL']].map(([k, l]) => `<button data-act="set-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="tabs">${[['studio', 'Studio'], ['staff', 'Staff'], ...(isOwner() ? [['access', 'Access levels']] : []), ['plans', 'Membership plans'], ['classes', 'Classes'], ['skills', 'Skills'], ['scripts', 'Call scripts'], ['checks', 'Checklists'], ['efc', 'EFC'], ['ghl', 'GHL']].map(([k, l]) => `<button data-act="set-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   let body = '';
   if (tab === 'studio') {
     const s = S.studio;
@@ -572,6 +597,12 @@ SCREENS.settings = () => {
         <label class="check"><input type="checkbox" name="daily_email" ${s.daily_email ? 'checked' : ''}> Send the daily email</label></div>
       ${field('Send it to (leave blank for the owners on the Staff tab; separate several with commas)', inp('daily_to', s.daily_to, 'text', 'placeholder="owner@example.com"'), 'full')}
       <div class="full row"><button class="btn pri">Save</button>${DB.demo ? '' : '<button type="button" class="btn" data-act="daily-preview">Preview the email</button><button type="button" class="btn" data-act="daily-test">Send a test now</button>'}<span class="small muted" id="dailyMsg"></span></div></form>`;
+  } else if (tab === 'access' && isOwner()) {
+    const m = accessMap();
+    body = `<div class="card"><h2 style="margin-top:0">Access levels</h2><p class="muted small">What each role can do. Owners always have everything. <b>View</b> sees it, <b>Edit</b> works in it, <b>Approve</b> makes the final call (holds and cancellations, texts and emails going live, print orders). Changes apply the next time each person opens the hub.</p>
+      <div style="overflow:auto"><table class="tbl"><thead><tr><th>Area</th><th>Owner</th>${Object.entries(ROLE_NAMES).map(([r, l]) => `<th>${l}</th>`).join('')}</tr></thead><tbody>
+      ${ACCESS_AREAS.map(([k, l, top]) => `<tr><td>${esc(l)}</td><td>${chip('Everything', 'ok')}</td>${Object.keys(ROLE_NAMES).map(r => `<td><select data-input="access" data-k="${k}" data-r="${r}" style="width:auto">${LEVELS.slice(0, LEVELS.indexOf(top) + 1).map(v => opt(v, v[0].toUpperCase() + v.slice(1), m[k][r])).join('')}</select></td>`).join('')}</tr>`).join('')}
+      </tbody></table></div><button class="btn sm" style="margin-top:12px" data-act="access-reset">Back to the defaults</button></div>`;
   } else if (tab === 'staff') {
     body = `<div class="card"><p class="muted small">Add each staff member with the email they will sign in with. Owners and admins can change settings and message wording; desk staff and teachers run classes, families and passes.</p><div class="list">${S.staff.map(p => `<div class="item"><div class="grow"><div class="t">${esc(p.name)} ${p.user_id ? '' : chip('Not signed in yet')}</div><div class="s">${esc(p.email)}${p.mobile ? ' · ' + esc(p.mobile) : ''}</div></div>
       <select data-input="staff-role" data-id="${p.id}" style="width:auto" aria-label="Role" ${p.id === S.me.id ? 'disabled' : ''}>${['owner', 'admin', 'desk', 'teacher'].map(r => opt(r, r[0].toUpperCase() + r.slice(1), p.role)).join('')}</select>
@@ -953,7 +984,9 @@ document.addEventListener('change', e => {
     if (first) sel.value = first.c.id;
   }
   if (k === 'progClass') location.hash = '#/progress/' + el.value;
-  if (k === 'staff-role') guard(async () => { await DB.update('staff', el.dataset.id, { role: el.value }); await refresh(['staff']); }, 'Role changed');
+  if (k === 'staff-role') { if (!isOwner()) { toast('Only an owner can change roles'); draw(); return; } guard(async () => { await DB.update('staff', el.dataset.id, { role: el.value }); await refresh(['staff']); }, 'Role changed'); }
+  if (k === 'access') guard(async () => { const cur = ((S.settings || []).find(x => x.key === 'access') || {}).value || {}; const v = JSON.parse(JSON.stringify(cur)); (v[el.dataset.k] = v[el.dataset.k] || {})[el.dataset.r] = el.value;
+    await DB.upsert('settings', { key: 'access', value: v }, 'key'); audit('access_change', { area: el.dataset.k, role: el.dataset.r, level: el.value }); await refresh(['settings']); }, 'Saved');
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 window.addEventListener('hashchange', () => { closeModal(); if (!location.hash.startsWith('#/kiosk')) UI.kq = ''; window.scrollTo(0, 0); draw(); });
@@ -1918,7 +1951,7 @@ document.addEventListener('input', e => { if (e.target.dataset && e.target.datas
 const isTeacher = () => S.me && S.me.role === 'teacher';
 const TEACHER_NAV = ['today', 'timetable', 'families', 'progress', 'events', 'incidents', 'roster', 'kiosk'];
 function navList() {
-  const ok = k => isTeacher() ? TEACHER_NAV.includes(k) : !(['settings', 'dashboard'].includes(k) && !isAdmin());
+  const ok = k => can(k, 'view');
   const out = [];
   NAV.forEach(x => { if (x[0] === 'hd') out.push(x); else if (ok(x[0])) out.push(x); });
   return out.filter((x, i) => x[0] !== 'hd' || (out[i + 1] && out[i + 1][0] !== 'hd'));
@@ -2670,7 +2703,7 @@ function hlCard(h) {
     ${h.cert_file ? hcRow('Medical certificate ', `<a href="#" data-act="cert-view" data-id="${h.id}">Uploaded by the family</a>`) : ''}
     ${h.words ? `<p class="note">Family's words: ${esc(h.words)}</p>` : ''}${h.staff_note ? `<p class="note">Staff notes: ${esc(h.staff_note)}</p>` : ''}
     ${ext && g === 'efc' ? `<p class="note">Extension: in EFC, change the date billing restarts to ${esc(fmtD(h.end_date))}.</p>` : ''}
-    ${g ? `<div class="chips" style="margin-top:8px">${g === 'waiting' ? (isAdmin() ? B('approve', 'Approve', 1) + `<button type="button" class="tg" data-act="hl-open" data-id="${h.id}" data-m="dates">Change dates and approve</button>` + B('decline', 'Decline') : '<span class="tsum">The owner approves or declines this.</span>') : ''}
+    ${g ? `<div class="chips" style="margin-top:8px">${g === 'waiting' && !can('memberships', 'approve') && can('memberships', 'edit') ? `<button type="button" class="tg" data-act="rec-open" data-k="hold" data-id="${h.id}">Recommend to the owner</button>` : ''}${g === 'waiting' ? (can('memberships', 'approve') ? B('approve', 'Approve', 1) + `<button type="button" class="tg" data-act="hl-open" data-id="${h.id}" data-m="dates">Change dates and approve</button>` + B('decline', 'Decline') : '<span class="tsum">The owner approves or declines this.</span>') : ''}
       ${g === 'sign' ? B('resend', 'Resend signing link', 1) + B('paper', 'Signed on paper') + B('efc', 'Done in EFC anyway') : ''}${g === 'cert' ? B('cert', 'Certificate received', 1) : ''}${g === 'efc' ? B('efc', 'Done in EFC', 1) : ''}
       ${g === 'resume' || g === 'onhold' ? B('resume', 'Restarted in EFC', g === 'resume') : ''}${canExt ? `<button type="button" class="tg" data-act="hl-open" data-id="${h.id}" data-m="extend">Extend this hold</button>` : ''}
       <button type="button" class="tg" data-act="hl-open" data-id="${h.id}" data-m="edit">Edit hold</button>${B('cancelling', 'Cancelling instead')}</div>` : `<p class="tsum" style="margin-top:6px">${st(h.status)}</p>`}
@@ -2707,7 +2740,7 @@ function cxCard(c) {
     ${c.words ? `<p class="note">${esc(c.words)}</p>` : ''}${c.complaint_outcome ? hcRow('Complaint outcome: ', esc(c.complaint_outcome)) : ''}${c.staff_note ? `<p class="note">Staff notes: ${esc(c.staff_note)}</p>` : ''}
     ${g ? `<div class="bkf">${c.complaint && !c.complaint_outcome ? `<label class="hf-l">Complaint: what happened, and how it was resolved<input id="cx_note_${c.id}"></label>` : ''}${sg2 ? `<label class="hf-l">Date their email came in<input type="date" id="cx_date_${c.id}" value="${t}" max="${t}"></label>` : ''}${c.last_payment && !sg2 && isAdmin() ? `<label class="hf-l">New last payment date (only if changing it)<input type="date" id="cx_date_${c.id}"></label>` : ''}
       <label class="hf-l">Saved by<select id="cx_by_${c.id}">${opt('', 'Me')}${S.staff.filter(s => s.active && s.id !== S.me.id).map(s => opt(s.name.split(' ')[0], s.name.split(' ')[0])).join('')}</select></label></div>
-    <div class="chips" style="margin-top:8px">${g === 'awaiting' && isAdmin() ? `<button type="button" class="btn pri sm" data-act="cx-early" data-id="${c.id}" data-v="1">Approve early stop</button><button type="button" class="tg" data-act="cx-early" data-id="${c.id}" data-v="">Hold to ${noticeDays()} days</button>` : ''}
+    <div class="chips" style="margin-top:8px">${g === 'awaiting' && !can('memberships', 'approve') && can('memberships', 'edit') ? `<button type="button" class="tg" data-act="rec-open" data-k="cancel" data-id="${c.id}">Recommend to the owner</button>` : ''}${g === 'awaiting' && can('memberships', 'approve') ? `<button type="button" class="btn pri sm" data-act="cx-early" data-id="${c.id}" data-v="1">Approve early stop</button><button type="button" class="tg" data-act="cx-early" data-id="${c.id}" data-v="">Hold to ${noticeDays()} days</button>` : ''}
       ${c.complaint && !c.complaint_outcome ? `<button type="button" class="tg" data-act="cx-a" data-a="complaint" data-id="${c.id}">Save complaint outcome</button>` : ''}${sg2 ? `<button type="button" class="btn pri sm" data-act="cx-a" data-a="email" data-id="${c.id}">Email received</button>` : ''}${c.last_payment && !sg2 && isAdmin() ? `<button type="button" class="tg" data-act="cx-a" data-a="lastpay" data-id="${c.id}">Change last payment</button>` : ''}
       ${act ? `<button type="button" class="btn pri sm" data-act="cx-a" data-a="efc" data-id="${c.id}">Done in EFC</button>` : ''}${!sg && sr && f.email ? `<button type="button" class="tg" data-act="cx-a" data-a="resend" data-id="${c.id}">Resend signing link</button>` : ''}
       ${['waiting', 'awaiting', 'sent', 'signed'].includes(c.status) ? `<button type="button" class="tg" data-act="cx-a" data-a="withdrawn" data-id="${c.id}">Changed their mind</button><button type="button" class="tg" data-act="cx-a" data-a="saved" data-id="${c.id}">Saved: they're staying</button>` : ''}</div>` : `<p class="tsum" style="margin-top:6px">${st(c.status)}</p>`}</div>`;
@@ -2783,7 +2816,7 @@ Object.assign(ACT, {
   'cx-tab': d => { UI.cxTab = d.v; draw(); },
   'hl-open': d => { UI.hlOpen = d.id ? { id: d.id, mode: d.m } : null; UI.keepScroll = true; draw(); },
   'hl-approve': d => guard(async () => {
-    if (!isAdmin()) return toast('Only the owner or an admin can approve holds');
+    if (!can('memberships', 'approve')) return toast('Only an owner can approve holds. Use Recommend to the owner.');
     const h = S.holds.find(x => x.id === d.id); if (!h || h.status !== 'waiting') return;
     const p = { status: 'sent', approved_by: meFirst(), approved_at: new Date().toISOString() };
     if (d.dates) { const s0 = $('#hl_s').value, e0 = $('#hl_e').value; if (!s0 || !e0 || e0 <= s0) return toast('Check the dates: the hold must end after it starts.');
@@ -2791,7 +2824,7 @@ Object.assign(ACT, {
     await DB.update('holds', h.id, p); UI.hlOpen = null; await load(['holds', 'sign_requests']);
     await holdSend(S.holds.find(x => x.id === h.id)); audit('hold_approved', { ref: h.ref }); await refresh();
   }, 'Approved. The agreement is ready for the family to sign.'),
-  'hl-decline': d => { if (!confirm('Decline this hold? It is acted on straight away. Please call the family to let them know and talk through the options.')) return; guard(async () => {
+  'hl-decline': d => { if (!can('memberships', 'approve')) return toast('Only an owner can decline a hold. Use Recommend to the owner.'); if (!confirm('Decline this hold? It is acted on straight away. Please call the family to let them know and talk through the options.')) return; guard(async () => {
     const h = S.holds.find(x => x.id === d.id); await DB.update('holds', h.id, { status: 'declined', approved_by: meFirst() + ' (declined)', approved_at: new Date().toISOString() });
     if (h.extends) await DB.update('holds', h.extends, { extended_by: null });
     audit('hold_declined', { ref: h.ref }); await refresh();
@@ -2829,7 +2862,7 @@ Object.assign(ACT, {
     toast(meets ? `Saved as ${n.ref} (${total} weeks in total). The extension agreement is ready for the family to sign.` : `Saved as ${n.ref}. Sent to the owner to approve.`);
   }),
   'cx-early': d => guard(async () => {
-    if (!isAdmin()) return toast('Only the owner or an admin can decide this');
+    if (!can('memberships', 'approve')) return toast('Only an owner can decide this. Use Recommend to the owner.');
     const c = S.cancellations.find(x => x.id === d.id), back = signedOf(c) ? 'signed' : 'sent';
     if (d.v) { await DB.update('cancellations', c.id, { status: back, early: true, last_class: c.wanted_last, last_payment: c.wanted_last, approved_by: meFirst(), approved_at: new Date().toISOString() });
       await load(['cancellations']); const nc = S.cancellations.find(x => x.id === c.id); await queue('cancel_earlystop', fam(c.family_id), cxVars(nc), 'cancel_earlystop:' + c.id); }
@@ -3236,6 +3269,20 @@ Object.assign(ACT, {
     a.href = URL.createObjectURL(new Blob([u8], { type: d.type || 'application/octet-stream' })); a.download = d.name || 'file'; a.click(); })
 });
 FORMS['gm-new'] = async (f, v) => { const r = await DB.fn('gmail', { op: 'send', to: v.to, subject: v.subject, body: v.body }); if (!r.ok) { toast(r.error); return; } closeModal(); toast('Sent from info@'); if (GM.box === 'sent') gmLoad().then(draw); };
+
+
+Object.assign(ACT, {
+  'access-reset': () => { if (!confirm('Put every access level back to the defaults?')) return; guard(async () => { await DB.upsert('settings', { key: 'access', value: {} }, 'key'); await refresh(['settings']); }, 'Back to the defaults'); },
+  'rec-open': d => modal('Recommend to the owner', `<form class="form" data-form="rec" data-k="${d.k}" data-id="${d.id}">${field('Your recommendation', `<select name="rec">${opt('approve', d.k === 'hold' ? 'Approve the hold as asked' : 'Approve the early stop')}${opt('change', d.k === 'hold' ? 'Approve with different dates' : 'Hold them to the full notice')}${opt('decline', d.k === 'hold' ? 'Decline' : 'Talk to the family first')}</select>`, 'full')}
+    ${field('Why (the owner sees this)', '<textarea name="why" rows="4" required></textarea>', 'full')}<div class="full"><button class="btn pri">Send to the owner</button></div><p class="muted small full">It goes on the record and on the owners' to-do list. The owner makes the final call.</p></form>`)
+});
+FORMS.rec = async (f, v) => {
+  const kind = f.dataset.k, id = f.dataset.id, rec = f.rec.options[f.rec.selectedIndex].text, line = `Recommended by ${meFirst()} (${dShort()}): ${rec}. ${v.why}`;
+  const r = kind === 'hold' ? S.holds.find(x => x.id === id) : S.cancellations.find(x => x.id === id); if (!r) return;
+  await DB.update(kind === 'hold' ? 'holds' : 'cancellations', id, { staff_note: addNote(r.staff_note, line) });
+  for (const o of S.staff.filter(x => x.role === 'owner' && x.active)) await DB.insert('tasks', { title: `Decide ${r.ref} (${kind === 'hold' ? 'hold' : 'cancellation'}): ${meFirst()} recommends "${rec}"`, family_id: r.family_id, assigned_to: o.id, created_by: S.me.id });
+  audit('recommend', { ref: r.ref, rec }); closeModal(); await refresh([kind === 'hold' ? 'holds' : 'cancellations', 'tasks']); toast('Sent to the owner');
+};
 
 // ---------- Claude suggestions (the ai function: counts and wording only, never family details) ----------
 const AI = { opts: [], sugg: [] };
