@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="../app.css">
 <link rel="stylesheet" href="../parent.css">
 <style>
-.ev-hero{background:linear-gradient(135deg,#742083,#ee2a7f);color:#fff;border-radius:18px;padding:22px 20px;margin-bottom:14px}.ev-hero h1{color:#fff;margin:6px 0 4px}.ev-hero p{margin:0;opacity:.95}
+.ev-hero{background:linear-gradient(135deg,#742083,#ee2a7f);color:#fff;border-radius:18px;padding:22px 20px;margin-bottom:14px}.ev-hero h1{color:#fff;margin:6px 0 4px}.ev-gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:14px}.ev-gal img{width:100%;height:120px;object-fit:cover;border-radius:12px;display:block}.ev-hero p{margin:0;opacity:.95}
 .ev-kv{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.ev-kv span{background:rgba(255,255,255,.18);border-radius:20px;padding:4px 11px;font-size:13px}
 .sess{display:flex;align-items:center;gap:10px;border:1px solid #e7dff2;border-radius:12px;padding:10px 12px;margin:6px 0;background:#fff;cursor:pointer}.sess.full{opacity:.5;cursor:not-allowed}.sess input{width:auto}
 .sess .g{flex:1}.sess .p{font-weight:700}.kidrow{border:1px solid #eee;border-radius:12px;padding:10px;margin:8px 0}.tot{font-size:20px;font-weight:800;color:#742083}
@@ -34,12 +34,15 @@
   const d = e.details || {}, money = n => '$' + Number(n || 0).toFixed(Number(n) % 1 ? 2 : 0);
   document.title = e.name + ' · Ascendance Academy';
   if (qs.get('paid')) { show(`<div class="card"><h1>You're booked in!</h1><p>Thank you. Payment received for <b>${esc(e.name)}</b> (booking ${esc(qs.get('paid'))}). We'll email and text the details before the day.</p>${d.bring ? `<p><b>What to bring:</b> ${esc(d.bring)}</p>` : ''}<p class="muted small">Questions? Call 0432 997 949.</p></div>`); return; }
+  const TH = { stars: ['#742083', '#ee2a7f'], sunshine: ['#ff8a00', '#ee2a7f'], night: ['#1d1238', '#742083'], sea: ['#0077b6', '#00b4a6'] };
+  const heroBg = x => { const [c1, c2] = TH[x.theme] || TH.stars; return x.cover ? `linear-gradient(180deg,${c1}33,${c2}dd),url('${String(x.cover).replace(/'/g, '%27')}') center/cover` : `linear-gradient(135deg,${c1},${c2})`; };
   const sess = e.sessions || [];
   const when = x => `${x.date ? date(x.date) : ''}${x.start ? ' · ' + time(x.start) + (x.end ? '–' + time(x.end) : '') : ''}`;
   show(`${!e.live ? '<div class="prev">Preview: this page isn\'t live yet. Only people with this link can see it, and bookings are off.</div>' : ''}
     ${qs.get('cancelled') ? '<div class="prev">Payment was cancelled, so you are not booked in yet. You can try again below.</div>' : ''}
-    <div class="ev-hero"><div class="small" style="opacity:.9">Ascendance Academy</div><h1>${esc(e.name)}</h1><p>${esc(d.tagline || '')}</p>
+    <div class="ev-hero" style="background:${heroBg(d)}${d.cover ? ';min-height:260px;display:flex;flex-direction:column;justify-content:flex-end;text-shadow:0 1px 8px rgba(0,0,0,.45)' : ''}"><div class="small" style="opacity:.9">Ascendance Academy</div><h1>${esc(e.name)}</h1><p>${esc(d.tagline || '')}</p>
       <div class="ev-kv">${d.ages ? `<span>Ages ${esc(d.ages)}</span>` : ''}${d.times ? `<span>${esc(d.times)}</span>` : ''}<span>${esc(e.venue || '9A Resolution Drive, Caringbah')}</span>${d.price_note ? `<span>${esc(d.price_note)}</span>` : ''}</div></div>
+    ${(d.photos || []).filter(u => u !== d.cover).length ? `<div class="ev-gal">${(d.photos || []).filter(u => u !== d.cover).map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join('')}</div>` : ''}
     <div class="card">${d.about ? `<p style="margin-top:0;white-space:pre-line">${esc(d.about)}</p>` : ''}${d.bring ? `<p><b>What to bring:</b> ${esc(d.bring)}</p>` : ''}${d.members ? `<p class="small muted">${esc(d.members)}</p>` : ''}</div>
     <div class="card"><h2 style="margin-top:0">Book</h2>
     <form id="f" class="stack" novalidate>

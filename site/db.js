@@ -42,6 +42,8 @@
       async upsert(t, row, onConflict) { return ok(await sb.from(t).upsert(row, { onConflict }).select()); },
       async del(t, m) { return ok(await match(sb.from(t).delete(), m)); },
       // profile photos: a private bucket only signed-in staff can reach; shown through short-lived links
+      async artUp(path, blob) { const { error } = await sb.storage.from('event-art').upload(path, blob, { upsert: true, contentType: 'image/jpeg', cacheControl: '31536000' }); if (error) throw new Error(error.message); return sb.storage.from('event-art').getPublicUrl(path).data.publicUrl; },
+      async artDel(url) { const m = String(url || '').match(/\/event-art\/(.+)$/); if (m) await sb.storage.from('event-art').remove([decodeURIComponent(m[1])]); },
       async photoUp(path, blob) { const { error } = await sb.storage.from('photos').upload(path, blob, { upsert: true, contentType: 'image/jpeg', cacheControl: '86400' }); if (error) throw new Error(error.message); },
       async photoUrls(paths) { if (!paths.length) return {}; const { data, error } = await sb.storage.from('photos').createSignedUrls(paths, 6 * 3600); if (error) throw new Error(error.message); const o = {}; (data || []).forEach(x => { if (x.signedUrl) o[x.path] = x.signedUrl; }); return o; },
       async photoDel(path) { await sb.storage.from('photos').remove([path]); },
@@ -456,6 +458,8 @@
         return [await this.insert(t, row)];
       },
       async del(t, m) { await ready(); D[t] = (D[t] || []).filter(x => !matches(x, m)); save(); return []; },
+      async artUp(path, blob) { return new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); }); },
+      async artDel() {},
       async photoUp(path, blob) { const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); }); const ph = JSON.parse(localStorage.getItem('demo-photos') || '{}'); ph[path] = url; localStorage.setItem('demo-photos', JSON.stringify(ph)); },
       async photoUrls(paths) { const ph = JSON.parse(localStorage.getItem('demo-photos') || '{}'); const o = {}; paths.forEach(p => { if (ph[p]) o[p] = ph[p]; }); return o; },
       async photoDel(path) { const ph = JSON.parse(localStorage.getItem('demo-photos') || '{}'); delete ph[path]; localStorage.setItem('demo-photos', JSON.stringify(ph)); },
