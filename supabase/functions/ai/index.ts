@@ -1,5 +1,6 @@
 // Ascendance Hub: Claude suggestions for Texts & emails and Workflows (22 Dec 2026, Mark).
 //  - act "wording": three better versions of one message, keeping its fill-ins. Owners and admins.
+//  - act "report": a report card after a grading (first name, level, result and stars only).
 //  - act "workflows": new workflows worth adding, from the studio's own numbers (counts only) and the messages already set up.
 // Nothing here sends or saves anything: staff pick a suggestion, it's saved switched off, and an owner approves it.
 // Claude only ever sees counts and wording: no family names, mobiles or emails. The key lives in the secret ANTHROPIC_API_KEY.
@@ -81,6 +82,13 @@ Answer with JSON only: {"suggestions":[{"name":"...","flow":"pass","trigger":"pa
         .map((s: { steps: { channel: string; body: string; days: number }[] }) => ({ ...s, steps: s.steps.filter((x) => x.body && okFills(x.body) && !(x.channel === "sms" && emoji.test(x.body))).map((x) => ({ ...x, channel: x.channel === "email" ? "email" : "sms", days: Math.max(0, Math.min(400, Math.round(+x.days || 0))) })) }))
         .filter((s: { steps: unknown[] }) => s.steps.length).slice(0, 4);
       return json({ ok: true, suggestions: sugg, facts });
+    }
+    if (body.act === "report") { // a report card after a grading: only first name, level, result and the stars ticked are sent
+      const out = await claude(VOICE.replace(/Rules: texts[^\n]*\n/, "") + `\nYou now write a child's report card after a grading at Ascendance. Talk to the family about their child, warmly and specifically, using only what you are given. Never invent results, skills or events.`,
+        `Child's first name: ${String(body.first ?? "").slice(0, 40)}\nStyle: ${String(body.discipline ?? "")}\nLevel: ${String(body.level ?? "")}\nResult: ${String(body.result ?? "")}\nStars (skills) ticked by their teacher: ${JSON.stringify(((body.stars ?? []) as unknown[]).slice(0, 40))}\nTeacher's own notes so far: ${String(body.notes ?? "").slice(0, 800)}
+Write three short parts: what went really well (2 to 3 sentences), what to work on next (1 to 2 concrete sentences), and a warm teacher's comment to the family (2 to 3 sentences). Keep the teacher's own notes if there are any.
+Answer with JSON only: {"strengths":"...","working_on":"...","comment":"..."}`, 1200);
+      return json({ ok: true, strengths: String(out.strengths ?? ""), working_on: String(out.working_on ?? ""), comment: String(out.comment ?? "") });
     }
     return json({ ok: false, error: "Unknown request." }, 400);
   } catch (e) { return json({ ok: false, error: e instanceof Error ? e.message : String(e) }); }

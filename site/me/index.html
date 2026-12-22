@@ -115,7 +115,7 @@ body{background:var(--bg);font-family:Nunito,system-ui,-apple-system,"Segoe UI",
 .ptabs .pplay span.ring svg{width:30px;height:30px}
 .ptabs .pplay.on,.ptabs .pplay{color:var(--brand-2)}
 .ptabs button.bounce svg{animation:pB .35s}@keyframes pB{40%{transform:translateY(-4px) scale(1.12)}}
-</style>
+.prc{border:1px solid #eadff5;border-radius:12px;padding:8px 12px;margin-top:8px;background:#fff}.prc summary{cursor:pointer}</style>
 </head>
 <body>
 <div class="ph" id="root"><p class="muted" style="padding:30px;text-align:center">Loading…</p></div>
@@ -135,8 +135,10 @@ body{background:var(--bg);font-family:Nunito,system-ui,-apple-system,"Segoe UI",
   let r = null, sess = [];
   const root = document.getElementById('root');
   const rpc = (n, a) => DB.rpc(n, Object.assign({ p_token: token }, a || {}));
+  let reports = [];
   async function load() {
     try { [r, sess] = await Promise.all([rpc('portal_get'), rpc('portal_sessions', { p_days: ui.days })]); sess = sess || []; } catch (e) { r = null; }
+    try { reports = (await rpc('portal_reports')) || []; } catch (e) { reports = []; }
   }
   await load();
   if (!r) { root.innerHTML = '<div class="wrap">' + P.logo + '<div class="card"><h1>This link is not working</h1><p>Please open the full link from our message, or call us on 0432 997 949 and we will send a new one.</p></div></div>'; return; }
@@ -273,6 +275,8 @@ body{background:var(--bg);font-family:Nunito,system-ui,-apple-system,"Segoe UI",
         ${att.length ? `<p class="small" style="margin:4px 0">Last 12 weeks: <b>${here}</b> classes${away ? `, ${away} away` : ''}.</p><div class="pdots">${att.slice().reverse().map(a => `<i class="${a.s === 'absent' ? 'a' : a.s === 'makeup' ? 'm' : ''}" title="${esc(date(a.d) + ' ' + a.n + ': ' + a.s)}"></i>`).join('')}</div>
           <ul class="lines">${att.slice(0, 6).map(a => `<li><span>${esc(date(a.d))} · ${esc(a.n)}</span>${a.s === 'absent' ? chip('Away', '') : a.s === 'makeup' ? chip('Make-up', 'warn') : a.s === 'trial' ? chip('Trial', 'brand') : chip('Here', 'ok')}</li>`).join('')}</ul>` : '<p class="small muted">Nothing yet.</p>'}
         ${(k.shows || []).length ? `<h3 style="margin:14px 0 0">Shows & exams</h3><ul class="lines">${k.shows.map(s => `<li><span>${esc(s.event)}${s.date ? ' · ' + esc(date(s.date)) : ''}<br><span class="s">${esc(s.group)}${s.costume ? ' · ' + esc(s.costume) + (s.size ? ' (size ' + esc(s.size) + ')' : ' (size needed)') : ''}${s.venue ? ' · ' + esc(s.venue) : ''}${s.result ? ' · Result: ' + esc(s.result) : ''}</span></span>${s.fee ? (s.paid ? chip('Paid', 'ok') : chip('$' + s.fee + ' to pay', 'err')) : ''}</li>`).join('')}</ul>` : ''}
+        ${reports.filter(x => x.student === k.id).length ? `<h3 style="margin:14px 0 0">Report cards</h3>${reports.filter(x => x.student === k.id).map(x => `<details class="prc"><summary><b>${esc(x.event || 'Grading')}</b>${x.date ? ' · ' + esc(date(x.date)) : ''}${x.result ? ' · ' + esc(x.result) : ''}</summary>
+          ${x.level ? `<p class="small" style="margin:6px 0"><b>Level:</b> ${esc(x.level)}</p>` : ''}${x.strengths ? `<p class="small" style="margin:6px 0"><b>What went really well</b><br>${esc(x.strengths)}</p>` : ''}${x.working_on ? `<p class="small" style="margin:6px 0"><b>What to work on next</b><br>${esc(x.working_on)}</p>` : ''}${x.comment ? `<p class="small" style="margin:6px 0"><b>From ${esc(x.teacher || 'your teacher')}</b><br>${esc(x.comment)}</p>` : ''}</details>`).join('')}` : ''}
         <h3 style="margin:14px 0 0">Health & photos</h3>
         <ul class="lines"><li><span class="s">Medical or allergies</span><span>${esc(k.medical || 'None')}</span></li><li><span class="s">Photos and videos</span><span>${k.media_ok ? 'OK' : 'Please leave out'}</span></li></ul>
         <button class="btn sm" data-act="health" data-k="${k.id}">Update</button></div>`;

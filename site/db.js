@@ -294,6 +294,8 @@
     const task = (title, fid) => D.tasks.push({ id: uid(), title, due: today(), family_id: fid || null, assigned_to: null, done: false, done_at: null, created_by: null, created_at: now() });
     function parentRpc(n, a) {
       if (n === 'studio_public') return studioPub();
+      if (n === 'portal_reports') { const f = (D.families || []).find(x => x.portal_token === a.p_token); if (!f) return []; const ids = D.students.filter(x => x.family_id === f.id).map(x => x.id);
+        return (D.report_cards || []).filter(r => r.status === 'shared' && ids.includes(r.student_id)).map(r => { const e = (D.events || []).find(x => x.id === r.event_id) || {}; return { id: r.id, student: r.student_id, event: e.name, date: e.date, level: r.level, result: r.result, strengths: r.strengths, working_on: r.working_on, comment: r.comment, teacher: 'Demo', shared: r.shared_at }; }); }
       if (n === 'public_classes') return { studio: studioPub(), classes: D.classes.filter(c => c.active && c.age_group !== 'star').sort((a, b) => a.day - b.day || a.start_time.localeCompare(b.start_time)).map(c => { const g = D.age_groups.find(x => x.id === c.age_group) || {}, p = D.programs.find(x => x.id === c.program_id) || {}; return { id: c.id, name: c.name, day: c.day, start: hm(c.start_time), end: hm(c.end_time), age_group: c.age_group, group: g.name, label: g.label, style: p.discipline, full: regulars(c.id) >= c.capacity }; }) };
       if (n === 'pass_request') {
         const p = a.p || {}; if (p.website) return { ok: true };
