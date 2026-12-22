@@ -1798,10 +1798,21 @@ function authScreen(msg = '') {
   $('#authForm').onsubmit = async e => {
     e.preventDefault(); const v = data(e.target), m = $('#authMsg'), b = e.target.querySelector('button');
     if (b.disabled) return; b.disabled = true; m.textContent = v.password ? 'Signing in…' : 'Sending…';
-    try { if (v.password) { await DB.auth.password(v.email, v.password); start(); } else { await DB.auth.link(v.email); m.textContent = 'Check your email for a sign-in link. It can take a minute to arrive.'; setTimeout(() => { b.disabled = false; }, 60000); return; } }
+    try { if (v.password) { await DB.auth.password(v.email, v.password); start(); } else { await DB.auth.link(v.email); codeBox(v.email); setTimeout(() => { b.disabled = false; }, 60000); return; } }
     catch (err) { m.textContent = /saving new user|rate limit/i.test(err.message) ? 'A sign-in email is already on its way. Check your inbox (and junk folder).' : err.message; }
     b.disabled = false;
   };
+}
+
+// the sign-in email also carries a 6-digit code: typing it here signs in inside the installed app (an iPhone Home Screen app
+// keeps its own sign-in, so tapping the link would only sign in Safari)
+function codeBox(email) {
+  const m = $('#authMsg');
+  m.innerHTML = `Check your email. <b>On this phone as an app?</b> Type the 6-digit code from the email here, instead of tapping the link.
+    <div class="row" style="gap:8px;margin-top:8px"><input id="otpIn" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Code from the email" style="flex:1"><button class="btn pri" id="otpGo" type="button">Sign in</button></div>`;
+  const go = async () => { const t = $('#otpIn').value.replace(/\D/g, ''); if (t.length < 6) return; $('#otpGo').disabled = true;
+    try { await DB.auth.code(email, t); start(); } catch (e) { $('#otpGo').disabled = false; toast(/expired|invalid/i.test(e.message) ? 'That code didn\'t work. Check it, or ask for a new email.' : e.message); } };
+  $('#otpGo').onclick = go; $('#otpIn').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }; $('#otpIn').focus();
 }
 let starting = false;
 async function start() {
