@@ -42,7 +42,7 @@ const STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 
 // ---------- state ----------
 const S = { me: null };
 const TABLES = ['staff', 'settings', 'age_groups', 'programs', 'classes', 'plans', 'families', 'students', 'memberships', 'enrolments',
-  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'events', 'event_groups', 'event_entries', 'incidents', 'reenrol', 'pass_requests', 'waitlist', 'referrals', 'checklist_ticks', 'shifts', 'parties', 'products', 'stock_moves', 'time_entries', 'workflows', 'print_requests'];
+  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'events', 'event_groups', 'event_entries', 'incidents', 'reenrol', 'pass_requests', 'waitlist', 'referrals', 'checklist_ticks', 'shifts', 'parties', 'products', 'stock_moves', 'time_entries', 'workflows', 'print_requests', 'report_cards'];
 async function load(list) {
   list = list || TABLES.concat(['attendance', 'outbox']);
   await Promise.all(list.map(async t => {
@@ -1618,14 +1618,16 @@ function eventView(id) {
       ${exam ? '' : `<td><input class="mini" value="${esc(en.size || '')}" placeholder="Size" data-ev-f="size" data-id="${en.id}" list="sizes" aria-label="Size"></td><td><select class="mini" data-ev-f="costume_status" data-id="${en.id}" aria-label="Costume">${COSTUME.map(([k, l]) => opt(k, l, en.costume_status)).join('')}</select></td>`}
       <td><label class="check"><input type="checkbox" data-ev-f="paid" data-id="${en.id}" ${en.paid ? 'checked' : ''}> ${g.fee ? money(g.fee) : 'Paid'}</label></td>
       ${exam ? `<td><select class="mini" data-ev-f="result" data-id="${en.id}" aria-label="Result">${RESULTS.map(r => opt(r, r || '—', en.result || '')).join('')}</select></td>` : ''}
+      ${exam ? `<td>${rcCell(en)}</td>` : ''}
       <td><button class="btn sm" data-act="ev-entry-del" data-id="${en.id}" aria-label="Remove ${esc(s.first)}">Remove</button></td></tr>`; };
   const groupsHtml = gs.map(g => { const rows = es.filter(en => en.group_id === g.id).sort((a, b) => sname(S._students[a.student_id]).localeCompare(sname(S._students[b.student_id]))); const c = g.class_id && cls(g.class_id);
     return `<section class="card"><div class="sec-title"><div><h2>${esc(g.name)}</h2><div class="muted small">${c ? esc(classLabel(c)) + ' · ' : ''}${g.costume ? 'Costume: ' + esc(g.costume) + ' · ' : ''}${g.fee ? money(g.fee) + ' each' : 'No fee'}</div></div><div class="acts"><button class="btn sm" data-act="ev-add-kid" data-g="${g.id}">${icon('plus')} Student</button>${c ? `<button class="btn sm" data-act="ev-fill" data-g="${g.id}" title="Add everyone in ${esc(c.name)}">Add whole class</button>` : ''}<button class="btn sm" data-act="ev-group-edit" data-g="${g.id}">Edit</button></div></div>
-      ${rows.length ? `<div class="tbl-wrap"><table class="tbl entries"><thead><tr><th>Student</th>${exam ? '' : '<th>Size</th><th>Costume</th>'}<th>Paid</th>${exam ? '<th>Result</th>' : ''}<th></th></tr></thead><tbody>${rows.map(en => entryRow(en, g)).join('')}</tbody></table></div>${exam ? '' : `<p class="muted small" style="margin:8px 0 0"><b>Order:</b> ${tally(g)}</p>`}` : '<p class="empty">No students yet.</p>'}</section>`; }).join('');
+      ${rows.length ? `<div class="tbl-wrap"><table class="tbl entries"><thead><tr><th>Student</th>${exam ? '' : '<th>Size</th><th>Costume</th>'}<th>Paid</th>${exam ? '<th>Result</th><th>Report card</th>' : ''}<th></th></tr></thead><tbody>${rows.map(en => entryRow(en, g)).join('')}</tbody></table></div>${exam ? '' : `<p class="muted small" style="margin:8px 0 0"><b>Order:</b> ${tally(g)}</p>`}` : '<p class="empty">No students yet.</p>'}</section>`; }).join('');
   const unpaid = x.unpaid, order = gs.filter(g => g.costume).map(g => `<div class="item"><div class="grow"><div class="t">${esc(g.costume)}</div><div class="s">${esc(g.name)}</div></div><div class="small" style="text-align:right">${tally(g)}<div class="muted tiny">${es.filter(en => en.group_id === g.id && en.costume_status === 'to_order').length} to order · ${es.filter(en => en.group_id === g.id && en.costume_status === 'arrived').length} to hand out</div></div></div>`).join('');
   return head(esc(e.name), `${esc(EV_KIND[e.kind])} · ${e.date ? fmtLong(e.date) : 'no date yet'}${e.venue ? ' · ' + esc(e.venue) : ''}`, `<a class="btn" href="#/events">‹ All events</a><button class="btn" data-act="ev-edit" data-id="${id}">Edit</button><button class="btn pri" data-act="ev-group-new" data-id="${id}">${icon('plus')} ${exam ? 'Exam level' : 'Routine'}</button>`) +
     (e.notes ? `<p class="muted" style="margin-top:-8px">${esc(e.notes)}</p>` : '') +
     `<div class="kpis"><div class="kpi"><b>${x.kids}</b><span>students</span></div>${exam ? `<div class="kpi"><b>${es.filter(en => passedRes(en.result)).length}</b><span>passed</span></div>` : `<a href="javascript:void 0" data-act="ev-tab" data-v="order" class="kpi ${x.toOrder ? 'hot' : 'zero'}"><b>${x.toOrder}</b><span>costumes to order</span></a><div class="kpi ${x.noSize ? 'hot' : 'zero'}"><b>${x.noSize}</b><span>sizes missing</span></div>`}<a href="javascript:void 0" data-act="ev-tab" data-v="money" class="kpi ${unpaid.length ? 'hot' : 'zero'}"><b>${money(x.owed)}</b><span>not paid yet (${unpaid.length})</span></a></div>
+    ${exam ? rcSummary(id) : ''}
     ${e.kind === 'workshop' ? `<div class="card row between" style="margin-bottom:12px"><p class="small" style="margin:0">Holiday workshop: add each day or session as a group with its fee. Children who aren't members can come too.</p><button class="btn sm pri" data-act="ws-guest" data-id="${id}">${icon('plus')} Add a non-member</button></div>` : ''}
     <div class="tabs">${[['groups', exam ? 'Levels' : e.kind === 'workshop' ? 'Days & sessions' : 'Routines'], ...(exam || e.kind === 'workshop' ? [] : [['run', 'Run sheet'], ['order', 'Costume order']]), ['money', 'Not paid']].map(([k, l]) => `<button data-act="ev-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}<button data-act="ev-print" style="margin-left:auto">Print</button></div>
     <datalist id="sizes">${['Child XXS', 'Child XS', 'Child S', 'Child M', 'Child L', 'Child XL', 'Adult XS', 'Adult S', 'Adult M', 'Adult L'].map(z => `<option value="${z}">`).join('')}</datalist>
@@ -3391,6 +3393,72 @@ Object.assign(ACT, {
   'pk-open': () => pkModal(),
   'pk-add': () => guard(async () => { const k = await DB.auth.passkeyAdd(); audit('passkey_added', { name: k && k.friendly_name }); closeModal(); await pkModal(); }, 'Passkey added. Next time, tap Sign in with a passkey.'),
   'pk-del': d => { if (!confirm('Remove this passkey?')) return; guard(async () => { await DB.auth.passkeyDel(d.id); closeModal(); await pkModal(); }, 'Removed'); }
+});
+
+// ---------- Report cards after a grading (22 Dec 2026, Mark) ----------
+// On each exam (grading) event: a card per student. It starts from the result, their level from EFC and the stars they have in it;
+// the teacher writes what went well, what to work on next and a comment (Claude can draft it). An owner approves it, then it's shared
+// to the family's parent app (and can be printed). Nothing is sent: families see it when they open their parent app.
+const RC_ST = { draft: ['Draft', ''], ready: ['Ready for the owner', 'warn'], approved: ['Approved', 'brand'], shared: ['Shared with family', 'ok'] };
+const rcOf = en => (S.report_cards || []).find(r => r.entry_id === en.id);
+const rcCell = en => { const r = rcOf(en), st = r ? RC_ST[r.status] : null; return `<button class="btn sm" data-act="rc-open" data-id="${en.id}">${r ? 'Open' : 'Write'}</button>${st ? ' ' + chip(st[0], st[1]) : ''}`; };
+function rcSummary(evId) {
+  const es = evEntries(evId), rs = es.map(rcOf).filter(Boolean), c = k => rs.filter(r => r.status === k).length;
+  if (!es.length) return '';
+  return `<section class="card" style="margin-bottom:12px"><div class="row between" style="flex-wrap:wrap;gap:8px"><div><h2 style="margin:0">Report cards</h2><p class="muted small" style="margin:4px 0 0">${rs.length} of ${es.length} written · ${c('ready')} ready for the owner · ${c('approved')} approved · ${c('shared')} shared with families</p></div>
+    <div class="row" style="gap:6px">${can('events', 'approve') && c('ready') ? `<button class="btn sm" data-act="rc-bulk" data-ev="${evId}" data-v="approve">Approve all ${c('ready')} ready</button>` : ''}${can('events', 'approve') && c('approved') ? `<button class="btn sm pri" data-act="rc-bulk" data-ev="${evId}" data-v="share">Share ${c('approved')} with families</button>` : ''}</div></div>
+    <p class="muted tiny" style="margin:6px 0 0">Families see shared cards in their parent app under My kids. Nothing is texted or emailed.</p></section>`;
+}
+function rcForm(en) {
+  const s = S._students[en.student_id] || {}, g = (S.event_groups || []).find(x => x.id === en.group_id) || {}, ev = (S.events || []).find(x => x.id === en.event_id) || {}, r = rcOf(en) || {};
+  const lv = efcLevels(s).find(x => g.discipline && nm(x.p).includes(nm(g.discipline).slice(0, 4))) || efcLevels(s)[0];
+  const stars = (S.student_skills || []).filter(k => k.student_id === s.id).map(k => (S.skills || []).find(x => x.id === k.skill_id)).filter(x => x && (!g.discipline || x.discipline === g.discipline));
+  const st = RC_ST[r.status || 'draft'];
+  modal(`Report card: ${sname(s)}`, `<form class="form" data-form="rc" data-id="${en.id}">
+    <div class="full row" style="gap:8px;flex-wrap:wrap">${chip(ev.name || 'Grading')} ${chip(g.name || '')} ${chip(st[0], st[1])}</div>
+    ${field('Level', inp('level', r.level || (lv ? `${lv.p}: ${lv.g.replace(/\s+/g, ' ')}` : g.name || ''), 'text'))}${field('Result', inp('result', r.result || en.result || '', 'text'))}
+    ${stars.length ? `<p class="full small" style="margin:0"><span class="muted">Stars ticked in ${esc(g.discipline || 'class')}:</span> ${stars.slice(0, 14).map(x => esc(x.name)).join(', ')}${stars.length > 14 ? '…' : ''}</p>` : ''}
+    ${field('What went really well', `<textarea name="strengths" rows="3">${esc(r.strengths || '')}</textarea>`, 'full')}
+    ${field('What to work on next', `<textarea name="working_on" rows="3">${esc(r.working_on || '')}</textarea>`, 'full')}
+    ${field("Teacher's comment", `<textarea name="comment" rows="4">${esc(r.comment || '')}</textarea>`, 'full')}
+    ${!DB.demo ? '<div class="full"><button type="button" class="btn sm" data-act="rc-ai">Draft with Claude</button> <span class="muted tiny">Fills the three boxes from the level, result and stars. Read and change it before saving.</span></div>' : ''}
+    <div class="full row" style="gap:8px;flex-wrap:wrap"><button class="btn pri" name="go" value="draft">Save draft</button><button class="btn" name="go" value="ready">Ready for the owner</button>
+      ${can('events', 'approve') ? `<button class="btn" name="go" value="approved">Approve</button>${r.status === 'shared' ? '' : '<button class="btn" name="go" value="shared">Approve and share</button>'}` : ''}
+      ${r.id ? `<button type="button" class="btn" style="margin-left:auto" data-act="rc-print" data-id="${en.id}">Print</button>` : ''}</div>
+    <p class="muted small full">${r.status === 'shared' ? 'Already in the family\'s parent app. Saving changes keeps it shared.' : 'Shared cards appear in the family\'s parent app. Only an owner approves and shares.'}</p></form>`, { wide: true });
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-form=rc] button[name=go]'); if (b) b.form.dataset.go = b.value; }, true);
+FORMS.rc = async (f, v) => {
+  const en = (S.event_entries || []).find(x => x.id === f.dataset.id), r = rcOf(en), go = f.dataset.go || 'draft', now = new Date().toISOString();
+  const row = { level: blank(v.level), result: blank(v.result), strengths: blank(v.strengths), working_on: blank(v.working_on), comment: blank(v.comment), updated_at: now };
+  if (!(r && r.status === 'shared' && go === 'draft')) row.status = go;
+  if (['approved', 'shared'].includes(go)) Object.assign(row, { approved_by: S.me.id, approved_at: now });
+  if (go === 'shared') row.shared_at = now;
+  if (r) await DB.update('report_cards', r.id, row);
+  else await DB.insert('report_cards', Object.assign({ entry_id: en.id, event_id: en.event_id, student_id: en.student_id, teacher_id: S.me.id, status: 'draft', created_at: now }, row));
+  if (go === 'ready' && !isOwner()) for (const o of S.staff.filter(x => x.role === 'owner' && x.active)) await DB.insert('tasks', { title: `Approve a report card: ${sname(S._students[en.student_id] || {})}`, assigned_to: o.id, created_by: S.me.id });
+  audit('report_card', { entry: en.id, status: row.status }); closeModal(); await refresh(['report_cards', 'tasks']); toast(go === 'shared' ? 'Shared with the family' : 'Saved');
+};
+Object.assign(ACT, {
+  'rc-open': d => rcForm((S.event_entries || []).find(x => x.id === d.id)),
+  'rc-ai': (d, b) => guard(async () => {
+    const f = document.querySelector('[data-form=rc]'), en = (S.event_entries || []).find(x => x.id === f.dataset.id), s = S._students[en.student_id] || {}, g = (S.event_groups || []).find(x => x.id === en.group_id) || {};
+    const stars = (S.student_skills || []).filter(k => k.student_id === s.id).map(k => (S.skills || []).find(x => x.id === k.skill_id)).filter(x => x && (!g.discipline || x.discipline === g.discipline)).map(x => x.level + ': ' + x.name);
+    b.disabled = true; const r = await DB.fn('ai', { act: 'report', first: s.first, discipline: g.discipline || g.name || '', level: f.level.value, result: f.result.value, stars, notes: [f.strengths.value, f.working_on.value, f.comment.value].filter(Boolean).join(' | ') }); b.disabled = false;
+    if (!r.ok) { toast(r.error || 'Claude is not available right now'); return; }
+    f.strengths.value = r.strengths || f.strengths.value; f.working_on.value = r.working_on || f.working_on.value; f.comment.value = r.comment || f.comment.value; toast('Drafted. Read it and change anything before saving.');
+  }),
+  'rc-bulk': d => { if (!confirm(d.v === 'share' ? 'Share every approved report card with the families? They appear in each parent app.' : 'Approve every report card that\'s ready?')) return;
+    guard(async () => { const now = new Date().toISOString(), es = evEntries(d.ev).map(rcOf).filter(Boolean);
+      for (const r of es.filter(r => r.status === (d.v === 'share' ? 'approved' : 'ready'))) await DB.update('report_cards', r.id, d.v === 'share' ? { status: 'shared', shared_at: now } : { status: 'approved', approved_by: S.me.id, approved_at: now });
+      await refresh(['report_cards']); }, d.v === 'share' ? 'Shared with families' : 'Approved'); },
+  'rc-print': d => { const en = (S.event_entries || []).find(x => x.id === d.id), r = rcOf(en), s = S._students[en.student_id] || {}, ev = (S.events || []).find(x => x.id === en.event_id) || {}, t = (S._staff[r.teacher_id] || {}).name || '';
+    const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to print');
+    w.document.write(`<!doctype html><title>Report card: ${esc(sname(s))}</title><style>body{font:15px/1.5 -apple-system,Segoe UI,Arial,sans-serif;color:#221d2b;max-width:680px;margin:30px auto;padding:0 20px}h1{color:#742083;margin:12px 0 2px}h3{color:#742083;margin:18px 0 4px}.m{color:#6b6478}.box{border:2px solid #ee2a7f;border-radius:14px;padding:18px 22px}</style>
+      <div class="box"><img src="${location.origin}/img/logo.png" alt="Ascendance Academy" style="height:44px"><h1>${esc(sname(s))}</h1><div class="m">${esc(ev.name || 'Grading')}${ev.date ? ' · ' + esc(fmtLong(ev.date)) : ''}</div>
+      <p><b>Level:</b> ${esc(r.level || '')}${r.result ? ' &nbsp; <b>Result:</b> ' + esc(r.result) : ''}</p>
+      ${r.strengths ? `<h3>What went really well</h3><p>${esc(r.strengths)}</p>` : ''}${r.working_on ? `<h3>What to work on next</h3><p>${esc(r.working_on)}</p>` : ''}${r.comment ? `<h3>Teacher's comment</h3><p>${esc(r.comment)}</p>` : ''}
+      <p class="m">${t ? esc(t.split(' ')[0]) + ', ' : ''}Ascendance Academy</p></div><script>setTimeout(()=>print(),300)<\/script>`); w.document.close(); }
 });
 // ---------- Claude suggestions (the ai function: counts and wording only, never family details) ----------
 const AI = { opts: [], sugg: [] };
