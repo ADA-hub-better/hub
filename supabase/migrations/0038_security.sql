@@ -275,7 +275,7 @@ create or replace function public.event_public(p_slug text, p_preview text defau
 $$;
 
 create or replace function public.event_book(p jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
-declare e events; mob text := regexp_replace(coalesce(p->>'mobile', ''), '\D', '', 'g'); r text := upper(encode(gen_random_bytes(5), 'hex')); k text := nullif(left(coalesce(p->>'key', ''), 64), '');
+declare e events; mob text := regexp_replace(coalesce(p->>'mobile', ''), '\D', '', 'g'); r text := upper(left(replace(gen_random_uuid()::text, '-', ''), 10)); k text := nullif(left(coalesce(p->>'key', ''), 64), '');
   fam uuid; kid jsonb; sid uuid; gid uuid; gids uuid[]; g event_groups; tot numeric := 0; n int := 0; pay boolean; left_ int; age int; had record;
 begin
   if coalesce(p->>'website', '') <> '' then return jsonb_build_object('ok', true, 'ref', r, 'total', 0); end if; -- spam trap
