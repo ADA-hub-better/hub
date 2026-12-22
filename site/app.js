@@ -299,7 +299,7 @@ function shell(inner) {
   ${navList().map(([k, t, sh]) => k === 'hd' ? `<div class="nav-hd">${t}</div>` :
     `<a href="#/${k}" class="${navOn(r, k) ? 'on' : ''} ${mobNav().includes(k) ? '' : 'mob-hide'}">${icon(k)}<span class="l">${t}</span><span class="sh">${sh}</span>${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join('')}
   <a href="javascript:void 0" class="more ${mobNav().includes(r.name) || ['family', 'class'].includes(r.name) ? '' : 'on'}" data-act="more-open">${icon('more')}<span class="sh">More</span>${navList().filter(x => x[0] !== 'hd' && !mobNav().includes(x[0])).some(x => n[x[0]]) ? '<span class="count">•</span>' : ''}</a>
-  </nav><div class="me"><div class="b">${esc(S.me.name)}</div><div class="muted tiny">${esc(S.me.role)}</div><button class="btn sm" style="margin-top:8px" data-act="push-open">Phone alerts</button>${DB.demo ? '' : '<button class="btn sm" style="margin-top:8px" data-act="signout">Sign out</button>'}${installBtn()}</div></aside>
+  </nav><div class="me"><div class="b">${esc(S.me.name)}</div><div class="muted tiny">${esc(S.me.role)}</div><button class="btn sm" style="margin-top:8px" data-act="push-open">Phone alerts</button>${DB.demo || !window.PublicKeyCredential ? '' : '<button class="btn sm" style="margin-top:8px" data-act="pk-open">Passkeys</button>'}${DB.demo ? '' : '<button class="btn sm" style="margin-top:8px" data-act="signout">Sign out</button>'}${installBtn()}</div></aside>
   <main class="main" id="main">${inner}</main></div>`;
 }
 const navOn = (r, k) => r.name === k || (k === 'families' && r.name === 'family') || (k === 'timetable' && r.name === 'class');
@@ -1791,8 +1791,10 @@ document.addEventListener('focusin', e => { const w = e.target.closest && e.targ
 function authScreen(msg = '') {
   $('#app').innerHTML = `<div class="auth"><div class="card"><img src="img/logo.png" alt="Ascendance Academy"><h1>Staff sign in</h1><p class="muted">Ascendance Hub: classes, families, class passes and memberships.</p>
     <form id="authForm" class="stack" style="margin-top:14px">${field('Email', '<input name="email" type="email" autocomplete="email" required>')}${field('Password (leave blank to get an email link)', '<input name="password" type="password" autocomplete="current-password">')}
-    <button class="btn pri" style="width:100%">Sign in</button></form><p id="authMsg" class="small" style="margin-top:12px">${msg}</p>
+    <button class="btn pri" style="width:100%">Sign in</button></form>${window.PublicKeyCredential ? '<button class="btn" id="pkBtn" style="width:100%;margin-top:8px">Sign in with a passkey</button>' : ''}<p id="authMsg" class="small" style="margin-top:12px">${msg}</p>
     <p class="muted tiny">Only people on the staff list can get in. The owner adds staff in Settings. <a href="?demo=1">Try the demo</a></p></div></div>`;
+  if ($('#pkBtn')) $('#pkBtn').onclick = async () => { const m = $('#authMsg'); m.textContent = 'Waiting for your passkey…';
+    try { await DB.auth.passkey(); start(); } catch (err) { m.textContent = /disabled/i.test(err.message) ? 'Passkeys aren\'t switched on for the hub yet. Use your email for now.' : /not.?found|no credential|cancel|abort|not allowed/i.test(err.message) ? 'No passkey for the hub on this device yet. Sign in with your email, then add one from the menu (Passkeys).' : err.message; } };
   $('#authForm').onsubmit = async e => {
     e.preventDefault(); const v = data(e.target), m = $('#authMsg'), b = e.target.querySelector('button');
     if (b.disabled) return; b.disabled = true; m.textContent = v.password ? 'Signing in…' : 'Sending…';
@@ -3377,6 +3379,19 @@ FORMS['pr-new'] = async (f, v) => {
 };
 FORMS['pr-ordered'] = async (f, v) => { await DB.update('print_requests', f.dataset.id, { status: 'ordered', ordered_by: S.me.id, ordered_at: new Date().toISOString(), order_no: blank(v.order_no), cost: v.cost ? Number(v.cost) : null }); closeModal(); await refresh(['print_requests']); toast('Marked ordered'); };
 
+
+// ---------- passkeys (22 Dec 2026, Mark): sign in with Face ID, Touch ID or a phone instead of an email link ----------
+async function pkModal() {
+  let list = []; try { list = await DB.auth.passkeys(); } catch (e) { list = null; }
+  modal('Passkeys', `<p class="small" style="margin-top:0">A passkey lets you sign in with Face ID, Touch ID or your phone's screen lock, with no email link. Add one on each phone or computer you use.</p>
+    ${list === null ? '<p class="small" style="color:var(--err)">Passkeys aren\'t switched on for the hub yet (an owner turns them on in Supabase).</p>' : list.length ? `<div class="list">${list.map(k => `<div class="item"><div class="grow"><div class="t">${esc(k.friendly_name || 'Passkey')}</div><div class="s">Added ${fmtD((k.created_at || '').slice(0, 10))}${k.last_used_at ? ' · last used ' + fmtD(k.last_used_at.slice(0, 10)) : ''}</div></div><button class="btn sm" data-act="pk-del" data-id="${esc(k.id)}">Remove</button></div>`).join('')}</div>` : '<p class="muted small">No passkeys yet.</p>'}
+    ${location.hostname.endsWith('pages.dev') ? '<p class="small" style="color:var(--err)">Passkeys work at hub.ascendance-online.com. Open the hub there to add one.</p>' : '<button class="btn pri" data-act="pk-add">Add a passkey on this device</button>'}`);
+}
+Object.assign(ACT, {
+  'pk-open': () => pkModal(),
+  'pk-add': () => guard(async () => { const k = await DB.auth.passkeyAdd(); audit('passkey_added', { name: k && k.friendly_name }); closeModal(); await pkModal(); }, 'Passkey added. Next time, tap Sign in with a passkey.'),
+  'pk-del': d => { if (!confirm('Remove this passkey?')) return; guard(async () => { await DB.auth.passkeyDel(d.id); closeModal(); await pkModal(); }, 'Removed'); }
+});
 // ---------- Claude suggestions (the ai function: counts and wording only, never family details) ----------
 const AI = { opts: [], sugg: [] };
 Object.assign(ACT, {

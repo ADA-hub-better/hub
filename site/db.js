@@ -16,7 +16,7 @@
 
   // ---------------- live (Supabase) ----------------
   function live() {
-    const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
+    const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, experimental: { passkey: true } } });
     const q = (t, o = {}) => {
       let x = sb.from(t).select('*');
       for (const [k, v] of Object.entries(o.eq || {})) x = x.eq(k, v);
@@ -56,6 +56,11 @@
         async password(email, password) { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw new Error(error.message); },
         async link(email) { const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } }); if (error) throw new Error(error.message); },
         async out() { await sb.auth.signOut(); },
+        // passkeys (Face ID, Touch ID, a phone or a security key): sign in without email, and add one once signed in
+        async passkey() { const { error } = await sb.auth.signInWithPasskey(); if (error) throw new Error(error.message); },
+        async passkeyAdd() { const { data, error } = await sb.auth.registerPasskey(); if (error) throw new Error(error.message); return data; },
+        async passkeys() { const { data, error } = await sb.auth.passkey.list(); if (error) throw new Error(error.message); return data || []; },
+        async passkeyDel(id) { const { error } = await sb.auth.passkey.delete({ passkeyId: id }); if (error) throw new Error(error.message); },
         on(fn) { sb.auth.onAuthStateChange((ev) => fn(ev)); }
       }
     };
