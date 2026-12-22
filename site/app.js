@@ -323,11 +323,23 @@ function draw() {
 async function refresh(tables) { await load(tables); UI.keepScroll = true; draw(); }
 const SCREENS = {};
 
+
+// ---------- Studio closures (22 Dec 2026, Mark): breaks and holidays. Settings → Studio. Kept in settings 'closures'. ----------
+// On closed days: no classes on My Day, the kiosk or the TV; rolls say closed; the break doesn't count as kids missing class;
+// the parent app shows no classes and make-ups can't be booked into it (the database checks that).
+const closures = () => { const v = ((S.settings || []).find(x => x.key === 'closures') || {}).value; return (Array.isArray(v) ? v : []).filter(c => c && c.from && c.to).sort((a, b) => a.from.localeCompare(b.from)); };
+const closedOn = d => closures().find(c => d >= c.from && d <= c.to) || null;
+const closedDays = (a, b) => { let n = 0; closures().forEach(c => { const lo = a > c.from ? a : c.from, hi = b < c.to ? b : c.to; if (hi >= lo) n += Math.round((parse(hi) - parse(lo)) / 864e5) + 1; }); return n; };
+// days between two dates, not counting days the studio was closed
+const openDays = (a, b) => Math.max(0, Math.round((parse(b) - parse(a)) / 864e5) - closedDays(addDays(a, 1), b));
+const closedNote = c => `${esc(c.name || 'Studio closed')}: closed ${fmtD(c.from)} to ${fmtD(c.to)}, back ${fmtLong(addDays(c.to, 1))}`;
+function nextOpen(day) { let d = nextDate(day); for (let i = 0; i < 20 && closedOn(d); i++) d = addDays(d, 7); return d; }
+
 // ---------- My Day ----------
 SCREENS.today = () => {
   if (isTeacher()) return teacherDay();
   const t = today(), d = dow(t), wk = addDays(t, 7);
-  const todays = d < 6 ? S.classes.filter(c => c.active && c.day === d) : [];
+  const shut = closedOn(t), todays = d < 6 && !shut ? S.classes.filter(c => c.active && c.day === d) : [];
   const studentsActive = S.students.filter(s => ['active', 'cancelling', 'hold'].includes(s.status)).length;
   const running = S.trials.filter(x => ['booked', 'attended'].includes(x.status) && x.pass_start <= t && x.pass_end >= t);
   const followUp = S.trials.filter(x => ['booked', 'attended', 'no_show'].includes(x.status) && x.pass_end < t);
@@ -360,7 +372,7 @@ SCREENS.today = () => {
     [dueTasks, 'check', 'to-do' + (dueTasks === 1 ? '' : 's') + ' due today', '#todo', '', '']
   ].filter(x => x[0] > 0);
   const kpi = (n, label, href, k, v) => `<a class="kpi ${n ? '' : 'zero'}" href="${href}" ${k ? `data-act="go" data-k="${k}" data-v="${v}" data-h="${href}"` : ''}><b>${n}</b><span>${label}</span></a>`;
-  return head(`${greet}, ${esc(S.me.name.split(' ')[0])}`, fmtLong(t), `<a class="btn" href="#/kiosk">${icon('kiosk')} Check-in kiosk</a><button class="btn pri" data-act="pass-new">${icon('plus')} Book a class pass</button>`) +
+  return (shut ? `<div class="card" style="margin-bottom:12px;background:var(--star-soft, #fff6e0)"><b>The studio is closed today.</b> ${closedNote(shut)}. No classes, and the break doesn't count as anyone missing class.</div>` : '') + head(`${greet}, ${esc(S.me.name.split(' ')[0])}`, fmtLong(t), `<a class="btn" href="#/kiosk">${icon('kiosk')} Check-in kiosk</a><button class="btn pri" data-act="pass-new">${icon('plus')} Book a class pass</button>`) +
   `<section class="card need" style="margin-bottom:14px"><div class="sec-title"><h2>${need.length ? 'Needs you now' : 'All clear'}</h2>${need.length ? `<span class="muted small">${need.reduce((a, x) => a + x[0], 0)} things waiting</span>` : ''}</div>
     ${need.length ? `<div class="need-list">${need.map(([n, ic, l, h, k, v]) => `<a class="need-row" href="${h}" ${k ? `data-act="go" data-k="${k}" data-v="${v}" data-h="${h}"` : h === '#todo' ? 'data-act="go-todo"' : ''}><span class="ic">${icon(ic)}</span><b>${n}</b><span class="grow">${l}</span><span class="muted">›</span></a>`).join('')}</div>` : `<p class="muted" style="margin:0">Nothing is waiting on you. Replies, follow-ups and forms will show up here.</p>`}</section>
   ${shiftCard()}${checkCard()}<div class="kpis">
@@ -397,7 +409,8 @@ SCREENS.timetable = () => {
   const groups = [['all-groups', 'All'], ['tiny', 'Tiny Stars'], ['shooting', 'Shooting Stars'], ['shining', 'Shining Stars'], ['future', 'Future Stars'], ['all', 'All Stars']];
   const show = c => c.active && (ag === 'all-groups' || (groupsFor(ag === 'tiny' ? 'Pre' : ag === 'shooting' ? '1' : ag === 'shining' ? '4' : ag === 'future' ? '7' : '10') || []).includes(c.age_group) || (c.age_group === 'star' && ag !== 'tiny')) && (ds === 'all' || progOf(c).discipline === ds);
   const td = dow(today()), pick = UI.ttDay ?? (td < 6 ? td : 0);
-  return head('Timetable', `${S.classes.filter(c => c.active).length} classes a week. Tap a class to take the roll.`, isAdmin() ? '<button class="btn" data-act="class-new">Add class</button>' : '') +
+  const tc = closedOn(today()) || closures().find(c => c.from > today() && c.from <= addDays(today(), 14));
+  return (tc ? `<div class="card" style="margin-bottom:12px"><b>${closedOn(today()) ? 'Closed now.' : 'Closing soon.'}</b> ${closedNote(tc)}.</div>` : '') + head('Timetable', `${S.classes.filter(c => c.active).length} classes a week. Tap a class to take the roll.`, isAdmin() ? '<button class="btn" data-act="class-new">Add class</button>' : '') +
     `<div class="row" style="margin-bottom:14px"><div class="seg">${groups.map(([k, t]) => `<button data-act="tt-age" data-v="${k}" class="${ag === k ? 'on' : ''}">${t}</button>`).join('')}</div>
      <div class="seg">${[['all', 'Everything'], ['dance', 'Dance'], ['acro', 'Acro'], ['circus', 'Circus'], ['mixed', 'Tiny & Star']].map(([k, t]) => `<button data-act="tt-disc" data-v="${k}" class="${ds === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
     ${wlSummary()}<div class="seg tt-days">${DAYS.slice(0, 6).map((d, i) => `<button data-act="tt-day" data-v="${i}" class="${pick === i ? 'on' : ''}">${d.slice(0, 3)}${i === td ? ' •' : ''}</button>`).join('')}</div>
@@ -410,12 +423,14 @@ SCREENS.timetable = () => {
 // ---------- Class roll ----------
 SCREENS.class = (id, d) => {
   const c = cls(id); if (!c) return '<p>Class not found.</p>';
-  d = d || nextDate(c.day);
+  d = d || nextOpen(c.day);
+  const shutC = closedOn(d);
   const rs = roster(c.id, d), att = Object.fromEntries(S.attendance.filter(a => a.class_id === c.id && a.date === d).map(a => [a.student_id, a]));
   const present = rs.filter(r => att[r.s.id] && att[r.s.id].status !== 'absent').length;
   const onHold = S.enrolments.filter(e => e.class_id === c.id && (!e.end_date || e.end_date >= d)).map(e => S._students[e.student_id]).filter(s => s && holdOn(s.id, d));
   return head(esc(c.name), `${DAYS[c.day]} ${fmtT(c.start_time)}–${fmtT(c.end_time)} · ${esc((S._age[c.age_group] || {}).name)} (${esc((S._age[c.age_group] || {}).label)})${c.teacher_id ? ' · ' + esc((S._staff[c.teacher_id] || {}).name) : ''}`,
     `<a class="btn" href="#/class/${c.id}/${addDays(d, -7)}">‹ ${fmtD(addDays(d, -7))}</a><span class="b">${fmtLong(d)}</span><a class="btn" href="#/class/${c.id}/${addDays(d, 7)}">${fmtD(addDays(d, 7))} ›</a>`) +
+    (shutC ? `<div class="card" style="margin-bottom:12px"><b>No class this day.</b> ${closedNote(shutC)}.</div>` : '') +
   `<div class="grid two"><section class="card roll"><div class="row between"><h2>Roll · ${present} of ${rs.length} here</h2><div class="row"><button class="btn sm" data-act="roll-all" data-id="${c.id}" data-d="${d}">Mark the rest here</button><button class="btn sm" data-act="roll-add" data-id="${c.id}" data-d="${d}">Add a student</button><button class="btn sm" data-act="inc-new" data-c="${c.id}">${icon('incidents')} Incident</button></div></div>
     ${rs.length ? `<div class="list">${rs.map(({ s, kind }) => {
       const a = att[s.id], m = membership(s.id), f = fam(s.family_id);
@@ -603,6 +618,7 @@ SCREENS.settings = () => {
         <label class="check"><input type="checkbox" name="daily_email" ${s.daily_email ? 'checked' : ''}> Send the daily email</label></div>
       ${field('Send it to (leave blank for the owners on the Staff tab; separate several with commas)', inp('daily_to', s.daily_to, 'text', 'placeholder="owner@example.com"'), 'full')}
       <div class="full row"><button class="btn pri">Save</button>${DB.demo ? '' : '<button type="button" class="btn" data-act="daily-preview">Preview the email</button><button type="button" class="btn" data-act="daily-test">Send a test now</button>'}<span class="small muted" id="dailyMsg"></span></div></form>`;
+    body += closuresCard();
   } else if (tab === 'access' && isOwner()) {
     const m = accessMap();
     body = `<div class="card"><h2 style="margin-top:0">Access levels</h2><p class="muted small">What each role can do. Owners always have everything. <b>View</b> sees it, <b>Edit</b> works in it, <b>Approve</b> makes the final call (holds and cancellations, texts and emails going live, print orders). Changes apply the next time each person opens the hub.</p>
@@ -657,7 +673,7 @@ SCREENS.settings = () => {
 // ---------- Check-in kiosk ----------
 function kiosk([cid]) {
   const t = today(), d = dow(t), now = nowHM();
-  let cs = d < 6 ? S.classes.filter(c => c.active && c.day === d) : [];
+  let cs = d < 6 && !closedOn(t) ? S.classes.filter(c => c.active && c.day === d) : [];
   const soon = cs.filter(c => c.end_time.slice(0, 5) >= now && c.start_time.slice(0, 5) <= addMin(now, 90));
   cs = soon.length ? soon : cs;
   const c = cid && cls(cid);
@@ -1427,7 +1443,7 @@ function careLists() {
   const missing = [];
   S.students.filter(s => s.status === 'active' && !holdOn(s.id, t)).forEach(s => {
     const last = lastSeen(s); if (!last) return;
-    const days = Math.round((parse(t) - parse(last)) / 864e5); if (days < 14) return;
+    const days = openDays(last, t); if (days < 14) return;
     if (since(c => c.kind === 'missing' && c.student_id === s.id, last > addDays(t, -14) ? last : addDays(t, -14))) return;
     missing.push({ s, f: fam(s.family_id), last, days });
   });
@@ -1982,7 +1998,7 @@ function navList() {
 const mobNav = () => isTeacher() ? ['today', 'timetable', 'progress', 'incidents'] : MOBILE_NAV;
 function teacherDay() {
   const t = today(), d = dow(t), mineAll = S.classes.filter(c => c.active && c.teacher_id === S.me.id);
-  const todays = d < 6 ? (mineAll.length ? mineAll : S.classes.filter(c => c.active)).filter(c => c.day === d) : [];
+  const todays = d < 6 && !closedOn(t) ? (mineAll.length ? mineAll : S.classes.filter(c => c.active)).filter(c => c.day === d) : [];
   const now = nowHM(), greet = new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening';
   const clsCard = c => {
     const rs = roster(c.id, t), att = S.attendance.filter(a => a.class_id === c.id && a.date === t && a.status !== 'absent').length;
@@ -2192,7 +2208,8 @@ let TV = null;
 function tvPanels() {
   const t = today(), d = dow(t), now = nowHM(), short = s => esc(s.first) + ' ' + esc((s.last || '')[0] || '') + '.';
   const out = [];
-  const cs = d < 6 ? S.classes.filter(c => c.active && c.day === d && c.end_time.slice(0, 5) >= now).slice(0, 4) : [];
+  const shut = closedOn(t); if (shut) out.push(['We\'re on a break', `<p class="tv-msg">${esc(shut.name || 'The studio is closed')}. Classes are back ${esc(fmtLong(addDays(shut.to, 1)))}. See you then!</p>`]);
+  const cs = d < 6 && !shut ? S.classes.filter(c => c.active && c.day === d && c.end_time.slice(0, 5) >= now).slice(0, 4) : [];
   if (cs.length) out.push(['On today', `<div class="tv-list">${cs.map(c => `<div class="tv-row ${c.start_time.slice(0, 5) <= now ? 'now' : ''}"><b>${fmtT(c.start_time)}</b><span>${esc(c.name)}<small>${esc((S._age[c.age_group] || {}).name || '')}</small></span>${c.start_time.slice(0, 5) <= now ? '<em>On now</em>' : ''}</div>`).join('')}</div>`]);
   const bd = S.students.filter(s => s.dob && ['active', 'hold'].includes(s.status) && [-3, -2, -1, 0, 1, 2, 3].some(i => addDays(t, i).slice(5) === s.dob.slice(5)));
   if (bd.length) out.push(['Happy birthday!', `<div class="tv-names">${bd.slice(0, 12).map(s => `<span>${STAR}${short(s)}</span>`).join('')}</div>`]);
@@ -3471,6 +3488,27 @@ Object.assign(ACT, {
       ${r.strengths ? `<h3>What went really well</h3><p>${esc(r.strengths)}</p>` : ''}${r.working_on ? `<h3>What to work on next</h3><p>${esc(r.working_on)}</p>` : ''}${r.comment ? `<h3>Teacher's comment</h3><p>${esc(r.comment)}</p>` : ''}
       <p class="m">${t ? esc(t.split(' ')[0]) + ', ' : ''}Ascendance Academy</p></div><script>setTimeout(()=>print(),300)<\/script>`); w.document.close(); }
 });
+
+function closuresCard() {
+  const t = today(), list = closures();
+  return `<div class="card" style="margin-top:14px"><div class="row between"><h2 style="margin:0">Studio closures</h2>${can('settings', 'edit') ? '<button class="btn sm pri" data-act="cl-new">Add a closure</button>' : ''}</div>
+    <p class="muted small">Breaks and holidays. On these days there are no classes on My Day, the kiosk or the foyer TV, rolls say closed, the parent app shows no classes, and the break doesn't count as anyone missing class.</p>
+    ${list.length ? `<div class="list">${list.map((c, i) => `<div class="item"><div class="grow"><div class="t">${esc(c.name || 'Studio closed')} ${c.to < t ? chip('Past') : c.from <= t ? chip('On now', 'warn') : chip('Coming up', 'brand')}</div><div class="s">${fmtD(c.from)} to ${fmtD(c.to)} · back ${fmtLong(addDays(c.to, 1))}${c.mk ? ' · make-ups extended ' + c.mk + ' days' : ''}</div></div>${can('settings', 'edit') ? `<button class="btn sm" data-act="cl-del" data-i="${i}">Remove</button>` : ''}</div>`).join('')}</div>` : '<p class="empty">No closures yet.</p>'}</div>`;
+}
+async function saveClosures(list) { await DB.upsert('settings', { key: 'closures', value: list }, 'key'); }
+Object.assign(ACT, {
+  'cl-new': () => modal('Add a studio closure', `<form class="form" data-form="cl-new">${field('Name', inp('name', 'Summer break', 'text', 'required'), 'full')}${field('First day closed', inp('from', '', 'date', 'required'))}${field('Last day closed', inp('to', '', 'date', 'required'))}
+    <label class="check full"><input type="checkbox" name="mk" checked> Add the closure's length to make-up credits that would run out during or after it</label><div class="full"><button class="btn pri">Save</button></div></form>`),
+  'cl-del': d => { const list = closures(), c = list[+d.i]; if (!c || !confirm(`Remove "${c.name}"? (Make-up credits already extended stay extended.)`)) return; guard(async () => { list.splice(+d.i, 1); await saveClosures(list); audit('closure_removed', c); await refresh(['settings']); }, 'Removed'); }
+});
+FORMS['cl-new'] = async (f, v) => {
+  if (v.to < v.from) { toast('The last day must be on or after the first day'); return; }
+  const len = Math.round((parse(v.to) - parse(v.from)) / 864e5) + 1, c = { name: v.name, from: v.from, to: v.to, mk: v.mk ? len : 0, by: S.me.id, at: new Date().toISOString() };
+  let n = 0;
+  if (v.mk) for (const m of S.makeups.filter(m => m.status === 'owed' && m.expires_on >= v.from)) { await DB.update('makeups', m.id, { expires_on: addDays(m.expires_on, len) }); n++; }
+  await saveClosures(closures().concat([c])); audit('closure_added', Object.assign({ makeups: n }, c)); closeModal(); await refresh(['settings', 'makeups']);
+  toast(`Saved${n ? `. ${n} make-up credit${n === 1 ? '' : 's'} extended by ${len} days` : ''}`);
+};
 // ---------- Claude suggestions (the ai function: counts and wording only, never family details) ----------
 const AI = { opts: [], sugg: [] };
 Object.assign(ACT, {
@@ -3543,7 +3581,7 @@ async function customSweep(t) {
         if (start && due(addDays(start, n))) await fire(a, f, kids(f.id).filter(s => s.status === 'active'), {}, f.id);
       }
       if (a.trigger === 'away') for (const s of S.students.filter(s => s.status === 'active' && !holdOn(s.id, t))) {
-        const last = lastSeen(s); if (last && due(addDays(last, Math.max(1, n)))) await fire(a, fam(s.family_id), [s], {}, s.id + ':' + last);
+        const last = lastSeen(s), od = last ? openDays(last, t) : -1; if (last && !closedOn(t) && od >= Math.max(1, n) && od <= Math.max(1, n) + 2) await fire(a, fam(s.family_id), [s], {}, s.id + ':' + last);
       }
       if (a.trigger === 'birthday') for (const s of S.students.filter(s => s.dob && ['active', 'hold', 'trial'].includes(s.status))) {
         let bd = t.slice(0, 4) + s.dob.slice(4); if (bd < addDays(t, -2)) bd = (+t.slice(0, 4) + 1) + s.dob.slice(4);
