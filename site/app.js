@@ -134,6 +134,11 @@ const nextDate = (day, from = today()) => { let d = from; while (dow(d) !== day)
 
 const m9 = v => String(v || '').replace(/\D/g, '').slice(-9);
 const efcFor = f => uniq([m9(f.mobile), m9(f.mobile2)].filter(Boolean)).flatMap(k => S._efc9[k] || []);
+// 22 Dec 2026: a student's EFC row (same family mobile, then the name), and their levels from EFC
+const nm = x => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
+function efcStudent(s) { const rows = efcFor(fam(s.family_id)); return rows.find(m => nm(m.student) === nm(s.first + s.last)) || rows.find(m => nm(m.student).startsWith(nm(s.first)) && rows.filter(r => nm(r.student).startsWith(nm(s.first))).length === 1) || null; }
+const efcLevels = s => { const m = efcStudent(s); return m && Array.isArray(m.levels) ? m.levels.filter(x => x.g) : []; };
+const levelChips = s => efcLevels(s).map(x => chip(`${x.p}: ${x.g.replace(/\s+/g, ' ').trim()}`, 'brand')).join(' ');
 const ghlOn = () => !DB.demo && !!(S.ghl && S.ghl.location_id);
 const ghlSends = () => ghlOn() && !!S.ghl.send_on;
 const ghlFor = f => uniq([m9(f.mobile), m9(f.mobile2)].filter(Boolean)).flatMap(k => S._ghl9[k] || []);
@@ -414,7 +419,7 @@ SCREENS.class = (id, d) => {
     ${rs.length ? `<div class="list">${rs.map(({ s, kind }) => {
       const a = att[s.id], m = membership(s.id), f = fam(s.family_id);
       return `<div class="item">${avS(s)}<div class="grow"><div class="t"><a href="#/family/${s.family_id}" style="color:inherit">${esc(sname(s))}</a> ${kind === 'pass' ? chip('Class pass', 'brand') : kind === 'makeup' ? chip('Make-up', 'warn') : ''} ${s.status === 'cancelling' ? chip('Finishing up', 'err') : ''} ${a && a.source === 'parent' && a.status === 'absent' ? chip('Parent told us', 'warn') : ''} ${a && a.source === 'efc' ? chip('Checked in on EFC', 'ok') : a && a.efc_result && a.status !== 'absent' ? `<span class="tiny muted">EFC: ${esc(a.efc_result)}</span>` : ''}</div>
-        <div class="s">${esc(yearLabel(s.school_year))}${s.medical ? ' · ' + chip('Medical: ' + s.medical, 'err') : ''}${!s.media_ok ? ' · ' + chip('No photos', 'warn') : ''}${f.mobile ? ' · ' + esc(f.mobile) : ''}${m ? '' : ''}</div></div>
+        <div class="s">${esc(yearLabel(s.school_year))}${efcLevels(s).length ? ' · ' + levelChips(s) : ''}${s.medical ? ' · ' + chip('Medical: ' + s.medical, 'err') : ''}${!s.media_ok ? ' · ' + chip('No photos', 'warn') : ''}${f.mobile ? ' · ' + esc(f.mobile) : ''}${m ? '' : ''}</div></div>
         <div class="mark"><button class="p ${a && a.status !== 'absent' ? 'on' : ''}" data-act="roll" data-v="present" data-s="${s.id}" data-id="${c.id}" data-d="${d}" data-k="${kind}">Here</button><button class="a ${a && a.status === 'absent' ? 'on' : ''}" data-act="roll" data-v="absent" data-s="${s.id}" data-id="${c.id}" data-d="${d}" data-k="${kind}">Away</button></div></div>`;
     }).join('')}</div>` : '<p class="empty">Nobody booked in yet. Use "Add a student" for make-ups and class passes.</p>'}
     ${onHold.length ? `<p class="muted small">On hold: ${esc(listNames(onHold.map(sname)))}</p>` : ''}
@@ -485,7 +490,7 @@ function studentCard(s) {
   const last = S.attendance.filter(a => a.student_id === s.id && a.status !== 'absent').sort((a, b) => b.date.localeCompare(a.date))[0];
   const g = starGroup(s.school_year);
   return `<section class="card"><div class="row between"><div class="row">${avS(s)}<div><h2 style="margin:0">${esc(sname(s))}</h2><div class="muted small">${esc(yearLabel(s.school_year))}${g ? ' · ' + esc(g.name) : ''}${s.dob ? ' · born ' + fmtD(s.dob) + ' ' + s.dob.slice(0, 4) : ''}</div></div></div><div class="row">${st(s.status)}<button class="btn sm" data-act="photo-pick" data-k="students" data-id="${s.id}">${s.photo ? 'Change photo' : 'Add photo'}</button><button class="btn sm" data-act="student-edit" data-id="${s.id}">Edit</button></div></div>
-    ${s.medical ? `<p class="small" style="margin:10px 0 0">${chip('Medical', 'err')} ${esc(s.medical)}</p>` : ''}
+    ${efcLevels(s).length ? `<p class="small" style="margin:10px 0 0"><span class="muted">Levels (from EFC):</span> ${levelChips(s)}</p>` : ''}${s.medical ? `<p class="small" style="margin:10px 0 0">${chip('Medical', 'err')} ${esc(s.medical)}</p>` : ''}
     <div class="list" style="margin-top:8px">
       <div class="item"><div class="grow"><div class="s">Membership</div><div class="t">${plan ? `${esc(plan.name)} · ${money(plan.weekly_price)}/wk` : 'No membership'}</div></div>${m ? '' : `<button class="btn sm" data-act="join" data-s="${s.id}">Start membership</button>`}</div>
       <div class="item"><div class="grow"><div class="s">Regular classes</div>${en.length ? en.map(({ e, c }) => `<div class="row between"><span>${DAYS[c.day].slice(0, 3)} ${fmtT(c.start_time)} · ${esc(c.name)} <span class="muted small">${esc((S._age[c.age_group] || {}).name)}</span></span><button class="btn sm" data-act="enrol-end" data-id="${e.id}" title="Remove from this class">Remove</button></div>`).join('') : '<div class="muted">None. Classes are flexible: they can also just check in.</div>'}</div></div>
@@ -620,7 +625,8 @@ SCREENS.settings = () => {
       .sort((a, b) => (b.days ?? 9999) - (a.days ?? 9999));
     const cnt = k => rows.filter(r => r.flags.some(g => g[0].startsWith(k))).length;
     body = `<div class="card"><div class="row between"><div><h2 style="margin:0">EFC Aquila</h2><p class="muted small" style="margin:4px 0 0">${S.efc ? `Location: <b>${esc(S.efc.location)}</b> · ${S.efc.members} enrolled members · pulled ${fmtTS(S.efc.last_pull)}` : 'Not pulled yet. Add the EFC_KEY secret in Supabase (Edge Functions → Secrets), then check the connection.'}</p></div>
-      <div class="row"><button class="btn" data-act="efc-check">Check connection</button><button class="btn pri" data-act="efc-pull">Pull members from EFC</button></div></div><p id="efcMsg" class="small"></p>
+      <div class="row"><button class="btn" data-act="efc-check">Check connection</button><button class="btn pri" data-act="efc-pull">Pull members from EFC</button><button class="btn" data-act="efc-levels">Pull levels</button></div></div><p id="efcMsg" class="small"></p>
+      <p class="muted small" style="margin:0">Levels: each student's programmes and current level from EFC, shown on their card and the class roll. ${S.efc && S.efc.last_levels ? 'Last pulled ' + fmtTS(S.efc.last_levels) + '. ' : ''}Refreshed by itself once a day.</p>
       <p class="muted small">The hub reads members and class bookings from EFC. It only writes check-ins, and only if you switch that on below. The key stays in Supabase and is never shown here.</p></div>
       ${efcSyncCard()}
       ${rows.length ? `<div class="kpis" style="margin-top:14px"><div class="kpi"><b>${cnt('Billing, not training')}</b><span>billing, not training (30+ days)</span></div><div class="kpi"><b>${cnt('Possible ghost')}</b><span>possible ghosts (no invoice, 60+ days)</span></div><div class="kpi"><b>${cnt('Overdue')}</b><span>overdue</span></div><div class="kpi"><b>${cnt('Not in the hub')}</b><span>in EFC, not in the hub</span></div></div>
@@ -3319,6 +3325,14 @@ Object.assign(ACT, {
   'photo-del': d => { if (!confirm('Remove this photo?')) return; guard(async () => { const row = (d.k === 'staff' ? S.staff : S.students).find(x => x.id === d.id); if (!row || !row.photo) return; await DB.photoDel(row.photo); await DB.update(d.k, d.id, { photo: null }); await refresh([d.k]); }, 'Photo removed'); }
 });
 
+
+Object.assign(ACT, {
+  'efc-levels': (d, b) => guard(async () => {
+    const m = $('#efcMsg'); b.disabled = true; let from = 0, done = 0, failed = 0, r;
+    do { m.textContent = `Pulling levels from EFC… ${done ? done + ' students so far' : ''}`; r = await DB.fn('efc', { act: 'levels', from: String(from) }); if (!r.ok) { m.textContent = r.error; b.disabled = false; return; } from = r.from; done += r.done; failed += r.failed; } while (r.more);
+    m.textContent = `Levels pulled for ${done} students${failed ? ` (${failed} EFC didn't answer for)` : ''}.`; b.disabled = false; await refresh(['efc_members', 'settings']);
+  })
+});
 // ---------- Claude suggestions (the ai function: counts and wording only, never family details) ----------
 const AI = { opts: [], sugg: [] };
 Object.assign(ACT, {

@@ -102,7 +102,7 @@ Deno.serve(async (req) => {
   let staff: unknown = false, admin: unknown = false;
   if (body.cron) { // the database timer (key in private.cron_key): the member and bookings pulls, the attendance sync and the write check
     const { data: ok } = await createClient(url, svc).rpc("cron_ok", { p: String(body.cron) });
-    if (!ok || !["pull", "bookings", "sync", "writecheck"].includes(String(body.act))) return json({ ok: false }, 403);
+    if (!ok || !["pull", "bookings", "sync", "writecheck", "levels"].includes(String(body.act))) return json({ ok: false }, 403);
     staff = admin = true;
   } else {
     const user = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
@@ -151,6 +151,34 @@ Deno.serve(async (req) => {
     const { data: had } = await db.from("settings").select("value").eq("key", "efc").maybeSingle();
     await db.from("settings").upsert({ key: "efc", value: { ...((had?.value ?? {}) as Row), location: String(locs[0].name ?? ""), last_pull: new Date().toISOString(), members: count ?? 0 } });
     return json({ ok: true, more: false, members: count ?? 0 });
+  }
+
+  // 22 Dec 2026 (Mark): each member's levels from EFC (their programmes and current grade), read only. Worked through in pages,
+  // from the daily timer or Settings → EFC; each page carries on from where the last one stopped.
+  if (body.act === "levels") {
+    if (!admin) return json({ ok: false, error: "Owner or admin only." }, 403);
+    const { data: es } = await db.from("settings").select("value").eq("key", "efc").maybeSingle(); const ev = (es?.value ?? {}) as Row;
+    // the timer: carry on a round in progress, or start a new one once a day
+    if (body.cron && !Number(ev.levels_from) && ev.last_levels && Date.now() - new Date(String(ev.last_levels)).getTime() < 20 * 3600e3) return json({ ok: true, note: "levels done today" });
+    const t0 = Date.now(), from = Math.max(0, Number(body.cron ? ev.levels_from : body.from) || 0);
+    const { data: ms } = await db.from("efc_members").select("id").order("id").range(from, from + 399);
+    const list = (ms ?? []) as { id: string }[]; let i = 0, done = 0, failed = 0;
+    while (i < list.length && Date.now() - t0 < 40000) {
+      const batch = list.slice(i, i + 8); i += batch.length;
+      await Promise.all(batch.map(async (m) => {
+        const r = await efcGet(key, `${L}/members/${encodeURIComponent(m.id)}/enrolment`);
+        if (r.code !== 200 || !r.body) { failed++; return; }
+        const progs = (((r.body as Row).programmes ?? []) as Row[]).map((p) => {
+          const g = (p.grade ?? {}) as Row;
+          return { p: String(p.name ?? ""), g: String(g.name ?? ""), at: day(g.awardedOn ?? g.dateAwarded ?? g.promotedOn ?? g.startDate ?? null), n: num(g.order ?? g.sequence ?? g.position ?? null) };
+        }).filter((x) => x.p);
+        await db.from("efc_members").update({ levels: progs, levels_at: new Date().toISOString() }).eq("id", m.id); done++;
+      }));
+    }
+    const next = from + i, more = i < list.length || list.length === 400;
+    const { data: had } = await db.from("settings").select("value").eq("key", "efc").maybeSingle();
+    await db.from("settings").upsert({ key: "efc", value: { ...((had?.value ?? {}) as Row), levels_from: more ? next : 0, ...(more ? {} : { last_levels: new Date().toISOString() }) } });
+    return json({ ok: true, more, from: next, done, failed });
   }
 
   // the last few weeks of class bookings: which class each member really goes to (read only)
