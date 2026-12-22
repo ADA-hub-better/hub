@@ -466,7 +466,9 @@
       async rpc(n, a) {
         await ready();
         demoExtra(); demoParents(); demoEfc();
-        const pr = parentRpc(n, a || {}); if (pr !== undefined) return pr;
+        const key = a && (a.p_key || (n === 'pass_request' && a.p && a.p.key)); if (key) { D.sent_keys = D.sent_keys || []; if (D.sent_keys.includes(n + key)) return { ok: true, again: true }; }
+        const pr = parentRpc(n, a || {}); if (key && pr !== undefined) { D.sent_keys.push(n + key); save(); }
+        if (pr !== undefined) return pr;
         if (n === 'link_me') return D.staff[0];
         if (n === 'inbox_list' || n === 'inbox_counts') {
           demoInbox(); const me = D.staff[0].id, q = (a.p_q || '').toLowerCase();

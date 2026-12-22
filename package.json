@@ -2,5 +2,5 @@
   "name": "ascendance-hub",
   "private": true,
   "description": "Only for running the tests. The site itself has no build step.",
-  "scripts": { "test:security": "node --test --test-concurrency=1 tests/security/*.test.mjs" }
+  "scripts": { "test:security": "node --test --test-concurrency=1 tests/security/*.test.mjs", "test:back": "node --test --test-concurrency=1 tests/back/*.test.mjs" }
 }
