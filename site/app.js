@@ -42,7 +42,7 @@ const STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 
 // ---------- state ----------
 const S = { me: null };
 const TABLES = ['staff', 'settings', 'age_groups', 'programs', 'classes', 'plans', 'families', 'students', 'memberships', 'enrolments',
-  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'events', 'event_groups', 'event_entries', 'incidents', 'reenrol', 'pass_requests', 'waitlist', 'referrals', 'checklist_ticks', 'shifts', 'parties', 'products', 'stock_moves', 'time_entries'];
+  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'events', 'event_groups', 'event_entries', 'incidents', 'reenrol', 'pass_requests', 'waitlist', 'referrals', 'checklist_ticks', 'shifts', 'parties', 'products', 'stock_moves', 'time_entries', 'workflows'];
 async function load(list) {
   list = list || TABLES.concat(['attendance', 'outbox']);
   await Promise.all(list.map(async t => {
@@ -234,6 +234,7 @@ async function sweep() {
       for (const s of S.students.filter(s => s.dob && ['active', 'hold', 'trial'].includes(s.status) && s.dob.slice(5) === t.slice(5))) await once('birthday', fam(s.family_id), vars(fam(s.family_id), [s]), 'birthday:' + s.id + ':' + t.slice(0, 4));
       for (const r of (S.reenrol || []).filter(r => r.status === 'sent' && (r.created_at || '').slice(0, 10) <= addDays(t, -5) && (r.created_at || '').slice(0, 10) >= addDays(t, -30))) { const f = fam(r.family_id); if (f.id) await once('reenrol_chase', f, vars(f, kids(f.id).filter(s => ['active', 'hold'].includes(s.status)), { link: pageUrl('enrol', r.token), round: r.round }), 'reenrol_chase:' + r.id); }
     } catch (e) { console.error('care texts', e); }
+    try { await customSweep(t); } catch (e) { console.error('workflows', e); }
     await load(dirty ? undefined : ['outbox']);
   } catch (e) { console.error('sweep', e); }
   sweeping = false;
@@ -242,8 +243,8 @@ async function sweep() {
 // ---------- shell & router ----------
 const NAV = [['today', 'My Day', 'Today'], ['inbox', 'Inbox', 'Inbox'], ['care', 'Keep in touch', 'Keep in touch'],
   ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['reenrol', 'Re-enrolment', 'Re-enrol'], ['progress', 'Progress', 'Progress'], ['events', 'Shows & exams', 'Shows'],
-  ['hd', 'Sending'], ['mail', 'Family emails', 'Emails'], ['messages', 'Automatic messages', 'Auto texts'],
-  ['hd', 'Studio'], ['dashboard', 'Dashboard', 'Dashboard'], ['incidents', 'Incidents', 'Incidents'], ['roster', 'Roster & hours', 'Roster'], ['parties', 'Birthday parties', 'Parties'], ['shop', 'Shop & stock', 'Shop'], ['automations', 'Automations', 'Automations'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV']];
+  ['hd', 'Sending'], ['automations', 'Texts & emails', 'Texts & emails'], ['workflows', 'Workflows', 'Workflows'], ['mail', 'Family emails', 'Emails'], ['messages', 'Automatic messages', 'Auto texts'],
+  ['hd', 'Studio'], ['dashboard', 'Dashboard', 'Dashboard'], ['incidents', 'Incidents', 'Incidents'], ['roster', 'Roster & hours', 'Roster'], ['parties', 'Birthday parties', 'Parties'], ['shop', 'Shop & stock', 'Shop'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV']];
 const MOBILE_NAV = ['today', 'timetable', 'families', 'inbox'];
 function route() { const h = location.hash.replace(/^#\/?/, '').split('/'); return { name: h[0] || 'today', args: h.slice(1).map(decodeURIComponent) }; }
 function counts() {
@@ -554,15 +555,6 @@ SCREENS.messages = () => {
     }).join('') || `<div class="card" style="grid-column:1/-1">${emptyCard('messages', 'Nothing here', tab === 'queued' ? 'Automatic texts and emails that are ready to go show up here.' : '')}</div>`}</div>`;
 };
 
-// ---------- Automations ----------
-SCREENS.automations = () => {
-  const flows = [['pass', 'Class passes'], ['hold', 'Holds'], ['cancel', 'Cancellations'], ['change', 'Plan changes'], ['makeup', 'Make-ups'], ['care', 'Keep in touch'], ['parents', 'Parent links']];
-  return head('Automations', 'One owner per message: each flow is Off, Record only (prepared but never sent) or Send. Wording must be approved before a flow can send. No emoji in texts.') +
-    flows.map(([k, l]) => `<h2 style="margin-top:18px">${l}</h2><div class="grid">${S.automations.filter(a => a.flow === k).map(a => `<article class="card"><div class="row between"><span class="chip ${a.channel === 'sms' ? 'brand' : ''}">${a.channel === 'sms' ? 'Text' : 'Email'}${a.audience === 'staff' ? ' to staff' : ''}</span>${a.approved_at ? chip('Approved ' + fmtD(a.approved_at.slice(0, 10)), 'ok') : chip('Not approved', 'warn')}</div>
-      <h3 style="margin-top:8px">${esc(a.name)}</h3><p class="muted small" style="margin:2px 0 10px">${esc(a.description)}</p>
-      <div class="row between"><div class="seg">${[['off', 'Off'], ['record', 'Record only'], ['send', 'Send']].map(([m, t]) => `<button data-act="auto-mode" data-k="${a.key}" data-v="${m}" class="${a.mode === m ? 'on' : ''}" ${isAdmin() ? '' : 'disabled'}>${t}</button>`).join('')}</div><button class="btn sm" data-act="auto-edit" data-k="${a.key}">${isAdmin() ? 'Edit wording' : 'View'}</button></div></article>`).join('')}</div>`).join('');
-};
-
 // ---------- Settings ----------
 SCREENS.settings = () => {
   if (!isAdmin()) return '<p>Only the owner and admins can change settings.</p>';
@@ -819,14 +811,6 @@ function classForm(c) {
     ${field('Age group', `<select name="age_group">${S.age_groups.map(a => opt(a.id, a.name + ' (' + a.label + ')', c.age_group)).join('')}</select>`)}${field('Day', `<select name="day">${DAYS.slice(0, 6).map((d, i) => opt(i, d, c.day)).join('')}</select>`)}
     ${field('Starts', inp('start_time', (c.start_time || '').slice(0, 5), 'time', 'required'))}${field('Ends', inp('end_time', (c.end_time || '').slice(0, 5), 'time', 'required'))}${field('Capacity', inp('capacity', c.capacity, 'number', 'min="1"'))}${field('Room', inp('room', c.room))}
     ${field('Teacher', `<select name="teacher_id">${opt('', 'Not set')}${S.staff.filter(s => s.active).map(s => opt(s.id, s.name, c.teacher_id)).join('')}</select>`)}<label class="check"><input type="checkbox" name="active" ${c.active !== false ? 'checked' : ''}> On the timetable</label><div class="full"><button class="btn pri">Save</button></div></form>`);
-}
-function autoForm(a) {
-  const ro = isAdmin() ? '' : 'readonly';
-  modal(a.name, `<form class="form" data-form="auto" data-k="${a.key}">${a.channel === 'email' ? field('Subject', inp('subject', a.subject, 'text', ro + ' data-preview'), 'full') : ''}${field(a.channel === 'sms' ? 'Text' : 'Email', `<textarea name="body" rows="10" ${ro} data-preview style="min-height:${a.channel === 'sms' ? 120 : 260}px">${esc(a.body)}</textarea>`, 'full')}
-    <p class="muted small full">Fill-ins: ${Object.keys(SAMPLE).map(k => `<code>{${k}}</code>`).join(' ')}</p>
-    <div class="full"><h3>Preview with the Sample family</h3><div class="card flat msg" style="margin-top:6px" id="autoPrev"></div></div>
-    ${isAdmin() ? `<div class="full row"><button class="btn pri">Save wording</button>${a.approved_at ? '' : `<button type="button" class="btn" data-act="auto-approve" data-k="${a.key}">Approve as is</button>`}</div><p class="muted small full">Saving new wording clears the approval: approve it again before the flow can send.</p>` : ''}</form>`, { wide: true, nofocus: true });
-  autoPreview();
 }
 function autoPreview() {
   const f = document.querySelector('[data-form=auto]'); if (!f) return;
@@ -2925,6 +2909,286 @@ async function holdCxTick() {
 }
 
 DB.auth.on(ev => { if (ev === 'SIGNED_IN' && !S.me) start(); if (ev === 'SIGNED_OUT') location.reload(); });
+// ======================================================================
+/* 22 Dec 2026 (Mark): Texts & emails, and Workflows.
+   Texts & emails: every message the hub can send, by section, texts and emails on their own tabs. All start switched off.
+   See the exact wording, approve it (owners only), switch it on (owners only), and one master switch for sending.
+   Workflows: a GHL-style map of each section (what starts it, the wait, each text or email in order), and owners and admins
+   build their own: pick the section, what starts it, then add steps (wait so many days, then a text or an email).
+   The database enforces the rules too (0026): only owners approve or switch on, new wording needs approving again,
+   and an automatic message is only ever queued when its automation is approved and on. */
+
+ICON.workflows = '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="12" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8.5 6h3a3 3 0 0 1 3 3v.5M8.5 18h3a3 3 0 0 0 3-3v-.5"/>';
+const isOwner = () => !!(S.me && S.me.role === 'owner');
+const SECTIONS = [['pass', 'Class passes'], ['hold', 'Holds'], ['cancel', 'Cancellations'], ['change', 'Plan changes'], ['makeup', 'Make-ups'],
+  ['care', 'Keep in touch'], ['events', 'Shows & exams'], ['parents', 'Parent links']];
+const secName = k => (SECTIONS.find(x => x[0] === k) || [k, k])[1];
+// what can start a workflow, by section. Each fires a set number of days before or after the moment named.
+const TRIGGERS = {
+  pass: [['pass_start', 'after a class pass starts', 'class pass starts'], ['pass_end_nojoin', "after a class pass ends and they haven't joined", "class pass ends and they haven't joined"]],
+  hold: [['hold_start', 'after a hold starts', 'hold starts'], ['hold_end', 'before a hold ends', 'hold ends']],
+  cancel: [['cancel_last_before', 'before their last class', 'last class'], ['cancel_last_after', 'after their last class', 'last class']],
+  makeup: [['makeup_expiry', 'before a make-up credit runs out', 'make-up credit runs out']],
+  care: [['joined', 'after a family joins', 'family joins'], ['away', 'after a child last came to class', ''], ['birthday', "before a child's birthday", "child's birthday"]],
+  events: [['event_before', "before a show or exam they're in", 'show or exam'], ['event_after', 'after a show or exam they were in', 'show or exam']]
+};
+const TRIG = Object.fromEntries(Object.values(TRIGGERS).flat().map(x => [x[0], x]));
+function trigText(trig, days) {
+  const t = TRIG[trig]; if (!t) return '';
+  const n = Math.max(0, +days || 0);
+  if (trig === 'away') return `When a child hasn't been to class for ${n || 1} day${n === 1 ? '' : 's'}`;
+  if (!n) return `On the day of the ${t[2]}`;
+  return `${n} day${n === 1 ? '' : 's'} ${t[1]}`;
+}
+const trigFirst = trig => { const t = TRIG[trig]; return t ? (trig === 'away' ? 'A child stops coming to class' : 'Starts: ' + t[1].replace(/^(after|before) (a |their )?/, '').replace(/^./, c => c.toUpperCase())) : ''; };
+Object.assign(SAMPLE, { event: 'End of Year Concert', event_date: 'Saturday 12 December 2026' });
+const wfOf = id => (S.workflows || []).find(w => w.id === id) || null;
+const modeChip = a => a.mode === 'send' ? chip('On', 'ok') : a.mode === 'record' ? chip('Record only') : chip('Off');
+const apprChip = a => a.approved_at ? chip('Approved ' + fmtD(a.approved_at.slice(0, 10)), 'ok') : chip('Not approved', 'warn');
+const whenText = a => a.custom ? trigText(a.trigger, a.trigger_days) : a.description;
+
+(function css() {
+  const st = document.createElement('style');
+  st.textContent = `.ap-master{margin-bottom:14px}.ap-stats{display:flex;flex-wrap:wrap;gap:18px;margin-top:12px;font-size:14px;color:var(--muted,#6b6478)}.ap-stats b{color:var(--ink,#221d2b);font-size:18px}
+  .ap-grp{background:var(--card,#fff);border:1px solid var(--line,#e7e2ee);border-radius:14px;margin:0 0 12px;overflow:hidden}
+  .ap-grp>h3{margin:0;padding:11px 16px;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--bg-2,#f7f5fa)}
+  .ap-row{display:flex;gap:12px;align-items:center;padding:11px 16px;border-top:1px solid var(--line,#eee);cursor:pointer}.ap-row:hover{background:rgba(0,0,0,.025)}
+  .ap-row .t{flex:1;min-width:0}.ap-row .n{font-weight:600}.ap-row .w{font-size:12.5px;color:var(--muted,#776f86);margin-top:2px}.ap-row .p{font-size:12.5px;color:var(--muted,#776f86);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ap-sw{position:relative;width:42px;height:24px;flex:none;display:inline-block;border:0;padding:0;background:none;cursor:pointer}.ap-sw:disabled{cursor:not-allowed}.ap-sw i{position:absolute;inset:0;border-radius:24px;background:#d6d1de;transition:.15s}
+  .ap-sw i:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;border-radius:50%;background:#fff;transition:.15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+  .ap-sw.on i{background:#2e9b57}.ap-sw.on i:before{transform:translateX(18px)}.ap-sw:disabled i{opacity:.5}
+  .wf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+  .wf{background:var(--card,#fff);border:1px solid var(--line,#e7e2ee);border-radius:14px;padding:14px 16px}.wf h3{margin:0 0 2px}
+  .wf-flow{margin-top:12px;display:flex;flex-direction:column;align-items:stretch}
+  .wf-node{border:1px solid var(--line,#e7e2ee);border-radius:10px;padding:8px 11px;background:#fff;font-size:13.5px;cursor:pointer;position:relative}
+  .wf-node:hover{border-color:#b9a6d8}.wf-node.trig{background:#f1ecff;border-color:#d8ccf5;cursor:default;font-weight:600}
+  .wf-node.wait{background:#f7f5fa;border-style:dashed;cursor:default;color:var(--muted,#776f86);font-size:12.5px;align-self:center;padding:4px 12px;border-radius:20px}
+  .wf-node .k{font-size:12px;color:var(--muted,#776f86)}
+  .wf-node .r{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px}
+  .wf-line{width:2px;height:14px;background:#d6d1de;align-self:center}
+  .wf-add{margin-top:10px}`;
+  document.head.appendChild(st);
+})();
+
+// ---------- Texts & emails ----------
+SCREENS.automations = () => {
+  const ch = UI.apTab || 'sms', sending = !!(S.ghl && S.ghl.send_on), all = S.automations;
+  const stat = c => { const l = all.filter(a => a.channel === c); return `<div><b>${l.filter(a => a.mode === 'send').length}</b> of ${l.length} ${c === 'sms' ? 'texts' : 'emails'} on · ${l.filter(a => a.approved_at).length} approved</div>`; };
+  const master = `<section class="card ap-master"><div class="row between" style="gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="margin:0">Sending ${sending ? chip('On', 'ok') : chip('Off', 'warn')}</h2>
+    <p class="muted small" style="margin:4px 0 0">${sending ? 'Messages switched on go to families between 8am and 8pm, and family emails you start go out. Everything else is kept on record only.' : 'Nothing goes to families on its own: no automatic texts or emails, no family email sends, no daily email. Messages are still prepared and kept on record, so you can see what would have gone. Replying to a family yourself still works.'}</p></div>
+    ${isOwner() ? `<button class="btn ${sending ? '' : 'pri'}" data-act="ghl-send-on" data-v="${sending ? '' : '1'}">${sending ? 'Switch sending off' : 'Switch sending on'}</button>` : '<span class="muted small">Only an owner can switch sending on.</span>'}</div>
+    <div class="ap-stats">${stat('sms')}${stat('email')}</div></section>`;
+  const tabs = `<div class="row between" style="margin:4px 0 12px;flex-wrap:wrap;gap:8px"><div class="tabs" style="margin:0">${[['sms', 'Texts'], ['email', 'Emails']].map(([k, l]) => `<button data-act="ap-tab" data-v="${k}" class="${ch === k ? 'on' : ''}">${l} (${all.filter(a => a.channel === k).length})</button>`).join('')}</div>
+    <a class="btn" href="#/workflows">${icon('automations')} Workflows map</a></div>`;
+  const groups = SECTIONS.map(([k, l]) => {
+    const list = all.filter(a => a.channel === ch && a.flow === k);
+    if (!list.length && !TRIGGERS[k]) return '';
+    return `<div class="ap-grp"><h3><span>${esc(l)} <span class="muted small" style="font-weight:400">${list.filter(a => a.mode === 'send').length} of ${list.length} on</span></span>
+      ${isAdmin() && TRIGGERS[k] ? `<button class="btn sm" data-act="wf-new" data-flow="${k}" data-ch="${ch}">${icon('plus')} New ${ch === 'sms' ? 'text' : 'email'}</button>` : ''}</h3>
+      ${list.length ? list.map(apRow).join('') : `<div class="ap-row" style="cursor:default"><span class="muted small">No ${ch === 'sms' ? 'texts' : 'emails'} here yet.</span></div>`}</div>`;
+  }).join('');
+  return head('Texts & emails', 'Every text and email the hub can send, by section. All of them start switched off. Tap one to read the exact wording, approve it, and switch it on.') + master + tabs + groups;
+};
+function apRow(a) {
+  const wf = a.workflow && wfOf(a.workflow), canOn = isOwner() && a.approved_at;
+  const prev = render(a.subject ? a.subject + ': ' + a.body : a.body, SAMPLE).replace(/\s+/g, ' ');
+  return `<div class="ap-row" data-act="auto-edit" data-k="${esc(a.key)}"><div class="t"><div class="n">${esc(a.name)} ${a.audience === 'staff' ? '<span class="chip">To staff</span>' : ''} ${wf ? `<span class="chip">${esc(wf.name)}</span>` : a.custom ? '<span class="chip">Built in the hub</span>' : ''}</div>
+    <div class="w">${esc(whenText(a))}</div><div class="p">${esc(prev.slice(0, 180))}</div></div>
+    <div class="row" style="gap:8px;flex:none">${apprChip(a)} ${modeChip(a)}
+    <button type="button" class="ap-sw ${a.mode === 'send' ? 'on' : ''}" role="switch" aria-checked="${a.mode === 'send'}" aria-label="Switch ${esc(a.name)} on or off" title="${a.approved_at ? (isOwner() ? 'Switch on or off' : 'Only an owner can switch messages on') : 'Approve the wording first'}" data-act="ap-sw" data-k="${esc(a.key)}" ${a.mode === 'send' ? (isAdmin() ? '' : 'disabled') : (canOn ? '' : 'disabled')}><i></i></button></div></div>`;
+}
+
+// the message editor (replaces the old one): wording, preview, when it sends, approve, on/off
+function autoForm(a) {
+  if (!a) return;
+  const ro = isAdmin() ? '' : 'readonly', wf = a.workflow && wfOf(a.workflow);
+  const vars = Object.keys(SAMPLE).map(k => `<code>{${k}}</code>`).join(' ');
+  modal(a.name, `<form class="form" data-form="auto" data-k="${esc(a.key)}">
+    <div class="full row" style="gap:8px;flex-wrap:wrap">${chip(a.channel === 'sms' ? 'Text' : 'Email', 'brand')} ${chip(secName(a.flow))} ${a.audience === 'staff' ? chip('To staff') : chip('To the family')} ${wf ? chip('Workflow: ' + wf.name) : ''} ${apprChip(a)} ${modeChip(a)}</div>
+    <p class="full small" style="margin:0"><b>When it sends:</b> ${esc(whenText(a))}</p>
+    ${a.custom ? field('Name', inp('name', a.name, 'text', ro + ' required')) + field(a.trigger === 'away' ? 'Days away from class' : 'Days', inp('trigger_days', a.trigger_days, 'number', ro + ' min="0" max="400"')) : ''}
+    ${a.channel === 'email' ? field('Subject', inp('subject', a.subject, 'text', ro + ' data-preview'), 'full') : ''}
+    ${field(a.channel === 'sms' ? 'Text' : 'Email', `<textarea name="body" rows="10" ${ro} data-preview style="min-height:${a.channel === 'sms' ? 120 : 260}px">${esc(a.body)}</textarea>`, 'full')}
+    <p class="muted small full">Fill-ins: ${vars}</p>
+    <div class="full"><h3>Exactly what the family gets (Sample family)</h3><div class="card flat msg" style="margin-top:6px" id="autoPrev"></div></div>
+    ${isAdmin() ? `<div class="full row" style="flex-wrap:wrap;gap:8px"><button class="btn pri">Save wording</button>
+      ${isOwner() && !a.approved_at ? `<button type="button" class="btn" data-act="auto-approve" data-k="${esc(a.key)}">Approve as is</button>` : ''}
+      ${isOwner() && a.approved_at && a.mode !== 'send' ? `<button type="button" class="btn" data-act="auto-mode" data-k="${esc(a.key)}" data-v="send">Switch on</button>` : ''}
+      ${a.mode === 'send' ? `<button type="button" class="btn" data-act="auto-mode" data-k="${esc(a.key)}" data-v="record">Switch off</button>` : ''}
+      ${a.custom ? `<button type="button" class="btn" style="margin-left:auto" data-act="wf-step-del" data-k="${esc(a.key)}">Delete</button>` : ''}</div>
+      <p class="muted small full">${isOwner() ? 'Saving new wording or timing clears the approval: approve it again before it can send.' : 'An owner approves the wording and switches it on. Saving new wording clears any approval.'}</p>` : ''}
+    ${linkCheck(a)}</form>`, { wide: true, nofocus: true });
+  autoPreview();
+}
+// list every link in the wording so it can be checked before approving
+function linkCheck(a) {
+  const out = render((a.subject || '') + ' ' + a.body, SAMPLE), links = out.match(/https?:\/\/[^\s)]+/g) || [];
+  const fills = ((a.subject || '') + ' ' + a.body).match(/\{(link|app)\}/g) || [];
+  if (!links.length && !fills.length) return '';
+  return `<div class="full muted small"><b>Links in this message:</b> ${fills.length ? 'the family\'s own link is filled in when it sends ({link} or {app}). ' : ''}${links.filter(l => !/hub\.example|abc123/.test(l)).map(l => `<a href="${esc(l)}" target="_blank" rel="noopener">${esc(l)}</a>`).join(' · ')}</div>`;
+}
+FORMS.auto = async (f, v) => {
+  const a = S._auto[f.dataset.k];
+  if (a.channel === 'sms' && hasEmoji(v.body)) { toast('Remove the emoji first: texts must not have emoji'); return; }
+  const patch = { subject: blank(v.subject), body: v.body };
+  if (a.custom) { patch.name = v.name || a.name; patch.trigger_days = Math.max(0, parseInt(v.trigger_days, 10) || 0); }
+  const changed = patch.body !== a.body || (patch.subject || null) !== (a.subject || null) || (a.custom && patch.trigger_days !== a.trigger_days);
+  if (changed) { patch.approved_at = null; patch.approved_by = null; if (a.mode === 'send') patch.mode = 'record'; }
+  await DB.update('automations', { key: a.key }, patch); audit('automation_edit', { key: a.key });
+  closeModal(); await refresh(['automations']); toast(changed ? 'Saved. It needs approving again before it can send.' : 'Saved');
+};
+Object.assign(ACT, {
+  'ap-tab': d => { UI.apTab = d.v; draw(); },
+  'ap-sw': (d, el) => ACT['auto-mode']({ k: d.k, v: el.classList.contains('on') ? 'record' : 'send' }),
+  'auto-approve': d => guard(async () => {
+    if (!isOwner()) { toast('Only an owner can approve a message'); return; }
+    await DB.update('automations', { key: d.k }, { approved_by: S.me.id, approved_at: new Date().toISOString() });
+    audit('automation_approved', { key: d.k }); closeModal(); await refresh(['automations', 'workflows']);
+  }, 'Approved. Switch it on when you want it to send.'),
+  'auto-mode': d => guard(async () => {
+    const a = S._auto[d.k];
+    if (d.v === 'send' && !a.approved_at) { toast('Approve the wording first'); draw(); return; }
+    if (d.v === 'send' && !isOwner()) { toast('Only an owner can switch a message on'); draw(); return; }
+    await DB.update('automations', { key: d.k }, { mode: d.v }); audit('automation_mode', { key: d.k, mode: d.v });
+    closeModal(); await refresh(['automations']);
+    if (d.v === 'send' && !(S.ghl && S.ghl.send_on)) toast('Switched on. Sending is still off overall, so it is only recorded until an owner switches sending on.');
+  }),
+  'wf-step-del': d => guard(async () => {
+    const a = S._auto[d.k]; if (!a || !a.custom) return;
+    if (!confirm(`Delete "${a.name}"? Messages it already recorded stay in the history.`)) return;
+    if (S.outbox.some(o => o.automation === a.key)) await DB.update('automations', { key: a.key }, { mode: 'off', flow: 'archived' });
+    else await DB.del('automations', { key: a.key });
+    audit('automation_delete', { key: a.key }); closeModal(); await refresh(['automations', 'workflows']);
+  }, 'Deleted')
+});
+
+// ---------- Workflows ----------
+SCREENS.workflows = () => {
+  const built = SECTIONS.map(([k, l]) => {
+    const list = S.automations.filter(a => a.flow === k && !a.custom);
+    if (!list.length) return '';
+    return `<article class="wf"><h3>${esc(l)}</h3><p class="muted small" style="margin:0">Built into the hub. Each message has its own moment.</p><div class="wf-flow">
+      ${list.map((a, i) => `${i ? '<div class="wf-line"></div>' : ''}<div class="wf-node" data-act="auto-edit" data-k="${esc(a.key)}"><div class="k">${esc(a.description.replace(/^Sent /, '').replace(/\.$/, ''))}</div><div class="r"><span>${a.channel === 'sms' ? 'Text' : 'Email'}${a.audience === 'staff' ? ' to staff' : ''}: <b>${esc(a.name)}</b></span><span>${modeChip(a)}</span></div></div>`).join('')}
+    </div></article>`;
+  }).join('');
+  const mine = (S.workflows || []).map(w => {
+    const steps = S.automations.filter(a => a.workflow === w.id && a.flow !== 'archived').sort((a, b) => (TRIG[w.trigger] && TRIG[w.trigger][1].startsWith('before') ? b.trigger_days - a.trigger_days : a.trigger_days - b.trigger_days));
+    let prev = null;
+    return `<article class="wf"><div class="row between"><h3>${esc(w.name)}</h3>${isAdmin() ? `<button class="btn sm" data-act="wf-edit" data-id="${w.id}">Edit</button>` : ''}</div><p class="muted small" style="margin:0">${esc(secName(w.flow))}${w.notes ? ' · ' + esc(w.notes) : ''}</p>
+      <div class="wf-flow"><div class="wf-node trig">${esc(trigFirst(w.trigger))}</div>
+      ${steps.map(a => { const gap = prev == null ? a.trigger_days : Math.abs(a.trigger_days - prev); prev = a.trigger_days;
+        return `<div class="wf-line"></div><div class="wf-node wait">${esc(trigText(w.trigger, a.trigger_days))}</div><div class="wf-line"></div>
+        <div class="wf-node" data-act="auto-edit" data-k="${esc(a.key)}"><div class="r"><span>${a.channel === 'sms' ? 'Text' : 'Email'}: <b>${esc(a.name)}</b></span><span>${apprChip(a)} ${modeChip(a)}</span></div></div>`; }).join('')}
+      </div>${isAdmin() ? `<div class="row wf-add" style="gap:8px"><button class="btn sm" data-act="wf-step" data-id="${w.id}" data-ch="sms">${icon('plus')} Text</button><button class="btn sm" data-act="wf-step" data-id="${w.id}" data-ch="email">${icon('plus')} Email</button></div>` : ''}</article>`;
+  }).join('');
+  return head('Workflows', 'How each part of the hub talks to families: what starts it, the wait, and each text or email in order. Build your own below. Everything here follows Texts & emails: nothing sends until it is approved and switched on.',
+    `<a class="btn" href="#/automations">Texts & emails</a>${isAdmin() ? `<button class="btn pri" data-act="wf-new">${icon('plus')} New workflow</button>` : ''}`) +
+    `<h2 style="margin-top:6px">Your workflows</h2>${mine ? `<div class="wf-grid">${mine}</div>` : `<div class="card"><p class="empty" style="margin:0">None yet. ${isAdmin() ? 'Press New workflow: pick a section, what starts it, then add texts and emails with a wait before each.' : ''}</p></div>`}
+    <h2 style="margin-top:22px">Built into the hub</h2><div class="wf-grid">${built}</div>`;
+};
+function wfForm(w, flow, ch) {
+  w = w || {}; flow = w.flow || flow || 'care';
+  const secs = SECTIONS.filter(([k]) => TRIGGERS[k]);
+  modal(w.id ? 'Edit workflow' : 'New workflow', `<form class="form" data-form="wf" data-id="${w.id || ''}" data-ch="${ch || ''}">
+    ${field('Name', inp('name', w.name || '', 'text', 'required placeholder="e.g. Class pass follow-up"'), 'full')}
+    ${field('Section', `<select name="flow" data-act="wf-flow-pick" ${w.id ? 'disabled' : ''}>${secs.map(([k, l]) => opt(k, l, flow)).join('')}</select>`)}
+    ${field('What starts it', `<select name="trigger" id="wfTrig" ${w.id ? 'disabled' : ''}>${TRIGGERS[flow].map(([k, l, n]) => opt(k, k === 'away' ? 'A child stops coming to class' : (n.charAt(0).toUpperCase() + n.slice(1)), w.trigger)).join('')}</select>`)}
+    ${field('Notes (optional)', inp('notes', w.notes || ''), 'full')}
+    ${!w.id ? `<p class="muted small full">Next you add the steps: a wait, then a text or an email, as many as you like. Each starts switched off until an owner approves it.</p>` : ''}
+    <div class="full row" style="gap:8px"><button class="btn pri">${w.id ? 'Save' : 'Create and add the first step'}</button>${w.id ? `<button type="button" class="btn" style="margin-left:auto" data-act="wf-del" data-id="${w.id}">Delete workflow</button>` : ''}</div></form>`);
+}
+function stepForm(w, ch) {
+  const before = TRIG[w.trigger] && TRIG[w.trigger][1].startsWith('before');
+  modal(`Add a ${ch === 'sms' ? 'text' : 'email'} to ${w.name}`, `<form class="form" data-form="wf-step" data-id="${w.id}" data-ch="${ch}">
+    ${field('Name', inp('name', '', 'text', `required placeholder="e.g. ${ch === 'sms' ? 'Day 3 check-in' : 'Welcome email'}"`), 'full')}
+    ${field(w.trigger === 'away' ? 'Days away from class' : `Days ${before ? 'before' : 'after'}`, inp('trigger_days', w.trigger === 'away' ? 14 : before ? 7 : 3, 'number', 'min="0" max="400" required'))}
+    <p class="muted small" style="align-self:end">${esc(TRIG[w.trigger] ? (w.trigger === 'away' ? 'Sends once per absence.' : 'Sends once per ' + TRIG[w.trigger][2] + '.') : '')}</p>
+    ${ch === 'email' ? field('Subject', inp('subject', '', 'text', 'required'), 'full') : ''}
+    ${field(ch === 'sms' ? 'Text' : 'Email', `<textarea name="body" rows="7" required placeholder="Hi {parent}, ..."></textarea>`, 'full')}
+    <p class="muted small full">Fill-ins: ${Object.keys(SAMPLE).map(k => `<code>{${k}}</code>`).join(' ')}${ch === 'sms' ? '. No emoji in texts.' : ''}</p>
+    <div class="full"><button class="btn pri">Add step (switched off)</button></div></form>`, { wide: true });
+}
+Object.assign(ACT, {
+  'wf-new': d => wfForm(null, d.flow, d.ch),
+  'wf-edit': d => wfForm(wfOf(d.id)),
+  'wf-flow-pick': (d, el) => { const s = $('#wfTrig'); if (s) s.innerHTML = TRIGGERS[el.value].map(([k, l, n]) => opt(k, k === 'away' ? 'A child stops coming to class' : (n.charAt(0).toUpperCase() + n.slice(1)))).join(''); },
+  'wf-step': d => stepForm(wfOf(d.id), d.ch),
+  'wf-del': d => guard(async () => {
+    const w = wfOf(d.id); if (!w || !confirm(`Delete the workflow "${w.name}" and its steps?`)) return;
+    for (const a of S.automations.filter(a => a.workflow === w.id)) {
+      if (S.outbox.some(o => o.automation === a.key)) await DB.update('automations', { key: a.key }, { mode: 'off', flow: 'archived', workflow: null });
+      else await DB.del('automations', { key: a.key });
+    }
+    await DB.del('workflows', { id: w.id }); audit('workflow_delete', { id: w.id, name: w.name }); closeModal(); await refresh(['automations', 'workflows']);
+  }, 'Workflow deleted')
+});
+document.addEventListener('change', e => { if (e.target.matches('[data-act=wf-flow-pick]')) ACT['wf-flow-pick']({}, e.target); });
+FORMS.wf = async (f, v) => {
+  if (f.dataset.id) { await DB.update('workflows', { id: f.dataset.id }, { name: v.name, notes: blank(v.notes) }); closeModal(); await refresh(['workflows']); toast('Saved'); return; }
+  const [w] = [].concat(await DB.insert('workflows', { name: v.name, flow: v.flow, trigger: v.trigger, notes: blank(v.notes), created_by: S.me.id }));
+  audit('workflow_new', { id: w.id, name: w.name }); closeModal(); await refresh(['workflows']);
+  if (f.dataset.ch) stepForm(wfOf(w.id), f.dataset.ch); else location.hash = '#/workflows';
+};
+FORMS['wf-step'] = async (f, v) => {
+  const w = wfOf(f.dataset.id), ch = f.dataset.ch;
+  if (ch === 'sms' && hasEmoji(v.body)) { toast('Remove the emoji first: texts must not have emoji'); return; }
+  const key = 'wf_' + Math.random().toString(36).slice(2, 10);
+  const max = S.automations.reduce((m, a) => Math.max(m, a.sort || 0), 0);
+  await DB.insert('automations', { key, flow: w.flow, name: v.name, description: 'Workflow: ' + w.name, channel: ch, audience: 'family', mode: 'record', subject: ch === 'email' ? v.subject : null,
+    body: v.body, sort: max + 1, custom: true, workflow: w.id, trigger: w.trigger, trigger_days: Math.max(0, parseInt(v.trigger_days, 10) || 0), created_by: S.me.id });
+  audit('workflow_step', { workflow: w.id, key }); closeModal(); await refresh(['automations', 'workflows']);
+  toast('Added, switched off. An owner approves it and switches it on.');
+};
+
+// ---------- the workflows' timing (runs in the hub's sweep, any signed-in device; each message once, kept on record unless on) ----------
+async function customSweep(t) {
+  const steps = (S.automations || []).filter(a => a.custom && a.trigger && a.mode !== 'off' && a.flow !== 'archived');
+  if (!steps.length) return false;
+  const sent = new Set((S.outbox || []).map(o => o.related));
+  const due = base => base && base <= t && t <= addDays(base, 2); // a 3-day window, so a day nobody opened the hub isn't missed
+  const fire = async (a, f, ss, extra, rel) => { rel = 'wf:' + a.key + ':' + rel; if (!f || !f.id || sent.has(rel)) return; sent.add(rel); await queue(a.key, f, vars(f, ss, extra), rel); };
+  for (const a of steps) {
+    const n = a.trigger_days || 0;
+    try {
+      if (a.trigger === 'pass_start' || a.trigger === 'pass_end_nojoin') for (const tr of S.trials) {
+        const s = S._students[tr.student_id]; if (!s) continue;
+        if (a.trigger === 'pass_start' && tr.status !== 'not_joining' && due(addDays(tr.pass_start, n))) await fire(a, fam(tr.family_id), [s], { pass_start: fmtD(tr.pass_start), pass_end: fmtD(tr.pass_end) }, tr.id);
+        if (a.trigger === 'pass_end_nojoin' && tr.status !== 'joined' && due(addDays(tr.pass_end, n))) await fire(a, fam(tr.family_id), [s], { pass_start: fmtD(tr.pass_start), pass_end: fmtD(tr.pass_end) }, tr.id);
+      }
+      if (a.trigger === 'hold_start' || a.trigger === 'hold_end') for (const h of S.holds.filter(h => ['signed', 'active', 'ended'].includes(h.status))) {
+        const ss = (h.student_ids || []).map(id => S._students[id]).filter(Boolean), x = { ref: h.ref, start: fmtLong(h.start_date), back: fmtLong(h.end_date), end: fmtLong(h.end_date) };
+        if (a.trigger === 'hold_start' && due(addDays(h.start_date, n))) await fire(a, fam(h.family_id), ss, x, h.id);
+        if (a.trigger === 'hold_end' && h.status !== 'ended' && due(addDays(h.end_date, -n))) await fire(a, fam(h.family_id), ss, x, h.id);
+      }
+      if (a.trigger === 'cancel_last_before' || a.trigger === 'cancel_last_after') for (const c of S.cancellations.filter(c => ['sent', 'signed', 'done'].includes(c.status) && c.last_class)) {
+        const ss = (c.student_ids || []).map(id => S._students[id]).filter(Boolean), x = { ref: c.ref, last_class: fmtLong(c.last_class), reason: c.reason };
+        if (a.trigger === 'cancel_last_before' && due(addDays(c.last_class, -n))) await fire(a, fam(c.family_id), ss, x, c.id);
+        if (a.trigger === 'cancel_last_after' && due(addDays(c.last_class, n))) await fire(a, fam(c.family_id), ss, x, c.id);
+      }
+      if (a.trigger === 'makeup_expiry') for (const m of S.makeups.filter(m => m.status === 'owed')) {
+        const s = S._students[m.student_id]; if (s && due(addDays(m.expires_on, -n))) await fire(a, fam(s.family_id), [s], {}, m.id);
+      }
+      if (a.trigger === 'joined') for (const f of S.families.filter(f => f.status === 'active')) {
+        const start = kids(f.id).map(s => (membership(s.id) || {}).start_date).filter(Boolean).sort()[0];
+        if (start && due(addDays(start, n))) await fire(a, f, kids(f.id).filter(s => s.status === 'active'), {}, f.id);
+      }
+      if (a.trigger === 'away') for (const s of S.students.filter(s => s.status === 'active' && !holdOn(s.id, t))) {
+        const last = lastSeen(s); if (last && due(addDays(last, Math.max(1, n)))) await fire(a, fam(s.family_id), [s], {}, s.id + ':' + last);
+      }
+      if (a.trigger === 'birthday') for (const s of S.students.filter(s => s.dob && ['active', 'hold', 'trial'].includes(s.status))) {
+        let bd = t.slice(0, 4) + s.dob.slice(4); if (bd < addDays(t, -2)) bd = (+t.slice(0, 4) + 1) + s.dob.slice(4);
+        if (due(addDays(bd, -n))) await fire(a, fam(s.family_id), [s], {}, s.id + ':' + bd.slice(0, 4));
+      }
+      if (a.trigger === 'event_before' || a.trigger === 'event_after') for (const ev of (S.events || []).filter(e => e.date)) {
+        const base = a.trigger === 'event_before' ? addDays(ev.date, -n) : addDays(ev.end_date || ev.date, n); if (!due(base)) continue;
+        const byFam = {}; (S.event_entries || []).filter(x => x.event_id === ev.id).forEach(x => { const s = S._students[x.student_id]; if (s) (byFam[s.family_id] = byFam[s.family_id] || []).includes(s) || byFam[s.family_id].push(s); });
+        for (const [fid, ss] of Object.entries(byFam)) await fire(a, fam(fid), ss, { event: ev.name, event_date: fmtLong(ev.date) }, ev.id + ':' + fid);
+      }
+    } catch (e) { console.error('workflow', a.key, e); }
+  }
+  return true;
+}
+
 window.HUB = { S, load, sweep, draw };
 start();
 })();
