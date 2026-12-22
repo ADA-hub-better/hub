@@ -414,3 +414,8 @@ details>summary.tday{cursor:pointer}
 .art-th{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}.art-th.on{outline:3px solid var(--brand);outline-offset:-1px}
 .art-th img{width:100%;height:110px;object-fit:cover;display:block}.art-tools{display:flex;gap:4px;flex-wrap:wrap;padding:6px;align-items:center}
 .art-add{border:2px dashed var(--line);border-radius:12px;min-height:150px;background:transparent;display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;font-weight:700;color:var(--brand);cursor:pointer;padding:10px;text-align:center;font:inherit;font-weight:700}
+
+/* swiping sideways in these never turns into the browser's back or forward */
+.tabs,.tt,.matrix,.seg,.side,.inbox-boxes,.tbl-wrap{overscroll-behavior-x:contain}
+.toast .link{background:none;border:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:0 0 0 6px}
+@media (max-width:860px){.toast{bottom:calc(84px + env(safe-area-inset-bottom))}}

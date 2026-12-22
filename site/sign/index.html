@@ -68,7 +68,7 @@ a{color:var(--g2)}
   const bindCert = () => {
     const el = document.getElementById('cert'); if (!el) return;
     el.onchange = async () => {
-      const f = el.files[0], m = document.getElementById('certMsg'); if (!f) return; m.textContent = 'Uploading…';
+      const f = el.files[0], m = document.getElementById('certMsg'); if (!f) return; m.textContent = 'Uploading…'; const stay = x => { x.preventDefault(); x.returnValue = ''; }; addEventListener('beforeunload', stay);
       try {
         let data;
         if (f.type === 'application/pdf') { if (f.size > 2 * 1024 * 1024) throw new Error('Please choose a PDF under 2 MB, or take a photo instead.'); data = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(f); }); }
@@ -78,7 +78,7 @@ a{color:var(--g2)}
           c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); let q = .82; data = c.toDataURL('image/jpeg', q); while (data.length > 2.6e6 && q > .4) { q -= .12; data = c.toDataURL('image/jpeg', q); }
         }
         await DB.rpc('sign_cert', { p_token: token, p_file: data }); r.cert = 'received'; document.getElementById('certCard').outerHTML = certCard();
-      } catch (e) { m.textContent = e.message; }
+      } catch (e) { m.textContent = e.message; } finally { removeEventListener('beforeunload', stay); }
     };
   };
   if (r.status === 'signed') {
@@ -93,13 +93,19 @@ a{color:var(--g2)}
     <p class="foot">If any of these details are incorrect, please ${callUs} before signing.</p></div>`;
   bindCert();
   const c = document.getElementById('pad'), ctx = c.getContext('2d'); let drawing = false, ink = 0, last = null;
-  const size = () => { const b = c.getBoundingClientRect(), d = window.devicePixelRatio || 1; c.width = b.width * d; c.height = b.height * d; ctx.scale(d, d); ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#1f1830'; ink = 0; };
+  // what they have drawn and typed stays if the page is swiped away or the phone is turned (this tab only, gone once signed)
+  const DK = 'sign-' + token.slice(-12), F = document.getElementById('f'); let lines = [];
+  const keep = () => { try { sessionStorage.setItem(DK, JSON.stringify({ lines, name: F.name.value, })); } catch (e) {} };
+  const paint = () => { ink = 0; lines.forEach(l => { ctx.beginPath(); ctx.moveTo(...l[0]); l.slice(1).forEach((p, i) => { ink += Math.hypot(p[0] - l[i][0], p[1] - l[i][1]); ctx.lineTo(...p); }); ctx.stroke(); }); };
+  try { const d = JSON.parse(sessionStorage.getItem(DK) || 'null'); if (d) { lines = d.lines || []; F.name.value = d.name; } } catch (e) {}
+  F.addEventListener('input', keep);
+  const size = () => { const b = c.getBoundingClientRect(), d = window.devicePixelRatio || 1; c.width = b.width * d; c.height = b.height * d; ctx.scale(d, d); ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#1f1830'; paint(); };
   size(); window.addEventListener('resize', size);
   const pt = e => { const b = c.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
-  c.addEventListener('pointerdown', e => { drawing = true; c.setPointerCapture(e.pointerId); last = pt(e); ctx.beginPath(); ctx.moveTo(...last); });
-  c.addEventListener('pointermove', e => { if (!drawing) return; const p = pt(e); ink += Math.hypot(p[0] - last[0], p[1] - last[1]); last = p; ctx.lineTo(...p); ctx.stroke(); });
-  ['pointerup', 'pointercancel'].forEach(ev => c.addEventListener(ev, () => drawing = false));
-  document.getElementById('clr').onclick = () => { ctx.clearRect(0, 0, c.width, c.height); ink = 0; };
+  c.addEventListener('pointerdown', e => { drawing = true; c.setPointerCapture(e.pointerId); last = pt(e); lines.push([last]); ctx.beginPath(); ctx.moveTo(...last); });
+  c.addEventListener('pointermove', e => { if (!drawing) return; const p = pt(e); ink += Math.hypot(p[0] - last[0], p[1] - last[1]); last = p; lines[lines.length - 1].push(p); ctx.lineTo(...p); ctx.stroke(); });
+  ['pointerup', 'pointercancel'].forEach(ev => c.addEventListener(ev, () => { drawing = false; keep(); }));
+  document.getElementById('clr').onclick = () => { ctx.clearRect(0, 0, c.width, c.height); ink = 0; lines = []; keep(); };
   document.getElementById('f').onsubmit = async e => {
     e.preventDefault(); const f = e.target, m = document.getElementById('msg'), b = f.querySelector('.go');
     if (!f.agree.checked) { m.textContent = 'Please tick the box to agree.'; return; }
@@ -107,7 +113,7 @@ a{color:var(--g2)}
     if (ink < 60) { m.textContent = 'Please sign in the box.'; return; }
     b.disabled = true; m.textContent = 'Saving…';
     try {
-      const res = await DB.rpc('sign_submit', { p_token: token, p_name: f.name.value.trim(), p_signature: c.toDataURL('image/png') });
+      const res = await DB.rpc('sign_submit', { p_token: token, p_name: f.name.value.trim(), p_signature: c.toDataURL('image/png') }); try { sessionStorage.removeItem(DK); } catch (e) {}
       const d = new Date((res && res.signed_at) || Date.now()).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' });
       root.innerHTML = `<div class="card done"><div class="tick">✓</div><h1>Thank you, ${esc(first)}</h1><p class="sub">Your ${hold ? 'hold agreement' : cx ? 'cancellation' : 'agreement'} (${esc(r.ref)}) is signed (${esc(d)}). We will email you a copy for your records.</p></div>` + (hold && r.cert === 'tofollow' ? certCard() : '');
       bindCert();

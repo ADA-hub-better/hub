@@ -242,6 +242,7 @@
   .ss-ttl small{display:block;font:700 12px/1.3 Nunito,sans-serif;-webkit-text-fill-color:#c9bde6;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .ss-coin{display:inline-flex;align-items:center;gap:6px;background:#2d1d52;border-radius:99px;padding:6px 12px;font-weight:800;white-space:nowrap}
   .ss-coin i{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3a8,#ffc21a 55%,#d48a00);box-shadow:inset 0 0 0 1.5px #b87400}
+  .ss-kids,.ss-worlds,.ss-cats{overscroll-behavior-x:contain}
   .ss-kids{display:flex;gap:6px;overflow:auto;padding:10px 12px 0}.ss-kid{padding:6px 13px;border-radius:99px;background:#2d1d52;font-weight:800;white-space:nowrap}.ss-kid.on{background:#ffd23f;color:#2a1a00}
   .ss-main{max-width:680px;margin:0 auto;padding:12px 12px calc(90px + env(safe-area-inset-bottom))}
   .ss-tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:#150b2bf2;border-top:1px solid #ffffff1a}
@@ -313,16 +314,16 @@
   function open(o) {
     if (!document.getElementById('ss-css')) document.head.insertAdjacentHTML('beforeend', CSS);
     close(true);
-    S = { kids: o.kids, kid: o.kid || o.kids[0].id, api: o.api, onClose: o.onClose, tab: 'map', world: null, cat: 'outfit', data: {}, quiz: null };
+    S = { kids: o.kids, kid: o.kid || o.kids[0].id, api: o.api, onClose: o.onClose, onChange: o.onChange, tab: 'map', world: null, cat: 'outfit', data: {}, quiz: null };
     ROOT = document.createElement('div'); ROOT.className = 'ss'; document.body.appendChild(ROOT); document.body.style.overflow = 'hidden';
-    try { history.pushState({ ss: 1 }, '', location.pathname + location.search + '#play'); } catch (e) {}
-    window.addEventListener('popstate', onPop);
-    load();
+    changed(); load();
   }
-  function onPop() { if (PLAY) { quitPlay(); try { history.pushState({ ss: 1 }, '', location.pathname + location.search + '#play'); } catch (e) {} return; } close(); }
+  // the parent app keeps the history (site/back.js): it asks how much is open, and says when back was pressed
+  const changed = () => { if (S && S.onChange) S.onChange(); }, depth = () => (ROOT ? 1 : 0) + (PLAY ? 1 : 0);
+  function back() { if (!PLAY) return close(); if (PLAY.paused) { stopPlay(); render(); } else quitPlay(); } // mid-dance: pause first, then the map
   function close(silent) {
-    if (!ROOT) return; stopPlay(); ROOT.remove(); ROOT = null; document.body.style.overflow = ''; window.removeEventListener('popstate', onPop);
-    if (!silent) { if (location.hash === '#play') try { history.replaceState(null, '', location.pathname + location.search + '#home'); } catch (e) {} if (S && S.onClose) S.onClose(); }
+    if (!ROOT) return; stopPlay(); ROOT.remove(); ROOT = null; document.body.style.overflow = '';
+    if (!silent) { changed(); if (S && S.onClose) S.onClose(); }
   }
   const D = () => S.data[S.kid];
   async function load(keepWorld) {
@@ -517,7 +518,7 @@
       <p class="sub">Fill the star meter, then tap the star to do <b>${esc(tricks[0])}</b>!</p>
       <div class="ss-btns"><button class="ss-btn gold" data-p="go" style="font-size:20px;padding:14px 34px">Dance!</button></div><p class="sub" style="margin-top:12px;font-size:12px">On a keyboard: arrow keys or D F J K, space for star power.</p></div></div>`);
     el.querySelector('[data-p=go]').addEventListener('click', () => { el.querySelector('.ss-over').remove(); begin(); }, { once: true });
-    P.raf = requestAnimationFrame(loop);
+    P.raf = requestAnimationFrame(loop); changed();
   }
   function resumeAudio() { if (PLAY && PLAY.synth && PLAY.synth.ac.state === 'suspended' && !PLAY.paused) PLAY.synth.ac.resume(); }
   function begin() {
@@ -552,7 +553,7 @@
     if (P.synth) try { P.synth.ac.close(); } catch (e) {}
     window.removeEventListener('resize', P.onResize); window.removeEventListener('pointerup', P.up); window.removeEventListener('pointercancel', P.up);
     window.removeEventListener('keydown', P.kd); window.removeEventListener('keyup', P.ku); document.removeEventListener('visibilitychange', P.vis);
-    P.el.remove();
+    P.el.remove(); changed();
   }
   function nextStage() {
     const P = PLAY, w = D().worlds.find(x => x.id === P.world), chs = chapters(w);
@@ -705,5 +706,5 @@
     const P = Object.assign({}, P0, k === 4 ? trickPose('spin', p, t) : POSE[k], k === 4 ? {} : { lift: (POSE[k].lift || 0) * Math.sin(p * Math.PI) });
     P.dx = 0; drawDancer(ctx, x, y, sc, P, { outfit: 'gold', hair: 'pony', skin: 1, hc: 0 }, t);
   }
-  window.StarStage = { open, close, _make: makeStage, _dancer: demoDancer };
+  window.StarStage = { open, close, depth, back, _make: makeStage, _dancer: demoDancer };
 })();

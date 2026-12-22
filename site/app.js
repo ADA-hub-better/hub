@@ -158,13 +158,81 @@ function efcFlags(m) {
 function toast(t) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 2600); }
 function modal(title, html, opts = {}) {
   closeModal();
+  if (KEPT && KEPT.auto && KEPT.title === title && KEPT.html === html && KEPT.hash === location.hash) return keptOpen();
   const m = document.createElement('div'); m.className = 'modal'; m.id = 'modal';
   m.innerHTML = `<div class="box ${opts.wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="top"><h2 style="margin:0">${esc(title)}</h2><button class="x" data-act="close" aria-label="Close">×</button></div>${html}</div>`;
-  m.addEventListener('mousedown', e => { if (e.target === m) closeModal(); });
+  m.addEventListener('mousedown', e => { if (e.target === m) closeModal('kept'); });
+  m._from = { title, html, hash: location.hash };
   document.body.appendChild(m);
   const f = m.querySelector('input:not([type=hidden]),select,textarea'); if (f && !opts.nofocus) f.focus();
 }
-function closeModal() { const m = $('#modal'); if (m) m.remove(); }
+// Closing a pop-up with a half-filled form keeps it: 'kept' (back, a tap outside, another screen) opens it again as it was left, x only offers to.
+let KEPT = null;
+function closeModal(how) {
+  const m = $('#modal'); if (!m) return; m.remove();
+  if (!how || !m._from || !m._typed || !m.querySelector('[data-form]')) return;
+  KEPT = Object.assign({ node: m, auto: how === 'kept' }, m._from);
+  const el = document.createElement('div'); el.className = 'toast'; el.innerHTML = 'We kept what you typed. <button class="link" data-act="kept-open">Open it again</button>';
+  document.querySelectorAll('.toast .link').forEach(x => x.parentNode.remove()); document.body.appendChild(el); setTimeout(() => el.remove(), 8000);
+}
+function keptOpen() { const k = KEPT; KEPT = null; if (!k) return; closeModal(); document.querySelectorAll('.toast .link').forEach(x => x.parentNode.remove()); document.body.appendChild(k.node); toast('Picked up where you left off'); }
+document.addEventListener('input', e => { const m = e.target.closest && e.target.closest('#modal'); if (m && e.target.closest('[data-form]')) m._typed = true; }, true);
+
+// ---------- getting around ----------
+// Each screen's place in the history is numbered (state.i), so lists come back at the same scroll and "Back" knows if there is anywhere to go.
+const TRAIL = { i: 0, y: {}, h: {} };
+const goTo = h => Back.go(h);
+/** Change screen without adding a step: the next conversation, another date, after deleting what was on screen. */
+function swapTo(h) { if (Back.at()) return Back.clear(() => swapTo(h)); if (TRAIL.i > 0 && TRAIL.h[TRAIL.i - 1] === h) return history.back(); history.replaceState({ i: TRAIL.i }, '', h); onScreen(); }
+const PARENT = { family: 'families', class: 'timetable', eventpack: 'events', build: 'events' };
+const parentOf = r => '#/' + (PARENT[r.name] || (r.args.length ? r.name : 'today'));
+const backBtn = () => `<button class="btn" data-act="nav-back" aria-label="Back">‹ Back</button>`;
+const gone = (what, hash, label) => head(what + ' not found', '') + `<div class="card"><p style="margin:0 0 12px">It may have been deleted, or the link is old.</p><a class="btn pri" href="${hash}">${label}</a></div>`;
+const locked = () => sessionStorage.getItem('kiosk-lock') === '1' ? 'kiosk' : sessionStorage.getItem('tv-lock') === '1' ? 'tv' : '';
+function onScreen() {
+  if (!S.me || !S.me.id) return; // not signed in yet
+  if (locked() && route().name !== locked()) history.replaceState({ i: TRAIL.i }, '', '#/' + locked());
+  TRAIL.h[TRAIL.i] = location.hash; closeModal('kept'); if ($('#qs')) qsClose(); if (!location.hash.startsWith('#/kiosk')) UI.kq = '';
+  draw();
+}
+window.addEventListener('hashchange', () => {
+  if (!S.me || !S.me.id) return;
+  TRAIL.y[TRAIL.i] = window.scrollY;
+  const st = history.state, seen = !!st && st.i != null;
+  if (seen) TRAIL.i = st.i; else { TRAIL.i++; history.replaceState({ i: TRAIL.i }, ''); }
+  const y = seen ? TRAIL.y[TRAIL.i] || 0 : 0; onScreen(); window.scrollTo(0, y);
+});
+/** Opened from a link or an alert: put the screens it belongs to underneath, so back goes there and not out of the hub. */
+function navStart() {
+  history.scrollRestoration = 'manual';
+  try { if (localStorage.getItem('kiosk-lock') === '1' && (navigator.standalone || matchMedia('(display-mode: standalone)').matches)) sessionStorage.setItem('kiosk-lock', '1'); } catch (e) {}
+  const st = history.state;
+  if (st && st.i != null) { TRAIL.i = st.i; try { Object.assign(TRAIL, JSON.parse(sessionStorage.getItem('nav') || '{}'), { i: st.i }); } catch (e) {} }
+  else {
+    const r = route(), here = location.hash, up = here ? parentOf(r) : '#/today', chain = r.name === 'today' || locked() || ['kiosk', 'tv'].includes(r.name) ? [] : up === '#/today' ? [up] : ['#/today', up];
+    chain.concat(here || '#/today').forEach((h, i) => { TRAIL.i = i; history[i ? 'pushState' : 'replaceState']({ i }, '', h); TRAIL.h[i] = h; });
+  }
+  Back.start({
+    depth: () => (route().name === 'build' && UI.evb ? UI.evb.step : 0) + (route().name === 'inbox' && IN.src === 'gm' && GM.sel ? 1 : 0) + ($('#modal') || $('#qs') ? 1 : 0),
+    close: n => {
+      if ($('#qs')) qsClose(); else if ($('#modal')) closeModal('kept');
+      else if (route().name === 'build' && UI.evb) { UI.evb.step = n; window.scrollTo(0, 0); draw(); }
+      else { GM.sel = null; draw(); }
+    },
+    forward: n => { if (route().name === 'build' && UI.evb && n < EVB_STEPS.length) { UI.evb.step = n; draw(); } },
+    unsaved: () => { const m = $('#modal'); return !!m && !!m._typed; }
+  });
+  new MutationObserver(Back.sync).observe(document.body, { childList: true });
+  if (locked()) onScreen();
+}
+window.addEventListener('pagehide', () => { TRAIL.y[TRAIL.i] = window.scrollY; try { sessionStorage.setItem('nav', JSON.stringify({ y: TRAIL.y, h: TRAIL.h })); } catch (e) {} });
+// back to a page the browser had kept: if they signed out meanwhile, don't show it
+window.addEventListener('pageshow', async e => { if (e.persisted && S.me && !DB.demo && !(await DB.auth.session().catch(() => null))) { $('#app').innerHTML = ''; location.reload(); } });
+// links: close what is open first, and data-swap links don't add a step
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a[href^="#/"]'); if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target) return;
+  if ('swap' in a.dataset) { e.preventDefault(); swapTo(a.getAttribute('href')); } else if (Back.at()) { e.preventDefault(); if (location.hash === a.getAttribute('href')) closeModal('kept'); else goTo(a.getAttribute('href')); }
+});
 const chip = (t, k = '') => `<span class="chip ${k}">${esc(t)}</span>`;
 const STATUS = { waiting: 'warn', awaiting: 'warn', declined: '', makeups: '', saved: 'ok', failed: 'err', active: 'ok', trial: 'brand', lead: '', hold: 'warn', cancelling: 'err', past: '', sent: 'warn', signed: 'brand', done: 'ok', ended: '', withdrawn: '', booked: 'brand', attended: 'ok', no_show: 'err', joined: 'ok', not_joining: '', recorded: '', queued: 'warn', skipped: '' };
 const LABEL = { waiting: 'Waiting on the owner', awaiting: 'Needs the owner', makeups: 'No hold needed: make-ups', cancelling: 'Cancelling', saved: 'Saved: staying', done: 'Done', failed: 'Failed', sent: 'Waiting to sign', signed: 'Signed', no_show: 'No show', not_joining: 'Not joining', queued: 'Ready to send', recorded: 'Record only', booked: 'Pass booked' };
@@ -309,7 +377,7 @@ function head(title, sub, right = '') { return `<div class="head"><div><h1>${tit
 const UI = { tab: {} };
 function draw() {
   const r = route();
-  if (r.name === 'kiosk') { sessionStorage.setItem('kiosk-lock', '1'); qsClose(); $('#app').innerHTML = kiosk(r.args); return; }
+  if (r.name === 'kiosk') { sessionStorage.setItem('kiosk-lock', '1'); try { localStorage.setItem('kiosk-lock', '1'); } catch (e) {} qsClose(); $('#app').innerHTML = kiosk(r.args); return; }
   if (r.name === 'tv') { sessionStorage.setItem('tv-lock', '1'); qsClose(); tvStart(); return; }
   tvStop();
   const area = { family: 'families', class: 'timetable', build: 'events', eventpack: 'events' }[r.name] || r.name;
@@ -320,6 +388,7 @@ function draw() {
   if (UI.keepScroll) window.scrollTo(0, y); UI.keepScroll = false;
   afterDrawInbox(); pwaBadge(); pwaBar();
   if (r.name === 'today' && installBtn() && !localStorage.getItem('pwa-hide') && $('#main')) $('#main').insertAdjacentHTML('afterbegin', `<div class="card pwa-card row between"><div class="row"><img src="img/icon-192.png" alt="" width="40" height="40" style="border-radius:10px"><div><b>Install the hub</b><div class="muted small">Its own icon, full screen, opens instantly.</div></div></div><div class="row">${installBtn().replace(/style="[^"]*"/, '')}<button class="btn sm" data-act="pwa-hide">Not now</button></div></div>`);
+  Back.sync();
   if (focus && document.getElementById(focus)) { const el = document.getElementById(focus); el.focus(); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); }
 }
 async function refresh(tables) { await load(tables); UI.keepScroll = true; draw(); }
@@ -424,14 +493,14 @@ SCREENS.timetable = () => {
 
 // ---------- Class roll ----------
 SCREENS.class = (id, d) => {
-  const c = cls(id); if (!c) return '<p>Class not found.</p>';
+  const c = cls(id); if (!c) return gone('Class', '#/timetable', 'See all classes');
   d = d || nextOpen(c.day);
   const shutC = closedOn(d);
   const rs = roster(c.id, d), att = Object.fromEntries(S.attendance.filter(a => a.class_id === c.id && a.date === d).map(a => [a.student_id, a]));
   const present = rs.filter(r => att[r.s.id] && att[r.s.id].status !== 'absent').length;
   const onHold = S.enrolments.filter(e => e.class_id === c.id && (!e.end_date || e.end_date >= d)).map(e => S._students[e.student_id]).filter(s => s && holdOn(s.id, d));
   return head(esc(c.name), `${DAYS[c.day]} ${fmtT(c.start_time)}–${fmtT(c.end_time)} · ${esc((S._age[c.age_group] || {}).name)} (${esc((S._age[c.age_group] || {}).label)})${c.teacher_id ? ' · ' + esc((S._staff[c.teacher_id] || {}).name) : ''}`,
-    `<a class="btn" href="#/class/${c.id}/${addDays(d, -7)}">‹ ${fmtD(addDays(d, -7))}</a><span class="b">${fmtLong(d)}</span><a class="btn" href="#/class/${c.id}/${addDays(d, 7)}">${fmtD(addDays(d, 7))} ›</a>`) +
+    `${backBtn()}<a class="btn" data-swap href="#/class/${c.id}/${addDays(d, -7)}">‹ ${fmtD(addDays(d, -7))}</a><span class="b">${fmtLong(d)}</span><a class="btn" data-swap href="#/class/${c.id}/${addDays(d, 7)}">${fmtD(addDays(d, 7))} ›</a>`) +
     (shutC ? `<div class="card" style="margin-bottom:12px"><b>No class this day.</b> ${closedNote(shutC)}.</div>` : '') +
   `<div class="grid two"><section class="card roll"><div class="row between"><h2>Roll · ${present} of ${rs.length} here</h2><div class="row"><button class="btn sm" data-act="roll-all" data-id="${c.id}" data-d="${d}">Mark the rest here</button><button class="btn sm" data-act="roll-add" data-id="${c.id}" data-d="${d}">Add a student</button><button class="btn sm" data-act="inc-new" data-c="${c.id}">${icon('incidents')} Incident</button></div></div>
     ${rs.length ? `<div class="list">${rs.map(({ s, kind }) => {
@@ -468,7 +537,7 @@ SCREENS.families = () => {
 };
 
 SCREENS.family = (id) => {
-  const f = S._families[id]; if (!f) return '<p>Family not found.</p>';
+  const f = S._families[id]; if (!f) return gone('Family', '#/families', 'See all families');
   const ks = kids(f.id);
   const recs = [...S.holds.filter(h => h.family_id === id).map(r => ({ r, k: 'hold' })), ...S.cancellations.filter(c => c.family_id === id).map(r => ({ r, k: 'cancel' })), ...S.changes.filter(c => c.family_id === id).map(r => ({ r, k: 'change' }))].sort((a, b) => (b.r.created_at || '').localeCompare(a.r.created_at || ''));
   const msgs = S.outbox.filter(o => o.family_id === id);
@@ -476,7 +545,7 @@ SCREENS.family = (id) => {
   const tasks = S.tasks.filter(x => x.family_id === id && !x.done);
   const passes = S.trials.filter(x => x.family_id === id);
   return head(esc(fname(f)), `${f.mobile ? `<a href="tel:${esc(f.mobile)}">${esc(f.mobile)}</a>` : ''}${f.email ? ` · <a href="mailto:${esc(f.email)}">${esc(f.email)}</a>` : ''}${f.suburb ? ' · ' + esc(f.suburb) : ''} · ${st(f.status)}`,
-    `${f.mobile ? `<a class="btn" href="tel:${esc(f.mobile)}">${icon('phone')} Call</a>` : ''}${ghlOn() && can('inbox', 'edit') && f.mobile ? `<button class="btn pri" data-act="text-family" data-id="${id}">${icon('text')} Text</button>` : ''}${ghlOn() && can('inbox', 'edit') && f.email ? `<button class="btn" data-act="email-family" data-id="${id}">${icon('mail')} Email</button>` : ''}<button class="btn" data-act="family-edit" data-id="${id}">Edit details</button><button class="btn" data-act="student-new" data-id="${id}">${icon('plus')} Add child</button>`) +
+    `${backBtn()}${f.mobile ? `<a class="btn" href="tel:${esc(f.mobile)}">${icon('phone')} Call</a>` : ''}${ghlOn() && can('inbox', 'edit') && f.mobile ? `<button class="btn pri" data-act="text-family" data-id="${id}">${icon('text')} Text</button>` : ''}${ghlOn() && can('inbox', 'edit') && f.email ? `<button class="btn" data-act="email-family" data-id="${id}">${icon('mail')} Email</button>` : ''}<button class="btn" data-act="family-edit" data-id="${id}">Edit details</button><button class="btn" data-act="student-new" data-id="${id}">${icon('plus')} Add child</button>`) +
   `<div class="grid two"><div class="stack">${ks.map(s => studentCard(s)).join('') || '<div class="card"><p class="empty">No children yet.</p></div>'}
     ${passes.length ? `<section class="card"><h2>Class passes</h2><div class="list">${passes.map(x => passItem(x, true)).join('')}</div></section>` : ''}</div>
   <div class="stack">
@@ -736,7 +805,9 @@ function studentChecks(f, filter = s => ['active', 'cancelling', 'hold'].include
 }
 const FORMS = {};
 const ACT = {
-  close: closeModal,
+  close: () => closeModal('x'),
+  'kept-open': () => keptOpen(),
+  'nav-back': () => { if (TRAIL.i > 0) history.back(); else swapTo(parentOf(route())); },
   signout: async () => { await DB.auth.out(); location.reload(); },
   'demo-reset': async () => { DB.reset(); await load(); await sweep(); draw(); toast('Demo reset'); },
   'tt-age': d => { UI.ttAge = d.v; draw(); }, 'tt-disc': d => { UI.ttDisc = d.v; draw(); },
@@ -744,7 +815,7 @@ const ACT = {
   'mem-tab': d => { UI.memTab = d.v; draw(); }, 'mem-hist': d => { UI.memHist = d.v; draw(); },
   'msg-tab': d => { UI.msgTab = d.v; draw(); }, 'set-tab': d => { UI.setTab = d.v; draw(); }, 'prog-disc': d => { UI.progDisc = d.v; draw(); },
   'tt-day': d => { UI.ttDay = +d.v; draw(); },
-  'class-open': d => { const c = cls(d.id); location.hash = `#/class/${c.id}/${nextDate(c.day)}`; },
+  'class-open': d => { const c = cls(d.id); goTo(`#/class/${c.id}/${nextDate(c.day)}`); },
   roll: d => guard(async () => { await markAttendance(d.s, d.id, d.d, d.v, d.k); await refresh(['attendance', 'makeups']); }),
   'roll-all': d => guard(async () => { for (const { s, kind } of roster(d.id, d.d)) if (!S.attendance.find(a => a.student_id === s.id && a.class_id === d.id && a.date === d.d)) await markAttendance(s.id, d.id, d.d, 'present', kind); await refresh(['attendance', 'makeups']); }),
   'roll-add': d => {
@@ -894,7 +965,7 @@ FORMS.family = async (f, v) => {
   const row = { parent_first: v.parent_first.trim(), parent_last: v.parent_last.trim(), mobile: blank(v.mobile), email: blank(v.email), mobile2: blank(v.mobile2), suburb: blank(v.suburb), source: blank(v.source), notes: blank(v.notes) };
   if (v.status) row.status = v.status;
   let id = f.dataset.id; if (id) await DB.update('families', id, row); else id = (await DB.insert('families', row)).id;
-  closeModal(); await refresh(['families']); location.hash = '#/family/' + id;
+  closeModal(); await refresh(['families']); goTo('#/family/' + id);
 };
 FORMS.student = async (f, v) => {
   const row = { first: v.first.trim(), last: v.last.trim(), school_year: blank(v.school_year), dob: blank(v.dob), medical: blank(v.medical), media_ok: !!v.media_ok };
@@ -982,7 +1053,8 @@ document.addEventListener('submit', e => {
   const f = e.target.closest('[data-form]'); if (!f) return; e.preventDefault();
   const fn = FORMS[f.dataset.form]; if (!fn) return;
   const btn = f.querySelector('button:not([type=button])'); if (btn) btn.disabled = true;
-  guard(() => fn(f, data(f))).finally(() => { if (btn && document.body.contains(btn)) btn.disabled = false; });
+  const m = f.closest('#modal'); if (m) m._typed = false; // being saved: pressing back now must not offer to send it again
+  guard(() => fn(f, data(f))).finally(() => { if (btn && document.body.contains(btn)) btn.disabled = false; if (m && document.body.contains(m)) m._typed = true; });
 });
 const pickList = (q, act, attr) => {
   q = q.toLowerCase().trim(); if (q.length < 2) return '';
@@ -1011,13 +1083,12 @@ document.addEventListener('change', e => {
     const first = S.classes.filter(c => c.active && g.includes(c.age_group)).map(c => ({ c, d: nextDate(c.day, start) })).sort((a, b) => a.d.localeCompare(b.d) || a.c.start_time.localeCompare(b.c.start_time))[0];
     if (first) sel.value = first.c.id;
   }
-  if (k === 'progClass') location.hash = '#/progress/' + el.value;
+  if (k === 'progClass') swapTo('#/progress/' + el.value);
   if (k === 'staff-role') { if (!isOwner()) { toast('Only an owner can change roles'); draw(); return; } guard(async () => { await DB.update('staff', el.dataset.id, { role: el.value }); await refresh(['staff']); }, 'Role changed'); }
   if (k === 'access') guard(async () => { const cur = ((S.settings || []).find(x => x.key === 'access') || {}).value || {}; const v = JSON.parse(JSON.stringify(cur)); (v[el.dataset.k] = v[el.dataset.k] || {})[el.dataset.r] = el.value;
     await DB.upsert('settings', { key: 'access', value: v }, 'key'); audit('access_change', { area: el.dataset.k, role: el.dataset.r, level: el.value }); await refresh(['settings']); }, 'Saved');
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
-window.addEventListener('hashchange', () => { closeModal(); if (!location.hash.startsWith('#/kiosk')) UI.kq = ''; window.scrollTo(0, 0); draw(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal('kept'); });
 
 // ---------- Inbox (ported from AMA OS Texts): every GHL conversation, texts, emails, Facebook, Instagram, calls ----------
 const IN = { box: 'open', chan: '', q: '', list: [], counts: {}, sel: null, thread: null, msgs: [], notes: [], limit: 50, last: 0, loading: false, draft: {}, subj: {}, pend: null, synced: 0, bottom: false };
@@ -1109,7 +1180,7 @@ function inThreadView() {
     <div class="card"><h3 style="margin:0 0 6px">Team notes</h3><p class="muted tiny" style="margin:0 0 6px">Only staff see these.</p>
       <form data-form="in-note" class="stack"><textarea id="inNote" name="body" rows="2" placeholder="Add a note"></textarea><button class="btn sm">Add note</button></form></div>
     ${loc ? `<a class="btn sm" target="_blank" rel="noopener" href="https://app.gohighlevel.com/v2/location/${esc(loc)}/conversations/conversations/${esc(t.id)}">Open in GHL</a>` : ''}</aside>`;
-  return `<div class="inbox-thread"><div class="th-head"><a class="btn sm back" href="#/inbox">←</a><div class="grow"><b>${esc(t.name || t.phone || t.email)}</b><div class="muted tiny">${esc([t.phone, t.email].filter(Boolean).join(' · '))}</div></div>
+  return `<div class="inbox-thread"><div class="th-head"><a class="btn sm back" data-swap href="#/inbox">←</a><div class="grow"><b>${esc(t.name || t.phone || t.email)}</b><div class="muted tiny">${esc([t.phone, t.email].filter(Boolean).join(' · '))}</div></div>
       <button class="btn sm" data-act="in-unread">Mark unread</button><button class="btn sm" data-act="in-take">${mine ? 'Let go' : 'Assign to me'}</button><button class="btn sm ${t.status === 'done' ? '' : 'pri'}" data-act="in-done">${t.status === 'done' ? 'Reopen' : 'Done'}</button></div>
     <div class="th-body"><div class="msgs" id="inMsgs">${body || '<p class="muted small">No messages yet.</p>'}</div>${composer}</div>${side}</div>`;
 }
@@ -1126,11 +1197,11 @@ Object.assign(ACT, {
   'in-chan': d => { IN.src = 'ghl'; IN.chan = d.v; IN.limit = 50; inLoad().then(draw); },
   'in-more': () => { IN.limit += 50; inLoad().then(() => { UI.keepScroll = true; draw(); }); },
   'in-ch': d => { IN.draftCh = d.v; UI.keepScroll = true; draw(); },
-  'in-unread': () => guard(async () => { await DB.update('msg_threads', IN.sel, { seen_at: '1970-01-01T00:00:00Z' }); IN.sel = null; location.hash = '#/inbox'; await inLoad(); draw(); }),
+  'in-unread': () => guard(async () => { await DB.update('msg_threads', IN.sel, { seen_at: '1970-01-01T00:00:00Z' }); IN.sel = null; swapTo('#/inbox'); await inLoad(); draw(); }),
   'in-take': () => guard(async () => { const t = IN.thread; await DB.update('msg_threads', t.id, { handler: t.handler === S.me.id ? null : S.me.id }); await inLoad(); UI.keepScroll = true; draw(); }),
   'in-done': () => guard(async () => { const t = IN.thread, done = t.status !== 'done';
     await DB.update('msg_threads', t.id, done ? { status: 'done', done_by: S.me.id, done_at: new Date().toISOString() } : { status: 'open' });
-    if (done) { const i = IN.list.findIndex(x => x.id === t.id), nx = IN.list[i + 1] || IN.list[i - 1]; await inLoad(); location.hash = nx && IN.box !== 'all' ? '#/inbox/' + encodeURIComponent(nx.id) : '#/inbox'; draw(); }
+    if (done) { const i = IN.list.findIndex(x => x.id === t.id), nx = IN.list[i + 1] || IN.list[i - 1]; await inLoad(); swapTo(nx && IN.box !== 'all' ? '#/inbox/' + encodeURIComponent(nx.id) : '#/inbox'); }
     else { await inLoad(); UI.keepScroll = true; draw(); } }),
   'in-send': d => inQueueSend(d.ch),
   'in-undo': () => { if (IN.pend) { clearInterval(IN.pend.timer); IN.pend = null; toast('Not sent'); UI.keepScroll = true; draw(); } },
@@ -1169,14 +1240,14 @@ document.addEventListener('keydown', e => {
   if (route().name !== 'inbox' || $('#modal')) return;
   if (e.target.id === 'inMsg' && e.key === 'Enter' && !e.shiftKey && (document.querySelector('[data-act=in-send]') || {}).dataset?.ch === 'sms') { e.preventDefault(); inQueueSend('sms'); return; }
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) { if (e.key === 'Escape') e.target.blur(); return; }
-  const i = IN.list.findIndex(x => x.id === IN.sel), go = n => { const t = IN.list[Math.max(0, Math.min(IN.list.length - 1, n))]; if (t) location.hash = '#/inbox/' + encodeURIComponent(t.id); };
+  const i = IN.list.findIndex(x => x.id === IN.sel), go = n => { const t = IN.list[Math.max(0, Math.min(IN.list.length - 1, n))]; if (t) (IN.sel ? swapTo : goTo)('#/inbox/' + encodeURIComponent(t.id)); };
   if (e.key === 'j' || e.key === 'ArrowDown') { e.preventDefault(); go(i + 1); }
   else if (e.key === 'k' || e.key === 'ArrowUp') { e.preventDefault(); go(i - 1); }
   else if (e.key === 'e' && IN.thread) ACT['in-done']();
   else if (e.key === 'u' && IN.thread) ACT['in-unread']();
   else if (e.key === 'r' && $('#inMsg')) { e.preventDefault(); $('#inMsg').focus(); }
   else if (e.key === '/') { e.preventDefault(); $('#inQ').focus(); }
-  else if (e.key === 'Escape' && IN.sel) location.hash = '#/inbox';
+  else if (e.key === 'Escape' && IN.sel) swapTo('#/inbox');
 });
 setInterval(() => { if (route().name === 'inbox' && !$('#modal') && !inTyping() && !IN.pend && S.me) inLoad().then(() => { if (route().name === 'inbox' && !inTyping()) { UI.keepScroll = true; draw(); } }); }, 20000);
 function afterDrawInbox() {
@@ -1300,7 +1371,7 @@ const pct = (a, b) => b ? Math.round(a * 100 / b) + '%' : '-';
 SCREENS.mail = (id) => {
   if (!MAIL.jobs || Date.now() - MAIL.last > 60000) { if (!MAIL.loading) { MAIL.loading = true; mailLoad().then(() => { MAIL.loading = false; UI.keepScroll = true; draw(); }).catch(e => { MAIL.loading = false; toast(e.message); }); } if (!MAIL.jobs) return head('Family emails', '') + '<p class="muted">Loading…</p>'; }
   if (id === 'unsubscribed') return mailSupView();
-  if (id) { const j = MAIL.jobs.find(x => x.id === id); if (!j) return head('Family emails', '') + '<p class="muted">Email not found.</p>'; return j.status === 'draft' ? mailEditor(j) : mailReport(j); }
+  if (id) { const j = MAIL.jobs.find(x => x.id === id); if (!j) return gone('Email', '#/mail', 'See all emails'); return j.status === 'draft' ? mailEditor(j) : mailReport(j); }
   return head('Family emails', 'Branded emails to many families at once, with opens, clicks and unsubscribes. Sent from GHL.', `<a class="btn" href="#/mail/unsubscribed">Unsubscribed (${MAIL.sup.length})</a><button class="btn pri" data-act="mail-new">New email</button>`) +
     `<div class="card"><div class="list">${MAIL.jobs.map(j => { const x = MAIL.stats[j.id] || {};
       return `<a class="item" href="#/mail/${j.id}"><div class="grow"><div class="t">${esc(j.name)} ${st(j.status === 'sending' ? 'sending' : j.status)}</div><div class="s">${esc(j.subject || 'No subject yet')}${j.status === 'draft' ? '' : ` · ${x.sent || 0} of ${j.total} sent · ${pct(x.opened || 0, x.sent)} opened · ${pct(x.clicked || 0, x.sent)} clicked${x.unsubs ? ` · ${x.unsubs} unsubscribed` : ''}`} · ${j.send_at ? (j.status === 'scheduled' ? 'goes ' : 'sent ') + fmtTS(j.send_at) : 'made ' + fmtTS(j.created_at)}</div></div></a>`; }).join('') || '<p class="empty">No family emails yet. Tap <b>New email</b> and start from a ready-made Ascendance template.</p>'}</div></div>`;
@@ -1310,7 +1381,7 @@ function mailEditor(j) {
   const html = buildEmail(d), canSend = isAdmin() && !DB.demo && ghlOn();
   const ta = (n, label, rows, ph = '') => field(label, `<textarea name="${n}" rows="${rows}" placeholder="${esc(ph)}" data-mail-f>${esc(d[n] || '')}</textarea>`, 'full');
   const ti = (n, label, ph = '') => field(label, `<input name="${n}" value="${esc(d[n] || '')}" placeholder="${esc(ph)}" data-mail-f>`);
-  return head(esc(j.name), 'Draft. Only the owner or an admin can send it.', `<a class="btn" href="#/mail">All emails</a><button class="btn danger" data-act="mail-del" data-id="${j.id}">Delete draft</button>`) +
+  return head(esc(j.name), 'Draft. Only the owner or an admin can send it.', `<a class="btn" data-swap href="#/mail">All emails</a><button class="btn danger" data-act="mail-del" data-id="${j.id}">Delete draft</button>`) +
   `<div class="grid two mail-ed"><div class="stack"><section class="card"><h2>1. The email</h2><form class="form" id="mailForm" data-id="${j.id}">
     ${field('Name (for staff)', `<input name="name" value="${esc(j.name)}" data-mail-f>`)}${field('Subject', `<input name="subject" value="${esc(j.subject)}" placeholder="e.g. Holiday classes are open" data-mail-f>`)}
     <div class="full seg">${[['simple', 'Ascendance template'], ['html', 'My own HTML']].map(([k, l]) => `<button type="button" class="${d.mode === k ? 'on' : ''}" data-act="mail-mode" data-v="${k}">${l}</button>`).join('')}</div>
@@ -1341,7 +1412,7 @@ function mailReport(j) {
   const links = (j.links || []).map((l, i) => [l, uniq(it.clicks.filter(c => c.link === i).map(c => c.item)).length]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
   const failed = it.items.filter(i => i.status === 'failed');
   return head(esc(j.name), `${esc(j.subject)} · ${j.status === 'scheduled' ? 'goes ' + fmtTS(j.send_at) : j.status === 'sending' ? 'sending now' : j.status === 'stopped' ? 'stopped' : 'sent ' + fmtTS(j.send_at)}`,
-    `<a class="btn" href="#/mail">All emails</a>${isAdmin() && ['scheduled', 'sending'].includes(j.status) ? `<button class="btn danger" data-act="mail-stop" data-id="${j.id}">Stop sending</button>` : ''}${isAdmin() && j.status === 'done' && x.sent > (x.opened || 0) ? `<button class="btn" data-act="mail-resend" data-id="${j.id}">Resend to ${x.sent - (x.opened || 0)} who didn't open</button>` : ''}`) +
+    `<a class="btn" data-swap href="#/mail">All emails</a>${isAdmin() && ['scheduled', 'sending'].includes(j.status) ? `<button class="btn danger" data-act="mail-stop" data-id="${j.id}">Stop sending</button>` : ''}${isAdmin() && j.status === 'done' && x.sent > (x.opened || 0) ? `<button class="btn" data-act="mail-resend" data-id="${j.id}">Resend to ${x.sent - (x.opened || 0)} who didn't open</button>` : ''}`) +
   `<div class="kpis"><div class="kpi"><b>${x.sent || 0} / ${j.total}</b><span>sent</span></div><div class="kpi"><b>${pct(x.opened || 0, x.sent)}</b><span>opened (${x.opened || 0})</span></div><div class="kpi"><b>${pct(x.clicked || 0, x.sent)}</b><span>clicked (${x.clicked || 0})</span></div><div class="kpi"><b>${x.unsubs || 0}</b><span>unsubscribed</span></div><div class="kpi"><b>${x.failed || 0}</b><span>failed</span></div></div>
   <p class="muted tiny">Opens are a guide: some mail apps block the tracking image, and Apple Mail opens everything by itself.</p>
   <div class="grid two"><section class="card"><h2>Top links</h2>${links.length ? `<div class="list">${links.map(([l, n]) => `<div class="item"><div class="grow small" style="word-break:break-all">${esc(l)}</div><b>${n}</b></div>`).join('')}</div>` : '<p class="muted small">No clicks yet.</p>'}</section>
@@ -1349,7 +1420,7 @@ function mailReport(j) {
   <section class="card" style="margin-top:14px"><h2>The email</h2><iframe sandbox="" style="width:100%;height:520px" srcdoc="${esc(j.html.replace(/\{\{\s*first\s*\}\}/g, 'Jane'))}"></iframe></section>`;
 }
 function mailSupView() {
-  return head('Unsubscribed', 'These emails never get family emails. Families add themselves with the link in every email; staff can add or remove here.', '<a class="btn" href="#/mail">All emails</a>') +
+  return head('Unsubscribed', 'These emails never get family emails. Families add themselves with the link in every email; staff can add or remove here.', '<a class="btn" data-swap href="#/mail">All emails</a>') +
     `<div class="card"><form class="form" data-form="sup-add">${field('Email', inp('email', '', 'email', 'required'))}${field('Why', inp('why', 'Asked us'))}<div class="full"><button class="btn">Add</button></div></form></div>
     <div class="card" style="margin-top:14px"><div class="list">${MAIL.sup.map(x => `<div class="item"><div class="grow"><div class="t">${esc(x.email)}</div><div class="s">${esc(x.why || '')} · ${fmtTS(x.at)}</div></div><button class="btn sm" data-act="sup-del" data-v="${esc(x.email)}">Remove</button></div>`).join('') || '<p class="empty">Nobody yet.</p>'}</div></div>`;
 }
@@ -1369,12 +1440,12 @@ Object.assign(ACT, {
   'mail-new': () => modal('New family email', `<p class="muted small">Start from a ready-made Ascendance email, or a blank one. Everything can be changed.</p><div class="list">${[['blank', 'Blank email', 'Just the Ascendance look']].concat(Object.entries(EMAIL_STARTERS).map(([k, x]) => [k, x.label, x.subject])).map(([k, l, sub]) => `<button class="item btn" style="justify-content:flex-start;text-align:left" data-act="mail-start-from" data-v="${k}"><div><b>${esc(l)}</b><div class="muted small">${esc(sub)}</div></div></button>`).join('')}</div>`),
   'mail-start-from': d => guard(async () => { const x = EMAIL_STARTERS[d.v];
     const j = await DB.insert('mail_jobs', { name: (x ? x.name : 'Email') + ' ' + fmtD(today()), subject: x ? x.subject : '', status: 'draft', design: Object.assign({ mode: 'simple', signoff: 'See you in the studio,\nThe Ascendance team' }, x ? x.d : {}), audience: { status: ['active'], ages: [] }, html: '' });
-    j.html = buildEmail(j.design); await DB.update('mail_jobs', j.id, { html: j.html }); MAIL.jobs.unshift(j); closeModal(); location.hash = '#/mail/' + j.id; }),
+    j.html = buildEmail(j.design); await DB.update('mail_jobs', j.id, { html: j.html }); MAIL.jobs.unshift(j); closeModal(); goTo('#/mail/' + j.id); }),
   'mail-copy': () => guard(async () => { await mailSave(true); const r = mailRead(); const h = buildEmail(r.design).replace(/\{\{\s*first\s*\}\}/g, '{{contact.first_name}}'); await navigator.clipboard.writeText(h); toast('Copied. In GHL: new email, Code editor, paste.'); }),
   'mail-save': () => guard(() => mailSave()),
   'mail-mode': d => guard(async () => { const r = mailRead(); r.j.design = Object.assign(r.design, { mode: d.v }); if (d.v === 'html' && !r.j.design.html) r.j.design.html = buildEmail(Object.assign({}, r.design, { mode: 'simple' })); await mailSave(true); UI.keepScroll = true; draw(); }),
   'mail-pv': d => { MAIL.pv = d.v; UI.keepScroll = true; draw(); },
-  'mail-del': d => guard(async () => { if (!confirm('Delete this draft?')) return; await DB.del('mail_jobs', d.id); MAIL.jobs = MAIL.jobs.filter(x => x.id !== d.id); location.hash = '#/mail'; }),
+  'mail-del': d => guard(async () => { if (!confirm('Delete this draft?')) return; await DB.del('mail_jobs', d.id); MAIL.jobs = MAIL.jobs.filter(x => x.id !== d.id); swapTo('#/mail'); }),
   'mail-aud-reset': () => guard(async () => { const r = mailRead(); r.j.audience = { status: ['active'], ages: [] }; await mailSave(true); UI.keepScroll = true; draw(); }),
   'mail-test': (d, b) => guard(async () => { await mailSave(true); b.disabled = true; const r = await DB.fn('ghl', { act: 'mail-test', job: d.id }); b.disabled = false; if (!r.ok) throw new Error(r.error); toast('Test sent to ' + r.to); }),
   'mail-send': (d, b) => guard(async () => {
@@ -1388,7 +1459,7 @@ Object.assign(ACT, {
   'mail-stop': d => guard(async () => { if (!confirm('Stop sending this email? Families who already got it keep it.')) return; const r = await DB.fn('ghl', { act: 'mail-stop', job: d.id }); if (!r.ok) throw new Error(r.error); await mailLoad(); draw(); }),
   'mail-resend': d => guard(async () => { const sub = prompt('Subject for the resend (leave as is, or try a new one):', (MAIL.jobs.find(x => x.id === d.id) || {}).subject || ''); if (sub === null) return;
     const r = await DB.fn('ghl', { act: 'mail-resend', job: d.id, subject: sub }); if (!r.ok) throw new Error(r.error);
-    await DB.update('mail_jobs', r.job, { audience: { only: r.families } }); await mailLoad(); location.hash = '#/mail/' + r.job; }),
+    await DB.update('mail_jobs', r.job, { audience: { only: r.families } }); await mailLoad(); goTo('#/mail/' + r.job); }),
   'sup-del': d => guard(async () => { await DB.del('mail_suppress', { email: d.v }); await mailLoad(); draw(); }),
 });
 FORMS['sup-add'] = async (f, v) => { await DB.insert('mail_suppress', { email: v.email.trim().toLowerCase(), why: v.why || 'Asked us' }); await mailLoad(); draw(); };
@@ -1489,7 +1560,7 @@ SCREENS.care = () => {
 };
 const emptyCard = (ic, title, sub = '') => `<div class="empty-card">${icon(ic)}<b>${esc(title)}</b>${sub ? `<span class="small">${sub}</span>` : ''}</div>`;
 Object.assign(ACT, {
-  'go': d => { UI[d.k] = d.v; if (location.hash === d.h) draw(); else location.hash = d.h; },
+  'go': d => { UI[d.k] = d.v; if (location.hash === d.h) draw(); else goTo(d.h); },
   'show-past': () => { UI.showPast = true; draw(); },
   'go-todo': () => { const el = $('#todo'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   'care-tab': d => { UI.careTab = d.v; draw(); },
@@ -1551,8 +1622,8 @@ function qsOpen() {
 function qsClose() { const m = $('#qs'); if (m) m.remove(); }
 function qsRun(x) {
   if (!x) return; qsClose();
-  if (x.href && !x.act) { location.hash = x.href; return; }
-  if (x.href) location.hash = x.href;
+  if (x.href && !x.act) { goTo(x.href); return; }
+  if (x.href) goTo(x.href);
   if (x.act) { const [a, then] = x.act.split(':'); setTimeout(() => ACT[a] && ACT[a](then ? { then } : {}), x.href ? 250 : 0); }
 }
 Object.assign(ACT, {
@@ -1566,7 +1637,7 @@ Object.assign(ACT, {
     m.addEventListener('mousedown', e => { if (e.target === m) closeModal(); });
     document.body.appendChild(m);
   },
-  'close-go': d => { closeModal(); location.hash = '#/' + d.v; }
+  'close-go': d => { closeModal(); goTo('#/' + d.v); }
 });
 document.addEventListener('keydown', e => {
   const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable;
@@ -1575,17 +1646,13 @@ document.addEventListener('keydown', e => {
 });
 
 // ---------- kiosk lock: children can't leave the check-in screen ----------
-const kioskLocked = () => sessionStorage.getItem('kiosk-lock') === '1';
-window.addEventListener('hashchange', () => {
-  if (kioskLocked() && route().name !== 'kiosk') { history.replaceState(null, '', '#/kiosk'); draw(); }
-  else if (sessionStorage.getItem('tv-lock') === '1' && route().name !== 'tv') { history.replaceState(null, '', '#/tv'); draw(); }
-});
+// (the lock itself is in onScreen and navStart: back stays here, and the installed app opens here again until staff leave with the PIN)
 Object.assign(ACT, {
   'kiosk-exit': () => {
     const pin = String(S.studio.kiosk_pin || '').trim();
     if (pin) { const v = prompt('Staff PIN to leave check-in'); if (v === null) return; if (v.trim() !== pin) { toast('Wrong PIN'); return; } }
     else if (!confirm('Leave the check-in screen? (Set a staff PIN in Settings → Studio so children can\'t.)')) return;
-    sessionStorage.removeItem('kiosk-lock'); location.hash = '#/today';
+    sessionStorage.removeItem('kiosk-lock'); try { localStorage.removeItem('kiosk-lock'); } catch (e) {} swapTo('#/today');
   }
 });
 
@@ -1630,7 +1697,7 @@ SCREENS.events = (id) => {
     ${evs.some(e => e.status === 'done') ? `<h2 style="margin:18px 0 10px">Past</h2><div class="grid">${evs.filter(e => e.status === 'done').map(card).join('')}</div>` : ''}`;
 };
 function eventView(id) {
-  const e = (S.events || []).find(x => x.id === id); if (!e) return '<div class="card">Event not found.</div>';
+  const e = (S.events || []).find(x => x.id === id); if (!e) return gone('Event', '#/events', 'See all events');
   const gs = evGroups(id), es = evEntries(id), x = evStats(id), exam = e.kind === 'exam', tab = UI.evTab || 'groups';
   const tally = g => { const n = {}; es.filter(en => en.group_id === g.id && en.costume_status !== 'none').forEach(en => { const k = en.size || 'No size yet'; n[k] = (n[k] || 0) + 1; }); return Object.entries(n).sort().map(([k, v]) => `${v} × ${esc(k)}`).join(', ') || 'Nobody yet'; };
   const entryRow = (en, g) => { const s = S._students[en.student_id] || {}, f = fam(s.family_id);
@@ -1644,7 +1711,7 @@ function eventView(id) {
     return `<section class="card"><div class="sec-title"><div><h2>${esc(g.name)}</h2><div class="muted small">${c ? esc(classLabel(c)) + ' · ' : ''}${g.costume ? 'Costume: ' + esc(g.costume) + ' · ' : ''}${g.fee ? money(g.fee) + ' each' : 'No fee'}</div></div><div class="acts"><button class="btn sm" data-act="ev-add-kid" data-g="${g.id}">${icon('plus')} Student</button>${c ? `<button class="btn sm" data-act="ev-fill" data-g="${g.id}" title="Add everyone in ${esc(c.name)}">Add whole class</button>` : ''}<button class="btn sm" data-act="ev-group-edit" data-g="${g.id}">Edit</button></div></div>
       ${rows.length ? `<div class="tbl-wrap"><table class="tbl entries"><thead><tr><th>Student</th>${exam ? '' : '<th>Size</th><th>Costume</th>'}<th>Paid</th>${exam ? '<th>Result</th><th>Report card</th>' : ''}<th></th></tr></thead><tbody>${rows.map(en => entryRow(en, g)).join('')}</tbody></table></div>${exam ? '' : `<p class="muted small" style="margin:8px 0 0"><b>Order:</b> ${tally(g)}</p>`}` : '<p class="empty">No students yet.</p>'}</section>`; }).join('');
   const unpaid = x.unpaid, order = gs.filter(g => g.costume).map(g => `<div class="item"><div class="grow"><div class="t">${esc(g.costume)}</div><div class="s">${esc(g.name)}</div></div><div class="small" style="text-align:right">${tally(g)}<div class="muted tiny">${es.filter(en => en.group_id === g.id && en.costume_status === 'to_order').length} to order · ${es.filter(en => en.group_id === g.id && en.costume_status === 'arrived').length} to hand out</div></div></div>`).join('');
-  return head(esc(e.name), `${esc(EV_KIND[e.kind])} · ${e.date ? fmtLong(e.date) : 'no date yet'}${e.venue ? ' · ' + esc(e.venue) : ''}`, `<a class="btn" href="#/events">‹ All events</a><button class="btn" data-act="ev-edit" data-id="${id}">Edit</button><button class="btn pri" data-act="ev-group-new" data-id="${id}">${icon('plus')} ${exam ? 'Exam level' : 'Routine'}</button>`) +
+  return head(esc(e.name), `${esc(EV_KIND[e.kind])} · ${e.date ? fmtLong(e.date) : 'no date yet'}${e.venue ? ' · ' + esc(e.venue) : ''}`, `<a class="btn" data-swap href="#/events">‹ All events</a><button class="btn" data-act="ev-edit" data-id="${id}">Edit</button><button class="btn pri" data-act="ev-group-new" data-id="${id}">${icon('plus')} ${exam ? 'Exam level' : 'Routine'}</button>`) +
     (e.notes ? `<p class="muted" style="margin-top:-8px">${esc(e.notes)}</p>` : '') +
     `<div class="kpis"><div class="kpi"><b>${x.kids}</b><span>students</span></div>${exam ? `<div class="kpi"><b>${es.filter(en => passedRes(en.result)).length}</b><span>passed</span></div>` : `<a href="javascript:void 0" data-act="ev-tab" data-v="order" class="kpi ${x.toOrder ? 'hot' : 'zero'}"><b>${x.toOrder}</b><span>costumes to order</span></a><div class="kpi ${x.noSize ? 'hot' : 'zero'}"><b>${x.noSize}</b><span>sizes missing</span></div>`}<a href="javascript:void 0" data-act="ev-tab" data-v="money" class="kpi ${unpaid.length ? 'hot' : 'zero'}"><b>${money(x.owed)}</b><span>not paid yet (${unpaid.length})</span></a></div>
     ${exam ? rcSummary(id) : ''}
@@ -1668,7 +1735,7 @@ Object.assign(ACT, {
   'ev-tab': d => { UI.evTab = d.v; draw(); },
   'ev-print': () => window.print(),
   'ev-status': d => guard(async () => { await DB.update('events', d.id, { status: d.v }); await refresh(['events']); }),
-  'ev-del': d => guard(async () => { if (!confirm('Delete this event, its routines and everyone in it? This can\'t be undone.')) return; await DB.del('event_entries', { event_id: d.id }); await DB.del('event_groups', { event_id: d.id }); await DB.del('events', d.id); location.hash = '#/events'; await refresh(['events', 'event_groups', 'event_entries']); }),
+  'ev-del': d => guard(async () => { if (!confirm('Delete this event, its routines and everyone in it? This can\'t be undone.')) return; await DB.del('event_entries', { event_id: d.id }); await DB.del('event_groups', { event_id: d.id }); await DB.del('events', d.id); swapTo('#/events'); await refresh(['events', 'event_groups', 'event_entries']); }),
   'ev-group-new': d => { const ev = (S.events || []).find(x => x.id === d.id); modal(ev.kind === 'exam' ? 'Add an exam level' : 'Add a routine', `<form class="form" data-form="ev-group" data-ev="${d.id}">${groupForm(ev)}<div class="full"><button class="btn pri">Add</button></div></form>`); },
   'ev-group-edit': d => { const g = S.event_groups.find(x => x.id === d.g), ev = S.events.find(x => x.id === g.event_id); modal('Edit ' + g.name, `<form class="form" data-form="ev-group" data-ev="${ev.id}" data-id="${g.id}">${groupForm(ev, g)}<div class="full row between"><button class="btn pri">Save</button><button type="button" class="btn danger" data-act="ev-group-del" data-g="${g.id}">Delete</button></div></form>`); },
   'ev-group-del': d => guard(async () => { if (!confirm('Delete this and remove its students?')) return; await DB.del('event_entries', { group_id: d.g }); await DB.del('event_groups', d.g); closeModal(); await refresh(['event_groups', 'event_entries']); }),
@@ -1688,7 +1755,7 @@ Object.assign(ACT, {
     await DB.insert('event_entries', { event_id: d.e, group_id: g.id, student_id: d.s, costume_status: 'none' }); closeModal(); await refresh(['event_groups', 'event_entries']); toast('Entered'); })
 });
 FORMS.ev = async (f, v) => { const row = { name: v.name.trim(), kind: v.kind, date: v.date || null, venue: blank(v.venue), notes: blank(v.notes) };
-  if (f.dataset.id) await DB.update('events', f.dataset.id, row); else { const e = await DB.insert('events', row); location.hash = '#/events/' + e.id; }
+  if (f.dataset.id) await DB.update('events', f.dataset.id, row); else { const e = await DB.insert('events', row); goTo('#/events/' + e.id); }
   closeModal(); await refresh(['events']); };
 FORMS['ev-group'] = async (f, v) => { const ev = S.events.find(x => x.id === f.dataset.ev); let row;
   if (ev.kind === 'exam') { const [d, l] = v.dl.split('|'); row = { name: d[0].toUpperCase() + d.slice(1) + ' ' + l, discipline: d, level: l, fee: Number(v.fee) || 0 }; }
@@ -1733,7 +1800,7 @@ Object.assign(ACT, {
     modal('Incident report', `<div class="print-area"><div class="row" style="gap:6px;margin-bottom:6px">${chip(INC_KIND[i.kind], 'brand')} ${chip(SEV[i.severity][0], SEV[i.severity][1])} ${chip(i.status === 'open' ? 'Open' : 'Closed', i.status === 'open' ? 'warn' : 'ok')}</div>
       <div class="list">${rowx('Who', s ? sname(s) + (f ? ' (parent: ' + fname(f) + (f.mobile ? ', ' + f.mobile : '') + ')' : '') : i.person)}${rowx('When', fmtTS(i.occurred_at))}${rowx('Class', c ? classLabel(c) : '')}${rowx('What happened', i.what)}${rowx('What staff did', i.action)}${rowx('Parent told', i.parent_told ? 'Yes' + (i.parent_told_how ? ': ' + i.parent_told_how : '') : 'Not yet')}${rowx('Witnesses', i.witnesses)}${rowx('Follow-up', i.follow_up)}${rowx('Closed', i.closed_note)}${rowx('Written by', (S._staff[i.by] || {}).name)}</div></div>
       <div class="row" style="margin-top:12px">${i.parent_told ? '' : `<button class="btn" data-act="inc-told" data-id="${i.id}">Parent told now</button>`}${i.status === 'open' ? `<button class="btn pri" data-act="inc-close" data-id="${i.id}">Close it</button>` : ''}<button class="btn" data-act="ev-print">Print</button>${f ? `<a class="btn" href="#/family/${f.id}" data-act="close-go-h" data-h="#/family/${f.id}">Family</a>` : ''}${isAdmin() ? `<button class="btn danger" data-act="inc-del" data-id="${i.id}">Delete</button>` : ''}</div>`); },
-  'close-go-h': d => { closeModal(); location.hash = d.h; },
+  'close-go-h': d => { closeModal(); goTo(d.h); },
   'inc-told': d => guard(async () => { const how = prompt('How and when were they told?', 'Phoned '); if (how === null) return; await DB.update('incidents', d.id, { parent_told: true, parent_told_how: how }); await refresh(['incidents']); ACT['inc-view'](d); }),
   'inc-close': d => guard(async () => { const n = prompt('How was it followed up? (e.g. "Back in class, all fine")'); if (n === null) return; await DB.update('incidents', d.id, { status: 'closed', closed_note: n }); closeModal(); await refresh(['incidents']); toast('Closed'); }),
   'inc-del': d => guard(async () => { if (!confirm('Delete this incident report? Reports are usually kept.')) return; await DB.del('incidents', d.id); closeModal(); await refresh(['incidents']); })
@@ -1765,7 +1832,7 @@ Object.assign(ACT, {
     await DB.insert('checkins', { family_id: d.f, kind: 'save', step: d.r, outcome: x.offer, by: S.me.id });
     await DB.insert('notes', { family_id: d.f, body: `Wanted to cancel (${d.r}). Saved with: ${x.offer}.`, by: S.me.id });
     closeModal(); await refresh(['checkins', 'notes']); toast('Saved them. Nice work.');
-    if (x.act === 'family') location.hash = '#/family/' + d.f; else ACT[x.act]({ f: d.f }); }),
+    if (x.act === 'family') goTo('#/family/' + d.f); else ACT[x.act]({ f: d.f }); }),
   'cancel-anyway': d => { ACT['cancel-new']({ f: d.f }); const sel = document.querySelector('#modal select[name=reason]'); if (sel) sel.value = d.r; }
 });
 
@@ -1843,7 +1910,7 @@ async function start() {
     const sess = await DB.auth.session(); if (!sess) return authScreen();
     S.me = await DB.rpc('link_me', { p_name: null });
     if (!S.me || !S.me.id) return authScreen(`${esc(sess.user.email)} is not on the staff list yet. Ask the owner to add you in Settings → Staff. <button class="btn sm" onclick="DB.auth.out().then(()=>location.reload())">Sign out</button>`);
-    await load(); draw(); sweep().then(draw);
+    await load(); navStart(); draw(); window.scrollTo(0, TRAIL.y[TRAIL.i] || 0); sweep().then(() => { UI.keepScroll = true; draw(); });
     setInterval(() => sweep().then(() => { if (!$('#modal') && !(UI.hf && !UI.hf.done) && !UI.hlOpen && !location.hash.startsWith('#/kiosk')) { UI.keepScroll = true; draw(); } }), 5 * 60 * 1000);
   } catch (e) { console.error(e); authScreen(!navigator.onLine || /failed to fetch|network/i.test(e.message) ? 'You\'re offline. The hub needs the internet to load classes and families. <button class="btn sm" onclick="location.reload()">Try again</button>' : 'Could not load: ' + esc(e.message)); }
   finally { if (!S.me || !S.me.id) starting = false; }
@@ -2265,7 +2332,7 @@ Object.assign(ACT, {
     const pin = String(S.studio.kiosk_pin || '').trim();
     if (pin) { const v = prompt('Staff PIN to leave the foyer TV'); if (v === null) return; if (v.trim() !== pin) { toast('Wrong PIN'); return; } }
     else if (!confirm('Leave the foyer TV?')) return;
-    sessionStorage.removeItem('tv-lock'); tvStop(); location.hash = '#/today';
+    sessionStorage.removeItem('tv-lock'); tvStop(); swapTo('#/today');
   }
 });
 FORMS['ws-guest'] = async (f, v) => {
@@ -2486,7 +2553,7 @@ function hfOpen(kind, fid) {
   UI.hf = { kind, f: null, sids: [], v: { cert: 'received' } };
   if (fid) hfUse(fid);
   closeModal();
-  if (route().name !== 'memberships') location.hash = '#/memberships'; else draw();
+  if (route().name !== 'memberships') goTo('#/memberships'); else draw();
   setTimeout(() => { const b = $('#hfBox'); if (b) b.scrollIntoView({ block: 'start', behavior: 'smooth' }); const q = $('#hf_q'); if (q) q.focus(); }, 60);
 }
 function hfUse(fid) {
@@ -3209,7 +3276,7 @@ FORMS.wf = async (f, v) => {
   if (f.dataset.id) { await DB.update('workflows', { id: f.dataset.id }, { name: v.name, notes: blank(v.notes) }); closeModal(); await refresh(['workflows']); toast('Saved'); return; }
   const [w] = [].concat(await DB.insert('workflows', { name: v.name, flow: v.flow, trigger: v.trigger, notes: blank(v.notes), created_by: S.me.id }));
   audit('workflow_new', { id: w.id, name: w.name }); closeModal(); await refresh(['workflows']);
-  if (f.dataset.ch) stepForm(wfOf(w.id), f.dataset.ch); else location.hash = '#/workflows';
+  if (f.dataset.ch) stepForm(wfOf(w.id), f.dataset.ch); else goTo('#/workflows');
 };
 FORMS['wf-step'] = async (f, v) => {
   const w = wfOf(f.dataset.id), ch = f.dataset.ch;
@@ -3287,7 +3354,7 @@ new MutationObserver(() => { if (IN.src === 'gm') gmFillFrames(); }).observe(doc
 document.addEventListener('input', e => { if (e.target.id === 'gmReply') GM.reply = e.target.value; if (e.target.id === 'gmHint') GM.hint = e.target.value; });
 document.addEventListener('keydown', e => { if (e.target.matches && e.target.matches('[data-gm-q]') && e.key === 'Enter') { GM.q = e.target.value.trim(); GM.sel = null; gmLoad().then(draw); } });
 Object.assign(ACT, {
-  'gm-box': d => { IN.src = 'gm'; GM.box = d.v; GM.sel = null; GM.list = []; if (location.hash !== '#/inbox') location.hash = '#/inbox'; draw(); if (GM.st && GM.st.connected) gmLoad().then(draw); },
+  'gm-box': d => { IN.src = 'gm'; GM.box = d.v; GM.sel = null; GM.list = []; if (location.hash !== '#/inbox') goTo('#/inbox'); draw(); if (GM.st && GM.st.connected) gmLoad().then(draw); },
   'gm-open': d => gmOpen(d.id),
   'gm-close': () => { GM.sel = null; draw(); },
   'gm-more': () => gmLoad(true).then(draw),
@@ -3355,7 +3422,7 @@ Object.assign(ACT, {
     i.onchange = () => { const f = i.files[0]; if (!f) return; guard(async () => {
       const row = (d.k === 'staff' ? S.staff : S.students).find(x => x.id === d.id); if (!row) return;
       const old = row.photo, blob = await shrink(f), path = `${d.k}/${d.id}-${Date.now().toString(36)}.jpg`;
-      await DB.photoUp(path, blob); await DB.update(d.k, d.id, { photo: path });
+      await Back.uploading(DB.photoUp(path, blob)); await DB.update(d.k, d.id, { photo: path });
       if (old && old !== path) DB.photoDel(old).catch(() => {});
       audit('photo', { kind: d.k, id: d.id }); await refresh([d.k]);
     }, 'Photo saved'); };
@@ -3563,7 +3630,7 @@ SCREENS.build = () => {
       `<div class="card flat"><b>${esc(a.name || '')}</b> · ${esc(k.label || '')}<div class="small">${ds.length} day${ds.length === 1 ? '' : 's'}: ${ds.map(fmtD).join(', ')}</div><div class="small">${fmtT(a.start || k.start)}–${fmtT(a.end || k.end)} · ages ${esc(a.ages || k.ages)} · ${Number(a.fee ?? k.fee) ? money(a.fee ?? k.fee) + (k.multi ? ' a day' : '') : 'free'} · ${a.cap ?? k.cap} places${k.multi ? ' a day' : ''}</div><div class="small">${(a.photos || []).length ? (a.photos || []).length + ' photo' + ((a.photos || []).length === 1 ? '' : 's') : '<span class="muted">No photos: the artwork uses colour only. You can add photos later in the review pack.</span>'}</div></div>
       <button class="btn pri" style="margin-top:14px" data-act="evb-build" ${B.busy ? 'disabled' : ''}>${B.busy ? esc(B.busy) : 'Build the whole event'}</button>`; }
   const ok = { kind: !!a.kind, name: !!(a.name || '').trim(), dates: evbDays(a).length > 0, times: true, price: true, about: true, friend: true, art: true, review: true }[st];
-  return head('Build an event', `Step ${B.step + 1} of ${EVB_STEPS.length}`, '<a class="btn" href="#/events">Cancel</a>') +
+  return head('Build an event', `Step ${B.step + 1} of ${EVB_STEPS.length}`, '<a class="btn" data-swap href="#/events">Cancel</a>') +
     `<div class="evb-bar"><i style="width:${Math.round(100 * (B.step + 1) / EVB_STEPS.length)}%"></i></div><section class="card" style="max-width:760px">${body}
     ${st !== 'review' ? `<div class="row" style="gap:8px;margin-top:16px">${B.step ? '<button class="btn" data-act="evb-step" data-v="-1">Back</button>' : ''}<button class="btn pri" data-act="evb-step" data-v="1" ${ok ? '' : 'disabled'}>Next</button></div>` : (B.step ? '<button class="btn" style="margin-top:8px" data-act="evb-step" data-v="-1">Back</button>' : '')}</section>`;
 };
@@ -3598,7 +3665,7 @@ function flyerHtml(e) {
     <div style="font-size:13px;margin-top:12px;opacity:.85">9A Resolution Drive, Caringbah · 0432 997 949</div></div></div>`;
 }
 Object.assign(ACT, {
-  'evb-open': () => { UI.evb = { step: 0, a: {} }; location.hash = '#/build'; },
+  'evb-open': () => { UI.evb = { step: 0, a: {} }; goTo('#/build'); },
   'evb-kind': d => { UI.evb.a.kind = d.v; UI.evb.step = 1; draw(); },
   'evb-theme': d => { UI.evb.a.theme = d.v; draw(); },
   'evb-step': d => { UI.evb.step = Math.max(0, Math.min(EVB_STEPS.length - 1, UI.evb.step + Number(d.v))); window.scrollTo(0, 0); draw(); },
@@ -3625,7 +3692,7 @@ Object.assign(ACT, {
     if (j && j.id) await DB.update('mail_jobs', j.id, { html: buildEmail(design) });
     await DB.update('events', e.id, { details: Object.assign({}, e.details || {}, { theme: a.theme, photos: a.photos || [], cover: a.cover || (a.photos || [])[0] || '', tagline: p.tagline, about: p.about, bring: a.bring || '', ages: a.ages || k.ages, times, includes: a.includes || '', members: a.members || '', friend: a.friend || '', price_note: fee ? '$' + fee + (k.multi ? ' a day' : '') : 'Free', social: p.social || [], flyer: p.flyer, mail_job: j && j.id, workflow: w.id, built_by: S.me.id }) });
     for (const o of S.staff.filter(x => x.role === 'owner' && x.active && x.id !== S.me.id)) await DB.insert('tasks', { title: `Review the new event pack: ${a.name} (Approvals)`, assigned_to: o.id, created_by: S.me.id });
-    audit('event_built', { id: e.id, name: a.name }); UI.evb = null; await refresh(); location.hash = '#/eventpack/' + e.id;
+    audit('event_built', { id: e.id, name: a.name }); UI.evb = null; await refresh(); goTo('#/eventpack/' + e.id);
   }).finally(() => { if (UI.evb) { UI.evb.busy = ''; draw(); } })
 });
 
@@ -3649,7 +3716,7 @@ async function artSave(where, id, fn) {
 Object.assign(ACT, {
   'art-add': d => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = true;
     i.onchange = () => { const fs = [...i.files].slice(0, 6); if (!fs.length) return; UI.artBusy = 1; draw();
-      guard(async () => { const urls = []; for (const f of fs) { const blob = await shrink(f, 1600); urls.push(await DB.artUp(`ev/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.jpg`, blob)); }
+      guard(async () => { const urls = []; for (const f of fs) { const blob = await shrink(f, 1600); urls.push(await Back.uploading(DB.artUp(`ev/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.jpg`, blob))); }
         await artSave(d.w, d.id, x => { const photos = x.photos.concat(urls).slice(0, 6); return { photos, cover: x.cover || photos[0] }; }); }, 'Photos added').finally(() => { UI.artBusy = 0; draw(); }); };
     i.click(); },
   'art-cover': d => guard(() => artSave(d.w, d.id, x => ({ photos: x.photos, cover: d.u }))),
@@ -3658,7 +3725,7 @@ Object.assign(ACT, {
 
 // ---------- the event pack: everything the builder made, for an owner to look at and approve in one go ----------
 SCREENS.eventpack = id => {
-  const e = (S.events || []).find(x => x.id === id); if (!e) return '<div class="card">Event not found.</div>';
+  const e = (S.events || []).find(x => x.id === id); if (!e) return gone('Event', '#/events', 'See all events');
   const d = e.details || {}, gs = evGroups(id), wf = (S.workflows || []).find(w => w.id === d.workflow || w.event_id === id), steps = wf ? S.automations.filter(a => a.workflow === wf.id && a.flow !== 'archived') : [];
   const bk = (S.event_bookings || []).filter(b => b.event_id === id && ['paid', 'pay_at_studio'].includes(b.status)), live = e.pack === 'live';
   const st = { review: ['Waiting for an owner', 'warn'], live: ['Live: bookings open', 'ok'], closed: ['Closed', ''], draft: ['Draft', ''] }[e.pack] || ['', ''];
@@ -3756,7 +3823,7 @@ Object.assign(ACT, {
     let max = S.automations.reduce((m, a) => Math.max(m, a.sort || 0), 0);
     for (const st of sg.steps) await DB.insert('automations', { key: 'wf_' + Math.random().toString(36).slice(2, 10), flow: sg.flow, name: st.name || sg.name, description: 'Workflow: ' + sg.name, channel: st.channel, audience: 'family', mode: 'record',
       subject: st.channel === 'email' ? (st.subject || sg.name) : null, body: st.body, sort: ++max, custom: true, workflow: w.id, trigger: sg.trigger, trigger_days: st.days || 0, created_by: S.me.id });
-    audit('workflow_ai_add', { id: w.id, name: sg.name }); closeModal(); location.hash = '#/workflows'; await refresh(['automations', 'workflows']);
+    audit('workflow_ai_add', { id: w.id, name: sg.name }); closeModal(); goTo('#/workflows'); await refresh(['automations', 'workflows']);
   }, 'Added, switched off. Check the wording, then approve each step.')
 });
 FORMS['ai-wf'] = async (f, v) => {

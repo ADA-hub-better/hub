@@ -58,13 +58,15 @@
     if (pick) cls.value = pick.c.id;
     note.textContent = list.length ? `${list.length} classes suit ${year(yr.value).toLowerCase()}. The pass covers all of them for 7 days.` : 'We will call you to find the right class.';
   };
+  if (P.draft.fill('pass', f)) { const c = (P.draft.load('pass') || {}).extra; fill(); if (c && [...cls.options].some(o => o.value === c)) cls.value = c; }
+  ['input', 'change'].forEach(t => f.addEventListener(t, () => setTimeout(() => P.draft.save('pass', f, cls.value))));
   yr.addEventListener('change', fill); sd.addEventListener('change', fill); cls.addEventListener('change', () => { const c = classes.find(x => x.id === cls.value); if (c && c.full) note.textContent = 'That class is full right now. We will add you to its waitlist and suggest another time for the pass.'; });
   f.addEventListener('submit', e => {
     e.preventDefault(); const m = document.getElementById('msg');
     if (!f.child_first.value.trim() || !f.parent_first.value.trim() || f.mobile.value.replace(/\D/g, '').length < 9 || !yr.value) { m.textContent = 'Please add your child\'s name and school year, your name and your mobile.'; m.className = 'small err-t'; return; }
     const v = Object.fromEntries(new FormData(f)); v.ref = ref;
     busy(f.querySelector('button.pri'), m, async () => {
-      const out = await DB.rpc('pass_request', { p: v });
+      v.key = P.once('pass', v); const out = await DB.rpc('pass_request', { p: v }); P.draft.drop('pass');
       const c = classes.find(x => x.id === v.class_id);
       done('Thanks, ' + esc(v.parent_first.trim()) + '!', out && out.full ? `${esc(c ? c.name : 'That class')} is full right now, so we have noted it for the waitlist. We will text you shortly to book the pass into another class.` : `We have your booking for ${esc(v.child_first.trim())}${c ? ` starting ${esc(date(nextOn(c.day, v.start_date || t0)))} at ${time(c.start)} (${esc(c.name)})` : ''}. We will text you to confirm. Wear comfy clothes, hair tied up, and bring a water bottle.`);
     });

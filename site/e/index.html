@@ -75,8 +75,9 @@
   function total() { const t = picked().reduce((a, id) => a + Number((sess.find(x => x.id === id) || {}).fee || 0), 0) * nKids(); document.getElementById('tot').textContent = money(t); }
   document.getElementById('f').addEventListener('input', total); document.getElementById('f').addEventListener('change', total);
   // the same answers sent again (back, double tap, bad signal) carry the same key, so the server makes one booking
-  const bookKey = p => { const sum = JSON.stringify(p), k = 'book-' + slug; let had = {}; try { had = JSON.parse(sessionStorage.getItem(k) || '{}'); } catch (x) {}
-    if (had.sum !== sum) { had = { sum, key: crypto.randomUUID() }; try { sessionStorage.setItem(k, JSON.stringify(had)); } catch (x) {} } return had.key; };
+  const bookKey = p => P.once('book-' + slug, p), DK = 'event-' + slug, F = document.getElementById('f');
+  for (let n = ((P.draft.load(DK) || {}).extra || 1) - 1; n > 0 && n < 8; n--) kids.insertAdjacentHTML('beforeend', kidHtml(kids.children.length));
+  P.draft.fill(DK, F); const keep = () => P.draft.save(DK, F, kids.children.length); F.addEventListener('input', keep); F.addEventListener('change', keep);
   // coming back from Stripe's page: the form is still filled in, so make it usable again
   addEventListener('pageshow', x => { if (x.persisted) { document.getElementById('go').disabled = !e.live; document.getElementById('msg').textContent = 'You haven\'t paid yet. Tap Book to go back to the payment page.'; } });
   document.getElementById('f').onsubmit = async ev => {
@@ -88,6 +89,7 @@
     try {
       const r = await DB.rpc('event_book', { p: Object.assign(sending, { key: bookKey(sending) }) });
       if (r.pay) { m.textContent = 'Taking you to secure payment…'; const c = await DB.fn('pay', { act: 'checkout', ref: r.ref }); if (c && c.ok && c.url) { location.href = c.url; return; } m.textContent = (c && c.error) || 'Card payment is not available. Your booking is saved: please pay at the studio.'; return; }
+      P.draft.drop(DK);
       show(`<div class="card"><h1>You're booked in!</h1><p>${esc(ks.map(k => k.first).join(' and '))} ${ks.length > 1 ? 'are' : 'is'} booked for <b>${esc(e.name)}</b> (booking ${esc(r.ref)}). ${r.total ? 'Please pay ' + money(r.total) + ' at the studio on the first day.' : ''}</p>${d.bring ? `<p><b>What to bring:</b> ${esc(d.bring)}</p>` : ''}<p class="muted small">Questions? Call 0432 997 949.</p></div>`);
     } catch (x) { m.textContent = x.message || 'Something went wrong. Please call us.'; b.disabled = false; }
   };

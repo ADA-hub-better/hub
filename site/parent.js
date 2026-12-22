@@ -32,6 +32,16 @@ window.P = (function () {
     catch (e) { if (msgEl) { msgEl.textContent = e.message || 'Something went wrong. Please try again.'; msgEl.className = 'small err-t'; } }
     finally { if (document.body.contains(btn)) btn.disabled = false; }
   }
+  // a half-filled form is kept on this phone until it is sent or the tab is closed (back, a refresh, a tap on another link)
+  const store = (k, v) => { try { if (v === undefined) return JSON.parse(sessionStorage.getItem(k) || 'null'); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {} return null; };
+  const boxes = f => [...f.querySelectorAll('input:not([name=website]):not([type=hidden]),select,textarea')], tick = x => ['checkbox', 'radio'].includes(x.type);
+  const draft = {
+    save: (k, f, extra) => store('draft-' + k, { v: boxes(f).map(x => tick(x) ? x.checked : x.value), extra }),
+    load: k => store('draft-' + k),
+    fill: (k, f) => { const d = store('draft-' + k), b = boxes(f); if (!d || d.v.length !== b.length) return false; b.forEach((x, i) => { if (tick(x)) x.checked = d.v[i]; else x.value = d.v[i]; }); return true; },
+    drop: k => store('draft-' + k, null) };
+  // the same answers sent again (back, double tap, bad signal) carry the same key, so the server saves them once
+  function once(k, payload) { const sum = JSON.stringify(payload); let had = store('once-' + k); if (!had || had.sum !== sum) { had = { sum, key: crypto.randomUUID() }; store('once-' + k, had); } return had.key; }
   const demoQ = DB.demo ? '&demo=1' : '';
-  return { esc, qs, DAYS, time, date, longDate, STAR, logo, root, contact, show, broken, done, year, YEARS, groupsFor, busy, demoQ, token: qs.get('t') || '' };
+  return { esc, qs, DAYS, time, date, longDate, STAR, logo, root, contact, show, broken, done, year, YEARS, groupsFor, busy, draft, once, sent: k => store('once-' + k, null), demoQ, token: qs.get('t') || '' };
 })();
