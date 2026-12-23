@@ -1569,7 +1569,8 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     if (reg.waiting && navigator.serviceWorker.controller) { PWA.update = reg.waiting; pwaBar(); }
     reg.addEventListener('updatefound', () => watch(reg.installing));
     setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
-    let reloaded = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
+    // a new version took over: load it once. On a first visit there was no old one, so leave what they're typing alone.
+    let had = !!navigator.serviceWorker.controller, reloaded = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) { had = true; return; } if (!reloaded) { reloaded = true; location.reload(); } });
   }).catch(e => console.warn('service worker', e));
 }
 // unread Inbox conversations on the app icon (where the device supports it)
