@@ -1,7 +1,7 @@
 // Ascendance Hub service worker: the app opens instantly and offline; data always comes live from Supabase.
 // tools/build.mjs sets VERSION (so staff get the update prompt) and the names of the /a/ files.
-const VERSION = 'hub-2026-12-23a';
-const SHELL = ['./', '/a/app.ec5a81c4.css', '/a/config.290a66ea.js', '/a/supabase.cd6b2c20.js', '/a/db.54102d33.js', '/a/back.a92b3b7a.js', '/a/app.e177b62b.js', '/a/pub.7dba512a.js', 'manifest.webmanifest',
+const VERSION = 'hub-2026-12-23b';
+const SHELL = ['./', '/a/app.ec5a81c4.css', '/a/config.885ebcf6.js', '/a/supabase.cd6b2c20.js', '/a/db.c61d2666.js', '/a/back.a92b3b7a.js', '/a/app.009b27ea.js', '/a/pub.7dba512a.js', 'manifest.webmanifest',
   'img/logo.png', 'img/icon-192.png', 'img/icon-512.png', 'img/maskable-512.png', 'img/apple-touch-icon.png', 'img/favicon-32.png',
   'sign/', 'offline'];
 // Cloudflare Pages serves pages without .html (offline.html redirects to offline), and a service worker must not answer with a redirect.

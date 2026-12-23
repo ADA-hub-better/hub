@@ -446,6 +446,7 @@
             .sort((x, y) => y.last_at.localeCompare(x.last_at)).slice(0, a.p_limit || 50).map(t => Object.assign({}, t, { unread: unreadT(t) }));
         }
         if (n === 'mail_stats') return [];
+        if (n === 'usage_today') return { limits: { text_person: 40, text_total: 100, text_same: 3, email_total: 500, family_email_total: 1000, claude_person: 30, claude_total: 100, claude_at_once: 2, claude_usd: 3 }, text: 12, email: 34, family_email: 180, claude: 9, claude_usd: 0.21, people: [{ name: D.staff[0].name, texts: 8, claude: 9 }, { name: 'Automatic', texts: 4, claude: 0 }] };
         if (n === 'sign_get') {
           const r = D.sign_requests.find(x => x.token === a.p_token); if (!r) return null;
           const f = D.families.find(x => x.id === r.family_id);

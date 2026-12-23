@@ -10,12 +10,12 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { serve } from '../serve.mjs';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
-const SECRET = 'local-test-secret-local-test-secret-1234', PORT = 54397, b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+const SECRET = 'local-test-secret-local-test-secret-1234', PORT = Number(process.env.PGPORT || 54329) + 68, b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const token = sub => { const h = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ role: 'authenticated', sub, exp: 4e9, email: 'owner@example.com' }); return h + '.' + createHmac('sha256', SECRET).update(h).digest('base64url'); };
 let web, b, api;
 before(async () => {
   execFileSync(fileURLToPath(new URL('../security/db.sh', import.meta.url)), { stdio: 'inherit' });
-  const conf = tmpdir() + '/hub-speed-rest.conf'; writeFileSync(conf, `db-uri = "postgres://postgres@127.0.0.1:54329/hub_test"\ndb-schemas = "public"\ndb-anon-role = "anon"\njwt-secret = "${SECRET}"\nserver-host = "127.0.0.1"\nserver-port = ${PORT}\ndb-max-rows = 1000\n`);
+  const conf = tmpdir() + `/hub-speed-rest-${PORT}.conf`; writeFileSync(conf, `db-uri = "postgres://postgres@127.0.0.1:${process.env.PGPORT || 54329}/hub_test"\ndb-schemas = "public"\ndb-anon-role = "anon"\njwt-secret = "${SECRET}"\nserver-host = "127.0.0.1"\nserver-port = ${PORT}\ndb-max-rows = 1000\n`);
   api = spawn(process.env.POSTGREST || 'postgrest', [conf], { stdio: 'ignore' }); for (let i = 0; i < 60; i++) { try { if ((await fetch(`http://127.0.0.1:${PORT}/`)).status) break; } catch { await new Promise(r => setTimeout(r, 200)); } }
   web = await serve(); b = await chromium.launch();
 });

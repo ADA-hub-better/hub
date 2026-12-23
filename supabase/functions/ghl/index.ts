@@ -93,9 +93,28 @@ async function contactForEmail(email: string, name: string, phone?: string): Pro
   const [firstName, ...rest] = name.trim().split(/\s+/);
   return await createContact({ email: em, firstName: firstName || undefined, lastName: rest.join(" ") || undefined });
 }
+/** GHL's answer when it didn't take a message. A 5xx may still have gone out, so that one still counts towards the daily limit. */
+class NotSent extends Error { maybe: boolean; constructor(r: { code: number; text: string }) { super(`GHL didn't send it (answer ${r.code}: ${r.text})`); this.maybe = r.code >= 500; } }
+// ---------- daily limits (0042_limits.sql): every text and single email is claimed before it goes ----------
+type Claim = { ok: boolean; id?: number; error?: string };
+async function claimUse(db: SupabaseClient, kind: "text" | "email", by: string | null, auto: boolean, to: string | null = null): Promise<Claim> {
+  const { data, error } = await db.rpc("usage_claim", { p_kind: kind, p_staff: by, p_auto: auto, p_to: to });
+  return error || !data ? { ok: false, error: "Couldn't check today's limit, so it wasn't sent. Try again." } : data as Claim;
+}
+/** Sends one claimed message, and gives the claim back if it definitely didn't go. */
+async function counted<T>(db: SupabaseClient, c: Claim, send: () => Promise<T>): Promise<T> {
+  if (!c.ok) throw new Error(c.error);
+  try { const r = await send(); await db.rpc("usage_done", { p_id: c.id, p_ok: true }); return r; }
+  catch (e) {
+    const maybe = e instanceof NotSent ? e.maybe : e instanceof TypeError || (e as Error)?.name === "TimeoutError" || (e as Error)?.name === "AbortError";
+    await db.rpc("usage_done", { p_id: c.id, p_ok: maybe }); throw e;
+  }
+}
+const LONG = "Keep texts under 640 characters."; // longer ones cost more: every 153 characters is charged as another text
 async function sendSms(contactId: string, text: string): Promise<string> {
-  const r = await call("POST", "/conversations/messages", { type: "SMS", contactId, message: text.slice(0, 1500) });
-  if (r.code >= 300) throw new Error(`GHL didn't send it (answer ${r.code}: ${r.text})`);
+  if (text.length > 640 + STOP_LINE.length + 1) throw new Error(LONG);
+  const r = await call("POST", "/conversations/messages", { type: "SMS", contactId, message: text });
+  if (r.code >= 300) throw new NotSent(r);
   return s(r.body.messageId ?? r.body.id);
 }
 async function sendEmail(contactId: string, subject: string, html: string, text: string, replyTo?: string): Promise<string> {
@@ -103,7 +122,7 @@ async function sendEmail(contactId: string, subject: string, html: string, text:
   if (replyTo) body.replyMessageId = replyTo;
   let r = await call("POST", "/conversations/messages", body);
   if (r.code >= 300 && replyTo) { delete body.replyMessageId; r = await call("POST", "/conversations/messages", body); }
-  if (r.code >= 300) throw new Error(`GHL didn't send it (answer ${r.code}: ${r.text})`);
+  if (r.code >= 300) throw new NotSent(r);
   return s(r.body.emailMessageId ?? r.body.messageId ?? r.body.id);
 }
 const textToHtml = (t: string) => `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#222">${esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>').replace(/\n/g, "<br>")}</div>`;
@@ -247,7 +266,7 @@ async function mailTick(db: SupabaseClient, budgetMs: number, fnUrl: string, uns
   // start any scheduled email whose time has come
   await db.from("mail_jobs").update({ status: "sending", started_at: new Date().toISOString() }).eq("status", "scheduled").lte("send_at", new Date().toISOString());
   const { data: jobs } = await db.from("mail_jobs").select("id, subject, html").eq("status", "sending").order("send_at");
-  const cap = Number((await setting(db, "ghl")).mail_daily_cap ?? 1000);
+  const cap = Math.min(1000, Number((await setting(db, "ghl")).mail_daily_cap ?? 1000) || 0); // a lower number in settings works, a higher one doesn't
   const { count: today } = await db.from("mail_items").select("id", { count: "exact", head: true }).eq("status", "sent").gte("sent_at", new Date(Date.now() - 864e5).toISOString());
   let room = Math.max(0, cap - (today ?? 0));
   for (const j of jobs ?? []) {
@@ -293,7 +312,7 @@ async function deliver(db: SupabaseClient, m: Msg, marketing: boolean, unsubUrl:
   if (m.channel === "sms") {
     if (EMOJI.test(m.body)) throw new Error("Texts can't contain emoji.");
     const text = smsClean(m.body);
-    return await sendSms(await contactForPhone(m.to_addr, name), marketing && !/reply stop/i.test(text) ? text.slice(0, 1450) + "\n" + STOP_LINE : text);
+    return await sendSms(await contactForPhone(m.to_addr, name), marketing && !/reply stop/i.test(text) ? text + "\n" + STOP_LINE : text);
   }
   let phone = "";
   if (m.family_id) { const { data: f } = await db.from("families").select("mobile").eq("id", m.family_id).maybeSingle(); phone = s(f?.mobile); }
@@ -302,18 +321,23 @@ async function deliver(db: SupabaseClient, m: Msg, marketing: boolean, unsubUrl:
   const html = textToHtml(m.body) + (link ? `<p style="font:12px Arial,sans-serif;color:#6b6380;margin:22px 0 0">You are getting this because your family has been to Ascendance Academy. <a href="${link}" style="color:#6b6380">Unsubscribe from these emails</a></p>` : "");
   return await sendEmail(await contactForEmail(m.to_addr, name, phone), m.subject || "Ascendance Academy", html, m.body + (link ? "\n\nUnsubscribe: " + link : ""));
 }
-async function sendRow(db: SupabaseClient, m: Msg, by: string | null, unsubUrl: string) {
+async function sendRow(db: SupabaseClient, m: Msg, by: string | null, unsubUrl: string, auto = false) {
   const marketing = await isMarketing(db, m);
   if (marketing) { // checked again as it goes: they may have opted out since it was prepared
     const { data: out, error } = await db.rpc("opted_out", { p_channel: m.channel, p_addr: m.to_addr ?? "" });
     if (error) return { id: m.id, ok: false, error: "Couldn't check the opted-out list, so it wasn't sent. Try again." };
     if (out) { await db.from("outbox").update({ status: "skipped", error: "They unsubscribed." }).eq("id", m.id).in("status", ["queued", "failed"]); return { id: m.id, ok: false, error: "They unsubscribed, so it wasn't sent." }; }
   }
+  const use = await claimUse(db, m.channel === "sms" ? "text" : "email", by, auto, m.channel === "sms" ? last9(m.to_addr) : null);
+  if (!use.ok) { // an automatic one is marked not sent, for staff to look at: sent tomorrow, "your class is today" would be wrong
+    if (auto) await db.from("outbox").update({ status: "failed", error: use.error }).eq("id", m.id).eq("status", "queued");
+    return { id: m.id, ok: false, limit: true, error: use.error };
+  }
   const { data: claimed } = await db.from("outbox").update({ status: "sent", sent_at: new Date().toISOString(), sent_by: by, error: null })
     .eq("id", m.id).in("status", ["queued", "failed"]).select("id");
-  if (!claimed?.length) return { id: m.id, ok: false, error: "Already sent or skipped." };
+  if (!claimed?.length) { await db.rpc("usage_done", { p_id: use.id, p_ok: false }); return { id: m.id, ok: false, error: "Already sent or skipped." }; }
   try {
-    const gid = await deliver(db, m, marketing, unsubUrl);
+    const gid = await counted(db, use, () => deliver(db, m, marketing, unsubUrl));
     await db.from("outbox").update({ ghl_id: gid || null }).eq("id", m.id);
     return { id: m.id, ok: true };
   } catch (e) {
@@ -330,7 +354,7 @@ async function autoSend(db: SupabaseClient, ghlSet: Row, unsubUrl: string) {
   const ok = new Set((autos ?? []).filter((a) => a.mode === "send" && a.approved_at).map((a) => a.key));
   const { data: rows } = await db.from("outbox").select(OUTCOLS).eq("status", "queued").order("created_at").limit(25);
   const out = [];
-  for (const m of (rows ?? []) as (Msg & { automation: string | null })[]) if (m.automation && ok.has(m.automation)) out.push(await sendRow(db, m, null, unsubUrl));
+  for (const m of (rows ?? []) as (Msg & { automation: string | null })[]) if (m.automation && ok.has(m.automation)) out.push(await sendRow(db, m, null, unsubUrl, true));
   return { sent: out.filter((x) => x.ok).length, failed: out.filter((x) => !x.ok).length };
 }
 
@@ -385,10 +409,10 @@ async function dailyTo(db: SupabaseClient, studio: Row): Promise<{ email: string
   const { data } = await db.from("staff").select("name, email").eq("role", "owner").eq("active", true);
   return ((data ?? []) as Row[]).filter((x) => /@/.test(s(x.email))).map((x) => ({ email: s(x.email).toLowerCase(), name: s(x.name) }));
 }
-async function dailySend(db: SupabaseClient, studio: Row, hubBase: string) {
+async function dailySend(db: SupabaseClient, studio: Row, hubBase: string, by: string | null = null) {
   const to = await dailyTo(db, studio); if (!to.length) throw new Error("No owner email to send to. Add one in Settings, Studio.");
   const m = await dailyBuild(db, studio, hubBase);
-  for (const p of to) await sendEmail(await contactForEmail(p.email, p.name), m.subject, m.html, m.text);
+  for (const p of to) await counted(db, await claimUse(db, "email", by, !by), async () => sendEmail(await contactForEmail(p.email, p.name), m.subject, m.html, m.text));
   return { sent: to.length };
 }
 async function dailyTick(db: SupabaseClient, studio: Row, ghlSet: Row, hubBase: string) {
@@ -496,7 +520,7 @@ Deno.serve(async (req) => {
   try {
     if (act === "daily-test") {
       if (!admin) return json({ ok: false, error: "Owners and admins only." }, 403);
-      try { return json({ ok: true, ...(await dailySend(db, studio, hubBase)) }); } catch (e) { return fail(e); }
+      try { return json({ ok: true, ...(await dailySend(db, studio, hubBase, s(me))) }); } catch (e) { return fail(e); }
     }
     if (act === "daily-preview") {
       if (!admin) return json({ ok: false, error: "Owners and admins only." }, 403);
@@ -550,11 +574,12 @@ Deno.serve(async (req) => {
       if (!text) return json({ ok: false, error: "Write a message first." }, 400);
       if (ch === "sms") {
         if (EMOJI.test(text)) return json({ ok: false, error: "Texts can't contain emoji." }, 400);
-        text = smsClean(text); gid = await sendSms(s(t.contact_id), text);
+        text = smsClean(text); if (text.length > 640) return json({ ok: false, error: LONG }, 400);
+        gid = await counted(db, await claimUse(db, "text", s(me) || null, false, last9(t.phone) || s(t.contact_id)), () => sendSms(s(t.contact_id), text));
       } else if (ch === "email") {
         const { data: lastIn } = await db.from("msg_messages").select("subject, email_id").eq("conv_id", t.id).eq("channel", "email").order("at", { ascending: false }).limit(1).maybeSingle();
         subject = s(body.subject).trim() || (lastIn?.subject ? (/^re:/i.test(s(lastIn.subject)) ? s(lastIn.subject) : "Re: " + s(lastIn.subject)) : "Ascendance Academy");
-        gid = await sendEmail(s(t.contact_id), subject, textToHtml(text), text, s(lastIn?.email_id) || undefined);
+        gid = await counted(db, await claimUse(db, "email", s(me) || null, false), () => sendEmail(s(t.contact_id), subject, textToHtml(text), text, s(lastIn?.email_id) || undefined));
       } else return json({ ok: false, error: "That channel can't be sent from the hub." }, 400);
       const { data: who } = await db.from("staff").select("name").eq("id", me).maybeSingle();
       const id = gid || "hub-" + crypto.randomUUID();
@@ -577,14 +602,16 @@ Deno.serve(async (req) => {
       if (!(await may("inbox", "edit"))) return noAccess();
       const text = s(body.text).trim(), subject = s(body.subject).trim();
       if (!text) return json({ ok: false, error: "Write a message first." }, 400);
-      if (act === "text" && text.length > 640) return json({ ok: false, error: "Keep texts under 640 characters." }, 400);
+      if (act === "text" && text.length > 640) return json({ ok: false, error: LONG }, 400);
       if (act === "email" && !subject) return json({ ok: false, error: "Add a subject." }, 400);
       const { data: f } = await db.from("families").select("id, parent_first, parent_last, mobile, email").eq("id", s(body.family_id)).maybeSingle();
       if (!f) return json({ ok: false, error: "Family not found." }, 404);
       const { data: row, error } = await db.from("outbox").insert({ family_id: f.id, channel: act === "text" ? "sms" : "email", to_name: [f.parent_first, f.parent_last].filter(Boolean).join(" "),
         to_addr: act === "text" ? f.mobile : f.email, subject: act === "email" ? subject : null, body: act === "text" ? smsClean(text) : text, status: "queued" }).select(OUTCOLS).single();
       if (error || !row) return json({ ok: false, error: error?.message ?? "Could not save the message." });
-      return json(await sendRow(db, row as Msg, (me as string | null) ?? null, unsubUrl));
+      const r = await sendRow(db, row as Msg, (me as string | null) ?? null, unsubUrl);
+      if (!r.ok && "limit" in r) await db.from("outbox").delete().eq("id", s(row.id)).eq("status", "queued"); // the form is still open with their words, so don't leave a second copy
+      return json(r);
     }
 
     // family emails
@@ -596,7 +623,7 @@ Deno.serve(async (req) => {
       if (!who?.email) return json({ ok: false, error: "Your staff record has no email." });
       const first = s(who.name).split(/\s+/)[0];
       const html = personalise(s(j.html), first, "0".repeat(32), fnUrl, unsubUrl, true);
-      await sendEmail(await contactForEmail(s(who.email), s(who.name), s(who.mobile)), "[TEST] " + s(j.subject).replace(/\{\{\s*first\s*\}\}/g, first), html, stripHtml(html));
+      await counted(db, await claimUse(db, "email", s(me), false), async () => sendEmail(await contactForEmail(s(who.email), s(who.name), s(who.mobile)), "[TEST] " + s(j.subject).replace(/\{\{\s*first\s*\}\}/g, first), html, stripHtml(html)));
       return json({ ok: true, to: who.email });
     }
     if (act === "mail-start") {

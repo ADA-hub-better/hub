@@ -1,0 +1,12 @@
+// Settings, Daily limits and photo shrinking at phone size, in the demo with made-up people.
+import { it, before, after } from 'node:test'; import assert from 'node:assert/strict'; import { createRequire } from 'node:module'; import { readFileSync } from 'node:fs'; import { serve } from '../serve.mjs';
+const { chromium, devices } = createRequire(import.meta.url)('playwright'), SHOT = process.env.SHOTS;
+let b, web; before(async () => { web = await serve(); b = await chromium.launch(); }); after(async () => { await b?.close(); web?.close(); });
+it('owner sees today\'s use and can switch Claude and staff texts off and on', async () => {
+  const c = await b.newContext({ ...devices['iPhone SE'] }), p = await c.newPage(), errs = []; p.setDefaultTimeout(6000); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
+  await p.goto(web.url + '/?demo=1#/settings'); await p.click('[data-act=set-tab][data-v=limits]'); await p.waitForSelector('text=Used today'); assert.match(await p.locator('main').innerText(), /12 of 100[\s\S]*US\$0\.21 of US\$3\.00/); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'too wide');
+  if (SHOT) await p.screenshot({ path: SHOT + '/limits.png', fullPage: true }); for (const k of ['claude_off', 'texts_off']) { const x = p.locator(`[data-k=${k}]`); await x.click(); await p.waitForSelector(`[data-k=${k}]:has-text("Switch on")`); await x.click(); await p.waitForSelector(`[data-k=${k}]:has-text("Switch off")`); }
+  // a busy 3000 x 2000 photo comes out small enough for the store
+  const src = readFileSync(new URL('../../site/app.js', import.meta.url), 'utf8').match(/function shrink\([\s\S]*?\n}\n/)[0];
+  const out = await p.evaluate(async src => { const shrink = (0, eval)('(' + src + ')'); const k = document.createElement('canvas'); k.width = 3000; k.height = 2000; const g = k.getContext('2d'), d = g.createImageData(3000, 2000); for (let i = 0; i < d.data.length; i++) d.data[i] = i % 4 === 3 ? 255 : Math.random() * 255; g.putImageData(d, 0, 0); const f = await new Promise(r => k.toBlob(r, 'image/png')); const s = await shrink(f, 1200, 450e3), m = await createImageBitmap(s); return { size: s.size, w: m.width, h: m.height, type: s.type }; }, src);
+  assert.ok(out.size <= 450e3 && out.w <= 1200 && out.w > 300, JSON.stringify(out)); assert.equal(out.type, 'image/jpeg'); assert.deepEqual(errs, []); await c.close(); });

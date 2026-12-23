@@ -5,7 +5,7 @@
 //  - act "workflows": new workflows worth adding, from the studio's own numbers (counts only) and the messages already set up.
 // Nothing here sends or saves anything: staff pick a suggestion, it's saved switched off, and an owner approves it.
 // Claude only ever sees counts and wording: no family names, mobiles or emails. The key lives in the secret ANTHROPIC_API_KEY.
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -22,17 +22,26 @@ Write warm, plain Australian English, like a friendly front desk: short sentence
 Rules: texts have no emoji and stay under 300 characters (one or two SMS). Never invent prices, discounts, offers, dates or policies.
 Don't use "you don't have an X problem, you have a Y problem" style contrasts. Only use these fill-ins, in curly brackets: ${FILLS.map((f) => "{" + f + "}").join(" ")}.`;
 
-async function claude(system: string, user: string, max = 2500) {
-  const key = Deno.env.get("ANTHROPIC_API_KEY");
-  if (!key) throw new Error("No Claude key yet. Add ANTHROPIC_API_KEY in Supabase: Edge Functions, Secrets.");
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST", signal: AbortSignal.timeout(90000),
-    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODEL, max_tokens: max, system, messages: [{ role: "user", content: user }] })
-  });
-  const b = await r.json().catch(() => null);
-  if (!r.ok) throw new Error("Claude answered " + r.status + ": " + String(b?.error?.message ?? "").slice(0, 160));
-  const text = (b?.content ?? []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("");
+// Claude's daily limits (0042_limits.sql): each use is claimed first at the most it could cost, then set to what it did cost.
+const USD_IN = 2 / 1e6, USD_OUT = 10 / 1e6; // Claude Sonnet 5.5's price per token. Change these with the model.
+async function askClaude(db: SupabaseClient, me: string, body: { model: string; max_tokens: number; system: string; messages: { role: string; content: string }[] }): Promise<string> {
+  const key = Deno.env.get("ANTHROPIC_API_KEY"); if (!key) throw new Error("No Claude key yet. Add ANTHROPIC_API_KEY in Supabase: Edge Functions, Secrets.");
+  const send = JSON.stringify(body), most = send.length * USD_IN + body.max_tokens * USD_OUT;
+  const { data: c, error } = await db.rpc("usage_claim", { p_kind: "claude", p_staff: me || null, p_usd: most });
+  if (error || !c) throw new Error("Couldn't check today's Claude limit. Try again.");
+  if (!c.ok) throw new Error(c.error);
+  const done = (ok: boolean, usd: number | null = null) => db.rpc("usage_done", { p_id: c.id, p_ok: ok, p_usd: usd });
+  let r: Response, b;
+  try {
+    r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(90000), headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: send });
+    b = await r.json();
+  } catch { await done(true); throw new Error("Claude took too long to answer. Try again in a minute."); } // it may still be charged, so it counts at the full amount
+  if (!r.ok) { await done(false); throw new Error("Claude answered " + r.status + ": " + String(b?.error?.message ?? "").slice(0, 160)); }
+  const u = b.usage; await done(true, u ? ((u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) * 1.25 + (u.cache_read_input_tokens ?? 0)) * USD_IN + (u.output_tokens ?? 0) * USD_OUT : null);
+  return (b.content ?? []).filter((x: { type: string }) => x.type === "text").map((x: { text: string }) => x.text).join("");
+}
+async function claudeJson(db: SupabaseClient, me: string, system: string, user: string, max = 2500) {
+  const text = await askClaude(db, me, { model: MODEL, max_tokens: max, system, messages: [{ role: "user", content: user }] });
   const m = text.match(/\{[\s\S]*\}/); if (!m) throw new Error("Claude didn't return suggestions. Try again.");
   return JSON.parse(m[0]);
 }
@@ -48,6 +57,8 @@ Deno.serve(async (req) => {
   const raw = await req.text(); if (raw.length > 20000) return json({ ok: false, error: "That's too long for Claude. Shorten it and try again." }, 400);
   let body: Record<string, unknown> = {}; try { body = JSON.parse(raw) ?? {}; } catch { /* unknown request below */ }
   const db = createClient(url, svc);
+  const me = String((await user.rpc("my_staff_id")).data ?? "");
+  const claude = (system: string, ask: string, max?: number) => claudeJson(db, me, system, ask, max);
   try {
     if (body.act === "wording") {
       const ch = body.channel === "email" ? "email" : "sms";

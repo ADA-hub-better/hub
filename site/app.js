@@ -683,7 +683,7 @@ SCREENS.messages = () => {
 SCREENS.settings = () => {
   if (!can('settings', 'view')) return '<p>Your access level doesn\'t include settings.</p>';
   const tab = UI.setTab || 'studio';
-  const tabs = `<div class="tabs">${[['studio', 'Studio'], ['staff', 'Staff'], ...(isOwner() ? [['access', 'Access levels'], ['payments', 'Payments']] : []), ['plans', 'Membership plans'], ['classes', 'Classes'], ['skills', 'Skills'], ['scripts', 'Call scripts'], ['checks', 'Checklists'], ['efc', 'EFC'], ['ghl', 'GHL'], ['privacy', 'Privacy' + (openPriv().length ? ` (${openPriv().length})` : '')]].map(([k, l]) => `<button data-act="set-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="tabs">${[['studio', 'Studio'], ['staff', 'Staff'], ...(isOwner() ? [['access', 'Access levels'], ['payments', 'Payments'], ['limits', 'Daily limits']] : []), ['plans', 'Membership plans'], ['classes', 'Classes'], ['skills', 'Skills'], ['scripts', 'Call scripts'], ['checks', 'Checklists'], ['efc', 'EFC'], ['ghl', 'GHL'], ['privacy', 'Privacy' + (openPriv().length ? ` (${openPriv().length})` : '')]].map(([k, l]) => `<button data-act="set-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   let body = '';
   if (tab === 'studio') {
     const s = S.studio;
@@ -699,6 +699,8 @@ SCREENS.settings = () => {
     body += closuresCard();
   } else if (tab === 'payments' && isOwner()) {
     body = paymentsCard();
+  } else if (tab === 'limits' && isOwner()) {
+    body = limitsCard();
   } else if (tab === 'access' && isOwner()) {
     const m = accessMap();
     body = `<div class="card"><h2 style="margin-top:0">Access levels</h2><p class="muted small">What each role can do. Owners always have everything. <b>View</b> sees it, <b>Edit</b> works in it, <b>Approve</b> makes the final call (holds and cancellations, texts and emails going live, print orders). Changes apply the next time each person opens the hub.</p>
@@ -821,7 +823,7 @@ const ACT = {
   'tt-age': d => { UI.ttAge = d.v; draw(); }, 'tt-disc': d => { UI.ttDisc = d.v; draw(); },
   'fam-tab': d => { UI.famTab = d.v; UI.famQ = ''; draw(); }, 'pass-tab': d => { UI.passTab = d.v; draw(); },
   'mem-tab': d => { UI.memTab = d.v; draw(); }, 'mem-hist': d => { UI.memHist = d.v; draw(); },
-  'msg-tab': d => { UI.msgTab = d.v; draw(); }, 'set-tab': d => { UI.setTab = d.v; draw(); }, 'prog-disc': d => { UI.progDisc = d.v; draw(); },
+  'msg-tab': d => { UI.msgTab = d.v; draw(); }, 'set-tab': d => { UI.setTab = d.v; UI.useT = null; draw(); }, 'prog-disc': d => { UI.progDisc = d.v; draw(); },
   'tt-day': d => { UI.ttDay = +d.v; draw(); },
   'class-open': d => { const c = cls(d.id); goTo(`#/class/${c.id}/${nextDate(c.day)}`); },
   roll: d => guard(async () => { await markAttendance(d.s, d.id, d.d, d.v, d.k); await refresh(['attendance', 'makeups']); }),
@@ -1278,6 +1280,7 @@ Object.assign(ACT, {
 function inQueueSend(ch) {
   const t = IN.thread; if (!t) return; const text = (IN.draft[t.id] || '').trim(); if (!text || IN.pend) return;
   if (ch === 'sms' && HAS_EMOJI.test(text)) return toast('Texts can\'t contain emoji.');
+  if (ch === 'sms' && text.length > 640) return toast(`Keep texts under 640 characters. This one is ${text.length}.`);
   IN.pend = { conv: t.id, ch, text, subject: IN.subj[t.id] || '', left: 5 };
   IN.pend.timer = setInterval(async () => {
     const p = IN.pend; if (!p) return; p.left--;
@@ -3481,10 +3484,13 @@ async function photoHydrate() {
   els.forEach(e => { const u = PH.url[e.dataset.ph]; if (u && !e.style.backgroundImage) { e.style.backgroundImage = `url('${u}')`; e.textContent = ''; } });
 }
 new MutationObserver(() => { clearTimeout(PH.t); PH.t = setTimeout(photoHydrate, 60); }).observe(document.documentElement, { childList: true, subtree: true });
-function shrink(file, max = 480) {
+// max: the longest side. cap: the biggest file, in bytes; quality, then size, drop until it fits.
+function shrink(file, max = 480, cap = Infinity) {
   return new Promise((res, rej) => { const img = new Image(), u = URL.createObjectURL(file);
-    img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => b ? res(b) : rej(new Error('Could not read that photo')), 'image/jpeg', 0.82); };
+    const go = (side, q) => { const k = Math.min(1, side / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => { if (b && b.size > cap && side > 300) return q > 0.6 ? go(side, q - 0.12) : go(side * 0.8, 0.75); URL.revokeObjectURL(u); b ? res(b) : rej(new Error('Could not read that photo')); }, 'image/jpeg', q); };
+    img.onload = () => go(max, 0.82);
     img.onerror = () => rej(new Error('That file is not a photo the browser can read')); img.src = u; });
 }
 Object.assign(ACT, {
@@ -3747,7 +3753,7 @@ Object.assign(ACT, {
     const slug = (a.name || 'event').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) + '-' + ds[0].slice(0, 7) + '-' + Math.random().toString(36).slice(2, 6);
     const link = hubBase() + '/e/?s=' + slug;
     let p = evbTemplate(a, link);
-    if (!DB.demo) { try { const r = await DB.fn('ai', { act: 'event_pack', a: Object.assign({}, a, { kind_label: k.label, days: ds, link }) }); if (r && r.ok && r.pack) p = Object.assign(p, r.pack, { email: Object.assign({}, p.email, r.pack.email || {}), flyer: Object.assign({}, p.flyer, r.pack.flyer || {}) }); } catch (e) { console.warn('ai pack', e); } }
+    if (!DB.demo) { try { const r = await DB.fn('ai', { act: 'event_pack', a: Object.assign({}, a, { kind_label: k.label, days: ds, link }) }); if (r && r.ok && r.pack) p = Object.assign(p, r.pack, { email: Object.assign({}, p.email, r.pack.email || {}), flyer: Object.assign({}, p.flyer, r.pack.flyer || {}) }); else if (r && r.error) toast(r.error + ' The standard wording was used, and you can change it.'); } catch (e) { console.warn('ai pack', e); } }
     B.busy = 'Building the page, workflow, email and flyer…'; draw();
     const times = `${fmtT(a.start || k.start)} to ${fmtT(a.end || k.end)}`, fee = Number(a.fee ?? k.fee) || 0, cap = Number(a.cap ?? k.cap) || null;
     const e = [].concat(await DB.insert('events', { name: a.name.trim(), kind: a.kind, date: ds[0], end_date: ds[ds.length - 1], venue: a.venue || '9A Resolution Drive, Caringbah', slug, pack: 'review', status: 'upcoming',
@@ -3787,7 +3793,7 @@ async function artSave(where, id, fn) {
 Object.assign(ACT, {
   'art-add': d => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = true;
     i.onchange = () => { const fs = [...i.files].slice(0, 6); if (!fs.length) return; UI.artBusy = 1; draw();
-      guard(async () => { const urls = []; for (const f of fs) { const blob = await shrink(f, 1600); urls.push(await Back.uploading(DB.artUp(`ev/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.jpg`, blob))); }
+      guard(async () => { const urls = []; for (const f of fs) { const blob = await shrink(f, 1200, 450e3); urls.push(await Back.uploading(DB.artUp(`ev/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.jpg`, blob))); }
         await artSave(d.w, d.id, x => { const photos = x.photos.concat(urls).slice(0, 6); return { photos, cover: x.cover || photos[0] }; }); }, 'Photos added').finally(() => { UI.artBusy = 0; draw(); }); };
     i.click(); },
   'art-cover': d => guard(() => artSave(d.w, d.id, x => ({ photos: x.photos, cover: d.u }))),
@@ -3867,6 +3873,27 @@ function paymentsCard() {
     <div class="item"><div class="grow"><div class="t">Card payments on event pages ${on ? chip('On', 'ok') : chip('Off: families pay at the studio')}</div></div>${isOwner() ? `<button class="btn sm ${on ? '' : 'pri'}" data-act="pay-on" data-v="${on ? '' : '1'}" ${!on && !(ps && ps.key && ps.webhook) ? 'disabled title="Save both keys first"' : ''}>${on ? 'Switch off' : 'Switch on'}</button>` : ''}</div></div></div>`;
 }
 Object.assign(ACT, { 'pay-on': d => guard(async () => { await DB.upsert('settings', { key: 'stripe', value: { stripe_on: !!d.v } }, 'key'); await refresh(['settings']); }, d.v ? 'Card payments on' : 'Card payments off') });
+
+// ---------- Settings → Daily limits (owners): today's use, and the off switches. The rules are in the database (0042_limits.sql) ----------
+async function useLoad() { try { UI.useT = await DB.rpc('usage_today', {}); } catch (e) { UI.useT = { error: e.message }; } if (route().name === 'settings' && UI.setTab === 'limits') { UI.keepScroll = true; draw(); } }
+const offs = () => ((S.settings || []).find(x => x.key === 'limits') || {}).value || {};
+function limitsCard() {
+  const u = UI.useT; if (!u) { useLoad(); return '<div class="card"><p class="muted">Counting today…</p></div>'; }
+  if (u.error) return `<div class="card"><p>${esc(u.error)}</p><button class="btn" data-act="set-tab" data-v="limits">Try again</button></div>`;
+  const L = u.limits, o = offs(), row = (t, n, max, sub, usd) => { const p = Math.min(100, Math.round(100 * n / max)), f = x => usd ? 'US$' + Number(x).toFixed(2) : Number(x).toLocaleString('en-AU');
+    return `<div class="item"><div class="grow"><div class="row between"><span class="t">${t}</span><span class="small"><b>${f(n)}</b> of ${f(max)}</span></div><div class="evb-bar" style="margin:6px 0" aria-hidden="true"><i style="width:${p}%${p >= 80 ? ';background:var(--err)' : ''}"></i></div><div class="s">${sub}</div></div></div>`; };
+  const sw = (k, t, sub) => `<div class="item"><div class="grow"><div class="t">${t} ${o[k] ? chip('Off', 'err') : chip('On', 'ok')}</div><div class="s">${sub}</div></div><button class="btn sm ${o[k] ? 'pri' : 'danger'}" data-act="limit-off" data-k="${k}" data-v="${o[k] ? '' : '1'}" aria-label="Switch ${t} ${o[k] ? 'on' : 'off'}">Switch ${o[k] ? 'on' : 'off'}</button></div>`;
+  return `<div class="card"><h2 style="margin-top:0">Used today</h2><p class="muted small">These stop a mistake or a stolen login running up a bill. They start again at midnight. Messages sent inside GHL itself aren't counted.</p><div class="list">
+      ${row('Texts', u.text, L.text_total, `${L.text_person} for each person, ${L.text_same} to the same number. Automatic texts count towards the total.`)}
+      ${row('Single emails', u.email, L.email_total, 'Replies, emails to one family, and automatic emails.')}
+      ${row('Family emails', u.family_email, L.family_email_total, 'Sent to many families at once. Counted over the last 24 hours. The rest wait and go when there\'s room.')}
+      ${row('Claude', u.claude, L.claude_total, `${L.claude_person} for each person, ${L.claude_at_once} at once.`)}
+      ${row('Claude cost', u.claude_usd, L.claude_usd, 'Claude stops for the day when this is used up.', 1)}</div>
+      ${u.people.length ? `<h3 style="margin:14px 0 4px">Who</h3><div class="list">${u.people.map(p => `<div class="item"><div class="grow t">${esc(p.name)}</div><span class="small muted">${p.texts} ${p.texts === 1 ? 'text' : 'texts'} · Claude ${p.claude} ${p.claude === 1 ? 'time' : 'times'}</span></div>`).join('')}</div>` : ''}</div>
+    <div class="card" style="margin-top:14px"><h2 style="margin-top:0">Off switches</h2><p class="muted small">Only owners can change these. They work straight away.</p><div class="list">${sw('claude_off', 'Claude', 'Writing help for messages, events, report cards and email replies.')}${sw('texts_off', 'Staff texts', 'Any text a person sends from the hub. Automatic messages have their own switch in Settings, GHL.')}</div></div>`;
+}
+Object.assign(ACT, { 'limit-off': d => { const c = d.k === 'claude_off'; if (d.v && !confirm(c ? 'Switch Claude off for everyone?' : 'Switch off texts for all staff?')) return;
+  guard(async () => { await DB.upsert('settings', { key: 'limits', value: Object.assign({}, offs(), { [d.k]: !!d.v }) }, 'key'); await refresh(['settings']); toast((c ? 'Claude is ' : 'Staff texts are ') + (d.v ? 'off' : 'on')); }); } });
 
 // ---------- Claude suggestions (the ai function: counts and wording only, never family details) ----------
 const AI = { opts: [], sugg: [] };
