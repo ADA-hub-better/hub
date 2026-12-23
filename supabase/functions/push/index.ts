@@ -73,10 +73,10 @@ async function tick(db: SupabaseClient, studio: Row) {
   }
   const { data: reqs } = await db.from("pass_requests").select("child_first, parent_first").gt("created_at", since);
   for (const r of (reqs ?? []) as Row[]) alerts.push({ title: "New class pass booking", body: `${s(r.child_first)}, booked by ${s(r.parent_first)} on the website`, url: "#/passes", who: "office", tag: "web" });
-  const { data: tasks } = await db.from("tasks").select("title").gt("created_at", since).or("title.like.Message from the parent app%,title.like.Waitlist:%,title.like.Re-enrolment%");
-  for (const t of (tasks ?? []) as Row[]) alerts.push({ title: s(t.title).startsWith("Message") ? "Parent app message" : s(t.title).startsWith("Waitlist") ? "Waitlist" : "Re-enrolment", body: cut(s(t.title).replace(/^Message from the parent app: /, ""), 140), url: "#/today", who: "office", tag: "task" });
-  const { data: inc } = await db.from("incidents").select("what, severity").gt("created_at", since).in("severity", ["serious", "moderate"]);
-  for (const i of (inc ?? []) as Row[]) alerts.push({ title: i.severity === "serious" ? "Serious incident reported" : "Incident reported", body: cut(s(i.what), 140), url: "#/incidents", who: "all", tag: "inc" });
+  const { data: tasks } = await db.from("tasks").select("title").gt("created_at", since).or("title.like.Message from the parent app%,title.like.Waitlist:%,title.like.Re-enrolment%,title.like.Privacy:%");
+  for (const t of (tasks ?? []) as Row[]) if (s(t.title).startsWith("Privacy:")) alerts.push({ title: "Privacy request", body: "A family asked us to delete their data. Open Settings, Privacy.", url: "#/settings", who: "office", tag: "privacy" }); else alerts.push({ title: s(t.title).startsWith("Message") ? "Parent app message" : s(t.title).startsWith("Waitlist") ? "Waitlist" : "Re-enrolment", body: cut(s(t.title).replace(/^Message from the parent app: /, ""), 140), url: "#/today", who: "office", tag: "task" });
+  const { data: inc } = await db.from("incidents").select("severity").gt("created_at", since).in("severity", ["serious", "moderate"]);
+  for (const i of (inc ?? []) as Row[]) alerts.push({ title: i.severity === "serious" ? "Serious incident reported" : "Incident reported", body: "Open the hub to read it.", url: "#/incidents", who: "all", tag: "inc" });
   const { count: failed } = await db.from("outbox").select("id", { count: "exact", head: true }).eq("status", "failed");
   if ((failed ?? 0) > (state.failed ?? 0)) alerts.push({ title: "Messages failed to send", body: `${(failed ?? 0) - (state.failed ?? 0)} text or email didn't go out. Open Automatic messages to retry.`, url: "#/messages", who: "office", tag: "failed" });
 

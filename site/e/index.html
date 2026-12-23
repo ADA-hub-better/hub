@@ -7,11 +7,11 @@
 <meta name="description" content="Holiday camps, workshops, shows and events at Ascendance Academy, Caringbah.">
 <link rel="icon" href="../img/favicon-32.png" type="image/png">
 <link rel="preconnect" href="https://fsnholfgynnksapwqpyx.supabase.co" crossorigin>
-<script src="/a/config.523fda64.js" defer></script>
+<script src="/a/config.290a66ea.js" defer></script>
 <script src="/a/pub.7dba512a.js" defer></script>
-<script src="/a/parent.5d5be6f6.js" defer></script>
-<link rel="stylesheet" href="/a/app.4d330cc6.css">
-<link rel="stylesheet" href="/a/parent.8442ae4d.css">
+<script src="/a/parent.bb0fdef3.js" defer></script>
+<link rel="stylesheet" href="/a/app.ec5a81c4.css">
+<link rel="stylesheet" href="/a/parent.8acce519.css">
 <style>
 .ev-hero{background:linear-gradient(135deg,#742083,#ee2a7f);color:#fff;border-radius:18px;padding:22px 20px;margin-bottom:14px}.ev-hero h1{color:#fff;margin:6px 0 4px}.ev-gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:14px}.ev-gal img{width:100%;height:120px;object-fit:cover;border-radius:12px;display:block}.ev-hero p{margin:0;opacity:.95}
 .ev-kv{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.ev-kv span{background:rgba(255,255,255,.18);border-radius:20px;padding:4px 11px;font-size:13px}
@@ -61,13 +61,14 @@
       <div class="grid two" style="gap:10px"><label class="f">Mobile<input name="mobile" type="tel" required></label><label class="f">Email<input name="email" type="email" required></label></div>
       <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
       <div class="row between" style="margin-top:6px"><span>Total</span><span class="tot" id="tot">$0</span></div>
+      ${P.consent()}
       <button class="btn pri" id="go" ${e.live ? '' : 'disabled'} style="width:100%">${e.pay ? 'Book and pay by card' : 'Book now'}</button>
       <p class="small muted" style="margin:0">${e.pay ? 'You pay securely on Stripe\'s page. Places are held for 30 minutes while you pay.' : 'Pay at the studio on the first day.'}</p>
       <p class="small" id="msg"></p>
     </form></div>`);
   const kidHtml = i => `<div class="kidrow"><div class="grid two" style="gap:8px"><label class="f">Child's first name<input data-k="first" required></label><label class="f">Last name<input data-k="last"></label></div>
     <div class="grid two" style="gap:8px"><label class="f">Age<input data-k="age" type="number" min="2" max="18"></label><label class="f">Medical or allergies<input data-k="medical"></label></div>
-    <label class="check small"><input type="checkbox" data-k="photo_ok" checked> Photos and videos of my child are OK</label></div>`;
+    <div class="photoq"><span>Can we use photos and videos of them on our website and social media?</span>${P.yesNo('photo' + i, null, 'data-k="photo_ok"')}</div></div>`;
   const kids = document.getElementById('kids'); kids.insertAdjacentHTML('beforeend', kidHtml(0));
   document.getElementById('addKid').onclick = () => { kids.insertAdjacentHTML('beforeend', kidHtml(kids.children.length)); total(); };
   const picked = () => [...document.querySelectorAll('[name=sid]:checked')].map(x => x.value);
@@ -82,9 +83,11 @@
   addEventListener('pageshow', x => { if (x.persisted) { document.getElementById('go').disabled = !e.live; document.getElementById('msg').textContent = 'You haven\'t paid yet. Tap Book to go back to the payment page.'; } });
   document.getElementById('f').onsubmit = async ev => {
     ev.preventDefault(); const f = ev.target, m = document.getElementById('msg'), b = document.getElementById('go');
-    const ks = [...kids.children].map(k => ({ first: k.querySelector('[data-k=first]').value, last: k.querySelector('[data-k=last]').value, age: k.querySelector('[data-k=age]').value, medical: k.querySelector('[data-k=medical]').value, photo_ok: k.querySelector('[data-k=photo_ok]').checked })).filter(k => k.first.trim());
+    const ks = [...kids.children].map(k => ({ first: k.querySelector('[data-k=first]').value, last: k.querySelector('[data-k=last]').value, age: k.querySelector('[data-k=age]').value, medical: k.querySelector('[data-k=medical]').value, photo_ok: (k.querySelector('[data-k=photo_ok]:checked') || {}).value || null })).filter(k => k.first.trim());
     if (!picked().length) { m.textContent = 'Pick at least one day.'; return; } if (!ks.length) { m.textContent = "Add your child's name."; return; }
-    const sending = { slug, kids: ks, sessions: picked(), parent_first: f.parent_first.value, parent_last: f.parent_last.value, mobile: f.mobile.value, email: f.email.value, website: f.website.value };
+    const np = ks.find(k => !k.photo_ok); if (np) { m.textContent = `Please tap Yes or No to photos for ${np.first.trim()}.`; return; }
+    if (!P.agreed(f, m)) return;
+    const sending = { slug, kids: ks, sessions: picked(), parent_first: f.parent_first.value, parent_last: f.parent_last.value, mobile: f.mobile.value, email: f.email.value, website: f.website.value, consent: true, consent_v: P.CONSENT_V };
     b.disabled = true; m.textContent = 'Booking…';
     try {
       const r = await DB.rpc('event_book', { p: Object.assign(sending, { key: bookKey(sending) }) });

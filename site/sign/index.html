@@ -7,7 +7,7 @@
 <title>Sign your Ascendance Academy agreement</title>
 <link rel="icon" href="../img/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fsnholfgynnksapwqpyx.supabase.co" crossorigin>
-<script src="/a/config.523fda64.js" defer></script>
+<script src="/a/config.290a66ea.js" defer></script>
 <script src="/a/pub.7dba512a.js" defer></script>
 <style>
 :root{color-scheme:light;--g:#7e54c6;--g2:#5f3aa6;--g3:#3f2575;--mint:#f1eafc;--red:#b3261e;--ink:#1f1830;--ink2:#4f4563;--ink3:#7d7391;--line:#e3d6f7}
@@ -64,7 +64,7 @@ a{color:var(--g2)}
   if (hold && r.rstatus === 'waiting') { root.innerHTML = `<div class="card"><h1>${esc(r.title)}</h1><p class="sub">This hold is still being approved. We will email you as soon as it is ready to sign.</p></div>`; return; }
   if (hold && ['declined', 'cancelling', 'withdrawn', 'makeups'].includes(r.rstatus)) { root.innerHTML = `<div class="card"><h1>${esc(r.title)}</h1><p class="sub">This hold is no longer going ahead, so there is nothing to sign. Please ${callUs}.</p></div>`; return; }
   if (cx && ['withdrawn', 'saved'].includes(r.rstatus) || r.status === 'void') { root.innerHTML = `<div class="card"><h1>${esc(r.title)}</h1><p class="sub">${cx ? 'This cancellation has been withdrawn, so there is nothing to sign.' : 'This form has been withdrawn, so there is nothing to sign.'} If you think this is a mistake, please ${callUs}.</p></div>`; return; }
-  const certCard = () => hold && r.cert ? `<div class="card" id="certCard"><h1 style="font-size:18px">Medical certificate</h1>${r.cert === 'received' ? '<p class="ok" style="margin:0">Received. Thank you.</p>' : `<p class="sub">Please upload the doctor's certificate. A clear photo is fine.</p><label class="up">Take a photo or choose a file<input type="file" id="cert" accept="image/*,application/pdf"></label><p class="err" id="certMsg"></p>`}</div>` : '';
+  const certCard = () => hold && r.cert ? `<div class="card" id="certCard"><h1 style="font-size:18px">Medical certificate</h1>${r.cert === 'received' ? '<p class="ok" style="margin:0">Received. Thank you.</p>' : `<p class="sub">Please upload the doctor's certificate. A clear photo is fine. We only use it to approve this hold, and delete it 12 months after the hold ends (<a href="../privacy/" target="_blank" rel="noopener">privacy page</a>).</p><label class="up">Take a photo or choose a file<input type="file" id="cert" accept="image/*,application/pdf"></label><p class="err" id="certMsg"></p>`}</div>` : '';
   const bindCert = () => {
     const el = document.getElementById('cert'); if (!el) return;
     el.onchange = async () => {
@@ -90,7 +90,7 @@ a{color:var(--g2)}
     <label class="lab" for="nm">Your full name</label><input class="nm" id="nm" name="name" autocomplete="name" value="${esc(r.parent || '')}">
     <div class="padh"><span class="lab" style="margin:0">Sign in the box</span><button type="button" class="pill" id="clr">Clear</button></div><canvas id="pad" aria-label="Signature pad"></canvas><p class="hint">Use your finger or mouse.</p>
     <button class="go">${cx ? 'Sign and confirm' : 'Sign the agreement'}</button><p class="err" id="msg"></p></form>
-    <p class="foot">If any of these details are incorrect, please ${callUs} before signing.</p></div>`;
+    <p class="foot">If any of these details are incorrect, please ${callUs} before signing. <a href="../privacy/" target="_blank" rel="noopener">Privacy</a></p></div>`;
   bindCert();
   const c = document.getElementById('pad'), ctx = c.getContext('2d'); let drawing = false, ink = 0, last = null;
   // what they have drawn and typed stays if the page is swiped away or the phone is turned (this tab only, gone once signed)

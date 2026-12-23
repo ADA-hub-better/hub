@@ -15,12 +15,12 @@
 <link rel="preconnect" href="https://fsnholfgynnksapwqpyx.supabase.co" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="/fonts/nunito-v32-latin.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="/fonts/fredoka-v17-latin.woff2" crossorigin>
-<script src="/a/config.523fda64.js" defer></script>
+<script src="/a/config.290a66ea.js" defer></script>
 <script src="/a/pub.7dba512a.js" defer></script>
-<script src="/a/parent.5d5be6f6.js" defer></script>
+<script src="/a/parent.bb0fdef3.js" defer></script>
 <script src="/a/back.a92b3b7a.js" defer></script>
-<link rel="stylesheet" href="/a/app.4d330cc6.css">
-<link rel="stylesheet" href="/a/parent.8442ae4d.css">
+<link rel="stylesheet" href="/a/app.ec5a81c4.css">
+<link rel="stylesheet" href="/a/parent.8acce519.css">
 <style>
 /* the same fonts as before, from our own site */
 @font-face{font-family:Nunito;font-weight:400 800;font-display:swap;src:url(/fonts/nunito-v32-vietnamese.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
@@ -60,7 +60,7 @@ body{background:var(--bg);font-family:Nunito,system-ui,-apple-system,"Segoe UI",
 .pnote.gold{border-left-color:var(--star);background:var(--star-soft)}
 .pnote.err{border-left-color:var(--err)}
 .pnote b{display:block}.pnote p{margin:2px 0 0;font-size:14px;color:var(--ink-2)}
-.pnote .btn{margin-left:auto;flex:none}
+.pnote .btn{margin-left:auto;flex:none}.pnote [data-act=photo]{margin-left:0;min-width:76px;min-height:44px}
 .pday{font-size:13px;font-weight:700;color:var(--brand-2);margin:16px 4px 6px}
 .pday.today{color:var(--pink)}
 .pses{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:center}
@@ -223,6 +223,7 @@ body{background:var(--bg);font-family:Nunito,system-ui,-apple-system,"Segoe UI",
     (r.holds || []).forEach(h => out.push(`<div class="pnote"><div><b>Membership paused</b><p>${esc(longDate(h.start))} to ${esc(longDate(h.end))} (${esc(h.ref)}). Classes and billing restart when you are back.</p></div></div>`));
     const owed = owedAll().filter(m => kidOn(m.kid));
     if (owed.length) out.push(`<div class="pnote gold"><div><b>${owed.length === 1 ? '1 make-up class' : owed.length + ' make-up classes'} to use</b><p>Use by ${esc(date(owed[0].expires))}. Pick any class for their age with a spare spot.</p></div><button class="btn sm pri" data-act="mk-book" data-m="${owed[0].id}">Book</button></div>`);
+    kids().filter(k => kidOn(k) && k.media_ok == null).forEach(k => out.push(`<div class="pnote"><div><b>Photos of ${esc(k.first)}?</b><p>Can we use photos and videos of ${esc(k.first)} on our website and social media? You can change this any time.</p><div class="row" style="gap:8px;margin-top:10px"><button class="btn" data-act="photo" data-k="${k.id}" data-v="1">Yes</button><button class="btn" data-act="photo" data-k="${k.id}" data-v="">No</button></div></div></div>`));
     kids().filter(kidOn).forEach(k => (k.shows || []).forEach(s => { if (s.fee && !s.paid) out.push(`<div class="pnote err"><div><b>${esc(s.event)}: $${esc(s.fee)} to pay</b><p>${esc(k.first)} · ${esc(s.group)}${s.date ? ' · ' + esc(date(s.date)) : ''}</p></div></div>`); else if (s.costume && !s.size) out.push(`<div class="pnote"><div><b>Costume size needed</b><p>${esc(k.first)} · ${esc(s.event)}. Please message us their size.</p></div></div>`); }));
     return out.join('');
   }
@@ -286,7 +287,7 @@ body{background:var(--bg);font-family:Nunito,system-ui,-apple-system,"Segoe UI",
         ${reports.filter(x => x.student === k.id).length ? `<h3 style="margin:14px 0 0">Report cards</h3>${reports.filter(x => x.student === k.id).map(x => `<details class="prc"><summary><b>${esc(x.event || 'Grading')}</b>${x.date ? ' · ' + esc(date(x.date)) : ''}${x.result ? ' · ' + esc(x.result) : ''}</summary>
           ${x.level ? `<p class="small" style="margin:6px 0"><b>Level:</b> ${esc(x.level)}</p>` : ''}${x.strengths ? `<p class="small" style="margin:6px 0"><b>What went really well</b><br>${esc(x.strengths)}</p>` : ''}${x.working_on ? `<p class="small" style="margin:6px 0"><b>What to work on next</b><br>${esc(x.working_on)}</p>` : ''}${x.comment ? `<p class="small" style="margin:6px 0"><b>From ${esc(x.teacher || 'your teacher')}</b><br>${esc(x.comment)}</p>` : ''}</details>`).join('')}` : ''}
         <h3 style="margin:14px 0 0">Health & photos</h3>
-        <ul class="lines"><li><span class="s">Medical or allergies</span><span>${esc(k.medical || 'None')}</span></li><li><span class="s">Photos and videos</span><span>${k.media_ok ? 'OK' : 'Please leave out'}</span></li></ul>
+        <ul class="lines"><li><span class="s">Medical or allergies</span><span>${esc(k.medical || 'None')}</span></li><li><span class="s">Photos and videos</span><span>${k.media_ok == null ? 'Not answered yet' : k.media_ok ? 'Yes' : 'No'}</span></li></ul>
         <button class="btn sm" data-act="health" data-k="${k.id}">Update</button></div>`;
     }).join('');
   }
@@ -304,6 +305,8 @@ body{background:var(--bg);font-family:Nunito,system-ui,-apple-system,"Segoe UI",
       <div class="psec">The studio</div><div class="card"><b>${esc(st.name || 'Ascendance Academy')}</b><p class="small" style="margin:4px 0">${esc(st.address || '')}</p>
         <div class="row">${st.phone ? `<a class="btn" href="tel:${esc(st.phone.replace(/\s/g, ''))}">Call</a>` : ''}${st.email ? `<a class="btn" href="mailto:${esc(st.email)}">Email</a>` : ''}${st.address ? `<a class="btn" target="_blank" rel="noopener" href="https://maps.google.com/?q=${encodeURIComponent(st.address)}">Directions</a>` : ''}</div></div>
       <div class="card"><b>Keep this app handy</b><p class="small" style="margin:4px 0 0">On iPhone tap Share then <b>Add to Home Screen</b>. On Android tap the menu then <b>Add to home screen</b>.</p></div>
+      <div class="psec">Privacy</div><div class="card"><p class="small" style="margin:0 0 10px">Choose what we send you, or ask us to delete your family's details. ${P.privacy('Read our privacy page')}.</p>
+        <div class="row"><button class="btn" data-act="prefs">Texts and emails</button><button class="btn" data-act="erase">Delete my data</button></div></div>
       <p class="foot">Please keep this link private: it opens your family's details.</p>`;
   }
 
@@ -424,9 +427,21 @@ body{background:var(--bg);font-family:Nunito,system-ui,-apple-system,"Segoe UI",
     <p class="small muted">${st.notice ? 'Our notice period to cancel is ' + esc(st.notice) + '. ' : ''}We will send the cancellation form if you still want to stop.</p></form>`;
   const msgSheet = () => `<h2>Message us</h2><form id="msgF"><textarea name="text" rows="4" style="width:100%;padding:10px 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--panel)" placeholder="Running late, a question, anything…" required></textarea><button class="btn pri pbig">Send</button><p class="small" id="mMsg"></p></form><p class="muted small">Or ${P.contact(st)}.</p>`;
   const healthSheet = k => () => `<h2>${esc(k.first)}: health & photos</h2><form id="hF" data-k="${k.id}"><label class="pf">Medical or allergies<textarea name="medical" rows="3" placeholder="None">${esc(k.medical || '')}</textarea></label>
-    <label class="check" style="display:flex;gap:8px;margin-top:10px"><input type="checkbox" name="media_ok" ${k.media_ok ? 'checked' : ''}> OK for ${esc(k.first)} to appear in our photos and videos</label>
+    <p class="small muted" style="margin:4px 0 0">Only our staff see this. It helps their teacher keep them safe.</p>
+    <div class="photoq" style="margin:14px 0"><span>Can we use photos and videos of ${esc(k.first)} on our website and social media?</span>${P.yesNo('media_ok', k.media_ok)}</div>
+    ${P.consent()}
     <button class="btn pri pbig">Save</button><p class="small" id="shMsg"></p></form>`;
   const contactSheet = () => `<h2>Your details</h2><form id="cF"><label class="pf">Mobile<input name="mobile" type="tel" value="${esc(r.mobile || '')}" required></label><label class="pf">Email<input name="email" type="email" value="${esc(r.email || '')}"></label><button class="btn pri pbig">Save</button><p class="small" id="shMsg"></p></form>`;
+  let priv = null;
+  async function openPriv(sheet) { open(() => '<p class="muted small">Loading…</p>'); try { priv = await rpc('portal_privacy', {}); } catch (e) { ui.sheet = null; draw(); toast('No signal. Please try again.'); return; } if (ui.sheet) open(sheet); }
+  const prefSheet = () => `<h2>Texts and emails</h2><p class="small" style="margin:0">Choose whether we send you news, offers and reminders to come back. We always send messages about your own classes, bookings and forms.</p>
+    <form id="pF">${r.mobile ? `<div class="photoq" style="margin:14px 0"><span>News by text</span>${P.yesNo('texts', !priv.texts_off)}</div>` : ''}${r.email ? `<div class="photoq" style="margin:14px 0"><span>News by email</span>${P.yesNo('emails', !priv.emails_off)}</div>` : ''}
+    <button class="btn pri pbig">Save</button><p class="small" id="shMsg"></p></form>`;
+  const eraseSheet = () => priv.request ? `<h2>We have your request</h2><p>You asked us to delete your family's details on ${esc(date(priv.request.at.slice(0, 10), { day: 'numeric', month: 'long' }))} (${esc(priv.request.ref)}). We'll contact you to check it's you, then tell you when it's done.</p><p class="small muted">Changed your mind? ${P.contact(st)}.</p>`
+    : `<h2>Delete my data</h2><p class="small">Send this and we'll contact you to check it's you. Then we delete your family's details from this app, our class system, our messages and our email, usually within 30 days.</p>
+    <p class="small">This stops classes, make-ups and Star Stage for ${esc(kids().length === 1 ? kids()[0].first : 'your kids')}. If you still have a membership, we'll help you finish it first.</p>
+    <p class="small muted">The law makes us keep some records for a while, like signed agreements, payments and injury reports.</p>
+    <form id="dF"><label class="pf">Anything you'd like to add? (optional)<textarea name="note" rows="2"></textarea></label><button class="btn pri pbig">Ask to delete our data</button><p class="small" id="shMsg"></p></form>`;
   const friendSheet = () => `<h2>Bring a friend</h2><p class="small" style="margin:0">Share your code with a friend.${st.reward ? ` When they join, you get <b>${esc(st.reward)}</b>.` : ''}</p><div class="code">${esc(r.referral_code || '')}</div><div class="row"><button class="btn pri" data-act="share">Share the booking link</button><button class="btn" data-act="copy">Copy link</button></div><p class="small" id="shareMsg"></p>`;
   const pickMkSheet = () => { const o = owedAll(); return `<h2>Make-up classes</h2>${o.length ? `<p class="muted" style="margin:0">Choose which one to book.</p><div class="ppick">${o.map(m => `<button class="popt" data-act="mk-book" data-m="${m.id}"><span class="grow"><b>${esc(m.kid.first)}</b><span class="s">Missed ${esc(m.missed_class || 'class')} ${esc(date(m.missed))} · use by ${esc(date(m.expires))}</span></span><span class="chip brand">Book</span></button>`).join('')}</div>` : `<p>No make-ups to use right now.</p><p class="small muted">If you can't make a class, tap <b>Can't make it</b> on it in Classes and you will get one.</p><button class="btn pri pbig" data-act="tab" data-t="classes">Go to classes</button>`}`; };
 
@@ -460,6 +475,9 @@ body{background:var(--bg);font-family:Nunito,system-ui,-apple-system,"Segoe UI",
     if (a === 'friend') return open(friendSheet);
     if (a === 'health') { const k = kids().find(y => y.id === d.k); if (k) open(healthSheet(k)); return; }
     if (a === 'contact') return open(contactSheet);
+    if (a === 'photo') return busy(b, async () => { const yes = !!d.v; await rpc('portal_photo', { p_student: d.k, p_ok: yes }); await reload(); toast(yes ? 'Thank you! Saved as yes.' : 'Saved. We\'ll leave them out of photos.'); });
+    if (a === 'prefs') return openPriv(prefSheet);
+    if (a === 'erase') return openPriv(eraseSheet);
     if (a === 'share' || a === 'copy') {
       const url = shareUrl(), text = `Come and try a class at ${st.name || 'Ascendance Academy'} with us! Book a 7-day class pass here:`;
       if (a === 'share' && navigator.share) { try { await navigator.share({ title: st.name || 'Ascendance Academy', text, url }); } catch (err) {} return; }
@@ -479,7 +497,9 @@ body{background:var(--bg);font-family:Nunito,system-ui,-apple-system,"Segoe UI",
       ui.sheet = null; await reload(); toast(kind === 'stop' ? 'Thanks. We will call you soon.' : 'Request sent. We will be in touch to confirm.');
     });
     if (f.id === 'msgF') return busy(btn, async () => { const m = document.getElementById('mMsg'); try { await send('portal_message', { p_text: f.text.value }, 'msg', f); f.reset(); if (ui.sheet) { ui.sheet = null; draw(); } toast('Sent. We will get back to you soon.'); } catch (err) { if (m) { m.textContent = err.message; m.className = 'small err-t'; } } });
-    if (f.id === 'hF') return busy(btn, async () => { await rpc('portal_update', { p_student: f.dataset.k, p_medical: f.medical.value, p_media_ok: f.media_ok.checked }); delete drafts[dkey(f)]; ui.sheet = null; await reload(); toast('Saved. Thank you!'); });
+    if (f.id === 'hF') return busy(btn, async () => { if (!f.consent.checked) throw new Error('Please tick the box to say you\'re the parent or guardian.'); const ph = f.querySelector('[name=media_ok]:checked'); await rpc('portal_update', { p_student: f.dataset.k, p_medical: f.medical.value, p_media_ok: ph ? ph.value === 'true' : null, p_consent: P.CONSENT_V }); delete drafts[dkey(f)]; ui.sheet = null; await reload(); toast('Saved. Thank you!'); });
+    if (f.id === 'pF') return busy(btn, async () => { const v = n => { const x = f.querySelector(`[name=${n}]:checked`); return x ? x.value === 'true' : null; }; await rpc('portal_prefs', { p_texts: v('texts'), p_emails: v('emails') }); delete drafts[dkey(f)]; close(); toast('Saved. Thank you!'); });
+    if (f.id === 'dF') return busy(btn, async () => { await rpc('portal_delete_request', { p_note: f.note.value }); delete drafts[dkey(f)]; await openPriv(eraseSheet); });
     if (f.id === 'cF') return busy(btn, async () => { await rpc('portal_contact', { p_mobile: f.mobile.value, p_email: f.email.value }); delete drafts[dkey(f)]; ui.sheet = null; await reload(); toast('Saved. Thank you!'); });
   });
   window.addEventListener('hashchange', () => { if (Back.at()) return sync(); const t = location.hash.slice(1); if (['home', 'classes', 'kids', 'more'].includes(t) && t !== ui.tab) { ui.tab = t; ui.sheet = null; draw(); window.scrollTo(0, 0); } });

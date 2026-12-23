@@ -26,6 +26,7 @@ test('paying again after going back uses the same payment page', async () => {
   const again = await call({ act: 'checkout', ref: REF });
   assert.ok(again.ok, JSON.stringify(again) + log); assert.equal(new Set([...both, again].map(x => x.url)).size, 1); assert.equal((await made()).length, 1);
 });
+test('the child\'s name is not sent to Stripe', async () => { await call({ act: 'checkout', ref: REF }); const sent = JSON.stringify(await made()); assert.match(sent, /Test Camp/); assert.ok(!sent.includes(sql(`select child_first from event_bookings where ref='${REF}' limit 1`)), sent); });
 test('the price sent to Stripe is the database price', async () => { await call({ act: 'checkout', ref: REF, amount: 1 }); assert.equal((await made())[0]['line_items[0][price_data][unit_amount]'], '8000'); });
 test('fake, badly signed and old payment messages are refused', async () => {
   assert.equal((await hook({}, 'wrong')).code, 400); assert.equal((await hook({}, WH, 1000)).code, 400); assert.equal((await call('{}', { 'stripe-signature': 't=1,v1=zz' })).code, 400);

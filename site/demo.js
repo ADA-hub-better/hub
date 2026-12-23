@@ -20,7 +20,7 @@
     const now = () => new Date().toISOString();
     const pad = n => String(n).padStart(4, '0');
     const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-    const keys = { student_skills: ['student_id', 'skill_id'], settings: ['key'], automations: ['key'], age_groups: ['id'] };
+    const keys = { text_suppress: ['mobile9'], mail_suppress: ['email'], student_skills: ['student_id', 'skill_id'], settings: ['key'], automations: ['key'], age_groups: ['id'] };
     async function ready() {
       if (D) return;
       const s = localStorage.getItem(KEY);
@@ -96,6 +96,8 @@
       save();
     }
     function demoParents() {
+      const about = 'pass_welcome hold_sign hold_remind hold_signed hold_start hold_mid hold_back cancel_sign cancel_signed cancel_earlystop cancel_sendoff change_sign makeup_owed spot_offer portal_invite level_complete'.split(' ');
+      (D.automations || []).forEach(x => { if (x.marketing == null) x.marketing = x.audience !== 'staff' && !about.includes(x.key); });
       if (D.pass_requests) return;
       D.families.forEach(f => { f.portal_token = f.portal_token || tok(); f.referral_code = f.referral_code || code(); });
       D.reenrol = []; D.waitlist = []; D.referrals = []; D.pass_requests = [];
@@ -244,7 +246,7 @@
         const p = a.p || {}; if (p.website) return { ok: true };
         if (!String(p.parent_first || '').trim() || String(p.mobile || '').replace(/\D/g, '').length < 9 || !String(p.child_first || '').trim()) throw new Error('Please fill in your name, mobile and your child\'s name.');
         const ref = p.ref ? D.families.find(f => f.referral_code === String(p.ref).toUpperCase()) : null, c = D.classes.find(x => x.id === p.class_id);
-        D.pass_requests.push({ id: uid(), parent_first: p.parent_first.trim(), parent_last: (p.parent_last || '').trim() || null, mobile: p.mobile.trim(), email: p.email || null, suburb: p.suburb || null, child_first: p.child_first.trim(), child_last: (p.child_last || '').trim() || null, school_year: p.school_year || null, dob: p.dob || null, medical: p.medical || null, class_id: c ? c.id : null, start_date: p.start_date || null, source: p.source || null, ref_code: p.ref || null, referrer_family_id: ref ? ref.id : null, note: p.note || null, status: 'new', family_id: null, created_at: now() });
+        D.pass_requests.push({ id: uid(), parent_first: p.parent_first.trim(), parent_last: (p.parent_last || '').trim() || null, mobile: p.mobile.trim(), email: p.email || null, child_first: p.child_first.trim(), child_last: (p.child_last || '').trim() || null, school_year: p.school_year || null, consent_at: p.consent ? now() : null, consent_v: p.consent_v || null, medical: p.medical || null, class_id: c ? c.id : null, start_date: p.start_date || null, source: p.source || null, ref_code: p.ref || null, referrer_family_id: ref ? ref.id : null, note: p.note || null, status: 'new', family_id: null, created_at: now() });
         save(); return { ok: true, full: !!c && regulars(c.id) >= c.capacity };
       }
       if (n === 'portal_get') {
@@ -330,9 +332,23 @@
       }
       if (n === 'portal_update') {
         const f = famByTok(a.p_token), s = f && D.students.find(x => x.id === a.p_student && x.family_id === f.id); if (!s) throw new Error('Link not valid.');
-        s.medical = String(a.p_medical || '').trim() || null; s.media_ok = a.p_media_ok;
+        s.medical = String(a.p_medical || '').trim() || null; if (a.p_media_ok != null) s.media_ok = a.p_media_ok; if (a.p_consent) f.consent_at = now();
         D.notes.push({ id: uid(), family_id: f.id, body: 'Parent updated medical / photo details in the parent app.', by: null, created_at: now() }); save(); return { ok: true };
       }
+      if (n === 'portal_photo') { const f = famByTok(a.p_token), s = f && D.students.find(x => x.id === a.p_student && x.family_id === f.id); if (!s) throw new Error('Link not valid.'); s.media_ok = !!a.p_ok; save(); return { ok: true }; }
+      const m9 = v => String(v || '').replace(/\D/g, '').slice(-9), low = v => String(v || '').trim().toLowerCase();
+      const priv = f => { const q = (D.privacy_requests || []).find(x => x.family_id === f.id && x.status === 'open'); return { texts_off: (D.text_suppress || []).some(x => x.mobile9 === m9(f.mobile)), emails_off: (D.mail_suppress || []).some(x => x.email === low(f.email)), request: q ? { ref: q.ref, at: q.created_at } : null }; };
+      const ask = (f, o) => { D.privacy_requests = D.privacy_requests || []; const q = Object.assign({ id: uid(), ref: 'PR-' + code() + 'X2', family_id: f ? f.id : null, status: 'open', steps: {}, kept: null, erased_at: null, created_at: now(), done_at: null }, o); D.privacy_requests.push(q); task('Privacy: ' + q.name + ' asked us to delete their data (' + q.ref + '). An owner or admin does this in Settings, Privacy.', f ? f.id : null); save(); return q; };
+      if (n === 'portal_privacy' || n === 'portal_prefs' || n === 'portal_delete_request') {
+        const f = famByTok(a.p_token); if (!f) throw new Error('Link not valid.');
+        if (n === 'portal_prefs') {
+          D.text_suppress = (D.text_suppress || []).filter(x => a.p_texts !== true || x.mobile9 !== m9(f.mobile)); D.mail_suppress = (D.mail_suppress || []).filter(x => a.p_emails !== true || x.email !== low(f.email));
+          if (a.p_texts === false && !priv(f).texts_off) D.text_suppress.push({ mobile9: m9(f.mobile), family_id: f.id, why: 'Parent app', at: now() }); if (a.p_emails === false && !priv(f).emails_off) D.mail_suppress.push({ email: low(f.email), family_id: f.id, why: 'Parent app', at: now() }); save();
+        }
+        if (n === 'portal_delete_request') { const q = priv(f).request || ask(f, { name: f.parent_first + ' ' + f.parent_last, email: f.email, mobile: f.mobile, note: a.p_note || null, source: 'app' }); return { ok: true, ref: q.ref }; }
+        return priv(f);
+      }
+      if (n === 'privacy_request') { const p = a.p || {}, f = D.families.find(x => (m9(p.mobile).length === 9 && m9(x.mobile) === m9(p.mobile)) || (p.email && low(x.email) === low(p.email))); if (!p.website) ask(f, { name: p.name, email: p.email || null, mobile: p.mobile || null, note: p.note || null, source: 'web' }); return { ok: true }; }
       if (n === 'portal_message') {
         const f = famByTok(a.p_token); if (!f) throw new Error('Link not valid.');
         if (String(a.p_text || '').trim().length < 2) throw new Error('Please write a message.');
@@ -365,9 +381,9 @@
       return undefined;
     }
     const unreadT = t => t.seen_at === '1970-01-01T00:00:00Z' || (t.last_in && (t.seen_at ? t.seen_at < t.last_at : t.unread > 0));
-    const DEF = { events: { status: 'upcoming', kind: 'concert' }, event_groups: { fee: 0, sort: 0 }, event_entries: { costume_status: 'to_order', paid: false }, incidents: { status: 'open', severity: 'minor', kind: 'injury', parent_told: false }, families: { status: 'lead' }, students: { status: 'trial', media_ok: true }, memberships: { status: 'active' }, trials: { status: 'booked' },
+    const DEF = { events: { status: 'upcoming', kind: 'concert' }, event_groups: { fee: 0, sort: 0 }, event_entries: { costume_status: 'to_order', paid: false }, incidents: { status: 'open', severity: 'minor', kind: 'injury', parent_told: false }, families: { status: 'lead' }, students: { status: 'trial' }, memberships: { status: 'active' }, trials: { status: 'booked' },
       holds: { status: 'sent', cert_needed: false }, cancellations: { status: 'sent' }, changes: { status: 'sent' }, makeups: { status: 'owed' }, tasks: { done: false },
-      staff: { active: true, role: 'teacher' }, mail_jobs: { status: 'draft', design: {}, audience: {}, links: [], total: 0, html: '' }, classes: { active: true, capacity: 12 }, plans: { active: true, sort: 0 }, automations: { mode: 'record' }, reenrol: { status: 'sent', round: '2027' }, waitlist: { status: 'waiting' }, pass_requests: { status: 'new' }, referrals: { status: 'pending' }, parties: { status: 'enquiry', deposit_paid: false, paid: false }, products: { stock: 0, low_at: 2, active: true, category: 'Uniform' } };
+      staff: { active: true, role: 'teacher' }, mail_jobs: { status: 'draft', design: {}, audience: {}, links: [], total: 0, html: '' }, classes: { active: true, capacity: 12 }, plans: { active: true, sort: 0 }, automations: { mode: 'record', marketing: true }, reenrol: { status: 'sent', round: '2027' }, waitlist: { status: 'waiting' }, pass_requests: { status: 'new' }, referrals: { status: 'pending' }, parties: { status: 'enquiry', deposit_paid: false, paid: false }, products: { stock: 0, low_at: 2, active: true, category: 'Uniform' } };
     function defaults(t, r) {
       r = Object.assign({}, DEF[t] || {}, r);
       if (!keys[t] && !r.id) r.id = uid();
@@ -411,6 +427,16 @@
         const pr = parentRpc(n, a || {}); if (key && pr !== undefined) { D.sent_keys.push(n + key); save(); }
         if (pr !== undefined) return pr;
         if (n === 'link_me') return D.staff[0];
+        if (n === 'family_erase') { // the real one keeps signed records with names only; the demo clears the rest the same way
+          const q = D.privacy_requests.find(x => x.id === a.p_request), fid = q.family_id, f = D.families.find(x => x.id === fid), ks = D.students.filter(x => x.family_id === fid).map(x => x.id);
+          if (D.memberships.some(m => ks.includes(m.student_id) && m.status !== 'ended')) throw new Error('They still have a membership in the hub. Finish that first.');
+          const agr = ['holds', 'cancellations', 'changes'].reduce((t, k) => t + (D[k] || []).filter(x => x.family_id === fid).length, 0) + D.memberships.filter(m => ks.includes(m.student_id)).length, inc = (D.incidents || []).filter(x => x.family_id === fid).length;
+          ['notes', 'tasks', 'outbox', 'checkins', 'trials', 'waitlist', 'reenrol'].forEach(k => D[k] = (D[k] || []).filter(x => x.family_id !== fid)); ['enrolments', 'attendance', 'makeups', 'student_skills', 'event_entries', 'report_cards'].forEach(k => D[k] = (D[k] || []).filter(x => !ks.includes(x.student_id)));
+          if (f && (agr || inc)) { Object.assign(f, { email: null, mobile: null, mobile2: null, suburb: null, source: null, notes: null, status: 'past', portal_token: uid() + uid(), erased_at: now() }); D.students.filter(s => s.family_id === fid).forEach(s => Object.assign(s, { dob: null, school_year: null, medical: null, media_ok: false, photo: null, status: 'past' })); }
+          else { D.students = D.students.filter(s => s.family_id !== fid); D.families = D.families.filter(x => x !== f); }
+          q.kept = Object.assign({}, agr ? { agreements: agr } : {}, inc ? { incidents: inc } : {}); q.erased_at = now(); q.note = null; q.steps = Object.assign({}, q.steps, { hub: now() }); save(); return { ok: true, kept: q.kept, photos: [] };
+        }
+        if (n === 'privacy_finish') { const q = D.privacy_requests.find(x => x.id === a.p_request); Object.assign(q, { status: 'done', done_at: now(), email: null, mobile: null, note: null }); D.tasks = D.tasks.filter(t => !t.title.includes('(' + q.ref + ')')); save(); return { ok: true }; }
         if (n === 'inbox_list' || n === 'inbox_counts') {
           demoInbox(); const me = D.staff[0].id, q = (a.p_q || '').toLowerCase();
           const base = D.msg_threads.filter(t => !a.p_chan || t.channels.includes(a.p_chan));

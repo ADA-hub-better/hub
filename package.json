@@ -6,6 +6,7 @@
     "test:security": "node --test --test-concurrency=1 tests/security/*.test.mjs",
     "test:back": "node --test --test-concurrency=1 tests/back/*.test.mjs",
     "test:speed": "node --test --test-concurrency=1 tests/speed/*.test.mjs",
+    "test:privacy": "node --test --test-concurrency=1 tests/privacy/*.test.mjs",
     "build": "node tools/build.mjs"
   },
   "devDependencies": {

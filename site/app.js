@@ -42,7 +42,7 @@ const STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 
 // ---------- state ----------
 const S = { me: null };
 const TABLES = ['staff', 'settings', 'age_groups', 'programs', 'classes', 'plans', 'families', 'students', 'memberships', 'enrolments',
-  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'events', 'event_groups', 'event_entries', 'incidents', 'reenrol', 'pass_requests', 'waitlist', 'referrals', 'checklist_ticks', 'shifts', 'parties', 'products', 'stock_moves', 'time_entries', 'workflows', 'print_requests', 'report_cards', 'event_bookings'];
+  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'events', 'event_groups', 'event_entries', 'incidents', 'reenrol', 'pass_requests', 'waitlist', 'referrals', 'checklist_ticks', 'shifts', 'parties', 'products', 'stock_moves', 'time_entries', 'workflows', 'print_requests', 'report_cards', 'event_bookings', 'privacy_requests', 'text_suppress', 'mail_suppress'];
 async function load(list) {
   // opening the hub: one request (hub_load in the database); table by table if the database doesn't have it yet
   if (!list && DB.load) { const d = await DB.load(today()).catch(e => { if (/hub_load/.test(e.message)) return null; throw e; }); if (d) { Object.assign(S, d); index(); return; } }
@@ -144,6 +144,11 @@ const levelChips = s => efcLevels(s).map(x => chip(`${x.p}: ${x.g.replace(/\s+/g
 const ghlOn = () => !DB.demo && !!(S.ghl && S.ghl.location_id);
 const ghlSends = () => ghlOn() && !!S.ghl.send_on;
 const ghlFor = f => uniq([m9(f.mobile), m9(f.mobile2)].filter(Boolean)).flatMap(k => S._ghl9[k] || []);
+// photos: only a parent's "yes" is a yes. Not asked yet counts as no.
+const photoChip = s => s.media_ok === true ? '' : s.media_ok === false ? chip('No photos', 'warn') : chip('Photos not asked');
+const optedOut = (ch, to) => ch === 'sms' ? (S.text_suppress || []).some(x => x.mobile9 === m9(to)) : !!to && (S.mail_suppress || []).some(x => x.email.toLowerCase() === String(to).trim().toLowerCase());
+// the way out that goes on every marketing message (GHL adds it by itself; this is for ones sent from the studio phone or mail app)
+const withOptOut = o => { const a = S._auto[o.automation]; if (!a || a.audience === 'staff' || a.marketing === false) return o.body; return o.channel === 'sms' ? (/reply stop/i.test(o.body) ? o.body : o.body + '\nReply STOP to opt out') : o.body + (o.unsub_token ? '\n\nUnsubscribe: ' + pageUrl('unsub', o.unsub_token) : ''); };
 const famBy9 = k => S.families.find(f => [m9(f.mobile), m9(f.mobile2)].includes(k));
 function efcFlags(m) {
   const t = today(), days = m.last_attended ? Math.round((parse(t) - parse(m.last_attended)) / 864e5) : null, out = [];
@@ -508,7 +513,7 @@ SCREENS.class = (id, d) => {
     ${rs.length ? `<div class="list">${rs.map(({ s, kind }) => {
       const a = att[s.id], m = membership(s.id), f = fam(s.family_id);
       return `<div class="item">${avS(s)}<div class="grow"><div class="t"><a href="#/family/${s.family_id}" style="color:inherit">${esc(sname(s))}</a> ${kind === 'pass' ? chip('Class pass', 'brand') : kind === 'makeup' ? chip('Make-up', 'warn') : ''} ${s.status === 'cancelling' ? chip('Finishing up', 'err') : ''} ${a && a.source === 'parent' && a.status === 'absent' ? chip('Parent told us', 'warn') : ''} ${a && a.source === 'efc' ? chip('Checked in on EFC', 'ok') : a && a.efc_result && a.status !== 'absent' ? `<span class="tiny muted">EFC: ${esc(a.efc_result)}</span>` : ''}</div>
-        <div class="s">${esc(yearLabel(s.school_year))}${efcLevels(s).length ? ' · ' + levelChips(s) : ''}${s.medical ? ' · ' + chip('Medical: ' + s.medical, 'err') : ''}${!s.media_ok ? ' · ' + chip('No photos', 'warn') : ''}${f.mobile ? ' · ' + esc(f.mobile) : ''}${m ? '' : ''}</div></div>
+        <div class="s">${esc(yearLabel(s.school_year))}${efcLevels(s).length ? ' · ' + levelChips(s) : ''}${s.medical ? ' · ' + chip('Medical: ' + s.medical, 'err') : ''}${s.media_ok ? '' : ' · ' + photoChip(s)}${f.mobile ? ' · ' + esc(f.mobile) : ''}${m ? '' : ''}</div></div>
         <div class="mark"><button class="p ${a && a.status !== 'absent' ? 'on' : ''}" data-act="roll" data-v="present" data-s="${s.id}" data-id="${c.id}" data-d="${d}" data-k="${kind}">Here</button><button class="a ${a && a.status === 'absent' ? 'on' : ''}" data-act="roll" data-v="absent" data-s="${s.id}" data-id="${c.id}" data-d="${d}" data-k="${kind}">Away</button></div></div>`;
     }).join('')}</div>` : '<p class="empty">Nobody booked in yet. Use "Add a student" for make-ups and class passes.</p>'}
     ${onHold.length ? `<p class="muted small">On hold: ${esc(listNames(onHold.map(sname)))}</p>` : ''}
@@ -546,7 +551,7 @@ SCREENS.family = (id) => {
   const notes = S.notes.filter(n => n.family_id === id).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const tasks = S.tasks.filter(x => x.family_id === id && !x.done);
   const passes = S.trials.filter(x => x.family_id === id);
-  return head(esc(fname(f)), `${f.mobile ? `<a href="tel:${esc(f.mobile)}">${esc(f.mobile)}</a>` : ''}${f.email ? ` · <a href="mailto:${esc(f.email)}">${esc(f.email)}</a>` : ''}${f.suburb ? ' · ' + esc(f.suburb) : ''} · ${st(f.status)}`,
+  return head(esc(fname(f)), `${f.mobile ? `<a href="tel:${esc(f.mobile)}">${esc(f.mobile)}</a>` : ''}${f.email ? ` · <a href="mailto:${esc(f.email)}">${esc(f.email)}</a>` : ''}${optedOut('sms', f.mobile) ? ' · ' + chip('No marketing texts') : ''}${optedOut('email', f.email) ? ' · ' + chip('No marketing emails') : ''} · ${st(f.status)}${f.erased_at ? ' ' + chip('Details deleted ' + fmtD(f.erased_at.slice(0, 10))) : `<div class="muted tiny" style="margin-top:4px">${f.consent_at ? 'Parent agreed to the privacy page ' + fmtD(f.consent_at.slice(0, 10)) : 'Parent\'s OK to keep details: not recorded'}</div>`}`,
     `${backBtn()}${f.mobile ? `<a class="btn" href="tel:${esc(f.mobile)}">${icon('phone')} Call</a>` : ''}${ghlOn() && can('inbox', 'edit') && f.mobile ? `<button class="btn pri" data-act="text-family" data-id="${id}">${icon('text')} Text</button>` : ''}${ghlOn() && can('inbox', 'edit') && f.email ? `<button class="btn" data-act="email-family" data-id="${id}">${icon('mail')} Email</button>` : ''}<button class="btn" data-act="family-edit" data-id="${id}">Edit details</button><button class="btn" data-act="student-new" data-id="${id}">${icon('plus')} Add child</button>`) +
   `<div class="grid two"><div class="stack">${ks.map(s => studentCard(s)).join('') || '<div class="card"><p class="empty">No children yet.</p></div>'}
     ${passes.length ? `<section class="card"><h2>Class passes</h2><div class="list">${passes.map(x => passItem(x, true)).join('')}</div></section>` : ''}</div>
@@ -661,8 +666,8 @@ SCREENS.messages = () => {
     ${tab === 'failed' ? '<p class="muted small">GHL could not send these. Fix the cause (usually the number), then send again.</p>' : ''}
     <div class="grid">${rows.map(o => {
       const f = o.family_id && fam(o.family_id);
-      const sms = o.to_addr ? `sms:${encodeURIComponent(o.to_addr.replace(/\s/g, ''))}?&body=${encodeURIComponent(o.body)}` : '';
-      const mail = o.to_addr ? `mailto:${encodeURIComponent(o.to_addr)}?subject=${encodeURIComponent(o.subject || '')}&body=${encodeURIComponent(o.body)}` : '';
+      const sms = o.to_addr ? `sms:${encodeURIComponent(o.to_addr.replace(/\s/g, ''))}?&body=${encodeURIComponent(withOptOut(o))}` : '';
+      const mail = o.to_addr ? `mailto:${encodeURIComponent(o.to_addr)}?subject=${encodeURIComponent(o.subject || '')}&body=${encodeURIComponent(withOptOut(o))}` : '';
       return `<article class="card msg ${o.status}"><div class="row between"><span class="chip ${o.channel === 'sms' ? 'brand' : ''}">${o.channel === 'sms' ? 'Text' : 'Email'}</span><span class="muted tiny">${fmtTS(o.created_at)}</span></div>
         <h3 style="margin-top:8px">${esc((S._auto[o.automation] || {}).name || 'Message')}</h3>
         <div class="small muted">To ${esc(o.to_name || '')} ${o.to_addr ? '· ' + esc(o.to_addr) : chip('No ' + (o.channel === 'sms' ? 'mobile' : 'email') + ' on file', 'err')}${f ? ` · <a href="#/family/${f.id}">family</a>` : ''}</div>
@@ -678,7 +683,7 @@ SCREENS.messages = () => {
 SCREENS.settings = () => {
   if (!can('settings', 'view')) return '<p>Your access level doesn\'t include settings.</p>';
   const tab = UI.setTab || 'studio';
-  const tabs = `<div class="tabs">${[['studio', 'Studio'], ['staff', 'Staff'], ...(isOwner() ? [['access', 'Access levels'], ['payments', 'Payments']] : []), ['plans', 'Membership plans'], ['classes', 'Classes'], ['skills', 'Skills'], ['scripts', 'Call scripts'], ['checks', 'Checklists'], ['efc', 'EFC'], ['ghl', 'GHL']].map(([k, l]) => `<button data-act="set-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="tabs">${[['studio', 'Studio'], ['staff', 'Staff'], ...(isOwner() ? [['access', 'Access levels'], ['payments', 'Payments']] : []), ['plans', 'Membership plans'], ['classes', 'Classes'], ['skills', 'Skills'], ['scripts', 'Call scripts'], ['checks', 'Checklists'], ['efc', 'EFC'], ['ghl', 'GHL'], ['privacy', 'Privacy' + (openPriv().length ? ` (${openPriv().length})` : '')]].map(([k, l]) => `<button data-act="set-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   let body = '';
   if (tab === 'studio') {
     const s = S.studio;
@@ -734,7 +739,7 @@ SCREENS.settings = () => {
       ${(() => { const y = ((S.settings || []).find(x => x.key === 'ghl_sync') || {}).value; return y && y.last ? `<p class="small">Inbox: last synced ${fmtTS(y.last)}${y.left ? `, ${y.left} conversations still importing` : ''}${y.hist_done ? ', full history in' : ', history still importing'}.</p>` : '<p class="small muted">Inbox: the first import starts within 2 minutes of the token working.</p>'; })()}
       <p class="muted small">The private integration in GHL needs these scopes: View Contacts, Edit Contacts, View Conversations, View Conversation Messages, Edit Conversation Messages, View Users. The token stays in Supabase and is never shown here.</p></div>
       ${(S.ghl_contacts || []).length ? `<h3 style="margin:16px 0 8px">Enquiries not in the hub yet</h3><div class="row" style="margin-bottom:10px"><div class="seg">${[['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['all', 'All']].map(([k, l]) => `<button data-act="ghl-f" data-v="${k}" class="${(UI.ghlF || '30') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-      <div class="card">${leads.length ? `<div class="list">${leads.slice(0, 400).map(c => `<div class="item"><div class="grow"><div class="t">${esc(c.name || 'No name')} ${(c.tags || []).map(x => chip(x)).join(' ')}</div><div class="s">${c.phone ? esc(c.phone) : 'no mobile'}${c.email ? ' · ' + esc(c.email) : ''}${c.source ? ' · ' + esc(c.source) : ''} · added ${c.added_at ? fmtD(c.added_at.slice(0, 10)) : 'unknown'}</div></div>${c.phone ? `<button class="btn sm" data-act="ghl-pass" data-id="${esc(c.id)}">Book pass</button>` : ''}</div>`).join('')}</div>` : '<p class="muted small">Everyone in this range is already in the hub.</p>'}</div>` : ''}`;
+      <div class="card">${leads.length ? `<div class="list">${leads.slice(0, 400).map(c => `<div class="item"><div class="grow"><div class="t">${esc(c.name || 'No name')} ${(c.tags || []).map(x => chip(x)).join(' ')}</div><div class="s">${c.phone ? esc(c.phone) : 'no mobile'}${c.email ? ' · ' + esc(c.email) : ''}${c.source ? ' · ' + esc(c.source) : ''} · added ${c.added_at ? fmtD(c.added_at.slice(0, 10)) : 'unknown'}</div></div>${c.phone ? `<button class="btn sm" data-act="ghl-pass" data-id="${esc(c.id)}">Book pass</button>` : ''}</div>`).join('')}</div>` : '<p class="muted small">Everyone in this range is already in the hub.</p>'}</div>${S.ghl && S.ghl.contacts > S.ghl_contacts.length ? `<p class="muted small">${S.ghl.contacts - S.ghl_contacts.length} contacts are hidden here because we've had nothing to do with them for 12 months. They're still in GHL.</p>` : ''}` : ''}`;
   } else {
     body = `<div class="card"><p class="muted small">These skills drive the Progress stars. The starter list is a placeholder: replace it with the studio's own level pathway.</p>
       ${uniq(S.skills.map(x => x.discipline)).map(d => `<h3 style="margin-top:12px;text-transform:capitalize">${esc(d)}</h3><div class="list">${S.skills.filter(x => x.discipline === d).map(x => `<div class="item"><div class="grow">${esc(x.level)} · ${esc(x.name)}</div><button class="btn sm danger" data-act="skill-del" data-id="${x.id}">Remove</button></div>`).join('')}</div>`).join('')}
@@ -742,6 +747,7 @@ SCREENS.settings = () => {
   }
   if (tab === 'scripts') body = scriptsSettings();
   if (tab === 'checks') body = checksSettings();
+  if (tab === 'privacy') body = privacySettings();
   return head('Settings', esc(S.studio.name)) + tabs + body;
 };
 
@@ -835,7 +841,7 @@ const ACT = {
   'task-new': d => modal('Add a to-do', `<form class="form" data-form="task" data-f="${d.f || ''}">${field('What needs doing', inp('title', '', 'text', 'required'), 'full')}${field('Due', inp('due', today(), 'date'))}${field('For', `<select name="assigned_to">${opt('', 'Anyone')}${S.staff.filter(s => s.active).map(s => opt(s.id, s.name)).join('')}</select>`)}<div class="full"><button class="btn pri">Add</button></div></form>`),
   'task-done': (d, el) => guard(async () => { await DB.update('tasks', d.id, { done: el.checked, done_at: el.checked ? new Date().toISOString() : null }); await refresh(['tasks']); }),
   'family-new': () => familyForm(),
-  'family-edit': d => familyForm(fam(d.id)),
+  'family-edit': d => familyForm(fam(d.id)), 'pr-new': d => prNew(d.f),
   'student-new': d => studentForm({ family_id: d.id, last: fam(d.id).parent_last }),
   'student-edit': d => studentForm(S._students[d.id]),
   'pass-new': () => passForm(),
@@ -882,7 +888,7 @@ const ACT = {
   'staff-active': d => guard(async () => { const p = S._staff[d.id]; await DB.update('staff', d.id, { active: !p.active }); await refresh(['staff']); }),
   'class-new': () => classForm({ day: 0, start_time: '16:00', end_time: '16:40', capacity: 14, active: true }),
   'class-edit': d => classForm(cls(d.id)),
-  'msg-copy': d => { const o = S.outbox.find(x => x.id === d.id); navigator.clipboard.writeText((o.subject ? o.subject + '\n\n' : '') + o.body).then(() => toast('Copied')); },
+  'msg-copy': d => { const o = S.outbox.find(x => x.id === d.id); navigator.clipboard.writeText((o.subject ? o.subject + "\n\n" : "") + withOptOut(o)).then(() => toast('Copied')); },
   'msg-set': d => guard(async () => { await DB.update('outbox', d.id, d.v === 'sent' ? { status: 'sent', sent_at: new Date().toISOString(), sent_by: S.me.id } : { status: d.v }); await refresh(['outbox']); }),
   'auto-mode': d => guard(async () => {
     const a = S._auto[d.k];
@@ -914,21 +920,78 @@ const ACT = {
 
 // ---------- form builders ----------
 const yearSelect = (v, name = 'school_year') => `<select name="${name}">${opt('', 'Not set')}${YEARS.map(y => opt(y, yearLabel(y) + (y === 'Pre' ? ' (Tiny Stars)' : ''), v)).join('')}</select>`;
+// ---------- privacy: requests to delete data, and who has opted out ----------
+const openPriv = () => (S.privacy_requests || []).filter(r => r.status === 'open');
+const PR_STEPS = [
+  ['identity', 'Check it\'s really them', () => 'Call or text the number we already had, not one they gave in the request.'],
+  ['billing', 'Their membership and payments are finished', () => 'Finish any membership, hold or cancellation first, and stop billing in EFC.'],
+  ['hub', 'Delete from the hub', r => r.family_id || r.erased_at ? 'Removes their details, messages, photos and kids\' records here. Signed agreements, payments and incident reports stay, with names only.' : 'No matching family here. This removes their messages, enquiries and contact card.'],
+  ['efc', 'Delete in EFC', () => 'Archive or delete each child\'s member record. Ask EFC support if you can\'t.'],
+  ['ghl', 'Delete in GHL', () => 'Contacts, open the contact, Delete. This removes its messages too.'],
+  ['stripe', 'Delete in Stripe', () => 'Customers, search their email, Delete customer. Stripe keeps the payment itself.'],
+  ['gmail', 'Delete emails in Gmail', () => 'Search their address, delete the emails, then empty the bin. Keep any that prove an agreement or payment.'],
+  ['told', 'Tell the family it\'s done', r => 'Say what was deleted' + (keptText(r) ? ', and that we keep ' + keptText(r) + ' because the law asks us to' : '') + '.']];
+const keptText = r => { const k = r.kept || {}, n = (c, one, many) => c ? c + ' ' + (c === 1 ? one : many) : ''; return listNames([n(k.agreements, 'agreement or membership record', 'agreement and membership records'), n(k.payments, 'payment record', 'payment records'), n(k.incidents, 'incident report', 'incident reports')].filter(Boolean)); };
+function privacySettings() {
+  const all = (S.privacy_requests || []).slice().sort((a, b) => b.created_at.localeCompare(a.created_at)), done = all.filter(r => r.status !== 'open'), SRC = { app: 'Parent app', web: 'Privacy page', staff: 'Added by staff' };
+  const opts = [...(S.text_suppress || []).map(x => ({ k: 'text', id: x.mobile9, show: '0' + x.mobile9, x })), ...(S.mail_suppress || []).map(x => ({ k: 'mail', id: x.email, show: x.email, x }))].sort((a, b) => b.x.at.localeCompare(a.x.at));
+  return `<div class="card"><div class="row between"><h2 style="margin:0">Requests to delete data</h2><a class="btn sm" href="privacy/${DB.demo ? '?demo=1' : ''}" target="_blank" rel="noopener">Privacy page</a></div>
+      <p class="muted small">Aim to finish within 30 days. To start one yourself, open the family, tap Edit details, then Delete this family's data.</p>
+      ${openPriv().length ? `<div class="list">${openPriv().sort((a, b) => a.created_at.localeCompare(b.created_at)).map(r => { const n = PR_STEPS.filter(([k]) => r.steps[k]).length, left = 30 - Math.floor((Date.now() - new Date(r.created_at)) / 864e5);
+        return `<div class="item"><div class="grow"><div class="t">${esc(r.name)} ${left < 0 ? chip('Overdue', 'err') : chip(left + ' days left', left < 8 ? 'warn' : '')}</div><div class="s">${esc(r.ref)} · ${SRC[r.source]} · asked ${fmtTS(r.created_at)} · ${n} of ${PR_STEPS.length} steps done</div></div><button class="btn sm pri" data-act="pr-open" data-id="${r.id}">Open</button></div>`; }).join('')}</div>` : '<p class="empty">No open requests.</p>'}
+      ${done.length ? `<h3 style="margin:14px 0 4px">Finished</h3><div class="list">${done.slice(0, 30).map(r => `<div class="item"><div class="grow"><div class="t">${esc(r.name)} ${chip(r.status === 'done' ? 'Deleted' : 'Not needed', r.status === 'done' ? 'ok' : '')}</div><div class="s">${esc(r.ref)} · ${r.done_at ? fmtTS(r.done_at) : ''}${keptText(r) ? ' · we still keep ' + esc(keptText(r)) : ''}</div></div></div>`).join('')}</div>` : ''}</div>
+    <div class="card" style="margin-top:14px"><h2 style="margin-top:0">Who has opted out of marketing</h2><p class="muted small">Families add themselves by replying STOP, using the unsubscribe link, or in the parent app. They still get messages about their own classes and bookings.</p>
+      <form class="form" data-form="opt-add">${field('Mobile or email', inp('to', '', 'text', 'required'))}${field('Why', inp('why', 'Asked us'))}<div class="full"><button class="btn">Add</button></div></form>
+      ${opts.length ? `<div class="list" style="margin-top:10px">${opts.map(o => `<div class="item"><div class="grow"><div class="t">${esc(o.show)}</div><div class="s">${o.k === 'text' ? 'Texts' : 'Emails'} · ${esc(o.x.why || '')} · ${fmtTS(o.x.at)}</div></div><button class="btn sm" data-act="opt-del" data-k="${o.k}" data-v="${esc(o.id)}">Remove</button></div>`).join('')}</div>` : '<p class="empty">Nobody yet.</p>'}</div>
+    <div class="card" style="margin-top:14px"><h2 style="margin-top:0">What clears itself</h2><ul class="small" style="margin:0;padding-left:18px;line-height:1.7"><li>Medical certificates: 12 months after the hold ends.</li><li>Inbox messages in the hub: after 12 months. The originals stay in GHL.</li><li>GHL contacts we've had nothing to do with for 12 months are hidden here.</li></ul>
+      <h3 style="margin:14px 0 4px">What we have to keep</h3><ul class="small" style="margin:0;padding-left:18px;line-height:1.7"><li>Signed agreements and payment records: 7 years. Nothing here deletes them by itself.</li><li>Injury and child safety records: check with your insurer or lawyer before deleting any.</li></ul></div>`;
+}
+function prOpen(id) {
+  const r = (S.privacy_requests || []).find(x => x.id === id); if (!r) return; const f = r.family_id && S._families[r.family_id], ed = isAdmin(), ready = r.steps.identity && r.steps.billing;
+  modal('Delete data: ' + r.name, `<p class="small" style="margin-top:0">${esc(r.ref)} · asked ${fmtTS(r.created_at)}${r.mobile ? ' · ' + esc(r.mobile) : ''}${r.email ? ' · ' + esc(r.email) : ''}</p>${r.note ? `<p class="small">"${esc(r.note)}"</p>` : ''}
+    ${r.source === 'web' && !r.erased_at ? `<label class="f">Which family is this? Anyone can fill in that form, so check.<select data-input="pr-fam" data-id="${r.id}">${opt('', 'Not in the hub', r.family_id || '')}${S.families.filter(x => !x.erased_at).sort((a, b) => fname(a).localeCompare(fname(b))).map(x => opt(x.id, fname(x) + (x.mobile ? ' · ' + x.mobile : ''), r.family_id || '')).join('')}</select></label>` : f ? `<p class="small"><a href="#/family/${f.id}">Open the family</a></p>` : ''}
+    <div class="list">${PR_STEPS.map(([k, t, why], i) => { const on = r.steps[k];
+      const act = !ed ? '' : k === 'hub' ? (r.erased_at ? '' : `<button class="btn sm danger" data-act="pr-erase" data-id="${r.id}" ${ready ? '' : 'disabled'}>Delete</button>`) : `<button class="btn sm" data-act="pr-step" data-id="${r.id}" data-k="${k}" ${r.erased_at && (k === 'identity' || k === 'billing') ? 'disabled' : ''}>${on ? 'Undo' : 'Done'}</button>`;
+      return `<div class="item"><span class="av" style="${on ? 'background:var(--ok-soft);color:var(--ok)' : ''}">${on ? '✓' : i + 1}</span><div class="grow"><div class="t">${esc(t)}</div><div class="s">${esc(why(r))}${on ? ' · done ' + fmtTS(on) : ''}</div></div>${act}</div>`; }).join('')}</div>
+    ${r.erased_at ? `<p class="small muted">Backups clear themselves by ${fmtD(addDays(r.erased_at.slice(0, 10), 8))}.</p>` : ''}
+    ${ed ? `<div class="row" style="gap:8px;margin-top:12px"><button class="btn pri" data-act="pr-done" data-id="${r.id}" ${PR_STEPS.every(([k]) => r.steps[k]) ? '' : 'disabled'}>Finish</button>${r.erased_at ? '' : `<button class="btn" data-act="pr-no" data-id="${r.id}">They changed their mind</button>`}</div>` : '<p class="small muted">An owner or admin does these steps.</p>'}`, { wide: true, nofocus: true });
+}
+async function prNew(fid) {
+  const f = fam(fid), had = openPriv().find(r => r.family_id === fid); if (had) return prOpen(had.id);
+  if (!confirm(`Start deleting ${fname(f)}'s data? Nothing is deleted yet: you get a checklist first.`)) return;
+  guard(async () => { const r = [].concat(await DB.insert('privacy_requests', { family_id: fid, name: fname(f), email: f.email, mobile: f.mobile, source: 'staff' }))[0]; await refresh(['privacy_requests']); prOpen(r.id); });
+}
+Object.assign(ACT, {
+  'pr-open': d => prOpen(d.id),
+  'pr-step': d => guard(async () => { const r = S.privacy_requests.find(x => x.id === d.id), s = Object.assign({}, r.steps); if (s[d.k]) delete s[d.k]; else s[d.k] = new Date().toISOString(); await DB.update('privacy_requests', r.id, { steps: s }); await refresh(['privacy_requests']); prOpen(r.id); }),
+  'pr-erase': d => { const r = S.privacy_requests.find(x => x.id === d.id); if (!confirm(`Delete ${r.name}'s details from the hub for good? This can't be undone.`)) return;
+    guard(async () => { const out = await DB.rpc('family_erase', { p_request: r.id }); let left = 0; for (const p of out.photos || []) await DB.photoDel(p).catch(() => left++); await refresh(); prOpen(r.id); toast(left ? 'Deleted, but ' + left + ' photo(s) could not be removed. Tell whoever looks after the hub.' : out.shared ? 'Deleted. Messages on a mobile that another family also uses were left for that family.' : 'Deleted from the hub'); }); },
+  'pr-done': d => guard(async () => { await DB.rpc('privacy_finish', { p_request: d.id }); closeModal(); await refresh(['privacy_requests', 'tasks']); }, 'Finished'),
+  'pr-no': d => { if (!confirm('Close this request without deleting anything?')) return; guard(async () => { await DB.update('privacy_requests', d.id, { status: 'refused', done_at: new Date().toISOString(), note: 'They changed their mind' }); closeModal(); await refresh(['privacy_requests']); }, 'Closed'); },
+  'opt-del': d => { if (!confirm('Only do this if they asked to hear from us again. Remove?')) return; guard(async () => { if (d.k === 'text') await DB.del('text_suppress', { mobile9: d.v }); else await DB.del('mail_suppress', { email: d.v }); await refresh(['text_suppress', 'mail_suppress']); }, 'Removed'); }
+});
+FORMS['opt-add'] = async (f, v) => {
+  const to = v.to.trim(), mail = to.includes('@'); if (!mail && m9(to).length < 9) { toast('Add a full mobile number or an email'); return; }
+  const has = optedOut(mail ? 'email' : 'sms', to), fm = mail ? S.families.find(x => (x.email || '').trim().toLowerCase() === to.toLowerCase()) : famBy9(m9(to));
+  if (!has) await DB.insert(mail ? 'mail_suppress' : 'text_suppress', Object.assign(mail ? { email: to.toLowerCase() } : { mobile9: m9(to) }, { why: v.why || 'Asked us', family_id: fm ? fm.id : null }));
+  f.reset(); await refresh(['text_suppress', 'mail_suppress']); toast(has ? 'Already on the list' : 'Added');
+};
 function familyForm(f = {}) {
   modal(f.id ? 'Edit family' : 'Add family', `<form class="form" data-form="family" data-id="${f.id || ''}">${field('Parent first name', inp('parent_first', f.parent_first, 'text', 'required'))}${field('Parent last name', inp('parent_last', f.parent_last, 'text', 'required'))}
-    ${field('Mobile', inp('mobile', f.mobile, 'tel'))}${field('Email', inp('email', f.email, 'email'))}${field('Second mobile', inp('mobile2', f.mobile2, 'tel'))}${field('Suburb', inp('suburb', f.suburb))}
-    ${field('How did they hear about us?', inp('source', f.source))}${f.id ? field('Status', `<select name="status">${['lead', 'trial', 'active', 'past'].map(s => opt(s, s, f.status)).join('')}</select>`) : ''}${field('Family notes', `<textarea name="notes">${esc(f.notes || '')}</textarea>`, 'full')}<div class="full"><button class="btn pri">Save</button></div></form>`);
+    ${field('Mobile', inp('mobile', f.mobile, 'tel'))}${field('Email', inp('email', f.email, 'email'))}
+    ${field('How did they hear about us?', inp('source', f.source))}${f.id ? field('Status', `<select name="status">${['lead', 'trial', 'active', 'past'].map(s => opt(s, s, f.status)).join('')}</select>`) : ''}${field('Family notes', `<textarea name="notes">${esc(f.notes || '')}</textarea>`, 'full')}${consentTick(f.consent_at)}<div class="full row between"><button class="btn pri">Save</button>${f.id && isAdmin() && !f.erased_at ? `<button type="button" class="btn sm" data-act="pr-new" data-f="${f.id}">Delete this family's data</button>` : ''}</div></form>`);
 }
+const consentTick = on => on ? '' : '<label class="check full"><input type="checkbox" name="consent"> The parent or guardian is happy for us to keep these details (tell them about the privacy page)</label>';
 function studentForm(s) {
   modal(s.id ? 'Edit ' + s.first : 'Add a child', `<form class="form" data-form="student" data-id="${s.id || ''}" data-f="${s.family_id}">${field('First name', inp('first', s.first, 'text', 'required'))}${field('Last name', inp('last', s.last, 'text', 'required'))}
     ${field('School year', yearSelect(s.school_year))}${field('Date of birth', inp('dob', s.dob, 'date'))}${s.id ? field('Status', `<select name="status">${['trial', 'active', 'hold', 'cancelling', 'past'].map(x => opt(x, x, s.status)).join('')}</select>`) : ''}
-    ${field('Medical or allergies', inp('medical', s.medical), 'full')}<label class="check full"><input type="checkbox" name="media_ok" ${s.media_ok === false ? '' : 'checked'}> OK to appear in photos and videos</label><div class="full"><button class="btn pri">Save</button></div></form>`);
+    ${field('Medical or allergies', inp('medical', s.medical), 'full')}${field('Photos and videos (only what the parent told you)', `<select name="media_ok">${opt('', 'Not asked yet', s.media_ok == null ? '' : '-')}${opt('true', 'Parent said yes', s.media_ok)}${opt('false', 'Parent said no', s.media_ok)}</select>`, 'full')}<div class="full"><button class="btn pri">Save</button></div></form>`);
 }
 function passForm(p = {}) {
-  modal('Book a 7-day Unlimited Class Pass', `<form class="form" data-form="pass" data-req="${esc(p.req || '')}"><h3 class="full">Parent</h3>${field('First name', inp('parent_first', p.parent_first || '', 'text', 'required'))}${field('Last name', inp('parent_last', p.parent_last || '', 'text', 'required'))}${field('Mobile', inp('mobile', p.mobile || '', 'tel', 'required'))}${field('Email', inp('email', p.email || '', 'email'))}${field('Suburb', inp('suburb', p.suburb || ''))}${field('How did they hear about us?', `<select name="source">${['Google', 'Instagram', 'Facebook', 'Friend or family', 'Drove past', 'School flyer', 'Birthday party', 'Website', 'Other'].map(x => opt(x, x, p.source)).join('')}</select>`)}
-    <h3 class="full" style="margin-top:6px">Child</h3>${field('First name', inp('first', p.first || '', 'text', 'required'))}${field('Last name', inp('last', p.last || '', 'text', 'placeholder="Same as parent"'))}${field('School year', yearSelect(p.school_year || '', 'school_year').replace('<select', '<select required data-pass-year'))}${field('Date of birth', inp('dob', p.dob || '', 'date'))}${field('Medical or allergies', inp('medical', p.medical || ''), 'full')}
+  modal('Book a 7-day Unlimited Class Pass', `<form class="form" data-form="pass" data-req="${esc(p.req || '')}"><h3 class="full">Parent</h3>${field('First name', inp('parent_first', p.parent_first || '', 'text', 'required'))}${field('Last name', inp('parent_last', p.parent_last || '', 'text', 'required'))}${field('Mobile', inp('mobile', p.mobile || '', 'tel', 'required'))}${field('Email', inp('email', p.email || '', 'email'))}${field('How did they hear about us?', `<select name="source">${['Google', 'Instagram', 'Facebook', 'Friend or family', 'Drove past', 'School flyer', 'Birthday party', 'Website', 'Other'].map(x => opt(x, x, p.source)).join('')}</select>`)}
+    <h3 class="full" style="margin-top:6px">Child</h3>${field('First name', inp('first', p.first || '', 'text', 'required'))}${field('Last name', inp('last', p.last || '', 'text', 'placeholder="Same as parent"'))}${field('School year', yearSelect(p.school_year || '', 'school_year').replace('<select', '<select required data-pass-year'))}${field('Medical or allergies', inp('medical', p.medical || ''), 'full')}
     <h3 class="full" style="margin-top:6px">Pass</h3>${field('Pass starts', inp('pass_start', p.pass_start && p.pass_start >= today() ? p.pass_start : today(), 'date', 'required'))}${field('First class', `<select name="first_class_id" id="passClass">${opt('', 'Pick a school year first')}</select>`)}
-    <p class="muted small full">The pass covers every age-appropriate class for 7 days. If this mobile is already on file, the child is added to that family.</p><div class="full"><button class="btn pri">Book pass</button></div></form>`);
+    <p class="muted small full">The pass covers every age-appropriate class for 7 days. If this mobile is already on file, the child is added to that family.</p>${consentTick(p.consent)}<div class="full"><button class="btn pri">Book pass</button></div></form>`);
   if (p.school_year) { const y = $('[data-pass-year]'); y.dispatchEvent(new Event('change', { bubbles: true })); if (p.first_class_id && cls(p.first_class_id) && !cls(p.first_class_id).full) $('#passClass').value = p.first_class_id; }
 }
 function joinForm(sid, tid) {
@@ -947,7 +1010,7 @@ function classForm(c) {
 function autoPreview() {
   const f = document.querySelector('[data-form=auto]'); if (!f) return;
   const a = S._auto[f.dataset.k], subj = f.subject ? f.subject.value : '', body = f.body.value;
-  const out = render(body, SAMPLE), warn = a.channel === 'sms' && hasEmoji(body) ? '<p class="small" style="color:var(--err)">Texts must not contain emoji.</p>' : '';
+  const mk = a.audience !== 'staff' && (f.marketing ? f.marketing.checked : a.marketing !== false), out = render(body, SAMPLE) + (!mk ? '' : a.channel === 'sms' ? (/reply stop/i.test(body) ? '' : '\nReply STOP to opt out') : '\n\nYou are getting this because your family has been to Ascendance Academy. Unsubscribe from these emails'), warn = a.channel === 'sms' && hasEmoji(body) ? '<p class="small" style="color:var(--err)">Texts must not contain emoji.</p>' : '';
   $('#autoPrev').innerHTML = `${subj ? `<div class="subj"><b>Subject:</b> ${esc(render(subj, SAMPLE))}</div>` : ''}<pre>${esc(out)}</pre>${a.channel === 'sms' ? `<p class="muted tiny">${out.length} characters · ${Math.ceil(out.length / 153)} SMS part${out.length > 160 ? 's' : ''}</p>` : ''}${warn}`;
 }
 
@@ -964,13 +1027,14 @@ FORMS.skill = async (f, v) => { await DB.insert('skills', { discipline: v.discip
 FORMS.task = async (f, v) => { await DB.insert('tasks', { title: v.title, due: v.due || today(), assigned_to: blank(v.assigned_to), family_id: blank(f.dataset.f), created_by: S.me.id }); closeModal(); await refresh(['tasks']); };
 FORMS.note = async (f, v) => { await DB.insert('notes', { family_id: f.dataset.f, body: v.body, by: S.me.id }); await refresh(['notes']); };
 FORMS.family = async (f, v) => {
-  const row = { parent_first: v.parent_first.trim(), parent_last: v.parent_last.trim(), mobile: blank(v.mobile), email: blank(v.email), mobile2: blank(v.mobile2), suburb: blank(v.suburb), source: blank(v.source), notes: blank(v.notes) };
+  const row = { parent_first: v.parent_first.trim(), parent_last: v.parent_last.trim(), mobile: blank(v.mobile), email: blank(v.email), source: blank(v.source), notes: blank(v.notes) };
+  if (v.consent) Object.assign(row, { consent_at: new Date().toISOString(), consent_v: 'staff' });
   if (v.status) row.status = v.status;
   let id = f.dataset.id; if (id) await DB.update('families', id, row); else id = (await DB.insert('families', row)).id;
   closeModal(); await refresh(['families']); goTo('#/family/' + id);
 };
 FORMS.student = async (f, v) => {
-  const row = { first: v.first.trim(), last: v.last.trim(), school_year: blank(v.school_year), dob: blank(v.dob), medical: blank(v.medical), media_ok: !!v.media_ok };
+  const row = { first: v.first.trim(), last: v.last.trim(), school_year: blank(v.school_year), dob: blank(v.dob), medical: blank(v.medical), media_ok: v.media_ok === 'true' ? true : v.media_ok === 'false' ? false : null };
   if (v.status) row.status = v.status;
   if (f.dataset.id) await DB.update('students', f.dataset.id, row); else await DB.insert('students', Object.assign(row, { family_id: f.dataset.f, status: 'trial' }));
   closeModal(); await refresh(['students']);
@@ -978,9 +1042,11 @@ FORMS.student = async (f, v) => {
 FORMS.pass = async (f, v) => {
   const mob = (v.mobile || '').replace(/\D/g, '');
   let fm = mob && S.families.find(x => (x.mobile || '').replace(/\D/g, '') === mob);
-  if (!fm) fm = await DB.insert('families', { parent_first: v.parent_first.trim(), parent_last: v.parent_last.trim(), mobile: v.mobile, email: blank(v.email), suburb: blank(v.suburb), source: v.source, status: 'trial' });
+  if (!fm) fm = await DB.insert('families', { parent_first: v.parent_first.trim(), parent_last: v.parent_last.trim(), mobile: v.mobile, email: blank(v.email), source: v.source, status: 'trial' });
   else if (fm.status !== 'active') await DB.update('families', fm.id, { status: 'trial' });
-  const s = await DB.insert('students', { family_id: fm.id, first: v.first.trim(), last: (v.last || v.parent_last).trim(), school_year: v.school_year, dob: blank(v.dob), medical: blank(v.medical), status: 'trial' });
+  const s = await DB.insert('students', { family_id: fm.id, first: v.first.trim(), last: (v.last || v.parent_last).trim(), school_year: v.school_year, medical: blank(v.medical), status: 'trial' });
+  const webReq = f.dataset.req && (S.pass_requests || []).find(x => x.id === f.dataset.req);
+  if (!fm.consent_at && (v.consent || (webReq && webReq.consent_at))) await DB.update('families', fm.id, webReq && webReq.consent_at ? { consent_at: webReq.consent_at, consent_v: webReq.consent_v } : { consent_at: new Date().toISOString(), consent_v: 'staff' });
   const tr = await DB.insert('trials', { family_id: fm.id, student_id: s.id, first_class_id: blank(v.first_class_id), pass_start: v.pass_start, pass_end: addDays(v.pass_start, 6), created_by: S.me.id });
   await load();
   const c = cls(tr.first_class_id);
@@ -1086,6 +1152,7 @@ document.addEventListener('change', e => {
     if (first) sel.value = first.c.id;
   }
   if (k === 'progClass') swapTo('#/progress/' + el.value);
+  if (k === 'pr-fam') { guard(async () => { await DB.update('privacy_requests', el.dataset.id, { family_id: el.value || null }); await refresh(['privacy_requests']); prOpen(el.dataset.id); }); }
   if (k === 'staff-role') { if (!isOwner()) { toast('Only an owner can change roles'); draw(); return; } guard(async () => { await DB.update('staff', el.dataset.id, { role: el.value }); await refresh(['staff']); }, 'Role changed'); }
   if (k === 'access') guard(async () => { const cur = ((S.settings || []).find(x => x.key === 'access') || {}).value || {}; const v = JSON.parse(JSON.stringify(cur)); (v[el.dataset.k] = v[el.dataset.k] || {})[el.dataset.r] = el.value;
     await DB.upsert('settings', { key: 'access', value: v }, 'key'); audit('access_change', { area: el.dataset.k, role: el.dataset.r, level: el.value }); await refresh(['settings']); }, 'Saved');
@@ -1182,7 +1249,7 @@ function inThreadView() {
     <div class="card"><h3 style="margin:0 0 6px">Team notes</h3><p class="muted tiny" style="margin:0 0 6px">Only staff see these.</p>
       <form data-form="in-note" class="stack"><textarea id="inNote" name="body" rows="2" placeholder="Add a note"></textarea><button class="btn sm">Add note</button></form></div>
     ${loc ? `<a class="btn sm" target="_blank" rel="noopener" href="https://app.gohighlevel.com/v2/location/${esc(loc)}/conversations/conversations/${esc(t.id)}">Open in GHL</a>` : ''}</aside>`;
-  return `<div class="inbox-thread"><div class="th-head"><a class="btn sm back" data-swap href="#/inbox">←</a><div class="grow"><b>${esc(t.name || t.phone || t.email)}</b><div class="muted tiny">${esc([t.phone, t.email].filter(Boolean).join(' · '))}</div></div>
+  return `<div class="inbox-thread"><div class="th-head"><a class="btn sm back" data-swap href="#/inbox">←</a><div class="grow"><b>${esc(t.name || t.phone || t.email)}</b>${optedOut('sms', t.phone) ? ' ' + chip('No marketing texts') : ''}${optedOut('email', t.email) ? ' ' + chip('No marketing emails') : ''}<div class="muted tiny">${esc([t.phone, t.email].filter(Boolean).join(' · '))}</div></div>
       <button class="btn sm" data-act="in-unread">Mark unread</button><button class="btn sm" data-act="in-take">${mine ? 'Let go' : 'Assign to me'}</button><button class="btn sm ${t.status === 'done' ? '' : 'pri'}" data-act="in-done">${t.status === 'done' ? 'Reopen' : 'Done'}</button></div>
     <div class="th-body"><div class="msgs" id="inMsgs">${body || '<p class="muted small">No messages yet.</p>'}</div>${composer}</div>${side}</div>`;
 }
@@ -1703,7 +1770,7 @@ function eventView(id) {
   const gs = evGroups(id), es = evEntries(id), x = evStats(id), exam = e.kind === 'exam', tab = UI.evTab || 'groups';
   const tally = g => { const n = {}; es.filter(en => en.group_id === g.id && en.costume_status !== 'none').forEach(en => { const k = en.size || 'No size yet'; n[k] = (n[k] || 0) + 1; }); return Object.entries(n).sort().map(([k, v]) => `${v} × ${esc(k)}`).join(', ') || 'Nobody yet'; };
   const entryRow = (en, g) => { const s = S._students[en.student_id] || {}, f = fam(s.family_id);
-    return `<tr><td><a href="#/family/${s.family_id}"><b>${esc(sname(s))}</b></a>${s.media_ok === false ? ' ' + chip('No photos', 'err') : ''}${s.medical ? ' ' + chip('Medical', 'warn') : ''}<div class="muted tiny">${esc(fname(f))}</div></td>
+    return `<tr><td><a href="#/family/${s.family_id}"><b>${esc(sname(s))}</b></a>${s.media_ok ? '' : ' ' + photoChip(s)}${s.medical ? ' ' + chip('Medical', 'warn') : ''}<div class="muted tiny">${esc(fname(f))}</div></td>
       ${exam ? '' : `<td><input class="mini" value="${esc(en.size || '')}" placeholder="Size" data-ev-f="size" data-id="${en.id}" list="sizes" aria-label="Size"></td><td><select class="mini" data-ev-f="costume_status" data-id="${en.id}" aria-label="Costume">${COSTUME.map(([k, l]) => opt(k, l, en.costume_status)).join('')}</select></td>`}
       <td><label class="check"><input type="checkbox" data-ev-f="paid" data-id="${en.id}" ${en.paid ? 'checked' : ''}> ${g.fee ? money(g.fee) : 'Paid'}</label></td>
       ${exam ? `<td><select class="mini" data-ev-f="result" data-id="${en.id}" aria-label="Result">${RESULTS.map(r => opt(r, r || '—', en.result || '')).join('')}</select></td>` : ''}
@@ -1935,8 +2002,8 @@ function passTabs(tab, sets) {
 function webItem(r) {
   const c = cls(r.class_id), full = c && regularCount(c.id) >= c.capacity, refF = r.referrer_family_id && S._families[r.referrer_family_id];
   return `<div class="item stack-m"><span class="av">${esc(((r.child_first || '?')[0] + ((r.child_last || '')[0] || '')).toUpperCase())}</span><div class="grow"><div class="t">${esc(r.child_first)} ${esc(r.child_last || '')} <span class="muted small" style="font-weight:400">${esc(yearLabel(r.school_year))}</span> ${r.status === 'new' ? '' : st(r.status === 'waitlist' ? 'Waitlist' : r.status === 'declined' ? 'Not now' : r.status)} ${full ? chip('Class full', 'err') : ''}</div>
-    <div class="s">${c ? 'Wants ' + esc(c.name) + ' ' + DAYS[c.day].slice(0, 3) + ' ' + fmtT(c.start_time) : 'No class picked'}${r.start_date ? ' from ' + fmtD(r.start_date) : ''} · ${esc(r.parent_first)} ${esc(r.parent_last || '')} · <a href="tel:${esc(r.mobile)}">${esc(r.mobile)}</a>${r.email ? ' · ' + esc(r.email) : ''}${r.suburb ? ' · ' + esc(r.suburb) : ''}</div>
-    <div class="s">${r.source ? esc(r.source) + ' · ' : ''}${refF ? `${icon('gift').replace('<svg', '<svg style="width:14px;height:14px;vertical-align:-2px"')} referred by <a href="#/family/${refF.id}">${esc(fname(refF))}</a> · ` : r.ref_code ? 'code ' + esc(r.ref_code) + ' · ' : ''}received ${fmtTS(r.created_at)}${r.medical ? ' · ' + chip('Medical: ' + r.medical, 'err') : ''}${r.note ? ' · "' + esc(r.note) + '"' : ''}</div></div>
+    <div class="s">${c ? 'Wants ' + esc(c.name) + ' ' + DAYS[c.day].slice(0, 3) + ' ' + fmtT(c.start_time) : 'No class picked'}${r.start_date ? ' from ' + fmtD(r.start_date) : ''} · ${esc(r.parent_first)} ${esc(r.parent_last || '')} · <a href="tel:${esc(r.mobile)}">${esc(r.mobile)}</a>${r.email ? ' · ' + esc(r.email) : ''}</div>
+    <div class="s">${r.source ? esc(r.source) + ' · ' : ''}${refF ? `${icon('gift').replace('<svg', '<svg style="width:14px;height:14px;vertical-align:-2px"')} referred by <a href="#/family/${refF.id}">${esc(fname(refF))}</a> · ` : r.ref_code ? 'code ' + esc(r.ref_code) + ' · ' : ''}received ${fmtTS(r.created_at)} · ${r.consent_at ? 'parent agreed' : 'parent\'s OK not recorded'}${r.medical ? ' · ' + chip('Medical: ' + r.medical, 'err') : ''}${r.note ? ' · "' + esc(r.note) + '"' : ''}</div></div>
     ${r.status === 'new' ? `<div class="acts"><button class="btn sm pri" data-act="web-book" data-id="${r.id}">Book pass</button>${c ? `<button class="btn sm" data-act="web-wait" data-id="${r.id}">Waitlist</button>` : ''}<button class="btn sm" data-act="web-no" data-id="${r.id}">Not now</button></div>` : r.family_id ? `<a class="btn sm" href="#/family/${r.family_id}">Family</a>` : ''}</div>`;
 }
 function passesExtra(tab, sets) {
@@ -2014,7 +2081,7 @@ Object.assign(ACT, {
   're-set': d => guard(async () => { await DB.update('reenrol', d.id, { status: d.v, responded_at: new Date().toISOString(), note: 'Marked by ' + S.me.name.split(' ')[0] }); await refresh(['reenrol']); }, 'Saved'),
   'book-link': () => { const u = new URL('book/', location.href.split('#')[0].split('?')[0]).href + (DB.demo ? '?demo=1' : ''); modal('Website booking page', `<p>Link this from the website's "Book a class pass" button and from Instagram. Bookings arrive under Class passes, From the website.</p><input readonly value="${esc(u)}" onclick="this.select()" aria-label="Booking link"><p class="muted small">Add <code>?class=</code> and a class id to pre-pick a class. Families' friend links add <code>?ref=CODE</code>.</p><div class="row" style="margin-top:10px"><button class="btn pri" data-act="copy-url" data-u="${esc(u)}">Copy link</button><a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Open</a></div>`); },
   'copy-url': d => copyText(d.u),
-  'web-book': d => { const r = S.pass_requests.find(x => x.id === d.id); passForm({ req: r.id, parent_first: r.parent_first, parent_last: r.parent_last || '', mobile: r.mobile, email: r.email || '', suburb: r.suburb || '', source: r.referrer_family_id ? 'Friend or family' : (r.source || 'Website'), first: r.child_first, last: r.child_last || '', school_year: r.school_year || '', dob: r.dob || '', medical: r.medical || '', pass_start: r.start_date, first_class_id: r.class_id }); },
+  'web-book': d => { const r = S.pass_requests.find(x => x.id === d.id); passForm({ req: r.id, parent_first: r.parent_first, parent_last: r.parent_last || '', mobile: r.mobile, email: r.email || '', consent: r.consent_at, source: r.referrer_family_id ? 'Friend or family' : (r.source || 'Website'), first: r.child_first, last: r.child_last || '', school_year: r.school_year || '', medical: r.medical || '', pass_start: r.start_date, first_class_id: r.class_id }); },
   'web-wait': d => guard(async () => {
     const r = S.pass_requests.find(x => x.id === d.id), f = famBy9(m9(r.mobile));
     await DB.insert('waitlist', { class_id: r.class_id, family_id: f ? f.id : null, name: r.child_first + ' ' + (r.child_last || r.parent_last || ''), mobile: r.mobile, note: `Website booking. Parent ${r.parent_first}${r.school_year ? ', ' + yearLabel(r.school_year) : ''}` });
@@ -2075,10 +2142,10 @@ function teacherDay() {
   const now = nowHM(), greet = new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening';
   const clsCard = c => {
     const rs = roster(c.id, t), att = S.attendance.filter(a => a.class_id === c.id && a.date === t && a.status !== 'absent').length;
-    const med = rs.filter(r => r.s.medical), noPic = rs.filter(r => r.s.media_ok === false), extra = rs.filter(r => r.kind !== 'regular');
+    const med = rs.filter(r => r.s.medical), noPic = rs.filter(r => r.s.media_ok !== true), extra = rs.filter(r => r.kind !== 'regular');
     const past = c.end_time.slice(0, 5) < now;
     return `<a class="item" href="#/class/${c.id}/${t}" style="text-decoration:none;color:inherit;${past ? 'opacity:.6' : ''}"><span class="bar" style="background:${esc(progOf(c).colour)}"></span><div class="grow"><div class="t">${fmtT(c.start_time)} · ${esc(c.name)} ${att ? chip(att + ' of ' + rs.length + ' here', 'ok') : chip(rs.length + ' booked')}</div>
-      <div class="s">${esc((S._age[c.age_group] || {}).name || '')}${extra.length ? ' · ' + extra.length + ' make-up or pass' : ''}${med.length ? ' · ' + chip('Medical: ' + med.map(r => r.s.first).join(', '), 'err') : ''}${noPic.length ? ' · ' + chip('No photos: ' + noPic.map(r => r.s.first).join(', '), 'warn') : ''}</div></div><span class="btn sm ${past ? '' : 'pri'}">Roll</span></a>`;
+      <div class="s">${esc((S._age[c.age_group] || {}).name || '')}${extra.length ? ' · ' + extra.length + ' make-up or pass' : ''}${med.length ? ' · ' + chip('Medical: ' + med.map(r => r.s.first).join(', '), 'err') : ''}${noPic.length ? ' · ' + chip(noPic.length === rs.length ? 'No photos of this class' : 'No photos: ' + noPic.map(r => r.s.first).join(', '), 'warn') : ''}</div></div><span class="btn sm ${past ? '' : 'pri'}">Roll</span></a>`;
   };
   const week = mineAll.length ? DAYS.slice(0, 6).map((dn, i) => [dn, mineAll.filter(c => c.day === i)]).filter(x => x[1].length) : [];
   const bdays = S.students.filter(s => s.dob && s.status !== 'past' && [0, 1, 2, 3, 4, 5, 6].some(i => addDays(t, i).slice(5) === s.dob.slice(5)) && (!mineAll.length || activeEnrol(s.id).some(e => mineAll.some(c => c.id === e.class_id))));
@@ -2132,14 +2199,14 @@ function runSheet(e, gs, es) {
   const gap = Number(UI.runGap ?? 2), kidsOf = g => es.filter(en => en.group_id === g.id).map(en => en.student_id);
   const clash = gs.map((g, i) => { const mine = new Set(kidsOf(g)), out = []; for (let j = Math.max(0, i - gap); j < i; j++) kidsOf(gs[j]).forEach(sid => { if (mine.has(sid)) out.push({ sid, from: j }); }); return out; });
   const n = clash.reduce((a, c) => a + c.length, 0);
-  const noPic = uniq(es.map(en => en.student_id)).map(id => S._students[id]).filter(s => s && s.media_ok === false);
+  const noPic = uniq(es.map(en => en.student_id)).map(id => S._students[id]).filter(s => s && s.media_ok !== true);
   const med = uniq(es.map(en => en.student_id)).map(id => S._students[id]).filter(s => s && s.medical);
   return `<div class="card"><div class="row between"><p class="muted small" style="margin:0">The order routines go on stage. A <b>quick change</b> is a child in two routines within <select data-input="runGap" aria-label="Routines apart" style="width:auto;display:inline-block;padding:2px 6px">${[1, 2, 3, 4].map(k => opt(k, k, gap)).join('')}</select> of each other.</p>${n ? chip(n + ' quick change' + (n === 1 ? '' : 's'), 'err') : gs.length ? chip('No quick changes', 'ok') : ''}</div>
     ${gs.length ? `<div class="list" style="margin-top:8px">${gs.map((g, i) => `<div class="item stack-m run-row ${clash[i].length ? 'hot' : ''}"><span class="av">${i + 1}</span><div class="grow"><div class="t">${esc(g.name)} <span class="muted small" style="font-weight:400">${kidsOf(g).length} on stage${g.costume ? ' · ' + esc(g.costume) : ''}</span></div>
       ${clash[i].length ? `<div class="s" style="color:var(--err)">Quick change: ${clash[i].map(x => `${esc((S._students[x.sid] || {}).first || '')} (from #${x.from + 1})`).join(', ')}</div>` : ''}</div>
       <div class="acts no-print"><button class="btn sm" data-act="ev-move" data-id="${g.id}" data-v="-1" ${i ? '' : 'disabled'} aria-label="Move up">↑</button><button class="btn sm" data-act="ev-move" data-id="${g.id}" data-v="1" ${i < gs.length - 1 ? '' : 'disabled'} aria-label="Move down">↓</button></div></div>`).join('')}</div>` : emptyCard('events', 'No routines yet', 'Add routines first, then put them in order here.')}</div>
-    ${gs.length ? `<h3 style="margin:16px 0 8px">Backstage lists</h3><div class="grid two">${gs.map((g, i) => `<section class="card"><h3 style="margin:0 0 6px">#${i + 1} ${esc(g.name)}</h3><div class="small">${kidsOf(g).map(id => S._students[id]).filter(Boolean).sort((a, b) => a.first.localeCompare(b.first)).map(s => `${esc(sname(s))}${s.medical ? ' ' + chip('Medical', 'err') : ''}${s.media_ok === false ? ' ' + chip('No photos', 'warn') : ''}`).join('<br>') || '<span class="muted">Nobody yet</span>'}</div></section>`).join('')}</div>
-      <div class="grid two" style="margin-top:14px"><section class="card"><h3 style="margin-top:0">No photos or video (for the photographer)</h3>${noPic.length ? noPic.map(s => esc(sname(s)) + ` <span class="muted small">${esc(gs.filter(g => kidsOf(g).includes(s.id)).map(g => '#' + (gs.indexOf(g) + 1)).join(', '))}</span>`).join('<br>') : '<p class="muted small">Everyone is OK for photos.</p>'}</section>
+    ${gs.length ? `<h3 style="margin:16px 0 8px">Backstage lists</h3><div class="grid two">${gs.map((g, i) => `<section class="card"><h3 style="margin:0 0 6px">#${i + 1} ${esc(g.name)}</h3><div class="small">${kidsOf(g).map(id => S._students[id]).filter(Boolean).sort((a, b) => a.first.localeCompare(b.first)).map(s => `${esc(sname(s))}${s.medical ? ' ' + chip('Medical', 'err') : ''}${s.media_ok ? '' : ' ' + photoChip(s)}`).join('<br>') || '<span class="muted">Nobody yet</span>'}</div></section>`).join('')}</div>
+      <div class="grid two" style="margin-top:14px"><section class="card"><h3 style="margin-top:0">No photos or video (for the photographer)</h3>${noPic.length ? noPic.map(s => esc(sname(s)) + (s.media_ok === false ? '' : ' ' + photoChip(s)) + ` <span class="muted small">${esc(gs.filter(g => kidsOf(g).includes(s.id)).map(g => '#' + (gs.indexOf(g) + 1)).join(', '))}</span>`).join('<br>') : '<p class="muted small">Everyone is OK for photos.</p>'}</section>
       <section class="card"><h3 style="margin-top:0">Medical (for the backstage helpers)</h3>${med.length ? med.map(s => `<b>${esc(sname(s))}</b>: ${esc(s.medical)}`).join('<br>') : '<p class="muted small">No medical notes.</p>'}</section></div>` : ''}`;
 }
 
@@ -3142,7 +3209,7 @@ SCREENS.automations = () => {
 function apRow(a) {
   const wf = a.workflow && wfOf(a.workflow), canOn = isOwner() && a.approved_at;
   const prev = render(a.subject ? a.subject + ': ' + a.body : a.body, SAMPLE).replace(/\s+/g, ' ');
-  return `<div class="ap-row" data-act="auto-edit" data-k="${esc(a.key)}"><div class="t"><div class="n">${esc(a.name)} ${a.audience === 'staff' ? '<span class="chip">To staff</span>' : ''} ${wf ? `<span class="chip">${esc(wf.name)}</span>` : a.custom ? '<span class="chip">Built in the hub</span>' : ''}</div>
+  return `<div class="ap-row" data-act="auto-edit" data-k="${esc(a.key)}"><div class="t"><div class="n">${esc(a.name)} ${a.audience === 'staff' ? '<span class="chip">To staff</span>' : a.marketing === false ? '' : '<span class="chip">Marketing</span>'} ${wf ? `<span class="chip">${esc(wf.name)}</span>` : a.custom ? '<span class="chip">Built in the hub</span>' : ''}</div>
     <div class="w">${esc(whenText(a))}</div><div class="p">${esc(prev.slice(0, 180))}</div></div>
     <div class="row" style="gap:8px;flex:none">${apprChip(a)} ${modeChip(a)}
     <button type="button" class="ap-sw ${a.mode === 'send' ? 'on' : ''}" role="switch" aria-checked="${a.mode === 'send'}" aria-label="Switch ${esc(a.name)} on or off" title="${a.approved_at ? (isOwner() ? 'Switch on or off' : 'Only an owner can switch messages on') : 'Approve the wording first'}" data-act="ap-sw" data-k="${esc(a.key)}" ${a.mode === 'send' ? (isAdmin() ? '' : 'disabled') : (canOn ? '' : 'disabled')}><i></i></button></div></div>`;
@@ -3158,6 +3225,7 @@ function autoForm(a) {
     <p class="full small" style="margin:0"><b>When it sends:</b> ${esc(whenText(a))}</p>
     ${a.custom ? field('Name', inp('name', a.name, 'text', ro + ' required')) + field(a.trigger === 'away' ? 'Days away from class' : 'Days', inp('trigger_days', a.trigger_days, 'number', ro + ' min="0" max="400"')) : ''}
     ${a.channel === 'email' ? field('Subject', inp('subject', a.subject, 'text', ro + ' data-preview'), 'full') : ''}
+    ${a.audience === 'staff' ? '' : `<label class="check full"><input type="checkbox" name="marketing" data-preview ${a.marketing === false ? '' : 'checked'} ${isOwner() ? '' : 'disabled'}> <span>This is marketing <span class="muted small">(news, offers, reminders to come back). It gets ${a.channel === 'sms' ? '"Reply STOP to opt out"' : 'an unsubscribe link'} and never goes to families who opted out. Untick only for messages about something they already have, like a booking or a hold.</span></span></label>`}
     ${field(a.channel === 'sms' ? 'Text' : 'Email', `<textarea name="body" rows="10" ${ro} data-preview style="min-height:${a.channel === 'sms' ? 120 : 260}px">${esc(a.body)}</textarea>`, 'full')}
     <p class="muted small full">Fill-ins: ${vars}</p>
     ${isAdmin() && !DB.demo ? `<div class="full"><button type="button" class="btn sm" data-act="ai-wording" data-k="${esc(a.key)}">Ask Claude for better wording</button><div id="aiOpts"></div></div>` : ''}
@@ -3182,6 +3250,7 @@ FORMS.auto = async (f, v) => {
   const a = S._auto[f.dataset.k];
   if (a.channel === 'sms' && hasEmoji(v.body)) { toast('Remove the emoji first: texts must not have emoji'); return; }
   const patch = { subject: blank(v.subject), body: v.body };
+  if (isOwner() && a.audience !== 'staff') patch.marketing = !!v.marketing;
   if (a.custom) { patch.name = v.name || a.name; patch.trigger_days = Math.max(0, parseInt(v.trigger_days, 10) || 0); }
   const changed = patch.body !== a.body || (patch.subject || null) !== (a.subject || null) || (a.custom && patch.trigger_days !== a.trigger_days);
   if (changed) { patch.approved_at = null; patch.approved_by = null; if (a.mode === 'send') patch.mode = 'record'; }
@@ -3345,7 +3414,7 @@ function gmThreadView() {
         <textarea id="gmReply" rows="7" style="width:100%" placeholder="Write your reply">${esc(GM.reply)}</textarea>
         <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn pri" data-act="gm-send" ${GM.busy ? 'disabled' : ''}>Send from info@</button>
         <input id="gmHint" placeholder="What should the reply say? (optional)" value="${esc(GM.hint)}" style="flex:1;min-width:180px"><button class="btn" data-act="gm-draft" ${GM.busy ? 'disabled' : ''}>Draft with Claude</button></div>
-        <p class="muted tiny" style="margin:6px 0 0">Claude drafts, you check: anything in [check: …] needs filling in before you send.</p></div></div></div>`;
+        <p class="muted tiny" style="margin:6px 0 0">Claude drafts, you check: anything in [check: …] needs filling in before you send. Drafting sends the last 6 emails of this conversation to Claude, so write it yourself if they mention health or anything sensitive.</p></div></div></div>`;
 }
 function gmFillFrames() {
   document.querySelectorAll('iframe.gm-html').forEach(fr => { const m = GM.th && GM.th.messages[+fr.dataset.i]; if (!m || fr.dataset.done) return; fr.dataset.done = 1;
@@ -3547,7 +3616,7 @@ Object.assign(ACT, {
   'rc-ai': (d, b) => guard(async () => {
     const f = document.querySelector('[data-form=rc]'), en = (S.event_entries || []).find(x => x.id === f.dataset.id), s = S._students[en.student_id] || {}, g = (S.event_groups || []).find(x => x.id === en.group_id) || {};
     const stars = (S.student_skills || []).filter(k => k.student_id === s.id).map(k => (S.skills || []).find(x => x.id === k.skill_id)).filter(x => x && (!g.discipline || x.discipline === g.discipline)).map(x => x.level + ': ' + x.name);
-    b.disabled = true; const r = await DB.fn('ai', { act: 'report', first: s.first, discipline: g.discipline || g.name || '', level: f.level.value, result: f.result.value, stars, notes: [f.strengths.value, f.working_on.value, f.comment.value].filter(Boolean).join(' | ') }); b.disabled = false;
+    b.disabled = true; const r = await DB.fn('ai', { act: 'report', first: s.first, last: s.last, discipline: g.discipline || g.name || '', level: f.level.value, result: f.result.value, stars, notes: [f.strengths.value, f.working_on.value, f.comment.value].filter(Boolean).join(' | ') }); b.disabled = false;
     if (!r.ok) { toast(r.error || 'Claude is not available right now'); return; }
     f.strengths.value = r.strengths || f.strengths.value; f.working_on.value = r.working_on || f.working_on.value; f.comment.value = r.comment || f.comment.value; toast('Drafted. Read it and change anything before saving.');
   }),
@@ -3686,9 +3755,9 @@ Object.assign(ACT, {
     let i = 0; for (const d of ds) await DB.insert('event_groups', { event_id: e.id, name: k.multi ? fmtD(d) : a.name.trim(), date: d, start_time: a.start || k.start, end_time: a.end || k.end, fee, capacity: cap, sort: i++ });
     const w = [].concat(await DB.insert('workflows', { name: a.name.trim(), flow: 'events', trigger: 'event_booked', event_id: e.id, notes: 'Built with the event builder', created_by: S.me.id }))[0];
     let max = S.automations.reduce((m, x) => Math.max(m, x.sort || 0), 0);
-    const step = async (name, trig, days, body) => DB.insert('automations', { key: 'wf_' + Math.random().toString(36).slice(2, 10), flow: 'events', name, description: 'Event: ' + a.name, channel: 'sms', audience: 'family', mode: 'record', body: String(body || '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, ''), sort: ++max, custom: true, workflow: w.id, trigger: trig, trigger_days: days, created_by: S.me.id });
-    await step('Booking confirmed', 'event_booked', 0, p.sms_confirm); if (a.friend) await step('Bring a friend', 'event_booked', 2, p.sms_friend);
-    await step('A week before', 'event_before', 7, p.sms_week); await step('The day before', 'event_before', 1, p.sms_day); await step('Thank you', 'event_after', 1, p.sms_after);
+    const step = async (name, trig, days, body, marketing = true) => DB.insert('automations', { marketing, key: 'wf_' + Math.random().toString(36).slice(2, 10), flow: 'events', name, description: 'Event: ' + a.name, channel: 'sms', audience: 'family', mode: 'record', body: String(body || '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, ''), sort: ++max, custom: true, workflow: w.id, trigger: trig, trigger_days: days, created_by: S.me.id });
+    await step('Booking confirmed', 'event_booked', 0, p.sms_confirm, false); if (a.friend) await step('Bring a friend', 'event_booked', 2, p.sms_friend);
+    await step('A week before', 'event_before', 7, p.sms_week, false); await step('The day before', 'event_before', 1, p.sms_day, false); await step('Thank you', 'event_after', 1, p.sms_after);
     const em = p.email || {}, design = { mode: 'simple', kicker: em.kicker || k.label, heading: em.heading || a.name, subheading: em.subheading || '', preheader: em.preheader || p.tagline, hero_image: a.cover || (a.photos || [])[0] || '', hero_alt: a.name, body: em.body || '', highlights_title: em.highlights ? "What's included" : '', highlights: em.highlights || '', btn_label: em.btn_label || 'Book now', btn_url: link, signoff: 'See you there,\nThe Ascendance team' };
     const j = [].concat(await DB.insert('mail_jobs', { name: a.name + ' (event)', subject: em.subject || a.name, status: 'draft', design, audience: { status: ['active'], ages: [] }, html: '' }))[0];
     if (j && j.id) await DB.update('mail_jobs', j.id, { html: buildEmail(design) });

@@ -7,11 +7,11 @@
 <meta name="description" content="Try every dance, acro and circus class for your child's age for 7 days at Ascendance Academy, Caringbah.">
 <link rel="icon" href="../img/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fsnholfgynnksapwqpyx.supabase.co" crossorigin>
-<script src="/a/config.523fda64.js" defer></script>
+<script src="/a/config.290a66ea.js" defer></script>
 <script src="/a/pub.7dba512a.js" defer></script>
-<script src="/a/parent.5d5be6f6.js" defer></script>
-<link rel="stylesheet" href="/a/app.4d330cc6.css">
-<link rel="stylesheet" href="/a/parent.8442ae4d.css">
+<script src="/a/parent.bb0fdef3.js" defer></script>
+<link rel="stylesheet" href="/a/app.ec5a81c4.css">
+<link rel="stylesheet" href="/a/parent.8acce519.css">
 </head>
 <body>
 <div class="wrap" id="root"><p class="muted">Loading…</p></div>
@@ -32,17 +32,18 @@
     <form id="f" class="stack" novalidate>
       <h2 style="margin-top:6px">Your child</h2>
       <div class="grid two" style="gap:10px"><label class="f">First name<input name="child_first" required autocomplete="off"></label><label class="f">Last name<input name="child_last" autocomplete="off"></label></div>
-      <div class="grid two" style="gap:10px"><label class="f">School year<select name="school_year" id="yr" required><option value="">Choose…</option>${YEARS.map(y => `<option value="${y}">${year(y)}</option>`).join('')}</select></label><label class="f">Date of birth<input name="dob" type="date"></label></div>
-      <label class="f">Medical or allergies (if any)<input name="medical"></label>
+      <label class="f">School year<select name="school_year" id="yr" required><option value="">Choose…</option>${YEARS.map(y => `<option value="${y}">${year(y)}</option>`).join('')}</select></label>
+      <label class="f">Medical or allergies (if any)<input name="medical"><small class="muted">So their teacher can keep them safe. Leave it empty if there's nothing.</small></label>
       <h2 style="margin-top:6px">First class</h2>
       <div class="grid two" style="gap:10px"><label class="f">Start date<input name="start_date" id="sd" type="date" min="${t0}" max="${max}" value="${t0}"></label><label class="f">Class<select name="class_id" id="cls"><option value="">Pick a school year first</option></select></label></div>
       <p class="small muted" id="clsNote" style="margin:0"></p>
       <h2 style="margin-top:6px">You</h2>
       <div class="grid two" style="gap:10px"><label class="f">First name<input name="parent_first" required autocomplete="given-name"></label><label class="f">Last name<input name="parent_last" autocomplete="family-name"></label></div>
       <div class="grid two" style="gap:10px"><label class="f">Mobile<input name="mobile" type="tel" required autocomplete="tel" inputmode="tel"></label><label class="f">Email<input name="email" type="email" autocomplete="email"></label></div>
-      <div class="grid two" style="gap:10px"><label class="f">Suburb<input name="suburb" autocomplete="address-level2"></label><label class="f">How did you hear about us?<select name="source">${['', 'Google', 'Instagram', 'Facebook', 'Friend or family', 'Drove past', 'School flyer', 'Birthday party', 'Other'].map(x => `<option ${ref && x === 'Friend or family' ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
+      <label class="f">How did you hear about us?<select name="source">${['', 'Google', 'Instagram', 'Facebook', 'Friend or family', 'Drove past', 'School flyer', 'Birthday party', 'Other'].map(x => `<option ${ref && x === 'Friend or family' ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
       <label class="f">Anything else we should know?<textarea name="note" rows="2"></textarea></label>
       <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
+      ${P.consent()}
       <button class="btn pri big">Book the class pass</button><p id="msg" class="small"></p>
     </form><p class="muted small">Questions? ${contact(studio)}.</p></div>
     <p class="foot">${esc(studio.name || 'Ascendance Academy')} · ${esc(studio.address || '')}</p>`);
@@ -64,7 +65,8 @@
   f.addEventListener('submit', e => {
     e.preventDefault(); const m = document.getElementById('msg');
     if (!f.child_first.value.trim() || !f.parent_first.value.trim() || f.mobile.value.replace(/\D/g, '').length < 9 || !yr.value) { m.textContent = 'Please add your child\'s name and school year, your name and your mobile.'; m.className = 'small err-t'; return; }
-    const v = Object.fromEntries(new FormData(f)); v.ref = ref;
+    if (!P.agreed(f, m)) return;
+    const v = Object.fromEntries(new FormData(f)); v.ref = ref; v.consent = true; v.consent_v = P.CONSENT_V;
     busy(f.querySelector('button.pri'), m, async () => {
       v.key = P.once('pass', v); const out = await DB.rpc('pass_request', { p: v }); P.draft.drop('pass');
       const c = classes.find(x => x.id === v.class_id);

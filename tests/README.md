@@ -8,6 +8,10 @@ To see a test fail without the fix: `UPTO=0037 node --test tests/security/db.tes
 
 `npm run test:speed` checks that the faster paths give the same answers, and that pages only download what they use.
 
+`npm run test:privacy` checks consent, photo answers, opting out, deleting a family and clearing old copies, with a pretend GHL and Claude. Same needs as security.
+
+Each suite makes its own database, so to run them side by side give each its own `PGPORT` and `PGDIR`.
+
 ## Releasing
 
 1. Edit files in `site/`, then `npm install` (once) and `npm run build 2026-12-23a` (today's date and a letter). It writes `site/a/`, the smaller copies the pages load.

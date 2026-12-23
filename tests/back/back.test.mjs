@@ -88,10 +88,10 @@ phone('parents: back mid-dance pauses, then goes to the map, then out', parent('
 
 // ---- website pages
 phone('class pass: leaving and coming back keeps every answer; sent once', '/book/?demo=1', async p => {
-  const go = async () => { await p.fill('[name=child_first]', 'Mia'); await p.selectOption('#yr', { index: 5 }); await p.fill('[name=medical]', 'Nuts'); await p.fill('[name=parent_first]', 'Jo'); await p.fill('[name=mobile]', '0400000001'); };
+  const go = async () => { await p.fill('[name=child_first]', 'Mia'); await p.selectOption('#yr', { index: 5 }); await p.fill('[name=medical]', 'Nuts'); await p.fill('[name=parent_first]', 'Jo'); await p.fill('[name=mobile]', '0400000001'); await p.check('[name=consent]'); };
   await go(); await p.selectOption('#cls', { index: 2 }); const c = await p.inputValue('#cls'); await wait(p); await p.goto(web.url + '/spot/'); await back(p); await wait(p, 700);
   assert.deepEqual([await p.inputValue('[name=child_first]'), await p.inputValue('[name=medical]'), await p.inputValue('#cls')], ['Mia', 'Nuts', c]);
-  await p.click('button.pri'); await p.waitForSelector('.done'); await p.reload(); await wait(p, 700); assert.equal(await p.inputValue('[name=child_first]'), '', 'sent: starts empty'); await go(); await p.selectOption('#cls', c); await p.click('button.pri'); await p.waitForSelector('.done');
+  await p.check('[name=consent]'); await p.click('button.pri'); await p.waitForSelector('.done'); await p.reload(); await wait(p, 700); assert.equal(await p.inputValue('[name=child_first]'), '', 'sent: starts empty'); await go(); await p.selectOption('#cls', c); await p.click('button.pri'); await p.waitForSelector('.done');
   await p.goto(web.url + '/?demo=1'); await p.waitForSelector('nav'); assert.equal((await demo(p)).pass_requests.filter(r => r.mobile === '0400000001').length, 1);
 });
 const event = p => p.route(/\/a\/pub\./, async r => { const x = await r.fetch(); await r.fulfill({ response: x, body: await x.text() + `;{const o=DB.rpc;DB.rpc=async(n,a)=>n==='event_public'?{id:'e',name:'Test Camp',kind:'camp',date:'2027-01-20',live:true,pay:false,details:{},studio:{},sessions:[{id:'d1',name:'Day 1',date:'2027-01-20',start:'09:00',end:'15:00',fee:80,left:5}]}:o.call(DB,n,a)}` }); });

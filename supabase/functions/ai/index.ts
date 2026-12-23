@@ -1,7 +1,7 @@
 // Ascendance Hub: Claude suggestions for Texts & emails and Workflows (22 Dec 2026, Mark).
 //  - act "wording": three better versions of one message, keeping its fill-ins. Owners and admins.
 //  - act "event_pack": every word for one event from the event builder's answers (no family details).
-//  - act "report": a report card after a grading (first name, level, result and stars only).
+//  - act "report": a report card after a grading (level, result and stars only; the child's name is taken out first and put back after).
 //  - act "workflows": new workflows worth adding, from the studio's own numbers (counts only) and the messages already set up.
 // Nothing here sends or saves anything: staff pick a suggestion, it's saved switched off, and an owner approves it.
 // Claude only ever sees counts and wording: no family names, mobiles or emails. The key lives in the secret ANTHROPIC_API_KEY.
@@ -85,12 +85,15 @@ Answer with JSON only: {"suggestions":[{"name":"...","flow":"pass","trigger":"pa
         .filter((s: { steps: unknown[] }) => s.steps.length).slice(0, 4);
       return json({ ok: true, suggestions: sugg, facts });
     }
-    if (body.act === "report") { // a report card after a grading: only first name, level, result and the stars ticked are sent
+    if (body.act === "report") { // a report card after a grading: only level, result and the stars ticked are sent, never the child's name
+      const first = String(body.first ?? "").trim().slice(0, 40), last = String(body.last ?? "").trim().slice(0, 40);
+      const hide = (t: string) => [first + " " + last, first, last].map((n) => n.trim()).filter((n) => n.length > 1).reduce((a, n) => a.replace(new RegExp("(?<![\\p{L}])" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}])", "gu"), "{child}"), t);
+      const show = (t: unknown) => String(t ?? "").replace(/\{child\}/g, first || "your child");
       const out = await claude(VOICE.replace(/Rules: texts[^\n]*\n/, "") + `\nYou now write a child's report card after a grading at Ascendance. Talk to the family about their child, warmly and specifically, using only what you are given. Never invent results, skills or events.`,
-        `Child's first name: ${String(body.first ?? "").slice(0, 40)}\nStyle: ${String(body.discipline ?? "")}\nLevel: ${String(body.level ?? "")}\nResult: ${String(body.result ?? "")}\nStars (skills) ticked by their teacher: ${JSON.stringify(((body.stars ?? []) as unknown[]).slice(0, 40))}\nTeacher's own notes so far: ${String(body.notes ?? "").slice(0, 800)}
+        `Write {child} wherever the child's name goes; you aren't told it.\nStyle: ${String(body.discipline ?? "")}\nLevel: ${String(body.level ?? "")}\nResult: ${String(body.result ?? "")}\nStars (skills) ticked by their teacher: ${JSON.stringify(((body.stars ?? []) as unknown[]).slice(0, 40))}\nTeacher's own notes so far: ${hide(String(body.notes ?? "")).slice(0, 800)}
 Write three short parts: what went really well (2 to 3 sentences), what to work on next (1 to 2 concrete sentences), and a warm teacher's comment to the family (2 to 3 sentences). Keep the teacher's own notes if there are any.
 Answer with JSON only: {"strengths":"...","working_on":"...","comment":"..."}`, 1200);
-      return json({ ok: true, strengths: String(out.strengths ?? ""), working_on: String(out.working_on ?? ""), comment: String(out.comment ?? "") });
+      return json({ ok: true, strengths: show(out.strengths), working_on: show(out.working_on), comment: show(out.comment) });
     }
     if (body.act === "event_pack") { // the event builder: every word for one event, from the owner's answers (no family details)
       const a = (body.a ?? {}) as Record<string, unknown>;

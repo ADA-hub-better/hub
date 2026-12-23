@@ -10,7 +10,14 @@ window.P = (function () {
   const logo = '<img class="logo" src="../img/logo.png" width="188" height="80" alt="Ascendance Academy">';
   const root = () => document.getElementById('root');
   const contact = st => { st = st || {}; return [st.phone ? `call <a href="tel:${esc(st.phone.replace(/\s/g, ''))}">${esc(st.phone)}</a>` : '', st.email ? `email <a href="mailto:${esc(st.email)}">${esc(st.email)}</a>` : ''].filter(Boolean).join(' or ') || 'contact the studio'; };
-  const show = html => { root().innerHTML = logo + html; window.scrollTo(0, 0); };
+  const demoQ = DB.demo ? '&demo=1' : '', privacyUrl = '../privacy/' + (DB.demo ? '?demo=1' : '');
+  const privacy = t => `<a href="${privacyUrl}" target="_blank" rel="noopener">${t || 'privacy page'}</a>`;
+  const show = html => { root().innerHTML = logo + html + `<p class="foot">${privacy('How we look after your family\'s details')}</p>`; window.scrollTo(0, 0); };
+  // a parent or guardian says yes before we keep a child's details. The date is the version of the privacy page they saw.
+  const CONSENT_V = '2026-12-23';
+  const consent = () => `<label class="check consent"><input type="checkbox" name="consent" required><span>I'm the parent or guardian. I'm happy for Ascendance to keep these details to run classes and keep my child safe, as the ${privacy()} explains.</span></label>`;
+  const agreed = (f, m) => { if (f.consent.checked) return true; m.textContent = 'Please tick the box to say you\'re the parent or guardian.'; m.className = 'small err-t'; f.consent.focus(); return false; };
+  const yesNo = (name, on, attr) => `<span class="yn">${[['true', 'Yes'], ['false', 'No']].map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}" ${attr || ''} ${String(on) === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</span>`;
   const broken = () => show('<div class="card"><h1>This link is not working</h1><p>Please check you opened the full link from our message, or call us on 0432 997 949 and we will send a new one.</p></div>');
   const done = (title, text) => show(`<div class="card done">${STAR}<h1>${title}</h1><p>${text}</p></div>`);
   const year = y => y === 'Pre' ? 'Preschool' : y === 'K' ? 'Kindergarten' : y ? 'Year ' + y : '';
@@ -34,7 +41,7 @@ window.P = (function () {
   }
   // a half-filled form is kept on this phone until it is sent or the tab is closed (back, a refresh, a tap on another link)
   const store = (k, v) => { try { if (v === undefined) return JSON.parse(sessionStorage.getItem(k) || 'null'); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {} return null; };
-  const boxes = f => [...f.querySelectorAll('input:not([name=website]):not([type=hidden]),select,textarea')], tick = x => ['checkbox', 'radio'].includes(x.type);
+  const boxes = f => [...f.querySelectorAll('input:not([name=website]):not([name=consent]):not([type=hidden]),select,textarea')], tick = x => ['checkbox', 'radio'].includes(x.type);
   const draft = {
     save: (k, f, extra) => store('draft-' + k, { v: boxes(f).map(x => tick(x) ? x.checked : x.value), extra }),
     load: k => store('draft-' + k),
@@ -42,6 +49,5 @@ window.P = (function () {
     drop: k => store('draft-' + k, null) };
   // the same answers sent again (back, double tap, bad signal) carry the same key, so the server saves them once
   function once(k, payload) { const sum = JSON.stringify(payload); let had = store('once-' + k); if (!had || had.sum !== sum) { had = { sum, key: crypto.randomUUID() }; store('once-' + k, had); } return had.key; }
-  const demoQ = DB.demo ? '&demo=1' : '';
-  return { esc, qs, DAYS, time, date, longDate, STAR, logo, root, contact, show, broken, done, year, YEARS, groupsFor, busy, draft, once, sent: k => store('once-' + k, null), demoQ, token: qs.get('t') || '' };
+  return { esc, qs, DAYS, time, date, longDate, STAR, logo, root, contact, show, broken, done, year, YEARS, groupsFor, busy, draft, once, sent: k => store('once-' + k, null), demoQ, privacy, consent, agreed, yesNo, CONSENT_V, token: qs.get('t') || '' };
 })();

@@ -52,7 +52,7 @@ Deno.serve(async (req) => {
     if (b.act === "checkout") {
       if (!SK() || !WH()) return json({ ok: false, error: "Card payment isn't set up yet. Your booking is saved: please pay at the studio." });
       const ref = s(b.ref).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
-      const { data: rows } = await db.from("event_bookings").select("id, amount, child_first, email, event_id, group_id").eq("ref", ref).eq("status", "pending").order("id");
+      const { data: rows } = await db.from("event_bookings").select("id, amount, email, event_id, group_id").eq("ref", ref).eq("status", "pending").order("id");
       const gone = () => json({ ok: false, error: "That booking has already been paid, or has expired. Please book again." });
       if (!rows?.length) return gone();
       const { data: page, error: pageErr } = await db.rpc("checkout_get", { p_ref: ref });
@@ -70,7 +70,7 @@ Deno.serve(async (req) => {
       rows.forEach((r, i) => {
         form[`line_items[${i}][quantity]`] = "1"; form[`line_items[${i}][price_data][currency]`] = "aud";
         form[`line_items[${i}][price_data][unit_amount]`] = String(Math.round(Number(r.amount) * 100));
-        form[`line_items[${i}][price_data][product_data][name]`] = `${s(ev?.name)}: ${gName(r.group_id)} (${s(r.child_first)})`.slice(0, 250);
+        form[`line_items[${i}][price_data][product_data][name]`] = `${s(ev?.name)}: ${gName(r.group_id)}`.slice(0, 250);
       });
       const cs = await stripe("checkout/sessions", form, `hub-${ref}-${s(page.try)}`);
       const { error: putErr } = await db.rpc("checkout_put", { p_ref: ref, p_try: page.try, p_session: s(cs.id), p_url: s(cs.url) });

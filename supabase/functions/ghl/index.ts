@@ -4,6 +4,7 @@
 //    automatic messages (8am to 8pm Sydney), and works through family emails.
 //  - Families' mail apps (no sign-in): the open pixel, link clicks and the unsubscribe page. These only act on the random token
 //    that was in that family's own email.
+//  - Marketing messages carry a way out (Reply STOP, or an unsubscribe link) and are checked against the opted-out lists as they go.
 // The token lives only in the Supabase secret GHL_TOKEN. GHL still sends everything; nothing is sent from anywhere else.
 import { createClient, SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
@@ -258,14 +259,15 @@ async function mailTick(db: SupabaseClient, budgetMs: number, fnUrl: string, uns
         if (room <= 0 || Date.now() - T0 > budgetMs) break;
         const { data: claimed } = await db.from("mail_items").update({ status: "sending" }).eq("id", it.id).eq("status", "pending").select("id");
         if (!claimed?.length) continue;
-        const { data: sup } = await db.from("mail_suppress").select("email").eq("email", s(it.email).toLowerCase()).maybeSingle();
+        const { data: sup, error: supErr } = await db.rpc("opted_out", { p_channel: "email", p_addr: s(it.email) });
+        if (supErr) { await db.from("mail_items").update({ status: "pending" }).eq("id", it.id); return out; } // can't check who opted out, so nothing goes; the next run tries again
         if (sup) { await db.from("mail_items").update({ status: "skipped", error: "Unsubscribed" }).eq("id", it.id); continue; }
         try {
           let phone = "", name = s(it.first);
           if (it.family_id) { const { data: f } = await db.from("families").select("parent_first, parent_last, mobile").eq("id", it.family_id).maybeSingle(); if (f) { phone = s(f.mobile); name = `${s(f.parent_first)} ${s(f.parent_last)}`; } }
           const cid = await contactForEmail(s(it.email), name, phone);
           const html = personalise(s(j.html), s(it.first), s(it.token), fnUrl, unsubUrl, false);
-          await sendEmail(cid, s(j.subject).replace(/\{\{\s*first\s*\}\}/g, s(it.first) || "there"), html, stripHtml(html));
+          await sendEmail(cid, s(j.subject).replace(/\{\{\s*first\s*\}\}/g, s(it.first) || "there"), html, stripHtml(html) + `\n\nUnsubscribe: ${unsubUrl}?t=${s(it.token)}`);
           await db.from("mail_items").update({ status: "sent", sent_at: new Date().toISOString(), error: null }).eq("id", it.id); out.sent++; room--;
         } catch (e) {
           await db.from("mail_items").update({ status: "failed", error: (e instanceof Error ? e.message : String(e)).slice(0, 300) }).eq("id", it.id); out.failed++;
@@ -278,24 +280,40 @@ async function mailTick(db: SupabaseClient, budgetMs: number, fnUrl: string, uns
 }
 
 // ---------- automatic messages the hub prepared (the Automations flows) ----------
-type Msg = { id: string; channel: string; to_name: string | null; to_addr: string | null; subject: string | null; body: string; family_id?: string | null };
-async function deliver(db: SupabaseClient, m: Msg): Promise<string> {
+type Msg = { id: string; channel: string; to_name: string | null; to_addr: string | null; subject: string | null; body: string; family_id?: string | null; automation?: string | null; unsub_token?: string | null };
+const STOP_LINE = "Reply STOP to opt out";
+async function isMarketing(db: SupabaseClient, m: Msg) { // when in doubt, yes: a message that can't be looked up gets the way out too
+  if (!m.automation) return false;
+  const { data } = await db.from("automations").select("marketing, audience").eq("key", m.automation).maybeSingle();
+  return !data || (data.audience === "family" && data.marketing !== false);
+}
+async function deliver(db: SupabaseClient, m: Msg, marketing: boolean, unsubUrl: string): Promise<string> {
   if (!m.to_addr) throw new Error(m.channel === "sms" ? "No mobile on file." : "No email on file.");
   const name = s(m.to_name);
   if (m.channel === "sms") {
     if (EMOJI.test(m.body)) throw new Error("Texts can't contain emoji.");
-    return await sendSms(await contactForPhone(m.to_addr, name), smsClean(m.body));
+    const text = smsClean(m.body);
+    return await sendSms(await contactForPhone(m.to_addr, name), marketing && !/reply stop/i.test(text) ? text.slice(0, 1450) + "\n" + STOP_LINE : text);
   }
   let phone = "";
   if (m.family_id) { const { data: f } = await db.from("families").select("mobile").eq("id", m.family_id).maybeSingle(); phone = s(f?.mobile); }
-  return await sendEmail(await contactForEmail(m.to_addr, name, phone), m.subject || "Ascendance Academy", textToHtml(m.body), m.body);
+  if (marketing && !m.unsub_token) throw new Error("This email has no unsubscribe link, so it wasn't sent.");
+  const link = marketing ? `${unsubUrl}?t=${m.unsub_token}` : "";
+  const html = textToHtml(m.body) + (link ? `<p style="font:12px Arial,sans-serif;color:#6b6380;margin:22px 0 0">You are getting this because your family has been to Ascendance Academy. <a href="${link}" style="color:#6b6380">Unsubscribe from these emails</a></p>` : "");
+  return await sendEmail(await contactForEmail(m.to_addr, name, phone), m.subject || "Ascendance Academy", html, m.body + (link ? "\n\nUnsubscribe: " + link : ""));
 }
-async function sendRow(db: SupabaseClient, m: Msg, by: string | null) {
+async function sendRow(db: SupabaseClient, m: Msg, by: string | null, unsubUrl: string) {
+  const marketing = await isMarketing(db, m);
+  if (marketing) { // checked again as it goes: they may have opted out since it was prepared
+    const { data: out, error } = await db.rpc("opted_out", { p_channel: m.channel, p_addr: m.to_addr ?? "" });
+    if (error) return { id: m.id, ok: false, error: "Couldn't check the opted-out list, so it wasn't sent. Try again." };
+    if (out) { await db.from("outbox").update({ status: "skipped", error: "They unsubscribed." }).eq("id", m.id).in("status", ["queued", "failed"]); return { id: m.id, ok: false, error: "They unsubscribed, so it wasn't sent." }; }
+  }
   const { data: claimed } = await db.from("outbox").update({ status: "sent", sent_at: new Date().toISOString(), sent_by: by, error: null })
     .eq("id", m.id).in("status", ["queued", "failed"]).select("id");
   if (!claimed?.length) return { id: m.id, ok: false, error: "Already sent or skipped." };
   try {
-    const gid = await deliver(db, m);
+    const gid = await deliver(db, m, marketing, unsubUrl);
     await db.from("outbox").update({ ghl_id: gid || null }).eq("id", m.id);
     return { id: m.id, ok: true };
   } catch (e) {
@@ -304,15 +322,15 @@ async function sendRow(db: SupabaseClient, m: Msg, by: string | null) {
     return { id: m.id, ok: false, error };
   }
 }
-const OUTCOLS = "id, channel, to_name, to_addr, subject, body, status, automation, family_id";
-async function autoSend(db: SupabaseClient, ghlSet: Row) {
+const OUTCOLS = "id, channel, to_name, to_addr, subject, body, status, automation, family_id, unsub_token";
+async function autoSend(db: SupabaseClient, ghlSet: Row, unsubUrl: string) {
   if (!ghlSet.send_on) return { sent: 0, note: "Sending through GHL is switched off." };
   const h = sydHour(); if (h < 8 || h >= 20) return { sent: 0, note: "Outside 8am to 8pm." };
   const { data: autos } = await db.from("automations").select("key, mode, approved_at");
   const ok = new Set((autos ?? []).filter((a) => a.mode === "send" && a.approved_at).map((a) => a.key));
   const { data: rows } = await db.from("outbox").select(OUTCOLS).eq("status", "queued").order("created_at").limit(25);
   const out = [];
-  for (const m of (rows ?? []) as (Msg & { automation: string | null })[]) if (m.automation && ok.has(m.automation)) out.push(await sendRow(db, m, null));
+  for (const m of (rows ?? []) as (Msg & { automation: string | null })[]) if (m.automation && ok.has(m.automation)) out.push(await sendRow(db, m, null, unsubUrl));
   return { sent: out.filter((x) => x.ok).length, failed: out.filter((x) => !x.ok).length };
 }
 
@@ -399,15 +417,19 @@ async function track(db: SupabaseClient, token: string, kind: "open" | "click", 
 }
 async function unsubscribe(db: SupabaseClient, token: string, op: string) {
   if (!/^[0-9a-f]{32}$/.test(token)) return { ok: false, error: "This link isn't complete. Reply to the email and we'll take you off the list." };
-  const { data: it } = await db.from("mail_items").select("id, job, email, family_id").eq("token", token).maybeSingle();
+  let { data: it } = await db.from("mail_items").select("id, job, email, family_id").eq("token", token).maybeSingle() as { data: Row | null };
+  if (!it) { // an automatic email (the Automations flows)
+    const { data: o } = await db.from("outbox").select("to_addr, family_id").eq("unsub_token", token).maybeSingle();
+    if (o?.to_addr) it = { id: null, job: null, email: o.to_addr, family_id: o.family_id };
+  }
   if (!it) return { ok: false, error: "We couldn't find that email. Reply to it and we'll take you off the list." };
-  const email = s(it.email).toLowerCase(), [u, d] = email.split("@"), masked = (u[0] ?? "") + "*".repeat(Math.max(2, u.length - 1)) + "@" + d;
+  const email = s(it.email).trim().toLowerCase(), [u, d] = email.split("@"), masked = (u[0] ?? "") + "*".repeat(Math.max(2, u.length - 1)) + "@" + d;
   if (op === "unsub") {
-    await db.from("mail_suppress").upsert({ email, family_id: it.family_id, why: "Unsubscribe link", job: it.job, by: null });
-    await db.from("mail_events").insert({ job: it.job, item: it.id, kind: "unsub" });
+    const { error } = await db.from("mail_suppress").upsert({ email, family_id: it.family_id, why: "Unsubscribe link", job: it.job, by: null }); if (error) throw new Error(error.message);
+    if (it.id) await db.from("mail_events").insert({ job: it.job, item: it.id, kind: "unsub" });
   } else if (op === "undo") {
     await db.from("mail_suppress").delete().eq("email", email);
-    await db.from("mail_events").insert({ job: it.job, item: it.id, kind: "resub" });
+    if (it.id) await db.from("mail_events").insert({ job: it.job, item: it.id, kind: "resub" });
   }
   const { data: sup } = await db.from("mail_suppress").select("email").eq("email", email).maybeSingle();
   return { ok: true, email: masked, unsubscribed: !!sup };
@@ -449,7 +471,7 @@ Deno.serve(async (req) => {
     if (!lock) return json({ ok: true, busy: true });
     const out: Row = {};
     try {
-      out.auto = await autoSend(db, ghlSet).catch((e) => ({ error: String(e).slice(0, 200) }));
+      out.auto = await autoSend(db, ghlSet, unsubUrl).catch((e) => ({ error: String(e).slice(0, 200) }));
       out.daily = await dailyTick(db, studio, ghlSet, hubBase).catch((e) => ({ error: String(e).slice(0, 200) }));
       out.mail = await mailTick(db, 35000, fnUrl, unsubUrl).catch((e) => ({ error: String(e).slice(0, 200) }));
       out.inbox = await inboxSync(db, 70000).catch((e) => ({ error: String(e).slice(0, 200) }));
@@ -506,6 +528,7 @@ Deno.serve(async (req) => {
       }
       if (more) return json({ ok: true, more: true, page, started, got });
       await db.from("ghl_contacts").delete().lt("pulled_at", started);
+      await db.rpc("ghl_quiet"); // nobody we've heard from in 12 months: hidden in the hub
       const { count } = await db.from("ghl_contacts").select("id", { count: "exact", head: true });
       await putSetting(db, "ghl", { ...(await setting(db, "ghl")), location_id: LOC, last_pull: new Date().toISOString(), contacts: count ?? 0 });
       return json({ ok: true, more: false, got, contacts: count ?? 0 });
@@ -547,7 +570,7 @@ Deno.serve(async (req) => {
       if (!(await may("messages", "view"))) return noAccess();
       const { data: m } = await db.from("outbox").select(OUTCOLS).eq("id", s(body.id)).maybeSingle();
       if (!m) return json({ ok: false, error: "Message not found." }, 404);
-      return json(await sendRow(db, m as Msg, (me as string | null) ?? null));
+      return json(await sendRow(db, m as Msg, (me as string | null) ?? null, unsubUrl));
     }
     // a staff member writes to one family: a text, or an email
     if (act === "text" || act === "email") {
@@ -561,7 +584,7 @@ Deno.serve(async (req) => {
       const { data: row, error } = await db.from("outbox").insert({ family_id: f.id, channel: act === "text" ? "sms" : "email", to_name: [f.parent_first, f.parent_last].filter(Boolean).join(" "),
         to_addr: act === "text" ? f.mobile : f.email, subject: act === "email" ? subject : null, body: act === "text" ? smsClean(text) : text, status: "queued" }).select(OUTCOLS).single();
       if (error || !row) return json({ ok: false, error: error?.message ?? "Could not save the message." });
-      return json(await sendRow(db, row as Msg, (me as string | null) ?? null));
+      return json(await sendRow(db, row as Msg, (me as string | null) ?? null, unsubUrl));
     }
 
     // family emails
