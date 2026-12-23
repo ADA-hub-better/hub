@@ -376,7 +376,7 @@ function shell(inner) {
   ${navList().map(([k, t, sh]) => k === 'hd' ? `<div class="nav-hd">${t}</div>` :
     `<a href="#/${k}" class="${navOn(r, k) ? 'on' : ''} ${mobNav().includes(k) ? '' : 'mob-hide'}">${icon(k)}<span class="l">${t}</span><span class="sh">${sh}</span>${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join('')}
   <a href="javascript:void 0" class="more ${mobNav().includes(r.name) || ['family', 'class'].includes(r.name) ? '' : 'on'}" data-act="more-open">${icon('more')}<span class="sh">More</span>${navList().filter(x => x[0] !== 'hd' && !mobNav().includes(x[0])).some(x => n[x[0]]) ? '<span class="count">•</span>' : ''}</a>
-  </nav><div class="me"><div class="b">${esc(S.me.name)}</div><div class="muted tiny">${esc(S.me.role)}</div><button class="btn sm" style="margin-top:8px" data-act="push-open">Phone alerts</button>${DB.demo || !window.PublicKeyCredential ? '' : '<button class="btn sm" style="margin-top:8px" data-act="pk-open">Passkeys</button>'}${DB.demo ? '' : '<button class="btn sm" style="margin-top:8px" data-act="signout">Sign out</button>'}${installBtn()}</div></aside>
+  </nav><div class="me"><div class="b">${esc(S.me.name)}</div><div class="muted tiny">${esc(S.me.role)}</div><button class="btn sm" style="margin-top:8px" data-act="push-open">Phone alerts</button>${DB.demo || !window.PublicKeyCredential ? '' : '<button class="btn sm" style="margin-top:8px" data-act="pk-open">Passkeys</button>'}${DB.demo ? '' : '<button class="btn sm" style="margin-top:8px" data-act="signout">Sign out</button>'}${installBtn()}${UX.look()}</div></aside>
   <main class="main" id="main">${inner}</main></div>`;
 }
 const navOn = (r, k) => r.name === k || (k === 'families' && r.name === 'family') || (k === 'timetable' && r.name === 'class') || (k === 'events' && ['build', 'eventpack'].includes(r.name));
@@ -396,7 +396,7 @@ function draw() {
   afterDrawInbox(); pwaBadge(); pwaBar();
   if (r.name === 'today' && installBtn() && !localStorage.getItem('pwa-hide') && $('#main')) $('#main').insertAdjacentHTML('afterbegin', `<div class="card pwa-card row between"><div class="row"><img src="img/icon-192.png" alt="" width="40" height="40" style="border-radius:10px"><div><b>Install the hub</b><div class="muted small">Its own icon, full screen, opens instantly.</div></div></div><div class="row">${installBtn().replace(/style="[^"]*"/, '')}<button class="btn sm" data-act="pwa-hide">Not now</button></div></div>`);
   Back.sync();
-  if (focus && document.getElementById(focus)) { const el = document.getElementById(focus); el.focus(); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); }
+  if (focus === 'main') UX.toMain(); else if (focus && document.getElementById(focus)) { const el = document.getElementById(focus); el.focus(); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); }
 }
 async function refresh(tables) { await load(tables); UI.keepScroll = true; draw(); }
 const SCREENS = {};
@@ -1165,7 +1165,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal('
 const IN = { box: 'open', chan: '', q: '', list: [], counts: {}, sel: null, thread: null, msgs: [], notes: [], limit: 50, last: 0, loading: false, draft: {}, subj: {}, pend: null, synced: 0, bottom: false };
 const CHAN = { sms: 'Text', email: 'Email', fb: 'Facebook', ig: 'Instagram', call: 'Call' };
 const BOXES = [['open', 'Open'], ['unread', 'Unread'], ['reply', 'Reply needed'], ['mine', 'Mine'], ['done', 'Done'], ['all', 'All']];
-const avatarCol = n => { let h = 0; for (const c of String(n || '?')) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 45% 48%)`; };
+const avatarCol = n => { let h = 0; for (const c of String(n || '?')) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 45% 32%)`; };
 const ini = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?';
 const ago = ts => { if (!ts) return ''; const m = Math.round((Date.now() - Date.parse(ts)) / 6e4); if (m < 1) return 'now'; if (m < 60) return m + 'm'; const h = Math.round(m / 60); if (h < 24) return h + 'h'; const d = Math.round(h / 24); return d < 7 ? d + 'd' : fmtD(iso(new Date(ts))); };
 const famForThread = t => t ? (S.families.find(f => t.mobile9 && [m9(f.mobile), m9(f.mobile2)].includes(t.mobile9)) || S.families.find(f => t.email && f.email && f.email.toLowerCase() === t.email)) : null;
@@ -1705,7 +1705,7 @@ Object.assign(ACT, {
     const n = counts(), r = route();
     const m = document.createElement('div'); m.className = 'sheet'; m.id = 'modal';
     m.innerHTML = `<div class="box"><div class="grab"></div><button class="qs-btn" data-act="qs-open" style="margin-bottom:12px">${icon('search')}<span>Search families, classes…</span></button><div class="grid3">${navList().filter(x => x[0] !== 'hd' && !mobNav().includes(x[0])).map(([k, t]) => `<a href="#/${k}" data-act="close-go" data-v="${k}" style="${navOn(r, k) ? 'outline:2px solid var(--brand)' : ''}">${icon(k)}${esc(t)}${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join('')}</div>
-      <div class="row between" style="margin-top:14px"><span class="small muted">${esc(S.me.name)} · ${esc(S.me.role)}</span><span class="row" style="gap:6px"><button class="btn sm" data-act="push-open">Phone alerts</button>${DB.demo ? '' : '<button class="btn sm" data-act="signout">Sign out</button>'}</span></div></div>`;
+      <div class="row between" style="margin-top:14px"><span class="small muted">${esc(S.me.name)} · ${esc(S.me.role)}</span><span class="row" style="gap:6px"><button class="btn sm" data-act="push-open">Phone alerts</button>${DB.demo ? '' : '<button class="btn sm" data-act="signout">Sign out</button>'}</span></div><div class="row between" style="margin-top:12px"><span class="small muted">Light or dark</span>${UX.look()}</div></div>`;
     m.addEventListener('mousedown', e => { if (e.target === m) closeModal(); });
     document.body.appendChild(m);
   },
@@ -1926,6 +1926,10 @@ SCREENS.dashboard = () => {
   const fill = S.classes.filter(c => c.active && c.capacity).map(c => ({ c, n: regularCount(c.id), p: regularCount(c.id) / c.capacity })).sort((a, b) => b.p - a.p);
   const reasons = {}; S.cancellations.filter(c => (c.created_at || '').slice(0, 10) >= addDays(t, -180) && !['withdrawn', 'saved'].includes(c.status)).forEach(c => reasons[c.reason || 'Other'] = (reasons[c.reason || 'Other'] || 0) + 1);
   const sources = {}; S.families.filter(f => (f.created_at || '').slice(0, 10) >= addDays(t, -180)).forEach(f => { const k = f.source || 'Not recorded'; sources[k] = (sources[k] || 0) + 1; });
+  // enquiries by the ad or link they tapped (utm words on the link). One event booking counts once, however many children or days.
+  const ads = {}, adRefs = new Set(), adIn = x => x.utm && (x.created_at || '').slice(0, 10) >= addDays(t, -180);
+  (S.pass_requests || []).filter(adIn).forEach(x => ads[x.utm] = (ads[x.utm] || 0) + 1);
+  (S.event_bookings || []).filter(x => adIn(x) && x.status !== 'cancelled' && !adRefs.has(x.ref) && adRefs.add(x.ref)).forEach(x => ads[x.utm] = (ads[x.utm] || 0) + 1);
   const tile = (v, l, sub = '') => `<div class="kpi"><b>${v}</b><span>${l}</span>${sub ? `<div class="tiny muted">${sub}</div>` : ''}</div>`;
   const barList = (obj, empty) => { const e = Object.entries(obj).sort((a, b) => b[1] - a[1]), mx = Math.max(1, ...e.map(x => x[1])); return e.length ? `<div class="hbars">${e.map(([k, v]) => `<div class="hb" title="${esc(k)}: ${v}"><span class="l">${esc(k)}</span><span class="track"><i style="width:${Math.max(3, 100 * v / mx)}%"></i></span><b>${v}</b></div>`).join('')}</div>` : `<p class="empty">${empty}</p>`; };
   const mx = Math.max(1, ...series.map(s => Math.max(s.join, s.leave))), H = 160;
@@ -1942,6 +1946,7 @@ SCREENS.dashboard = () => {
       <section class="card"><div class="sec-title"><h2>Classes with room</h2><span class="muted small">worth promoting</span></div>${fillList(fill.slice(-8).reverse())}</section>
       <section class="card"><h2>Why families leave</h2><p class="muted small" style="margin-top:-6px">Last 6 months</p>${barList(reasons, 'No cancellations in 6 months.')}</section>
       <section class="card"><h2>How new families found you</h2><p class="muted small" style="margin-top:-6px">Last 6 months</p>${barList(sources, 'No new families in 6 months.')}</section>
+      <section class="card ads"><div class="sec-title"><h2>Enquiries from ads and links</h2><button class="btn sm" data-act="book-link">Make a link</button></div><p class="muted small" style="margin-top:-6px">Last 6 months</p>${barList(ads, 'None yet. Make a link for each ad, and bookings from it are counted here.')}</section>
     </div>`;
 };
 const fillList = rows => `<div class="hbars">${rows.map(({ c, n, p }) => `<a class="hb" href="#/class/${c.id}/${nextDate(c.day)}" title="${esc(c.name)} ${DAYS[c.day]} ${fmtT(c.start_time)}: ${n} of ${c.capacity}"><span class="l">${esc(c.name)} <span class="muted">${DAYS[c.day].slice(0, 3)} ${fmtT(c.start_time)}</span></span><span class="track"><i style="width:${Math.max(2, Math.min(100, 100 * p))}%;${p >= .9 ? 'background:var(--c-leave)' : ''}"></i></span><b>${n}/${c.capacity}</b></a>`).join('')}</div>`;
@@ -1951,16 +1956,16 @@ document.addEventListener('focusin', e => { const w = e.target.closest && e.targ
 // ---------- sign-in & start ----------
 function authScreen(msg = '') {
   $('#app').innerHTML = `<div class="auth"><div class="card"><img src="img/logo.png" alt="Ascendance Academy"><h1>Staff sign in</h1><p class="muted">Ascendance Hub: classes, families, class passes and memberships.</p>
-    <form id="authForm" class="stack" style="margin-top:14px">${field('Email', '<input name="email" type="email" autocomplete="email" required>')}${field('Password (leave blank to get an email link)', '<input name="password" type="password" autocomplete="current-password">')}
+    <form id="authForm" class="stack" style="margin-top:14px">${field('Email', '<input name="email" type="email" autocomplete="email" required>')}${UX.password('password', 'Password (leave blank to get an email link)')}
     <button class="btn pri" style="width:100%">Sign in</button></form>${window.PublicKeyCredential ? '<button class="btn" id="pkBtn" style="width:100%;margin-top:8px">Sign in with a passkey</button>' : ''}<p id="authMsg" class="small" style="margin-top:12px">${msg}</p>
     <p class="muted tiny">Only people on the staff list can get in. The owner adds staff in Settings. <a href="?demo=1">Try the demo</a></p></div></div>`;
   if ($('#pkBtn')) $('#pkBtn').onclick = async () => { const m = $('#authMsg'); m.textContent = 'Waiting for your passkey…';
     try { await DB.auth.passkey(); start(); } catch (err) { m.textContent = /disabled/i.test(err.message) ? 'Passkeys aren\'t switched on for the hub yet. Use your email for now.' : /not.?found|no credential|cancel|abort|not allowed/i.test(err.message) ? 'No passkey for the hub on this device yet. Sign in with your email, then add one from the menu (Passkeys).' : err.message; } };
   $('#authForm').onsubmit = async e => {
-    e.preventDefault(); const v = data(e.target), m = $('#authMsg'), b = e.target.querySelector('button');
-    if (b.disabled) return; b.disabled = true; m.textContent = v.password ? 'Signing in…' : 'Sending…';
+    e.preventDefault(); const v = data(e.target), m = $('#authMsg'), b = e.target.querySelector('button.pri'), pw = e.target.password;
+    if (b.disabled) return; UX.bad(e.target, []); UX.hidePw(e.target); b.disabled = true; m.className = 'small'; m.textContent = v.password ? 'Signing in…' : 'Sending…';
     try { if (v.password) { await DB.auth.password(v.email, v.password); start(); } else { await DB.auth.link(v.email); codeBox(v.email); setTimeout(() => { b.disabled = false; }, 60000); return; } }
-    catch (err) { m.textContent = /rate limit|over_email/i.test(err.message) ? 'The hub has sent too many sign-in emails in the last hour, so this one wasn\'t sent. Please wait an hour and try once more.' : /saving new user/i.test(err.message) ? 'A sign-in email is already on its way. Check your inbox (and junk folder).' : err.message; }
+    catch (err) { if (/invalid login/i.test(err.message)) UX.bad(e.target, [[pw, 'That email and password don\'t match. Try again, or leave the password blank to get an email link.']]), m.textContent = ''; else m.textContent = /rate limit|over_email/i.test(err.message) ? 'The hub has sent too many sign-in emails in the last hour, so this one wasn\'t sent. Please wait an hour and try once more.' : /saving new user/i.test(err.message) ? 'A sign-in email is already on its way. Check your inbox (and junk folder).' : err.message; }
     b.disabled = false;
   };
 }
@@ -1991,6 +1996,12 @@ async function start() {
 function reRound() { const d = new Date(); return String(d.getMonth() >= 8 ? d.getFullYear() + 1 : d.getFullYear()); }
 function pageUrl(path, tok) { return new URL(path + '/', location.href.split('#')[0].split('?')[0]).href + '?t=' + tok + (DB.demo ? '&demo=1' : ''); }
 function newTok() { const a = new Uint8Array(32); crypto.getRandomValues(a); return [...a].map(b => b.toString(16).padStart(2, '0')).join(''); }
+// a booking link that says which ad it was on: ?utm_source=facebook&utm_campaign=summer-acro-video
+function adLink() {
+  const b = $('#adLink'); if (!b) return; const v = n => b.querySelector(`[name=${n}]`).value, u = new URL(v('page'));
+  u.searchParams.set('utm_source', v('where')); const ad = v('ad').trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, ''); if (ad) u.searchParams.set('utm_campaign', ad); $('#adOut').value = u.href;
+}
+['input', 'change'].forEach(t => document.addEventListener(t, e => { if (e.target.closest && e.target.closest('#adLink')) adLink(); }));
 function copyText(t, msg) { navigator.clipboard.writeText(t).then(() => toast(msg || 'Link copied'), () => prompt('Copy this link', t)); }
 function webNew() { return (S.pass_requests || []).filter(r => r.status === 'new'); }
 function wlAccepted() { return (S.waitlist || []).filter(w => w.status === 'accepted'); }
@@ -2006,7 +2017,7 @@ function webItem(r) {
   const c = cls(r.class_id), full = c && regularCount(c.id) >= c.capacity, refF = r.referrer_family_id && S._families[r.referrer_family_id];
   return `<div class="item stack-m"><span class="av">${esc(((r.child_first || '?')[0] + ((r.child_last || '')[0] || '')).toUpperCase())}</span><div class="grow"><div class="t">${esc(r.child_first)} ${esc(r.child_last || '')} <span class="muted small" style="font-weight:400">${esc(yearLabel(r.school_year))}</span> ${r.status === 'new' ? '' : st(r.status === 'waitlist' ? 'Waitlist' : r.status === 'declined' ? 'Not now' : r.status)} ${full ? chip('Class full', 'err') : ''}</div>
     <div class="s">${c ? 'Wants ' + esc(c.name) + ' ' + DAYS[c.day].slice(0, 3) + ' ' + fmtT(c.start_time) : 'No class picked'}${r.start_date ? ' from ' + fmtD(r.start_date) : ''} · ${esc(r.parent_first)} ${esc(r.parent_last || '')} · <a href="tel:${esc(r.mobile)}">${esc(r.mobile)}</a>${r.email ? ' · ' + esc(r.email) : ''}</div>
-    <div class="s">${r.source ? esc(r.source) + ' · ' : ''}${refF ? `${icon('gift').replace('<svg', '<svg style="width:14px;height:14px;vertical-align:-2px"')} referred by <a href="#/family/${refF.id}">${esc(fname(refF))}</a> · ` : r.ref_code ? 'code ' + esc(r.ref_code) + ' · ' : ''}received ${fmtTS(r.created_at)} · ${r.consent_at ? 'parent agreed' : 'parent\'s OK not recorded'}${r.medical ? ' · ' + chip('Medical: ' + r.medical, 'err') : ''}${r.note ? ' · "' + esc(r.note) + '"' : ''}</div></div>
+    <div class="s">${r.source ? esc(r.source) + ' · ' : ''}${r.utm ? 'link: ' + esc(r.utm) + ' · ' : ''}${refF ? `${icon('gift').replace('<svg', '<svg style="width:14px;height:14px;vertical-align:-2px"')} referred by <a href="#/family/${refF.id}">${esc(fname(refF))}</a> · ` : r.ref_code ? 'code ' + esc(r.ref_code) + ' · ' : ''}received ${fmtTS(r.created_at)} · ${r.consent_at ? 'parent agreed' : 'parent\'s OK not recorded'}${r.medical ? ' · ' + chip('Medical: ' + r.medical, 'err') : ''}${r.note ? ' · "' + esc(r.note) + '"' : ''}</div></div>
     ${r.status === 'new' ? `<div class="acts"><button class="btn sm pri" data-act="web-book" data-id="${r.id}">Book pass</button>${c ? `<button class="btn sm" data-act="web-wait" data-id="${r.id}">Waitlist</button>` : ''}<button class="btn sm" data-act="web-no" data-id="${r.id}">Not now</button></div>` : r.family_id ? `<a class="btn sm" href="#/family/${r.family_id}">Family</a>` : ''}</div>`;
 }
 function passesExtra(tab, sets) {
@@ -2082,7 +2093,11 @@ Object.assign(ACT, {
   're-copy': d => { const r = S.reenrol.find(x => x.id === d.id); copyText(pageUrl('enrol', r.token)); },
   're-text': d => { const r = S.reenrol.find(x => x.id === d.id), f = fam(r.family_id), a = S._auto.reenrol_invite; ACT['text-family']({ id: f.id, text: render(a ? a.body : '{link}', vars(f, kids(f.id).filter(s => ['active', 'hold'].includes(s.status)), { link: pageUrl('enrol', r.token), round: r.round })) }); },
   're-set': d => guard(async () => { await DB.update('reenrol', d.id, { status: d.v, responded_at: new Date().toISOString(), note: 'Marked by ' + S.me.name.split(' ')[0] }); await refresh(['reenrol']); }, 'Saved'),
-  'book-link': () => { const u = new URL('book/', location.href.split('#')[0].split('?')[0]).href + (DB.demo ? '?demo=1' : ''); modal('Website booking page', `<p>Link this from the website's "Book a class pass" button and from Instagram. Bookings arrive under Class passes, From the website.</p><input readonly value="${esc(u)}" onclick="this.select()" aria-label="Booking link"><p class="muted small">Add <code>?class=</code> and a class id to pre-pick a class. Families' friend links add <code>?ref=CODE</code>.</p><div class="row" style="margin-top:10px"><button class="btn pri" data-act="copy-url" data-u="${esc(u)}">Copy link</button><a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Open</a></div>`); },
+  'book-link': () => { const u = new URL('book/', location.href.split('#')[0].split('?')[0]).href + (DB.demo ? '?demo=1' : ''); modal('Website booking page', `<p>Link this from the website's "Book a class pass" button and from Instagram. Bookings arrive under Class passes, From the website.</p><input readonly value="${esc(u)}" onclick="this.select()" aria-label="Booking link"><p class="muted small">Add <code>?class=</code> and a class id to pre-pick a class. Families' friend links add <code>?ref=CODE</code>.</p><div class="row" style="margin-top:10px"><button class="btn pri" data-act="copy-url" data-u="${esc(u)}">Copy link</button><a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Open</a></div>
+    <h3 style="margin:20px 0 4px">Link for an ad or post</h3><p class="muted small" style="margin:0 0 10px">Use a different link for each ad. The Dashboard then shows how many bookings each one brought.</p>
+    <div class="form" id="adLink">${(() => { const ev = (S.events || []).filter(e => e.slug && e.pack === 'live'); return ev.length ? field('Page', `<select name="page">${opt(u, 'Class pass booking', u)}${ev.map(e => opt(eventUrl(e), e.name, u)).join('')}</select>`) : `<input type="hidden" name="page" value="${esc(u)}">`; })()}${field('Where will it go?', `<select name="where">${['Facebook', 'Instagram', 'Google', 'Email', 'Flyer', 'Other'].map(x => opt(x.toLowerCase(), x, 'facebook')).join('')}</select>`)}${field('Name for this ad', inp('ad', '', 'text', 'maxlength="50" placeholder="e.g. Summer acro video"'))}</div>
+    <input readonly id="adOut" onclick="this.select()" aria-label="Link for this ad" style="margin-top:10px"><div class="row" style="margin-top:10px"><button class="btn" data-act="ad-copy">Copy ad link</button></div>`, { nofocus: true }); adLink(); },
+  'ad-copy': () => { const x = $('#adLink [name=ad]'); if (!x.value.trim()) return UX.bad($('#adLink'), [[x, 'Give this ad a name first.']]); copyText($('#adOut').value, 'Ad link copied'); },
   'copy-url': d => copyText(d.u),
   'web-book': d => { const r = S.pass_requests.find(x => x.id === d.id); passForm({ req: r.id, parent_first: r.parent_first, parent_last: r.parent_last || '', mobile: r.mobile, email: r.email || '', consent: r.consent_at, source: r.referrer_family_id ? 'Friend or family' : (r.source || 'Website'), first: r.child_first, last: r.child_last || '', school_year: r.school_year || '', medical: r.medical || '', pass_start: r.start_date, first_class_id: r.class_id }); },
   'web-wait': d => guard(async () => {
@@ -3169,23 +3184,23 @@ const whenText = a => a.custom ? trigText(a.trigger, a.trigger_days) : a.descrip
 
 (function css() {
   const st = document.createElement('style');
-  st.textContent = `.ap-master{margin-bottom:14px}.ap-stats{display:flex;flex-wrap:wrap;gap:18px;margin-top:12px;font-size:14px;color:var(--muted,#6b6478)}.ap-stats b{color:var(--ink,#221d2b);font-size:18px}
-  .ap-grp{background:var(--card,#fff);border:1px solid var(--line,#e7e2ee);border-radius:14px;margin:0 0 12px;overflow:hidden}
-  .ap-grp>h3{margin:0;padding:11px 16px;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--bg-2,#f7f5fa)}
-  .ap-row{display:flex;gap:12px;align-items:center;padding:11px 16px;border-top:1px solid var(--line,#eee);cursor:pointer}.ap-row:hover{background:rgba(0,0,0,.025)}
-  .ap-row .t{flex:1;min-width:0}.ap-row .n{font-weight:600}.ap-row .w{font-size:12.5px;color:var(--muted,#776f86);margin-top:2px}.ap-row .p{font-size:12.5px;color:var(--muted,#776f86);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .ap-sw{position:relative;width:42px;height:24px;flex:none;display:inline-block;border:0;padding:0;background:none;cursor:pointer}.ap-sw:disabled{cursor:not-allowed}.ap-sw i{position:absolute;inset:0;border-radius:24px;background:#d6d1de;transition:.15s}
+  st.textContent = `.ap-master{margin-bottom:14px}.ap-stats{display:flex;flex-wrap:wrap;gap:18px;margin-top:12px;font-size:14px;color:var(--ink-3)}.ap-stats b{color:var(--ink);font-size:18px}
+  .ap-grp{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin:0 0 12px;overflow:hidden}
+  .ap-grp>h3{margin:0;padding:11px 16px;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--panel-2)}
+  .ap-row{display:flex;gap:12px;align-items:center;padding:11px 16px;border-top:1px solid var(--line);cursor:pointer}.ap-row:hover{background:var(--panel-2)}
+  .ap-row .t{flex:1;min-width:0}.ap-row .n{font-weight:600}.ap-row .w{font-size:12.5px;color:var(--ink-3);margin-top:2px}.ap-row .p{font-size:12.5px;color:var(--ink-3);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ap-sw{position:relative;width:42px;height:24px;flex:none;display:inline-block;border:0;padding:0;background:none;cursor:pointer}.ap-sw:disabled{cursor:not-allowed}.ap-sw i{position:absolute;inset:0;border-radius:24px;background:var(--line-2);transition:.15s}
   .ap-sw i:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;border-radius:50%;background:#fff;transition:.15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
   .ap-sw.on i{background:#2e9b57}.ap-sw.on i:before{transform:translateX(18px)}.ap-sw:disabled i{opacity:.5}
   .wf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
-  .wf{background:var(--card,#fff);border:1px solid var(--line,#e7e2ee);border-radius:14px;padding:14px 16px}.wf h3{margin:0 0 2px}
+  .wf{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}.wf h3{margin:0 0 2px}
   .wf-flow{margin-top:12px;display:flex;flex-direction:column;align-items:stretch}
-  .wf-node{border:1px solid var(--line,#e7e2ee);border-radius:10px;padding:8px 11px;background:#fff;font-size:13.5px;cursor:pointer;position:relative}
-  .wf-node:hover{border-color:#b9a6d8}.wf-node.trig{background:#f1ecff;border-color:#d8ccf5;cursor:default;font-weight:600}
-  .wf-node.wait{background:#f7f5fa;border-style:dashed;cursor:default;color:var(--muted,#776f86);font-size:12.5px;align-self:center;padding:4px 12px;border-radius:20px}
-  .wf-node .k{font-size:12px;color:var(--muted,#776f86)}
+  .wf-node{border:1px solid var(--line);border-radius:10px;padding:8px 11px;background:var(--panel);font-size:13.5px;cursor:pointer;position:relative}
+  .wf-node:hover{border-color:var(--brand)}.wf-node.trig{background:var(--brand-soft);border-color:var(--line-2);cursor:default;font-weight:600}
+  .wf-node.wait{background:var(--panel-2);border-style:dashed;cursor:default;color:var(--ink-3);font-size:12.5px;align-self:center;padding:4px 12px;border-radius:20px}
+  .wf-node .k{font-size:12px;color:var(--ink-3)}
   .wf-node .r{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px}
-  .wf-line{width:2px;height:14px;background:#d6d1de;align-self:center}
+  .wf-line{width:2px;height:14px;background:var(--line-2);align-self:center}
   .wf-add{margin-top:10px}`;
   document.head.appendChild(st);
 })();
@@ -3811,7 +3826,7 @@ SCREENS.eventpack = id => {
   const job = (MAIL.jobs || []).find(j => j.id === d.mail_job);
   return head(esc(e.name), `${esc(EV_KIND[e.kind] || '')} · ${gs.length ? fmtD(gs[0].date) + (gs.length > 1 ? ' to ' + fmtD(gs[gs.length - 1].date) : '') : ''} · ${chip(st[0], st[1])}`,
       `<a class="btn" href="#/events/${id}">Bookings & days</a>${can('events', 'approve') && !live ? `<button class="btn pri" data-act="evp-approve" data-id="${id}">Approve everything and go live</button>` : ''}${live && can('events', 'approve') ? `<button class="btn" data-act="evp-close" data-id="${id}">Close bookings</button>` : ''}`) +
-    (live ? '' : `<div class="card" style="margin-bottom:12px;background:#fff8e6"><b>Nothing is live yet.</b> Look through every piece below. ${can('events', 'approve') ? 'Approve everything and go live opens bookings and switches the event\'s texts on (they still follow the master sending switch).' : 'An owner approves the whole event.'}</div>`) +
+    (live ? '' : `<div class="card" style="margin-bottom:12px;background:var(--star-soft)"><b>Nothing is live yet.</b> Look through every piece below. ${can('events', 'approve') ? 'Approve everything and go live opens bookings and switches the event\'s texts on (they still follow the master sending switch).' : 'An owner approves the whole event.'}</div>`) +
     sec('Summary', `<div class="list"><div class="item"><div class="grow"><div class="t">${esc(d.tagline || '')}</div><div class="s">${gs.length} day${gs.length === 1 ? '' : 's'} · ${esc(d.times || '')} · ages ${esc(d.ages || '')} · ${esc(d.price_note || '')} · ${gs[0] && gs[0].capacity ? gs[0].capacity + ' places' + (gs.length > 1 ? ' a day' : '') : 'no limit'}</div></div></div>
       <div class="item"><div class="grow"><div class="t">${bk.length} booked so far</div><div class="s">${gs.map(g => `${esc(g.name)}: ${bk.filter(b => b.group_id === g.id).length}${g.capacity ? '/' + g.capacity : ''}`).join(' · ')}</div></div></div></div>
       <button class="btn sm" data-act="evp-edit" data-id="${id}">Edit the words</button>`) +

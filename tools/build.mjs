@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { transformSync } from 'esbuild';
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
-const FILES = { 'demo.js': 'demo.js', 'game.js': 'me/game.js', 'config.js': 'config.js', 'supabase.js': 'vendor/supabase.js', 'db.js': 'db.js', 'pub.js': 'pub.js', 'parent.js': 'parent.js', 'back.js': 'back.js', 'app.js': 'app.js', 'app.css': 'app.css', 'parent.css': 'parent.css' };
+const FILES = { 'demo.js': 'demo.js', 'game.js': 'me/game.js', 'config.js': 'config.js', 'ui.js': 'ui.js', 'supabase.js': 'vendor/supabase.js', 'db.js': 'db.js', 'pub.js': 'pub.js', 'parent.js': 'parent.js', 'back.js': 'back.js', 'app.js': 'app.js', 'app.css': 'app.css', 'parent.css': 'parent.css' };
 const arg = process.argv[2] || '', check = arg === 'check', LIST = 'site/a/files.json', had = existsSync(LIST) ? JSON.parse(rd(LIST, 'utf8')) : { version: '', files: {}, before: [] };
 if (!check && !/^\d{4}-\d\d-\d\d[a-z]$/.test(arg)) throw new Error('Give a version like 2026-12-23a');
 const names = {}, out = {}, stale = [];

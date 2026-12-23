@@ -8,6 +8,7 @@
     "test:speed": "node --test --test-concurrency=1 tests/speed/*.test.mjs",
     "test:privacy": "node --test --test-concurrency=1 tests/privacy/*.test.mjs",
     "test:limits": "node --test --test-concurrency=1 tests/limits/*.test.mjs",
+    "test:features": "node --test --test-concurrency=1 tests/features/*.test.mjs",
     "build": "node tools/build.mjs"
   },
   "devDependencies": {

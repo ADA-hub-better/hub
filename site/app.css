@@ -23,7 +23,6 @@ h1{font-size:24px;line-height:1.2;margin:0}h2{font-size:18px;margin:0 0 10px}h3{
 .shell{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
 .side{background:var(--panel);border-right:1px solid var(--line);padding:18px 12px;position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;gap:2px}
 .logo{display:flex;align-items:center;gap:10px;padding:2px 8px 16px}.logo img{height:44px;width:auto}
-:root[data-theme=dark] .logo img,.dark-logo .logo img{filter:brightness(1.6)}
 .nav a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;color:var(--ink-2);text-decoration:none;font-weight:500}
 .nav a:hover{background:var(--panel-2)}
 .nav a.on{background:var(--brand-soft);color:var(--brand-2);font-weight:600}
@@ -99,8 +98,8 @@ input:focus,select:focus,textarea:focus,.btn:focus-visible{outline:2px solid var
 .av{width:34px;height:34px;border-radius:50%;background:var(--brand-soft);color:var(--brand-2);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
 .mark{display:flex;gap:6px}
 .mark button{border:1px solid var(--line-2);background:var(--panel);border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:600;font-size:13px}
-.mark button.p.on{background:var(--ok);border-color:var(--ok);color:#fff}
-.mark button.a.on{background:var(--err);border-color:var(--err);color:#fff}
+.mark button.p.on{background:var(--ok);border-color:var(--ok);color:var(--brand-ink)}
+.mark button.a.on{background:var(--err);border-color:var(--err);color:var(--brand-ink)}
 
 /* skills matrix */
 .matrix{overflow:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
@@ -132,11 +131,11 @@ input:focus,select:focus,textarea:focus,.btn:focus-visible{outline:2px solid var
 .auth img{height:46px;margin-bottom:14px}
 
 /* kiosk */
-.kiosk{min-height:100vh;background:var(--brand);color:#fff;padding:24px}
+.kiosk{min-height:100vh;background:#6d45b3;color:#fff;padding:24px}
 .kiosk h1{font-size:34px}.kiosk .muted{color:rgba(255,255,255,.8)}
 .kiosk .tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin-top:18px}
 .kiosk .tile{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:16px;padding:18px;font-size:18px;text-align:left;cursor:pointer}
-.kiosk .tile.on{background:#fff;color:var(--brand-2)}
+.kiosk .tile.on{background:#fff;color:#5f3aa6}
 .kiosk .tile small{display:block;opacity:.8;font-size:14px}
 .kiosk input{font-size:20px;padding:14px;border-radius:12px;border:0;color:#1f1830;background:#fff}
 
@@ -209,7 +208,7 @@ input:focus,select:focus,textarea:focus,.btn:focus-visible{outline:2px solid var
 .btn svg{width:16px;height:16px;flex:none}
 a.kpi{display:block;text-decoration:none;color:inherit;transition:border-color .15s,transform .15s}
 a.kpi:hover{border-color:var(--brand);transform:translateY(-1px)}
-.kpi.hot{border-color:var(--star);background:var(--star-soft)}.kpi.hot b{color:var(--star-ink)}
+.kpi.hot{border-color:var(--star);background:var(--star-soft)}.kpi.hot b{color:var(--star-ink)}.kpi.hot span{color:var(--ink-2)}
 .kpi.zero b{color:var(--ink-3)}
 .empty-card{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:34px 16px;color:var(--ink-3)}
 .empty-card svg{width:34px;height:34px;color:var(--line-2)}.empty-card b{color:var(--ink-2);font-size:15px}
@@ -411,7 +410,7 @@ details>summary.tday{cursor:pointer}
 .evb-pick.on{outline:2px solid var(--brand);outline-offset:-2px}
 
 .art-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.art-th{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}.art-th.on{outline:3px solid var(--brand);outline-offset:-1px}
+.art-th{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}.art-th.on{outline:3px solid var(--brand);outline-offset:-1px}
 .art-th img{width:100%;height:110px;object-fit:cover;display:block}.art-tools{display:flex;gap:4px;flex-wrap:wrap;padding:6px;align-items:center}
 .art-add{border:2px dashed var(--line);border-radius:12px;min-height:150px;background:transparent;display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;font-weight:700;color:var(--brand);cursor:pointer;padding:10px;text-align:center;font:inherit;font-weight:700}
 
@@ -419,3 +418,21 @@ details>summary.tday{cursor:pointer}
 .tabs,.tt,.matrix,.seg,.side,.inbox-boxes,.tbl-wrap{overscroll-behavior-x:contain}
 .toast .link{background:none;border:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:0 0 0 6px}
 @media (max-width:860px){.toast{bottom:calc(84px + env(safe-area-inset-bottom))}}
+
+/* dark: the purple logo turns white, whether the device or the person chose dark */
+:root[data-theme=dark] :is(.logo img,.topbar img,.auth img,img.logo){filter:brightness(0) invert(1)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) :is(.logo img,.topbar img,.auth img,img.logo){filter:brightness(0) invert(1)}}
+@media print{:root,:root[data-theme]{color-scheme:light}}
+.look{align-self:flex-start}.look button{min-height:34px;font-size:13px}.side .look{display:flex;margin-top:8px}.side .look button{flex:1;padding:4px 6px}
+.look button:focus-visible{outline:2px solid var(--brand);outline-offset:-4px}.look button.on:focus-visible{outline-color:var(--brand-ink)}
+/* skip link: only there when the page has something to skip to, and only seen when tabbed to */
+.skip{position:fixed;left:12px;top:calc(8px + env(safe-area-inset-top));z-index:200;padding:11px 16px;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:600;transform:translateY(-200%)}
+.skip:focus{transform:none;outline:3px solid var(--brand);outline-offset:2px}body:not(:has(#main)) .skip{display:none}#main:focus{outline:0}
+/* the box that needs fixing */
+[aria-invalid=true]{border-color:var(--err)!important;box-shadow:0 0 0 1px var(--err)}.ferr{display:block;flex-basis:100%;color:var(--err);font-size:13px;font-weight:600;line-height:1.4;margin-top:4px}
+.kiosk .ferr{color:#fff}
+div.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink-2);font-weight:500}
+.pw{position:relative;font-size:15px;color:var(--ink)}.pw input{padding-right:68px}
+.pw button{position:absolute;right:2px;top:2px;bottom:2px;min-width:60px;border:0;background:none;border-radius:7px;color:var(--brand-2);font-size:13px;font-weight:600;cursor:pointer}.pw button:focus-visible{outline:2px solid var(--brand);outline-offset:-3px}
+@media (prefers-reduced-motion:reduce){*,::before,::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:0s!important;scroll-behavior:auto!important}}
+.ads .hb .l{white-space:normal;overflow-wrap:anywhere}

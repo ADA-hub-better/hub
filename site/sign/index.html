@@ -7,7 +7,8 @@
 <title>Sign your Ascendance Academy agreement</title>
 <link rel="icon" href="../img/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fsnholfgynnksapwqpyx.supabase.co" crossorigin>
-<script src="/a/config.6803520f.js" defer></script>
+<script src="/a/config.ffa3eb60.js" defer></script>
+<script src="/a/ui.c9917ef6.js" defer></script>
 <script src="/a/pub.7dba512a.js" defer></script>
 <style>
 :root{color-scheme:light;--g:#7e54c6;--g2:#5f3aa6;--g3:#3f2575;--mint:#f1eafc;--red:#b3261e;--ink:#1f1830;--ink2:#4f4563;--ink3:#7d7391;--line:#e3d6f7}
@@ -36,6 +37,7 @@ canvas{width:100%;height:180px;border:1px solid var(--line);border-radius:12px;b
 .hint{color:var(--ink3);font-size:13px;margin:6px 0 16px}
 .go{width:100%;border:0;border-radius:999px;background:var(--g);color:#fff;font:inherit;font-weight:700;font-size:17px;padding:14px;cursor:pointer}.go:disabled{opacity:.6}
 .err{color:var(--red);font-size:14px;margin:10px 0 0;min-height:1em}
+.ferr{display:block;color:var(--red);font-size:14px;font-weight:600;margin:-8px 0 14px}canvas+.ferr{margin:6px 0}[aria-invalid=true]{border-color:var(--red)!important;outline:2px solid var(--red)}input:focus-visible,button:focus-visible,canvas:focus-visible{outline:3px solid var(--g);outline-offset:2px}
 .foot{color:var(--ink3);font-size:14px;margin:14px 0 0}
 .up{display:block;border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;cursor:pointer;color:var(--g2);font-weight:600}
 .up input{display:none}
@@ -88,7 +90,7 @@ a{color:var(--g2)}
   root.innerHTML = head + certCard() + `<div class="card"><div class="terms"><b>${cx ? 'Membership terms' : 'Terms'}</b>${esc(r.terms)}</div>
     <form id="f" novalidate><label class="ck"><input type="checkbox" name="agree"> <span>${agree}</span></label>
     <label class="lab" for="nm">Your full name</label><input class="nm" id="nm" name="name" autocomplete="name" value="${esc(r.parent || '')}">
-    <div class="padh"><span class="lab" style="margin:0">Sign in the box</span><button type="button" class="pill" id="clr">Clear</button></div><canvas id="pad" aria-label="Signature pad"></canvas><p class="hint">Use your finger or mouse.</p>
+    <div class="padh"><span class="lab" style="margin:0">Sign in the box</span><button type="button" class="pill" id="clr">Clear</button></div><canvas id="pad" tabindex="-1" aria-label="Signature pad"></canvas><p class="hint">Use your finger or mouse.</p>
     <button class="go">${cx ? 'Sign and confirm' : 'Sign the agreement'}</button><p class="err" id="msg"></p></form>
     <p class="foot">If any of these details are incorrect, please ${callUs} before signing. <a href="../privacy/" target="_blank" rel="noopener">Privacy</a></p></div>`;
   bindCert();
@@ -102,15 +104,13 @@ a{color:var(--g2)}
   const size = () => { const b = c.getBoundingClientRect(), d = window.devicePixelRatio || 1; c.width = b.width * d; c.height = b.height * d; ctx.scale(d, d); ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#1f1830'; paint(); };
   size(); window.addEventListener('resize', size);
   const pt = e => { const b = c.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
-  c.addEventListener('pointerdown', e => { drawing = true; c.setPointerCapture(e.pointerId); last = pt(e); lines.push([last]); ctx.beginPath(); ctx.moveTo(...last); });
+  c.addEventListener('pointerdown', e => { UX.clear(c); drawing = true; c.setPointerCapture(e.pointerId); last = pt(e); lines.push([last]); ctx.beginPath(); ctx.moveTo(...last); });
   c.addEventListener('pointermove', e => { if (!drawing) return; const p = pt(e); ink += Math.hypot(p[0] - last[0], p[1] - last[1]); last = p; lines[lines.length - 1].push(p); ctx.lineTo(...p); ctx.stroke(); });
   ['pointerup', 'pointercancel'].forEach(ev => c.addEventListener(ev, () => { drawing = false; keep(); }));
   document.getElementById('clr').onclick = () => { ctx.clearRect(0, 0, c.width, c.height); ink = 0; lines = []; keep(); };
   document.getElementById('f').onsubmit = async e => {
     e.preventDefault(); const f = e.target, m = document.getElementById('msg'), b = f.querySelector('.go');
-    if (!f.agree.checked) { m.textContent = 'Please tick the box to agree.'; return; }
-    if (f.name.value.trim().length < 3) { m.textContent = 'Please type your full name.'; return; }
-    if (ink < 60) { m.textContent = 'Please sign in the box.'; return; }
+    if (UX.bad(f, [f.agree.checked ? null : [f.agree, 'Please tick the box to agree.'], f.elements.name.value.trim().length < 3 ? [f.elements.name, 'Please type your full name.'] : null, ink < 60 ? [c, 'Please sign in the box.'] : null], m)) { m.className = 'err'; return; }
     b.disabled = true; m.textContent = 'Saving…';
     try {
       const res = await DB.rpc('sign_submit', { p_token: token, p_name: f.name.value.trim(), p_signature: c.toDataURL('image/png') }); try { sessionStorage.removeItem(DK); } catch (e) {}
