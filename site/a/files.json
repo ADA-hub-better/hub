@@ -1,9 +1,9 @@
 {
  "version": "2026-12-23b",
  "files": {
-  "demo.js": "demo.7ef77ef2.js",
+  "demo.js": "demo.6feff1c4.js",
   "game.js": "game.c43b2d5e.js",
-  "config.js": "config.885ebcf6.js",
+  "config.js": "config.6803520f.js",
   "supabase.js": "supabase.cd6b2c20.js",
   "db.js": "db.c61d2666.js",
   "pub.js": "pub.7dba512a.js",

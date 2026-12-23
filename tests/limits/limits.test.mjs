@@ -21,8 +21,8 @@ const refused = async (u, go, re) => { const c = await count(u), r = await go();
 test('texts: 40 for each person, then a clear message; someone else can still send', async () => {
   used('text', 39, { staff: U('b1') }); assert.ok((await text()).ok); await refused(G, () => text(F2), /You've sent 40 texts today.*one person.*midnight/); assert.equal(sql("select count(*) from outbox where status='queued'"), '0', 'no half-made copy left'); assert.ok((await text(F2, 'Hi', 'a2')).ok); });
 test('texts: 100 in total, from the Inbox too', async () => { used('text', 100); await refused(G, () => text(), /100 texts today/); await refused(G, () => reply(), /100 texts today/); });
-test('texts: 3 to the same number, however it is written and from any screen', async () => {
-  sql("update msg_threads set phone='+61 411 000 001' where id='t1'"); for (const r of [await text(), await reply(), await text(F1, 'Hi', 'a3')]) assert.ok(r.ok, JSON.stringify(r)); await refused(G, () => reply(), /already had 3 texts/); await refused(G, () => text(), /Call or email/); assert.ok((await text(F2)).ok); });
+test('texts: 5 to the same number, however it is written and from any screen', async () => {
+  sql("update msg_threads set phone='+61 411 000 001' where id='t1'"); for (const r of [await text(), await reply(), await text(F1, 'Hi', 'a3'), await reply(), await text()]) assert.ok(r.ok, JSON.stringify(r)); await refused(G, () => reply(), /already had 5 texts/); await refused(G, () => text(), /Call or email/); assert.ok((await text(F2)).ok); });
 test('ten texts at the same moment: only what is left goes', async () => {
   used('text', 97); const c = await count(G); sql("update families set mobile='0411000002' where id='" + F2 + "'"); const rs = await Promise.all(Array.from({ length: 10 }, (_, i) => i % 2 ? text(F2) : text())); assert.equal(rs.filter(r => r.ok).length, 3); assert.equal(await count(G) - c, 3); });
 test('yesterday does not count, and the day starts at midnight in Sydney', async () => {

@@ -1,7 +1,7 @@
 -- 23 Dec 2026: daily limits, so a mistake or a stolen login can't run up a bill. Every paid text, single email and use of Claude is
 -- claimed here first, one at a time, so two at the same moment can't both take the last one. The numbers live in private.limits().
 create or replace function private.limits() returns jsonb language sql immutable as $$ select '{
-  "text_person": 40, "text_total": 100, "text_same": 3,
+  "text_person": 40, "text_total": 100, "text_same": 5,
   "email_total": 500, "family_email_total": 1000,
   "claude_person": 30, "claude_total": 100, "claude_at_once": 2, "claude_usd": 3,
   "photo_hour": 300 }'::jsonb $$;
