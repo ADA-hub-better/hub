@@ -382,6 +382,17 @@ function shell(inner) {
 const navOn = (r, k) => r.name === k || (k === 'families' && r.name === 'family') || (k === 'timetable' && r.name === 'class') || (k === 'events' && ['build', 'eventpack'].includes(r.name));
 function head(title, sub, right = '') { return `<div class="head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div class="row">${right}</div></div>`; }
 const UI = { tab: {} };
+// the side menu stays where it was scrolled to; it only moves when the page you're on can't be seen in it
+function sideKeep(at) {
+  const m = $('.side'), on = m && m.querySelector('.nav a.on'); if (!m) return; if (at) m.scrollTop = at;
+  if (!on || !on.offsetWidth) return; const a = on.getBoundingClientRect(), b = m.getBoundingClientRect();
+  if (a.bottom <= b.top || a.top >= b.bottom) m.scrollTop += a.top - b.top - (b.height - a.height) / 2;
+}
+// the same for a row of tabs that scrolls sideways: the chosen tab is always fully in view
+function tabsKeep(was) {
+  document.querySelectorAll('#main .tabs').forEach((t, i) => { if (t.scrollWidth <= t.clientWidth) return; t.scrollLeft = was[i] || 0;
+    const on = t.querySelector('.on'); if (!on) return; const a = on.getBoundingClientRect(), b = t.getBoundingClientRect(); if (a.left < b.left) t.scrollLeft -= b.left - a.left + 24; else if (a.right > b.right) t.scrollLeft += a.right - b.right + 24; });
+}
 function draw() {
   const r = route();
   if (r.name === 'kiosk') { sessionStorage.setItem('kiosk-lock', '1'); try { localStorage.setItem('kiosk-lock', '1'); } catch (e) {} qsClose(); $('#app').innerHTML = kiosk(r.args); return; }
@@ -390,8 +401,8 @@ function draw() {
   const area = { family: 'families', class: 'timetable', build: 'events', eventpack: 'events' }[r.name] || r.name;
   const fn = (SCREENS[r.name] && (!ACCESS_DEFAULT[area] || can(area, 'view'))) ? SCREENS[r.name] : (SCREENS[r.name] ? () => head('No access', '') + '<div class="card"><p class="muted" style="margin:0">Your access level doesn\'t include this part of the hub. An owner can change it in Settings → Access levels.</p></div>' : SCREENS.today);
   let html; try { html = fn(...r.args); } catch (e) { console.error(e); html = `<div class="card">This screen hit a problem: ${esc(e.message)}</div>`; }
-  const y = window.scrollY, focus = document.activeElement && document.activeElement.id;
-  $('#app').innerHTML = shell(html);
+  const y = window.scrollY, focus = document.activeElement && document.activeElement.id, was = $('.side'), at = was && was.scrollTop, tabs = [...document.querySelectorAll('#main .tabs')].map(t => t.scrollLeft);
+  $('#app').innerHTML = shell(html); sideKeep(at); tabsKeep(tabs);
   if (UI.keepScroll) window.scrollTo(0, y); UI.keepScroll = false;
   afterDrawInbox(); pwaBadge(); pwaBar();
   if (r.name === 'today' && installBtn() && !localStorage.getItem('pwa-hide') && $('#main')) $('#main').insertAdjacentHTML('afterbegin', `<div class="card pwa-card row between"><div class="row"><img src="img/icon-192.png" alt="" width="40" height="40" style="border-radius:10px"><div><b>Install the hub</b><div class="muted small">Its own icon, full screen, opens instantly.</div></div></div><div class="row">${installBtn().replace(/style="[^"]*"/, '')}<button class="btn sm" data-act="pwa-hide">Not now</button></div></div>`);

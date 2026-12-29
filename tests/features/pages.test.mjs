@@ -21,6 +21,19 @@ const faint = p => p.evaluate(() => {
     if (r < (big ? 3 : 4.5)) out.add(`${r.toFixed(1)} ${e.tagName}.${e.className} "${t.data.trim().slice(0, 30)}"`); } return [...out]; });
 
 describe('features', { concurrency: 4 }, () => {
+run('a row of tabs stays where it was scrolled to, on a phone', async p => {
+  await seed(p); await go(p, '/?demo=1#/settings', '#main .tabs'); const t = p.locator('#main .tabs').first(), at = () => t.evaluate(e => Math.round(e.scrollLeft)), last = t.locator('button, a').last();
+  await last.scrollIntoViewIfNeeded(); const x = await at(); assert.ok(x > 50, 'the tabs do not scroll here: ' + x); await last.click(); await p.waitForFunction(() => document.querySelector('#main .tabs').lastElementChild.classList.contains('on')); assert.equal(await at(), x);
+  await p.shot('tabs-phone');
+});
+for (const size of [{ width: 1280, height: 500 }, { width: 1280, height: 720 }]) run('the side menu stays where it was scrolled to, on a screen ' + size.height + ' high', async p => {
+  await seed(p); const pos = () => p.evaluate(() => { const s = document.querySelector('.side'); return Math.round(s.scrollTop); }), seen = () => p.evaluate(() => { const a = document.querySelector('.nav a.on').getBoundingClientRect(), b = document.querySelector('.side').getBoundingClientRect(); return a.bottom > b.top && a.top < b.bottom; });
+  assert.equal(await pos(), 0); await p.locator('.nav a[href="#/settings"]').scrollIntoViewIfNeeded(); const y = await pos(); assert.ok(y > 50, 'the menu does not scroll here: ' + y);
+  await p.click('.nav a[href="#/settings"]'); await p.waitForSelector('h1:has-text("Settings")'); assert.equal(await pos(), y); await p.shot('side-' + size.height);
+  const near = p.locator('.nav a:has(+ a[href="#/settings"]), .nav a[href="#/settings"] ~ a[href^="#/"]').first(); await near.click(); await p.waitForFunction(() => location.hash !== '#/settings'); assert.equal(await pos(), y); await p.click('.nav a[href="#/settings"]'); await p.waitForSelector('h1:has-text("Settings")'); assert.equal(await pos(), y);
+  await p.evaluate(() => { location.hash = '#/today'; }); await p.waitForSelector('.nav a.on[href="#/today"]'); assert.ok(await seen(), 'today is out of sight'); await p.goBack(); await p.waitForSelector('.nav a.on[href="#/settings"]'); assert.ok(await seen(), 'settings is out of sight');
+  await p.reload(); await p.waitForSelector('.nav a.on[href="#/settings"]'); assert.ok(await seen(), 'settings is out of sight after a reload');
+}, { dev: null, viewport: size });
 run('skip link: first Tab, hidden until then, lands on the content and stays there after a redraw', async p => {
   const x = await seed(p); for (const [u, s] of [['/?demo=1#/today', 'nav'], [x.me, '.ptabs']]) {
     await go(p, u, s); const at = p.locator('.skip'), hash = await p.evaluate(() => location.hash); assert.ok((await at.boundingBox()).y < 0, 'seen before Tab'); await p.keyboard.press('Tab'); assert.ok(await at.evaluate(e => e === document.activeElement)); await p.waitForFunction(() => document.querySelector('.skip').getBoundingClientRect().top >= 0); await p.shot(s === 'nav' ? 'skip-hub' : 'skip-me');
