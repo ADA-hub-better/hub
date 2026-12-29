@@ -531,6 +531,8 @@
           Object.assign(t, { n: t.n + 1, last_at: now(), last_in: false, last_body: body.text, last_auto: false, handler: t.handler || D.staff[0].id }); save(); return { ok: true };
         }
         if (name === 'staff') { const p = D.staff.find(x => x.id === body.id); D.ghl_contacts = D.ghl_contacts || []; let c = D.ghl_contacts.find(x => x.email === p.email); const had = !!c && c.tags.includes('ada staff full access'); if (!c) D.ghl_contacts.push(c = { id: uid(), name: p.name, email: p.email, tags: [] }); if (!had) c.tags = c.tags.concat('ada staff full access'); save(); return { ok: true, had }; }
+        if (name === 'observations') { const s = D.students.find(x => x.id === body.id), at = n => new Date(Date.now() - n * 864e5).toISOString(), by = 'Sample Teacher'; if (!s) return { ok: false, error: 'Student not found.' };
+          return { ok: true, linked: true, list: [[6, 'Held a steady handstand against the wall for ten seconds. Next: kicking up with one leg at a time.', 1], [20, 'Lovely listening in warm-up today, and helped a new student find a spot.', 1, 1], [34, 'Needs a little more time on forward rolls: tuck the chin and push evenly.', 0], [62, 'First class back after the break and straight into it.', 1]].map(([n, t, shared, group], i) => ({ id: s.id + i, text: s.first + ': ' + t, at: at(n), shared: !!shared, group: !!group, by, family: false, media: [] })) }; }
         throw new Error('EFC and GHL are only available in the live hub, not the demo.');
       },
       reset() { localStorage.removeItem(KEY); D = null; },

@@ -91,7 +91,7 @@ const PERMS = [
   ['families', 'Families', [
     ['list', 'Families and their contact details', 'rw', 'wwr'], ['children', 'Children: details, medical and photo permission', 'rw', 'wwr'], ['photos', 'Children\'s profile photos', 'rw', 'wwr'],
     ['notes', 'Family notes', 'rw', 'wwr'], ['membership', 'Memberships', 'rw', 'wwr'], ['classes', 'Which classes a child is in', 'rw', 'wwr'],
-    ['app', 'Parent app link', 'rw', 'wwr'], ['efc', 'EFC details and billing', 'r', 'rrr']]],
+    ['app', 'Parent app link', 'rw', 'wwr'], ['efc', 'EFC details and billing', 'r', 'rrr'], ['observations', 'Observations from EFC', 'r', 'rrr']]],
   ['timetable', 'Timetable and rolls', [
     ['view', 'Timetable', 'r', 'rrr'], ['roll', 'Class rolls and make-ups', 'rw', 'www'], ['waitlist', 'Class waitlists', 'rw', 'www'], ['classes', 'Add and change classes', 'w', 'w--'], ['kiosk', 'Check-in kiosk', 'w', 'www'], ['tv', 'Foyer TV', 'r', 'rr-']]],
   ['passes', 'Class passes', [
@@ -701,6 +701,25 @@ function famEvents(fid) {
   return es.length && canOpen('events') && may('events.students:read') ? `<section class="card"><h2>Shows & exams</h2><div class="list">${es.map(({ e, ev, g }) => `<a class="item" href="#/events/${ev.id}" style="text-decoration:none;color:inherit"><div class="grow"><div class="t">${esc((S._students[e.student_id] || {}).first)} · ${esc(g.name)}</div><div class="s">${esc(ev.name)}${ev.date ? ' · ' + fmtD(ev.date) : ''}${g.costume ? ' · ' + esc(g.costume) + (e.size ? ' (' + esc(e.size) + ')' : ' (no size yet)') : ''}${e.result ? ' · ' + esc(e.result) : ''}</div></div>${g.fee && !e.paid ? chip(money(g.fee) + ' to pay', 'err') : g.fee ? chip('Paid', 'ok') : ''} ${ev.kind !== 'exam' && e.costume_status !== 'none' ? chip((COSTUME.find(c => c[0] === e.costume_status) || [])[1] || '', e.costume_status === 'handed_out' ? 'ok' : '') : ''}</a>`).join('')}</div></section>` : '';
 }
 function famIncidents(fid) { const is = (canOpen('incidents') ? S.incidents || [] : []).filter(i => i.family_id === fid).sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)); return is.length ? `<section class="card"><h2>Incidents</h2><div class="list">${is.slice(0, 5).map(incItem).join('')}</div></section>` : ''; }
+// ---------- Observations (29 Dec 2026): what teachers wrote about this child in EFC, read from EFC when the profile opens ----------
+const OBS = {};
+const obsBox = s => may('families.observations:read') ? `<div class="obs" data-obs="${s.id}">${obsHtml(s.id)}</div>` : '';
+const obsCard = s => may('families.observations:read') ? `<section class="card" style="margin-top:14px">${obsBox(s)}</section>` : '';
+function obsHtml(id) {
+  const o = OBS[id], all = o && o.open, L = (o && o.list) || [];
+  const item = x => `<article class="obs-i"><div class="obs-h"><b>${esc(x.by || 'EFC')}</b><span>${x.at ? `${fmtD(iso(new Date(x.at)))} ${new Date(x.at).getFullYear()}` : ''}${x.group ? ' · for the class' : ''}${x.family ? ' · from the family' : ''}</span>${x.shared ? '' : chip('Not shared with parents')}</div>${x.text ? `<p>${esc(x.text)}</p>` : ''}${x.media.length ? `<div class="obs-m">${x.media.map(m => `<a href="${esc(m.url)}" target="_blank" rel="noopener" aria-label="Open the ${m.kind === 'video' ? 'video' : 'photo'}">${m.thumb ? `<img src="${esc(m.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${m.kind === 'video' ? '<span>Video</span>' : ''}</a>`).join('')}</div>` : ''}</article>`;
+  return `<div class="row between"><h3>Observations${L.length ? ` <span class="muted small">${L.length}${o.capped ? '+' : ''}</span>` : ''}</h3>${L.length > 3 ? `<button class="btn sm" data-act="obs-all" data-id="${id}" aria-expanded="${!!all}">${all ? 'Show fewer' : 'Show all'}</button>` : ''}</div>` +
+    (!o || o.busy ? '<p class="muted small" role="status">Getting them from EFC…</p>' : o.error ? `<p class="muted small" role="status">${esc(o.error)}</p><button class="btn sm" data-act="obs-retry" data-id="${id}">Try again</button>`
+      : L.length ? (all ? L : L.slice(0, 3)).map(item).join('') + (all && o.capped ? '<p class="muted small">These are the latest 200. Older ones are in EFC.</p>' : '') : `<p class="muted small">${o.linked === false ? 'Not linked to EFC yet, so there are none to show.' : 'None written in EFC yet.'}</p>`);
+}
+const obsShow = id => document.querySelectorAll(`[data-obs="${id}"]`).forEach(e => { e.innerHTML = obsHtml(id); });
+async function obsLoad() { // once for each child on screen, and again after five minutes
+  for (const id of new Set([...document.querySelectorAll('[data-obs]')].map(e => e.dataset.obs))) {
+    const o = OBS[id]; if (o && (o.busy || Date.now() - o.t < 300000)) continue;
+    OBS[id] = { ...o, busy: !(o && o.list), t: Date.now() };
+    DB.fn('observations', { id }).then(r => { if (!r.ok) throw new Error(r.error); OBS[id] = { ...r, t: Date.now(), open: (OBS[id] || {}).open }; }).catch(e => { console.error('observations', e); OBS[id] = { error: e.message || 'They didn\'t load.', t: Date.now() }; }).then(() => obsShow(id));
+  }
+}
 function studentCard(s) {
   const en = activeEnrol(s.id).map(e => ({ e, c: cls(e.class_id) })).filter(x => x.c).sort((a, b) => a.c.day - b.c.day || a.c.start_time.localeCompare(b.c.start_time));
   const m = membership(s.id), plan = m && S._plans[m.plan_id];
@@ -715,7 +734,7 @@ function studentCard(s) {
       ${may('families.classes:read') ? `<div class="item"><div class="grow"><div class="s">Regular classes</div>${en.length ? en.map(({ e, c }) => `<div class="row between"><span>${DAYS[c.day].slice(0, 3)} ${fmtT(c.start_time)} · ${esc(c.name)} <span class="muted small">${esc((S._age[c.age_group] || {}).name)}</span></span><button class="btn sm" data-act="enrol-end" data-id="${e.id}" title="Remove from this class">Remove</button></div>`).join('') : '<div class="muted">None. Classes are flexible: they can also just check in.</div>'}</div></div>` : ''}
       ${S.makeups.filter(x => x.student_id === s.id && x.status === 'booked').map(x => `<div class="item"><div class="grow small">${chip('Make-up booked', 'brand')} ${fmtD(x.booked_date)} · ${esc((cls(x.booked_class_id) || {}).name || '')} ${cls(x.booked_class_id) ? fmtT(cls(x.booked_class_id).start_time) : ''}</div></div>`).join('')}
       <div class="item"><div class="grow small">${owed.length ? chip(owed.length + ' make-up' + (owed.length > 1 ? 's' : '') + ' owed', 'warn') + ' ' : ''}${last ? 'Last in class ' + fmtD(last.date) : 'Not in class yet'} · <a href="#/progress/s/${s.id}">${done} skill${done === 1 ? '' : 's'} achieved</a></div><button class="btn sm" data-act="enrol-add" data-s="${s.id}">Add class</button></div>
-    </div></section>`;
+    </div>${obsBox(s)}</section>`;
 }
 function recordItem(r, k, showFam) {
   const sr = S.sign_requests.find(x => x.record_id === r.id && x.status !== 'void');
@@ -858,7 +877,7 @@ SCREENS.progress = (a, b) => {
   const seen = progTabsFor(), pt = seen.includes(UI.progTab) ? UI.progTab : seen[0];
   if (a === 'l' && seen.includes('levels')) return levelPage(b);
   if (a ? a !== 's' && !seen.includes('stars') : pt !== 'stars') return pt === 'moves' ? movesScreen() : levelsScreen();
-  if (a === 's' && !seen.includes('stars')) return head('Progress', '') + S.students.filter(s => s.id === b).map(stuLevelCards).join('');
+  if (a === 's' && !seen.includes('stars')) return head('Progress', '') + S.students.filter(s => s.id === b).map(s => stuLevelCards(s) + obsCard(s)).join('');
   let studs, title, disc = UI.progDisc;
   if (a === 's') { const s = S._students[b]; studs = s ? [s] : []; title = s ? sname(s) : ''; disc = disc || 'acro'; }
   else {
@@ -871,7 +890,7 @@ SCREENS.progress = (a, b) => {
   const has = new Set(S.student_skills.map(x => x.student_id + ':' + x.skill_id));
   return head('Progress', a === 's' ? 'Tap a star when they show the skill.' : 'Level pathway: tap a star when a student shows the skill. Informal gradings move them up when they are ready.',
     a === 's' ? `<a class="btn" href="#/family/${(studs[0] || {}).family_id}">Back to family</a>` : `<select data-input="progClass" id="progClass" aria-label="Class" style="max-width:340px">${classOptions(UI.progClass)}</select>`) +
-    (a === 's' ? studs.map(stuLevelCards).join('') + '<h2 style="margin:18px 0 8px">Star chart</h2>' : progTabs('stars')) +
+    (a === 's' ? studs.map(s => stuLevelCards(s) + obsCard(s)).join('') + '<h2 style="margin:18px 0 8px">Star chart</h2>' : progTabs('stars')) +
     `<div class="row between" style="margin-bottom:12px"><h2 style="margin:0">${esc(title)}</h2><div class="seg">${[['dance', 'Dance'], ['acro', 'Acro'], ['circus', 'Circus'], ['tiny', 'Tiny Stars']].map(([k, l]) => `<button data-act="prog-disc" data-v="${k}" class="${disc === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
     ${!studs.length ? '<div class="card"><p class="empty">No students in this class yet.</p></div>' : `<div class="matrix"><table><thead><tr><th>Student</th>${levels.map(l => sk.filter(x => x.level === l).map((x, i) => `<th class="sk" title="${esc(l)}">${i === 0 ? `<b>${esc(l)}</b> · ` : ''}${esc(x.name)}</th>`).join('')).join('')}<th>Level</th></tr></thead><tbody>
     ${studs.map(s => {
@@ -3693,7 +3712,7 @@ FORMS.rec = async (f, v) => {
 const PH = { url: {}, want: new Set(), busy: false };
 const avS = (s, size) => s && s.photo && may('families.photos:read') ? `<span class="av ph ${size || ''}" data-ph="${esc(s.photo)}" style="${PH.url[s.photo] ? `background-image:url('${PH.url[s.photo]}')` : ''}">${PH.url[s.photo] ? '' : esc(s.first ? initials(s) : '?')}</span>` : `<span class="av">${esc(s && s.first ? initials(s) : '?')}</span>`;
 async function photoHydrate() {
-  learnPics();
+  learnPics(); obsLoad();
   const els = [...document.querySelectorAll('[data-ph]')]; if (!els.length) return;
   const need = [...new Set(els.map(e => e.dataset.ph).filter(p => !PH.url[p]))];
   if (need.length && !PH.busy) { PH.busy = true; try { Object.assign(PH.url, await DB.photoUrls(need)); } catch (e) { console.error('photos', e); } PH.busy = false; }
@@ -4528,6 +4547,9 @@ function lnLesson(id) {
     `</div><article class="card ln-body">${lnPlay(l) ? lnVideo(l.video) : l.pic ? `<div class="ln-vid">${lnPic(l)}</div>` : ''}${lnGhl(l.video) ? `<p><a class="btn ${lnNeeds(l) ? 'pri' : ''}" href="${esc(l.video)}" target="_blank" rel="noopener">${lnNeeds(l) ? 'Watch the video in GHL' : 'Open this lesson in GHL'}</a></p>` : lnNeeds(l) ? `<p class="muted">The video for this one isn't in the hub yet.${own ? ' Tap Edit to add its link.' : ''}</p>` : ''}${lnText(l.body)}</article>
     <div class="row between" style="margin-top:14px">${step(all[i - 1], '‹ Previous')}${step(all[i + 1], 'Next ›')}</div>`;
 }
+Object.assign(ACT, {
+  'obs-all': d => { OBS[d.id].open = !OBS[d.id].open; obsShow(d.id); }, 'obs-retry': d => { delete OBS[d.id]; obsShow(d.id); obsLoad(); },
+});
 Object.assign(ACT, {
   'ln-retry': () => lnLoad(), 'ln-todo': () => { UI.lnTodo = !UI.lnTodo; draw(); },
   'ln-show': d => guard(async () => { const x = S[d.t].find(y => y.id === d.id), on = !x.published; await DB.update(d.t, d.id, { published: on }); await refresh([d.t]); toast(on ? 'Staff can see it now' : 'Hidden from staff'); }),
