@@ -85,13 +85,21 @@
     const tok = () => (uid() + uid()).replace(/-/g, '');
     const code = () => Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, '7');
     function demoEfc() { // a few EFC members who aren't in the hub yet, so "Add from EFC" can be tried
-      if (D.efc_members && D.efc_members.length) return;
+      if (D.level_pages && D.efc_members && D.efc_members.length) return;
       const d = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
       D.efc_members = [
         { id: 'efc-1', reference: 'E1001', student: 'Ruby Castellano', age: 8, parent: 'Maria Castellano', mobile: '0411 222 301', mobile9: '411222301', email: 'maria.c@example.com', groups: 'Junior Acro', last_attended: d(3), month_classes: 3, next_invoice: d(-4), next_amount: 38, overdue: 0 },
         { id: 'efc-2', reference: 'E1002', student: 'Leo Castellano', age: 6, parent: 'Maria Castellano', mobile: '0411 222 301', mobile9: '411222301', email: 'maria.c@example.com', groups: 'Mini Movers', last_attended: d(3), month_classes: 2, next_invoice: d(-4), next_amount: 32, overdue: 0 },
         { id: 'efc-3', reference: 'E1003', student: 'Aria Nguyen', age: 11, parent: 'Thi Nguyen', mobile: '0422 555 919', mobile9: '422555919', email: 'thi.n@example.com', groups: 'Circus Tweens', last_attended: d(75), month_classes: 0, next_invoice: null, next_amount: null, overdue: 0 },
       ];
+      // colour levels for the sample students, with two pages filled in
+      const LV = { Acrobatics: ['Pink (Stage 1)', 'Purple (Stage 1)', 'Rainbow (Stage 1)', 'Yellow (Stage 2)', 'Green (Stage 2)', 'Blue (Stage 2)', 'Orange (Stage 3)', 'Navy (Stage 3)', 'Red (Stage 3)'], Circus: ['Pink (Stage 1)', 'Purple (Stage 1)', 'Rainbow (Stage 1)', 'Yellow (Stage 2)', 'Green Blue (Stage 2)', 'Blue (Stage 2)', 'Orange (Stage 3)', 'Red (Stage 3)'], Ballet: ['Leap N Learn', 'Beginner 1', 'Beginner 2', 'Intermediate 1', 'Intermediate 2', 'Advanced 1'] };
+      D.level_pages = Object.entries(LV).flatMap(([p, l]) => l.map((g, i) => ({ id: uid(), programme: p, level: g, sort: (i + 1) * 10, notes: null, video: null, published: false }))); D.level_moves = []; D.joins = D.joins || []; D.join_forms = D.join_forms || [];
+      const pg = D.level_pages.find(x => x.programme === 'Acrobatics' && x.level.startsWith('Purple')); Object.assign(pg, { published: true, notes: 'Sample page: strong arms and neat landings.', video: 'https://www.youtube.com/watch?v=sample' });
+      ['Cartwheel both sides', 'Bridge from standing', 'Handstand hold, 3 seconds'].forEach((n, i) => D.skills.push({ id: uid(), page_id: pg.id, discipline: 'acro', level: 'Purple', name: n, video: null, sort: 1000 + i }));
+      D.students.filter(s => s.status !== 'past').forEach((s, i) => { const f = D.families.find(x => x.id === s.family_id), pr = Object.keys(LV)[i % 3], pick = p => ({ p, g: i % 3 ? LV[p][i % LV[p].length] : LV[p][i % 5] });
+        D.efc_members.push({ id: 'efc-s' + i, student: s.first + ' ' + s.last, parent: f.parent_first + ' ' + f.parent_last, mobile: f.mobile, mobile9: (f.mobile || '').replace(/\D/g, '').slice(-9), groups: pr, last_attended: d(4), month_classes: 3, next_invoice: d(-5), next_amount: 35, overdue: 0, levels: i % 4 ? [pick(pr)] : [pick('Acrobatics'), pick('Ballet')] }); });
+      if (!D.settings) D.settings = []; if (!D.settings.some(x => x.key === 'join_terms')) D.settings.push({ key: 'join_terms', value: { live: { v: '2026-12-29', at: now(), list: [{ title: 'Payments', body: 'Sample wording: your membership is paid each week in advance.' }, { title: 'Cancelling', body: 'Sample wording: tell us in writing 30 days before you want to stop.' }] } } });
       D.settings = D.settings || []; if (!D.settings.some(x => x.key === 'efc')) D.settings.push({ key: 'efc', value: { location: 'Demo studio', members: 3, last_pull: new Date().toISOString() } });
       save();
     }
@@ -190,7 +198,7 @@
       const mySk = D.student_skills.filter(k => k.student_id === sid);
       const discs = new Set([...kidClasses(sid).map(c => (D.programs.find(p => p.id === (D.classes.find(x => x.id === c.id) || {}).program_id) || {}).discipline).filter(d => d && d !== 'mixed'), ...mySk.map(k => (D.skills.find(x => x.id === k.skill_id) || {}).discipline).filter(Boolean)]);
       if (!discs.size) discs.add('dance');
-      const worlds = [...discs].sort().map(d => { const lv = {}; D.skills.filter(k => k.discipline === d).forEach(k => { const o = lv[k.level] = lv[k.level] || { name: k.level, ms: k.sort, done: 0, total: 0 }; o.total++; o.ms = Math.min(o.ms, k.sort); if (mySk.some(x => x.skill_id === k.id)) o.done++; });
+      const worlds = [...discs].sort().map(d => { const lv = {}; D.skills.filter(k => k.discipline === d && !k.page_id).forEach(k => { const o = lv[k.level] = lv[k.level] || { name: k.level, ms: k.sort, done: 0, total: 0 }; o.total++; o.ms = Math.min(o.ms, k.sort); if (mySk.some(x => x.skill_id === k.id)) o.done++; });
         return { id: d, levels: Object.values(lv).sort((x, y) => x.ms - y.ms).map(o => ({ name: o.name, done: o.done, total: o.total, complete: o.done === o.total })),
           tricks: mySk.slice().sort((x, y) => (x.achieved_on || '').localeCompare(y.achieved_on || '')).map(k => D.skills.find(x => x.id === k.skill_id)).filter(k => k && k.discipline === d).map(k => k.name) }; });
       const s = D.students.find(x => x.id === sid);
@@ -239,6 +247,24 @@
     const task = (title, fid) => D.tasks.push({ id: uid(), title, due: today(), family_id: fid || null, assigned_to: null, done: false, done_at: null, created_by: null, created_at: now() });
     function parentRpc(n, a) {
       if (n === 'studio_public') return studioPub();
+      if (n === 'portal_levels') {
+        const f = famByTok(a.p_token); if (!f) return []; const t = x => String(x || '').replace(/\s+/g, ' ').trim();
+        return D.students.filter(s => s.family_id === f.id && s.status !== 'past').flatMap(s => ((D.efc_members.find(m => m.student === s.first + ' ' + s.last) || {}).levels || []).map(l => { const pg = D.level_pages.find(x => x.programme === t(l.p) && x.level === t(l.g) && x.published), nx = pg && D.level_pages.filter(x => x.programme === pg.programme && x.sort > pg.sort).sort((x, y) => x.sort - y.sort)[0];
+          return { student: s.id, programme: t(l.p), level: t(l.g), page: pg ? { notes: pg.notes, video: pg.video, next: nx ? nx.level : null, skills: D.skills.filter(k => k.page_id === pg.id).map(k => ({ name: k.name, video: k.video, on: (D.student_skills.find(x => x.skill_id === k.id && x.student_id === s.id) || {}).achieved_on || null })) } : null }; }));
+      }
+      if (n === 'join_get' || n === 'join_draft' || n === 'join_submit') {
+        const j = (D.joins || []).find(x => x.token === a.p_token), f = j && D.families.find(x => x.id === j.family_id); if (!j) { if (n === 'join_get') return null; throw new Error('This link is not working. Please call us.'); }
+        const x = D.join_forms.find(y => y.join_id === j.id) || (D.join_forms.push({ join_id: j.id }), D.join_forms[D.join_forms.length - 1]);
+        if (n === 'join_get') { if (j.status === 'void') return { status: 'void', studio: studioPub() }; if (!a.p_preview && !j.opened_at) j.opened_at = now(); save();
+          const o = { status: j.status, ref: j.ref, studio: studioPub(), first: f.parent_first, weekly: j.weekly, due: j.due, due_note: j.due_note, pay_url: j.status === 'signed' && !j.done_at ? j.pay_url : null, terms: j.terms, terms_v: j.terms_v, plan: j.kids.map(k => ({ name: k.name, plan: k.plan })), signed_name: j.signed_name, signed_at: j.signed_at };
+          return j.status === 'signed' ? o : Object.assign(o, { draft: x.draft || null, step: j.step, ask_source: !f.source, me: { parent_first: f.parent_first, parent_last: f.parent_last, mobile: f.mobile, email: f.email, emergency_name: f.emergency_name, emergency_phone: f.emergency_phone }, kids: j.kids.map(k => { const s = D.students.find(y => y.id === k.student_id); return { id: s.id, first: s.first, last: s.last, dob: s.dob, school_year: s.school_year, medical: s.medical, media_ok: s.media_ok, plan: k.plan }; }) }); }
+        if (n === 'join_draft') { if (j.status !== 'open') return { ok: false }; x.draft = a.p; j.step = a.p_step; save(); return { ok: true }; }
+        if (j.status === 'signed') return { ok: true, again: true, pay_url: j.pay_url }; if (j.status !== 'open') throw new Error('This form is no longer open. Please call us and we will send a new one.');
+        a.p.kids.forEach(k => { const s = D.students.find(y => y.id === k.id); Object.assign(s, { first: k.first, last: k.last, dob: k.dob, school_year: k.school_year, medical: k.medical || null, media_ok: k.photo_ok === 'true' }); });
+        Object.assign(f, { parent_first: a.p.parent_first, parent_last: a.p.parent_last, mobile: a.p.mobile, email: a.p.email, emergency_name: a.p.emergency_name, emergency_phone: a.p.emergency_phone, source: f.source || a.p.source || null, consent_at: now() });
+        Object.assign(j, { status: 'signed', signed_name: a.p_name, signed_at: now(), step: 3 }); const p = a.p; Object.assign(x, { draft: null, signature: a.p_signature, data: { parent_first: p.parent_first, parent_last: p.parent_last, mobile: p.mobile, email: p.email, emergency_name: p.emergency_name, emergency_phone: p.emergency_phone, kids: p.kids.map((k, i) => ({ name: k.first + ' ' + k.last, dob: k.dob, plan: j.kids[i].plan, photos: k.photo_ok === 'true', medical: !!k.medical })) } });
+        task('Joining form signed (' + j.ref + '): ' + f.parent_first + ' ' + f.parent_last + '. Set up their payments in EFC and start the membership.', f.id); save(); return { ok: true, pay_url: j.pay_url };
+      }
       if (n === 'portal_reports') { const f = (D.families || []).find(x => x.portal_token === a.p_token); if (!f) return []; const ids = D.students.filter(x => x.family_id === f.id).map(x => x.id);
         return (D.report_cards || []).filter(r => r.status === 'shared' && ids.includes(r.student_id)).map(r => { const e = (D.events || []).find(x => x.id === r.event_id) || {}; return { id: r.id, student: r.student_id, event: e.name, date: e.date, level: r.level, result: r.result, strengths: r.strengths, working_on: r.working_on, comment: r.comment, teacher: 'Demo', shared: r.shared_at }; }); }
       if (n === 'public_classes') return { studio: studioPub(), classes: D.classes.filter(c => c.active && c.age_group !== 'star').sort((a, b) => a.day - b.day || a.start_time.localeCompare(b.start_time)).map(c => { const g = D.age_groups.find(x => x.id === c.age_group) || {}, p = D.programs.find(x => x.id === c.program_id) || {}; return { id: c.id, name: c.name, day: c.day, start: hm(c.start_time), end: hm(c.end_time), age_group: c.age_group, group: g.name, label: g.label, style: p.discipline, full: regulars(c.id) >= c.capacity }; }) };
@@ -255,7 +281,7 @@
           kids: D.students.filter(s => s.family_id === f.id && s.status !== 'past').sort((x, y) => x.first.localeCompare(y.first)).map(s => {
             const mySk = D.student_skills.filter(k => k.student_id === s.id), has = id => mySk.some(k => k.skill_id === id);
             const discs = new Set([...mySk.map(k => (D.skills.find(x => x.id === k.skill_id) || {}).discipline), ...kidClasses(s.id).map(c => { const cl = D.classes.find(x => x.id === c.id); return (D.programs.find(p => p.id === cl.program_id) || {}).discipline; })]);
-            const lv = {}; D.skills.filter(k => discs.has(k.discipline)).forEach(k => { const key = k.discipline + '|' + k.level; const o = lv[key] = lv[key] || { discipline: k.discipline, level: k.level, sort: k.sort, done: 0, total: 0 }; o.total++; if (has(k.id)) o.done++; o.sort = Math.min(o.sort, k.sort); });
+            const lv = {}; D.skills.filter(k => discs.has(k.discipline) && !k.page_id).forEach(k => { const key = k.discipline + '|' + k.level; const o = lv[key] = lv[key] || { discipline: k.discipline, level: k.level, sort: k.sort, done: 0, total: 0 }; o.total++; if (has(k.id)) o.done++; o.sort = Math.min(o.sort, k.sort); });
             const ms = D.memberships.filter(m => m.student_id === s.id && m.status !== 'ended').sort((x, y) => (y.start_date || '').localeCompare(x.start_date || ''))[0], pl = ms && D.plans.find(p => p.id === ms.plan_id);
             return { id: s.id, first: s.first, last: s.last, school_year: s.school_year, medical: s.medical, media_ok: s.media_ok, status: s.status,
             classes: kidClasses(s.id),
@@ -395,6 +421,8 @@
       if (['reenrol', 'waitlist'].includes(t) && !r.token) r.token = tok();
       if (t === 'stock_moves') { const p = (D.products || []).find(x => x.id === r.product_id); if (p) p.stock += Number(r.change) || 0; r.at = r.at || now(); }
       if (t === 'time_entries') r.clock_in = r.clock_in || now();
+      if (t === 'joins') { const v = ((D.settings.find(x => x.key === 'join_terms') || {}).value || {}).live; if (!v) throw new Error('An owner needs to publish the joining terms first, in Settings, Joining terms.'); Object.assign(r, { ref: 'JF-' + pad(D.joins.length + 1), token: tok(), status: 'open', step: 0, terms: v.list, terms_v: v.v, created_by: D.staff[0].id }); }
+      if (t === 'level_moves') Object.assign(r, { status: r.status || 'ready', by: r.by || D.staff[0].id });
       if (t === 'families') { r.portal_token = r.portal_token || tok(); r.referral_code = r.referral_code || code(); }
       if (t === 'sign_requests') { r.token = r.token || (uid() + uid()).replace(/-/g, '').slice(0, 36); r.status = r.status || 'open'; }
       if (t === 'outbox' && r.related && D.outbox.some(o => o.related === r.related)) throw new Error('duplicate key value violates unique constraint "outbox_related_once"');

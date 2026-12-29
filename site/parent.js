@@ -14,7 +14,7 @@ window.P = (function () {
   const privacy = t => `<a href="${privacyUrl}" target="_blank" rel="noopener">${t || 'privacy page'}</a>`;
   const show = html => { root().innerHTML = logo + html + `<p class="foot">${privacy('How we look after your family\'s details')}</p>`; window.scrollTo(0, 0); };
   // a parent or guardian says yes before we keep a child's details. The date is the version of the privacy page they saw.
-  const CONSENT_V = '2026-12-23';
+  const CONSENT_V = '2026-12-29';
   const consent = () => `<label class="check consent"><input type="checkbox" name="consent" required><span>I'm the parent or guardian. I'm happy for Ascendance to keep these details to run classes and keep my child safe, as the ${privacy()} explains.</span></label>`;
   const agree = f => f.consent.checked ? null : [f.consent, 'Please tick the box to say you\'re the parent or guardian.'];
   const noEmail = x => x.value.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.value.trim()) ? [x, 'That email doesn\'t look right.'] : null;
