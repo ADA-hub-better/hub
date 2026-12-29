@@ -23,6 +23,7 @@ const initials = s => (s.first[0] + (s.last[0] || '')).toUpperCase();
 const listNames = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 const uniq = a => [...new Set(a)];
 const ICON = {
+  trial: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M12 12v6M9 15h6"/>',
   today: '<path d="M4 6h16M4 12h16M4 18h10"/>', timetable: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
   families: '<circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9.5" r="2.4"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M14.5 20c0-2.6 1.1-4.7 3.5-4.7S21 17.4 21 20"/>',
   passes: '<path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 6v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-6z"/><path d="M14 5v14" stroke-dasharray="2 2"/>',
@@ -137,7 +138,7 @@ const SETTINGS_TABS = [['studio', 'Studio', 'settings.studio:read|settings.closu
 const APPROVALS = 'memberships.holds_approve|memberships.cancels_approve|events.approve|events.cards_approve|prints.approve|progress.moves_approve';
 const SCREEN_NEED = {
   approvals: APPROVALS, inbox: 'inbox.chats:read|inbox.gmail:read', care: 'care.missing:read|care.fresh:read|care.overdue:read', families: 'families.list:read', family: 'families.list:read',
-  timetable: 'timetable.view:read', class: 'timetable.roll:read|timetable.waitlist:read', kiosk: 'timetable.kiosk', tv: 'timetable.tv:read', passes: 'passes.list:read|passes.joining:read|passes.web:read|passes.referrals:read',
+  timetable: 'timetable.view:read', class: 'timetable.roll:read|timetable.waitlist:read', kiosk: 'timetable.kiosk', tv: 'timetable.tv:read', trial: 'passes.list', passes: 'passes.list:read|passes.joining:read|passes.web:read|passes.referrals:read',
   memberships: 'memberships.holds:read|memberships.cancels:read|memberships.changes:read|memberships.holds_approve|memberships.cancels_approve', reenrol: 'reenrol.links:read', progress: 'progress.stars:read|progress.levels:read|progress.ready:read|progress.moves_approve',
   learn: 'learn.lessons:read', events: 'events.list:read', build: 'events.build', eventpack: 'events.list:read|events.approve', automations: 'automations.wording:read|automations.approve|automations.sending', messages: 'automations.queue:read', workflows: 'workflows.list:read',
   mail: 'mail.drafts:read|mail.send', dashboard: 'dashboard.numbers:read', incidents: 'incidents.reports:read', roster: 'roster.shifts:read|roster.hours:read|roster.clock', parties: 'parties.list:read', shop: 'shop.stock:read|shop.products',
@@ -154,7 +155,7 @@ const NEED = {
   'enrol-add': 'families.classes', 'enrol-end': 'families.classes', 'portal-copy': 'families.app:read', 'portal-new': 'families.app', 'efc-import-all': 'families.list+families.children',
   roll: 'timetable.roll', 'roll-all': 'timetable.roll', 'roll-add': 'timetable.roll', 'roll-pick': 'timetable.roll', checkin: 'timetable.kiosk', 'class-new': 'timetable.classes', 'class-edit': 'timetable.classes',
   'wl-add': 'timetable.waitlist', 'wl-offer': 'timetable.waitlist', 'wl-enrol': 'timetable.waitlist', 'wl-del': 'timetable.waitlist',
-  'pass-new': 'passes.list', 'ghl-pass': 'passes.list', 'web-book': 'passes.list+passes.web', join: 'passes.outcome|families.membership+families.classes+families.children+families.list', 'pass-no': 'passes.outcome', 'web-wait': 'passes.web', 'web-no': 'passes.web', 'ref-given': 'passes.referrals',
+  'pass-new': 'passes.list', 'bk-again': 'passes.list', 'bk-fam': 'passes.list', 'bk-kid': 'passes.list', 'bk-more': 'passes.list', 'bk-less': 'passes.list', 'bk-prog': 'passes.list', 'bk-day': 'passes.list', 'bk-time': 'passes.list', 'bk-same': 'passes.list', 'bk-move': 'passes.list', 'ghl-pass': 'passes.list', 'web-book': 'passes.list+passes.web', join: 'passes.outcome|families.membership+families.classes+families.children+families.list', 'pass-no': 'passes.outcome', 'web-wait': 'passes.web', 'web-no': 'passes.web', 'ref-given': 'passes.referrals',
   'jf-new': 'passes.joining', 'jf-void': 'passes.joining', 'jf-done': 'passes.joining', 'jf-text': 'passes.joining+inbox.send', 'jf-copy': 'passes.joining:read', 'jf-view': 'passes.joining:read',
   'hold-new': 'memberships.holds', 'hf-new@k=hold': 'memberships.holds', 'hf-new@k=cx': 'memberships.cancels', 'hf-save': 'memberships.holds|memberships.cancels', 'hf-tohold': 'memberships.holds', 'hold-endnow': 'memberships.holds',
   'hl-open': 'memberships.holds', 'hl-open@m=dates': 'memberships.holds_approve', 'hl-approve': 'memberships.holds_approve', 'hl-decline': 'memberships.holds_approve', 'hl-resend': 'memberships.holds', 'hl-paper': 'memberships.holds', 'hl-efc': 'memberships.holds', 'hl-cert': 'memberships.holds',
@@ -182,7 +183,7 @@ const NEED = {
 };
 const FORM_NEED = {
   task: 'today.tasks', checks: 'settings.checklists', script: 'settings.scripts', 'text-family': 'inbox.send', 'email-family': 'inbox.send', 'in-note': 'inbox.chats', 'gm-new': 'inbox.gmail', 'care-log@k=missing': 'care.missing', 'care-log@k=new': 'care.fresh', 'care-log@k=overdue': 'care.overdue',
-  family: 'families.list', student: 'families.children', note: 'families.notes', enrol: 'families.classes', class: 'timetable.classes', 'wl-add': 'timetable.waitlist', pass: 'passes.list', 'pass-no': 'passes.outcome', join: NEED.join,
+  family: 'families.list', student: 'families.children', note: 'families.notes', enrol: 'families.classes', class: 'timetable.classes', 'wl-add': 'timetable.waitlist', pass: 'passes.list', trial: 'passes.list', 'pass-no': 'passes.outcome', join: NEED.join,
   hold: 'memberships.holds', cancel: 'memberships.cancels', change: 'memberships.changes', 'rec@k=hold': 'memberships.holds', 'rec@k=cancel': 'memberships.cancels', skill: 'progress.skills', level: 'progress.levels', levelskill: 'progress.levels', move: 'progress.ready', lesson: 'learn.lessons', lsection: 'learn.lessons', joinform: 'passes.joining',
   ev: 'events.list', 'ev-group': 'events.list', 'ws-guest': 'events.students', rc: 'events.cards|events.cards_approve', 'evp-edit': 'events.build', auto: 'automations.wording', wf: 'workflows.list', 'wf-step': 'workflows.list', 'ai-wf': 'claude.use+workflows.list',
   'opt-add': 'mail.optouts', 'sup-add': 'mail.optouts', inc: 'incidents.reports', shift: 'roster.shifts', te: 'roster.hours', party: 'parties.list', product: 'shop.products', stock: 'shop.stock', 'pr-new': 'prints.requests', 'pr-ordered': 'prints.order',
@@ -451,7 +452,7 @@ async function sweep() {
 
 // ---------- shell & router ----------
 const NAV = [['today', 'My Day', 'Today'], ['approvals', 'Approvals', 'Approvals'], ['inbox', 'Inbox', 'Inbox'], ['care', 'Keep in touch', 'Keep in touch'],
-  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['reenrol', 'Re-enrolment', 'Re-enrol'], ['progress', 'Progress', 'Progress'], ['learn', 'Instructor hub', 'Lessons'], ['events', 'Shows & exams', 'Shows'],
+  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['trial', 'Book a trial', 'Trial'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['reenrol', 'Re-enrolment', 'Re-enrol'], ['progress', 'Progress', 'Progress'], ['learn', 'Instructor hub', 'Lessons'], ['events', 'Shows & exams', 'Shows'],
   ['hd', 'Sending'], ['automations', 'Texts & emails', 'Texts & emails'], ['workflows', 'Workflows', 'Workflows'], ['mail', 'Family emails', 'Emails'], ['messages', 'Automatic messages', 'Auto texts'],
   ['hd', 'Studio'], ['dashboard', 'Dashboard', 'Dashboard'], ['incidents', 'Incidents', 'Incidents'], ['roster', 'Roster & hours', 'Roster'], ['parties', 'Birthday parties', 'Parties'], ['shop', 'Shop & stock', 'Shop'], ['prints', 'Print requests', 'Prints'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV']];
 const MOBILE_NAV = ['today', 'timetable', 'families', 'inbox'];
@@ -566,7 +567,7 @@ SCREENS.today = () => {
     [dueTasks, 'check', 'to-do' + (dueTasks === 1 ? '' : 's') + ' due today', '#todo', '', '']
   ].filter(x => x[0] > 0 && (x[3] === '#todo' ? may('today.tasks:read') : canOpen(x[3].slice(2))));
   const kpi = (n, label, href, k, v) => `<a class="kpi ${n ? '' : 'zero'}" href="${href}" ${k ? `data-act="go" data-k="${k}" data-v="${v}" data-h="${href}"` : ''}><b>${n}</b><span>${label}</span></a>`;
-  return (shut ? `<div class="card" style="margin-bottom:12px;background:var(--star-soft, #fff6e0)"><b>The studio is closed today.</b> ${closedNote(shut)}. No classes, and the break doesn't count as anyone missing class.</div>` : '') + head(`${greet}, ${esc(S.me.name.split(' ')[0])}`, fmtLong(t), `<a class="btn" href="#/kiosk">${icon('kiosk')} Check-in kiosk</a><button class="btn pri" data-act="pass-new">${icon('plus')} Book a class pass</button>`) +
+  return (shut ? `<div class="card" style="margin-bottom:12px;background:var(--star-soft, #fff6e0)"><b>The studio is closed today.</b> ${closedNote(shut)}. No classes, and the break doesn't count as anyone missing class.</div>` : '') + head(`${greet}, ${esc(S.me.name.split(' ')[0])}`, fmtLong(t), `<a class="btn" href="#/kiosk">${icon('kiosk')} Check-in kiosk</a><button class="btn pri" data-act="pass-new">${icon('plus')} Book a trial</button>`) +
   `<section class="card need" style="margin-bottom:14px"><div class="sec-title"><h2>${need.length ? 'Needs you now' : 'All clear'}</h2>${need.length ? `<span class="muted small">${need.reduce((a, x) => a + x[0], 0)} things waiting</span>` : ''}</div>
     ${need.length ? `<div class="need-list">${need.map(([n, ic, l, h, k, v]) => `<a class="need-row" href="${h}" ${k ? `data-act="go" data-k="${k}" data-v="${v}" data-h="${h}"` : h === '#todo' ? 'data-act="go-todo"' : ''}><span class="ic">${icon(ic)}</span><b>${n}</b><span class="grow">${l}</span><span class="muted">›</span></a>`).join('')}</div>` : `<p class="muted" style="margin:0">Nothing is waiting on you. Replies, follow-ups and forms will show up here.</p>`}</section>
   ${shiftCard()}${checkCard()}<div class="kpis">
@@ -668,7 +669,7 @@ SCREENS.family = (id) => {
   const tasks = S.tasks.filter(x => x.family_id === id && !x.done);
   const passes = S.trials.filter(x => x.family_id === id);
   return head(esc(fname(f)), `${f.mobile ? `<a href="tel:${esc(f.mobile)}">${esc(f.mobile)}</a>` : ''}${f.email ? ` · <a href="mailto:${esc(f.email)}">${esc(f.email)}</a>` : ''}${optedOut('sms', f.mobile) ? ' · ' + chip('No marketing texts') : ''}${optedOut('email', f.email) ? ' · ' + chip('No marketing emails') : ''} · ${st(f.status)}${f.erased_at ? ' ' + chip('Details deleted ' + fmtD(f.erased_at.slice(0, 10))) : `<div class="muted tiny" style="margin-top:4px">${f.consent_at ? 'Parent agreed to the privacy page ' + fmtD(f.consent_at.slice(0, 10)) : 'Parent\'s OK to keep details: not recorded'}</div>`}`,
-    `${backBtn()}${f.mobile ? `<a class="btn" href="tel:${esc(f.mobile)}">${icon('phone')} Call</a>` : ''}${ghlOn() && may('inbox.send') && f.mobile ? `<button class="btn pri" data-act="text-family" data-id="${id}">${icon('text')} Text</button>` : ''}${ghlOn() && may('inbox.send') && f.email ? `<button class="btn" data-act="email-family" data-id="${id}">${icon('mail')} Email</button>` : ''}<button class="btn" data-act="family-edit" data-id="${id}">Edit details</button><button class="btn" data-act="student-new" data-id="${id}">${icon('plus')} Add child</button>`) +
+    `${backBtn()}${f.mobile ? `<a class="btn" href="tel:${esc(f.mobile)}">${icon('phone')} Call</a>` : ''}${ghlOn() && may('inbox.send') && f.mobile ? `<button class="btn pri" data-act="text-family" data-id="${id}">${icon('text')} Text</button>` : ''}${ghlOn() && may('inbox.send') && f.email ? `<button class="btn" data-act="email-family" data-id="${id}">${icon('mail')} Email</button>` : ''}<button class="btn" data-act="family-edit" data-id="${id}">Edit details</button><button class="btn" data-act="student-new" data-id="${id}">${icon('plus')} Add child</button><button class="btn" data-act="pass-new" data-f="${id}">Book a trial</button>`) +
   `<div class="grid two"><div class="stack">${ks.map(s => studentCard(s)).join('') || '<div class="card"><p class="empty">No children yet.</p></div>'}
     ${passes.length ? `<section class="card"><h2>Class passes</h2><div class="list">${passes.map(x => passItem(x, true)).join('')}</div></section>` : ''}</div>
   <div class="stack">
@@ -727,7 +728,7 @@ function passItem(x, compact) {
   const open = ['booked', 'attended', 'no_show'].includes(x.status);
   return `<div class="item stack-m"><span class="av">${esc(s.first ? initials(s) : '?')}</span><div class="grow"><div class="t">${compact ? esc(sname(s)) : `<a href="#/family/${f.id}" style="color:inherit">${esc(sname(s))}</a>`} ${st(x.status)}</div>
     <div class="s">${compact ? '' : esc(fname(f)) + (f.mobile ? ` · <a href="tel:${esc(f.mobile)}">${esc(f.mobile)}</a>` : '') + ' · '}${fmtD(x.pass_start)} to ${fmtD(x.pass_end)} · ${visits.length} visit${visits.length === 1 ? '' : 's'}${c ? ' · first: ' + esc(c.name) + ' ' + fmtT(c.start_time) : ''}${x.outcome_note ? ' · ' + esc(x.outcome_note) : ''}</div></div>
-    ${open ? `<div class="acts">${!compact && x.pass_end < today() ? `<button class="btn sm" data-act="script" data-k="pass" data-f="${f.id}" title="What to say on the call">${icon('phone')} Script</button>` : ''}${!compact && f.mobile && ghlOn() ? `<button class="btn sm" data-act="text-family" data-id="${f.id}">${icon('text')} Text</button>` : ''}${!compact && may('passes.joining') ? joinBtn(f.id) : ''}<button class="btn sm pri" data-act="join" data-s="${x.student_id}" data-t="${x.id}">Joined</button><button class="btn sm" data-act="pass-no" data-id="${x.id}">Not joining</button></div>` : ''}</div>`;
+    ${open ? `<div class="acts">${!compact && x.pass_end < today() ? `<button class="btn sm" data-act="script" data-k="pass" data-f="${f.id}" title="What to say on the call">${icon('phone')} Script</button>` : ''}${!compact && f.mobile && ghlOn() ? `<button class="btn sm" data-act="text-family" data-id="${f.id}">${icon('text')} Text</button>` : ''}${!visits.length && x.status !== 'attended' ? `<button class="btn sm" data-act="bk-move" data-id="${x.id}">Rebook</button>` : ''}${!compact && may('passes.joining') ? joinBtn(f.id) : ''}<button class="btn sm pri" data-act="join" data-s="${x.student_id}" data-t="${x.id}">Joined</button><button class="btn sm" data-act="pass-no" data-id="${x.id}">Not joining</button></div>` : ''}</div>`;
 }
 SCREENS.passes = () => {
   const t = today(), seen = passTabsFor(), tab = seen.includes(UI.passTab) ? UI.passTab : seen[0];
@@ -741,11 +742,90 @@ SCREENS.passes = () => {
   const list = (sets[tab] || []).sort((a, b) => tab === 'running' ? a.pass_start.localeCompare(b.pass_start) : b.pass_end.localeCompare(a.pass_end));
   if (tab === 'forms') return joinsScreen(sets);
   if (tab === 'web' || tab === 'refer') return passesExtra(tab, sets, conv, closed);
-  return head('Class passes', '7-day Unlimited Class Pass: try every age-appropriate class for a week.', '<button class="btn pri" data-act="pass-new">Book a class pass</button>') +
+  return head('Class passes', '7-day Unlimited Class Pass: try every age-appropriate class for a week.', '<button class="btn pri" data-act="pass-new">Book a trial</button>') +
     `<div class="kpis"><div class="kpi"><b>${sets.running.length}</b><span>running now</span></div><div class="kpi"><b>${sets.follow.length}</b><span>to follow up</span></div><div class="kpi"><b>${closed ? Math.round(100 * conv / closed) : 0}%</b><span>joined (last 90 days, ${conv} of ${closed})</span></div></div>
     ${passTabs(tab, sets)}
-    <div class="card">${list.length ? `<div class="list">${list.map(x => passItem(x)).join('')}</div>` : emptyCard('passes', { running: 'No class passes running', follow: 'Nobody to follow up', joined: 'Nobody yet', no: 'Nobody yet' }[tab], tab === 'running' ? '<button class="btn sm pri" data-act="pass-new" style="margin-top:6px">Book a class pass</button>' : '')}</div>`;
+    <div class="card">${list.length ? `<div class="list">${list.map(x => passItem(x)).join('')}</div>` : emptyCard('passes', { running: 'No class passes running', follow: 'Nobody to follow up', joined: 'Nobody yet', no: 'Nobody yet' }[tab], tab === 'running' ? '<button class="btn sm pri" data-act="pass-new" style="margin-top:6px">Book a trial</button>' : '')}</div>`;
 };
+
+// ---------- Book a trial (29 Dec 2026): the AMA OS screen, on this hub's own timetable ----------
+// Find the family or add them, up to four children, each with a class, day and time, then the fact find. A trial here is the 7-day class pass:
+// it starts on the first class picked, so the child is on that roll. The fact find is saved as a family note.
+const BK = {};
+const bkKid = s => ({ sid: s ? s.id : '', first: s ? s.first : '', last: s ? s.last : '', year: s ? s.school_year || '' : '', dob: s ? s.dob || '' : '', medical: '', prog: '', day: '', cls: '', date: '' });
+const bkReset = () => { Object.keys(BK).forEach(k => delete BK[k]); Object.assign(BK, { v: {}, kids: [bkKid()], fid: '', move: '', q: '', ok: false, done: null }); };
+bkReset();
+const BK_SOURCES = ['Google', 'Instagram', 'Facebook', 'Friend or family', 'Drove past', 'School flyer', 'Birthday party', 'Website', 'Other'];
+const BK_FACTS = [['why', 'Main reason', ['Confidence', 'Fitness and strength', 'Loves to dance or perform', 'Tumbling and flexibility', 'Making friends', 'Exams and competitions', 'Something fun to do', 'Other']], ['score', 'How important is it to them? (10 = very)', ['10', '9', '8', '7', '6', '5', '4', '3', '2', '1']],
+  ['words', 'Why: in their words', 'area'], ['now', 'Why now: what made them look now?', 'area'], ['soon', 'When do they want to start?', ['Straight away', 'In the next month', 'Later this year', 'Just looking']], ['before', 'Done classes before?', ['Never', 'A little', 'Yes, at another studio', 'Yes, here before']],
+  ['who', 'Who decides about joining?', ''], ['there', 'Will they be at the first class?', ['Yes', 'No', 'Not sure']], ['times', 'Days and times that suit them', ''], ['plan', 'Membership to recommend', 'plans']];
+/** The days this child can come in the next four weeks, with the classes on each: right age, right style, studio open, not started yet. */
+function bkDays(k) {
+  const g = groupsFor(k.year) || [], t = today(), now = nowHM(), out = [];
+  for (let i = 0; i < 28; i++) { const d = addDays(t, i); if (closedOn(d)) continue;
+    const cs = S.classes.filter(c => c.active && c.day === dow(d) && g.includes(c.age_group) && (!k.prog || c.program_id === k.prog) && (i || c.start_time.slice(0, 5) > now)).sort((a, b) => a.start_time.localeCompare(b.start_time));
+    if (cs.length) out.push({ d, cs }); }
+  return out;
+}
+const bkLeft = (c, d) => c.capacity - roster(c.id, d).length;
+const bkRunning = fid => S.trials.filter(x => x.family_id === fid && x.id !== BK.move && ['booked', 'attended'].includes(x.status) && x.pass_end >= today());
+const bkRunText = fid => bkRunning(fid).map(x => { const c = cls(x.first_class_id); return `${(S._students[x.student_id] || {}).first || 'A child'}: ${fmtD(x.pass_start)} to ${fmtD(x.pass_end)}${c ? `, first class ${c.name} at ${fmtT(c.start_time)}` : ''}`; }).join('; ');
+function bkFound() {
+  const q = BK.q.toLowerCase().trim(), dg = q.replace(/\D/g, ''); if (q.length < 2) return '';
+  const hit = f => { const hay = [fname(f), f.email, ...kids(f.id).map(sname)].join(' ').toLowerCase(); return q.split(/\s+/).every(w => hay.includes(w)) || (dg.length >= 3 && [f.mobile, f.mobile2].some(m => (m || '').replace(/\D/g, '').includes(dg))); };
+  return S.families.filter(f => !f.erased_at && hit(f)).slice(0, 8).map(f => { const n = S.trials.filter(x => x.family_id === f.id).length;
+    return `<button type="button" class="hf-r" data-act="bk-fam" data-f="${f.id}"><b>${esc(fname(f))}</b> ${st(f.status)}<div class="muted small">${esc([f.mobile, kids(f.id).map(s => s.first).join(', '), n ? n + (n === 1 ? ' class pass' : ' class passes') + ' so far' : ''].filter(Boolean).join(' · '))}</div></button>`; }).join('') || '<p class="muted small" style="margin:8px 0 0">Nobody in the hub matches. Fill in their details below.</p>';
+}
+const bkIn = (id, label, val, type = 'text', extra = '') => `<label class="f">${esc(label)}<input id="bk-${id}" name="${id}" data-bk="${id}" type="${type}" value="${esc(val || '')}" ${extra}></label>`;
+const bkSel = (id, label, val, list) => `<label class="f">${esc(label)}<select id="bk-${id}" name="${id}" data-bk="${id}">${opt('', 'Choose…', val)}${list.map(x => Array.isArray(x) ? opt(x[0], x[1], val) : opt(x, x, val)).join('')}</select></label>`;
+/** Class, day and time for child i. */
+function bkTimes(k, i) {
+  if (!k.year) return '<p class="muted small" style="margin:10px 0 0">Choose their school year to see the classes for their age.</p>';
+  const all = bkDays(Object.assign({}, k, { prog: '' })), progs = S.programs.filter(p => all.some(x => x.cs.some(c => c.program_id === p.id))), days = bkDays(k), on = days.find(x => x.d === (k.day || k.date)) || days[0], first = BK.kids[0], pick = k.cls && cls(k.cls);
+  const same = i && first.cls && !(k.cls === first.cls && k.date === first.date) && (groupsFor(k.year) || []).includes((cls(first.cls) || {}).age_group);
+  return `<div class="hf-l">Class</div><div class="chips">${[['', 'Any class'], ...progs.map(p => [p.id, p.name])].map(([id, n]) => `<button type="button" class="tg" id="bk-p${i}-${id}" data-act="bk-prog" data-i="${i}" data-v="${id}" aria-pressed="${k.prog === id}">${esc(n)}</button>`).join('')}</div>
+    ${same ? `<button type="button" class="btn sm" data-act="bk-same" data-i="${i}">Same class and time as ${esc(first.first || 'child 1')}</button>` : ''}
+    ${on ? `<div class="hf-l">Day</div><div class="bk-days" data-i="${i}">${days.map(x => `<button type="button" class="bk-day" id="bk-d${i}-${x.d}" data-act="bk-day" data-i="${i}" data-v="${x.d}" aria-pressed="${x.d === on.d}"><span>${DAYS[dow(x.d)].slice(0, 3)}</span><b>${fmtD(x.d).split(' ').slice(1).join(' ')}</b><small>${x.cs.length === 1 ? '1 class' : x.cs.length + ' classes'}</small></button>`).join('')}</div>
+    <div class="hf-l">Time</div><div class="hf-pick bk-times" id="bk-t${i}">${on.cs.map(c => { const left = bkLeft(c, on.d), sel = k.cls === c.id && k.date === on.d; return `<button type="button" id="bk-c${i}-${c.id}" data-act="bk-time" data-i="${i}" data-c="${c.id}" data-d="${on.d}" aria-pressed="${sel}" ${left < 1 && !sel ? 'disabled' : ''}>${fmtT(c.start_time)} ${esc(c.name)}<small>${left < 1 ? 'Full' : left + (left === 1 ? ' spot' : ' spots') + ' left'}</small></button>`; }).join('')}</div>` : `<p class="muted small" id="bk-t${i}">No classes for their age in the next four weeks.</p>`}
+    ${pick ? `<p class="bk-pick"><b>${esc(pick.name)}, ${fmtD(k.date)} at ${fmtT(pick.start_time)}</b><br><span class="small">Pass runs ${fmtD(k.date)} to ${fmtD(addDays(k.date, 6))}</span></p>` : ''}`;
+}
+SCREENS.trial = () => {
+  const v = BK.v, f = BK.fid && S._families[BK.fid], n = BK.kids.length;
+  if (BK.done) return head('Book a trial', '') + `<section class="card" id="bkDone"><h2>${BK.done.moved ? 'Moved' : 'Booked'}</h2><ul class="bk-list">${BK.done.rows.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="muted small">${esc(BK.done.note)}</p><div class="row"><button class="btn pri" data-act="bk-again">Book another</button><a class="btn" href="#/family/${BK.done.fid}">Open the family</a></div></section>`;
+  const step = (i, t, body) => `<section class="hf-step"><h3><span>${i}</span>${t}</h3>${body}</section>`;
+  if (BK.move) { const k = BK.kids[0];
+    return head('Rebook a trial', `${esc(k.first)} ${esc(k.last)}: pick a new first class. The 7 days start again from that day.`, '<button class="btn" data-act="bk-again">Book someone else</button>') +
+      `<form class="card hf bk" data-form="trial" novalidate>${step(1, 'New class and time', `${k.year ? '' : `<div class="hf-2"><label class="f">School year<select id="bk-year0" name="year0" data-bkk="year" data-i="0">${opt('', 'Choose…')}${YEARS.map(y => opt(y, yearLabel(y), k.year)).join('')}</select></label></div>`}${bkTimes(k, 0)}`)}<div class="hf-foot"><button class="btn pri">Move the trial</button><p id="bkMsg" class="small" style="margin:8px 0 0"></p></div></form>`; }
+  const others = f ? kids(f.id).filter(s => !BK.kids.some(k => k.sid === s.id)) : [];
+  const kid = (k, i) => `<div class="bk-kid">${n > 1 ? `<div class="row between"><h4>Child ${i + 1}</h4><button type="button" class="btn sm" data-act="bk-less" data-i="${i}">Remove</button></div>` : ''}
+    ${others.length && !k.sid ? `<div class="chips">${others.map(s => `<button type="button" class="tg" data-act="bk-kid" data-i="${i}" data-s="${s.id}">${esc(s.first)}${s.status === 'active' ? ' (member)' : ''}</button>`).join('')}</div>` : ''}
+    ${k.sid ? `<p style="margin:0 0 8px"><b>${esc(k.first)} ${esc(k.last)}</b> <button type="button" class="btn sm" data-act="bk-kid" data-i="${i}" data-s="">Someone else</button></p>` : ''}
+    <div class="hf-2">${k.sid ? '' : ['first', 'last'].map(x => `<label class="f">${x === 'first' ? 'Child\'s first name' : 'Child\'s last name'}<input id="bk-${x}${i}" name="${x}${i}" data-bkk="${x}" data-i="${i}" value="${esc(k[x])}" ${x === 'last' ? 'placeholder="Same as parent"' : ''} autocomplete="off"></label>`).join('')}
+      <label class="f">School year<select id="bk-year${i}" name="year${i}" data-bkk="year" data-i="${i}">${opt('', 'Choose…')}${YEARS.map(y => opt(y, yearLabel(y) + (y === 'Pre' ? ' (Tiny Stars)' : ''), k.year)).join('')}</select></label>
+      ${k.sid ? '' : `<label class="f">Date of birth<input id="bk-dob${i}" name="dob${i}" type="date" max="${today()}" data-bkk="dob" data-i="${i}" value="${esc(k.dob)}"></label><label class="f">Medical, or anything the teacher should know<input id="bk-med${i}" name="med${i}" data-bkk="medical" data-i="${i}" value="${esc(k.medical)}" placeholder="allergies, shy, learning needs"></label>`}</div>${bkTimes(k, i)}</div>`;
+  const plans = S.plans.filter(p => p.active).map(p => p.name), facts = BK_FACTS.map(([id, l, t]) => t === 'area' ? `<label class="f bk-wide">${esc(l)}<textarea id="bk-${id}" name="${id}" data-bk="${id}" rows="2">${esc(v[id] || '')}</textarea></label>` : t === '' ? bkIn(id, l, v[id]) : bkSel(id, l, v[id], t === 'plans' ? plans : t)).join('');
+  const run = f && bkRunText(f.id);
+  return head('Book a trial', 'A 7-day class pass, starting with the class you pick. They can come to every class for their age that week.', '<button class="btn" data-act="bk-again">Start again</button>') +
+    `<form class="card hf bk" data-form="trial" novalidate>
+    ${step(1, 'Parent', f ? `<div class="hf-fam"><div class="hf-fh"><b>${esc(fname(f))}</b><button type="button" class="btn sm" data-act="bk-fam" data-f="">Change</button></div><div class="muted small">${esc([f.mobile, f.email].filter(Boolean).join(' · '))}</div>${run ? `<p class="hf-warn">Already booked. ${esc(run)}</p>` : ''}</div>` :
+      `<label class="f">Find a family<input id="bk-q" type="search" data-bk="q" autocomplete="off" placeholder="Name, child, mobile or email" value="${esc(BK.q)}"></label><div id="bkFound">${bkFound()}</div><div class="hf-l">Or add a new one</div>
+      <div class="hf-2">${bkIn('parent_first', 'Parent first name', v.parent_first, 'text', 'autocomplete="off"')}${bkIn('parent_last', 'Parent last name', v.parent_last, 'text', 'autocomplete="off"')}${bkIn('mobile', 'Mobile', v.mobile, 'tel', 'autocomplete="off"')}${bkIn('email', 'Email', v.email, 'email', 'autocomplete="off"')}${bkSel('source', 'How did they hear about us?', v.source, BK_SOURCES)}</div>
+      <label class="check" style="margin-top:8px"><input type="checkbox" id="bk-consent" data-bk="consent" ${v.consent ? 'checked' : ''}> The parent or guardian is happy for us to keep these details (tell them about the privacy page)</label>`)}
+    ${step(2, n > 1 ? 'Children and first classes' : 'Child and first class', BK.kids.map(kid).join('') + (n < 4 ? `<button type="button" class="btn sm" data-act="bk-more" style="margin-top:12px">${icon('plus')} Another child</button>` : ''))}
+    ${may('families.notes') ? step(3, 'Fact find', `<p class="muted small" style="margin:0 0 8px">Optional. Saved as a note on the family for whoever meets them.</p><div class="hf-2">${facts}</div>`) : ''}
+    <div class="hf-foot"><button class="btn pri" id="bkGo">${BK.ask ? 'Book anyway' : 'Book the trial'}</button><p id="bkMsg" class="small ${BK.ask ? 'hf-warn' : ''}" style="margin:8px 0 0" role="status">${esc(BK.ask || '')}</p></div></form>`;
+};
+function bkDraw() { const at = [...document.querySelectorAll('.bk-days')].map(x => x.scrollLeft); UI.keepScroll = true; draw(); document.querySelectorAll('.bk-days').forEach((x, i) => { x.scrollLeft = at[i] || 0; const on = x.querySelector('[aria-pressed=true]'); if (!on) return; const p = on.getBoundingClientRect(), q = x.getBoundingClientRect(); if (p.left < q.left || p.right > q.right) x.scrollLeft += p.left - q.left - 8; }); }
+function bkOpen(fid) {
+  const f = fid && S._families[fid];
+  if (f || BK.done || BK.move) bkReset();
+  if (f) { BK.fid = f.id; const ks = kids(f.id).filter(s => s.status !== 'active'); if (ks.length === 1) BK.kids = [bkKid(ks[0])]; }
+  if (route().name === 'trial') bkDraw(); else goTo('#/trial');
+}
+document.addEventListener('input', e => { const el = e.target, d = el.dataset; if (!d) return;
+  if (d.bk === 'q') { BK.q = el.value; $('#bkFound').innerHTML = bkFound(); } else if (d.bk) BK.v[d.bk] = el.type === 'checkbox' ? el.checked : el.value; else if (d.bkk && BK.kids[d.i]) BK.kids[d.i][d.bkk] = el.value; else return;
+  BK.ask = '';
+  if (d.bkk === 'year') { Object.assign(BK.kids[d.i], { prog: '', day: '', cls: '', date: '' }); bkDraw(); } });
 
 // ---------- Holds & cancellations ----------
 // ---------- Progress ----------
@@ -966,7 +1046,17 @@ const ACT = {
   'family-edit': d => familyForm(fam(d.id)), 'priv-new': d => prNew(d.f),
   'student-new': d => studentForm({ family_id: d.id, last: fam(d.id).parent_last }),
   'student-edit': d => studentForm(S._students[d.id]),
-  'pass-new': () => passForm(),
+  'pass-new': d => bkOpen(d.f),
+  'bk-again': () => { bkReset(); draw(); window.scrollTo(0, 0); },
+  'bk-fam': d => { BK.ask = ''; BK.fid = d.f; BK.q = ''; BK.kids = d.f ? [bkKid(kids(d.f).filter(s => s.status !== 'active').length === 1 ? kids(d.f).find(s => s.status !== 'active') : null)] : [bkKid()]; bkDraw(); },
+  'bk-kid': d => { BK.kids[d.i] = bkKid(d.s && S._students[d.s]); bkDraw(); },
+  'bk-more': () => { BK.kids.push(bkKid()); bkDraw(); },
+  'bk-less': d => { BK.kids.splice(d.i, 1); bkDraw(); },
+  'bk-prog': d => { const k = BK.kids[d.i]; k.prog = d.v; if (k.cls && d.v && cls(k.cls).program_id !== d.v) k.cls = k.date = ''; bkDraw(); },
+  'bk-day': d => { BK.kids[d.i].day = d.v; bkDraw(); },
+  'bk-time': d => { Object.assign(BK.kids[d.i], { cls: d.c, date: d.d, day: d.d }); bkDraw(); },
+  'bk-same': d => { const a = BK.kids[0]; Object.assign(BK.kids[d.i], { prog: '', cls: a.cls, date: a.date, day: a.date }); bkDraw(); },
+  'bk-move': d => { const t = S.trials.find(x => x.id === d.id); bkReset(); BK.move = t.id; BK.kids = [bkKid(S._students[t.student_id])]; goTo('#/trial'); },
   'pass-no': d => modal('Not joining', `<form class="form" data-form="pass-no" data-id="${d.id}">${field('Why not? (helps us improve)', `<select name="why">${['Timing does not suit', 'Cost', 'Child not keen', 'Chose another activity', 'No reply after 3 tries', 'Other'].map(x => opt(x, x)).join('')}</select>`, 'full')}${field('Note', inp('note'), 'full')}<div class="full"><button class="btn pri">Save</button></div></form>`),
   join: d => joinForm(d.s, d.t),
   'enrol-add': d => { const s = S._students[d.s]; modal('Add a regular class for ' + s.first, `<form class="form" data-form="enrol" data-s="${s.id}">${field('Class', `<select name="class_id" required>${classOptions('', c => eligible(s, c))}</select>`, 'full')}${field('From', inp('start_date', today(), 'date'))}<div class="full"><button class="btn pri">Add</button></div></form>`); },
@@ -1188,6 +1278,44 @@ FORMS.pass = async (f, v) => {
     }
   }
   audit('pass_booked', { trial: tr.id }); closeModal(); await refresh(); toast('Class pass booked for ' + s.first);
+};
+// Book a trial (the screen is SCREENS.trial)
+FORMS.trial = async f => {
+  const msg = $('#bkMsg'), v = BK.v, bad = [], el = id => document.getElementById('bk-' + id), txt = x => String(x || '').trim(); let fm = BK.fid && S._families[BK.fid];
+  if (!fm && !BK.move) { if (!txt(v.parent_first)) bad.push([el('parent_first'), 'Add the parent\'s first name.']); if (!txt(v.parent_last)) bad.push([el('parent_last'), 'Add the parent\'s last name.']); if (m9(v.mobile).length < 9) bad.push([el('mobile'), 'Add a mobile number.']); if (txt(v.email) && !/^\S+@\S+\.\S+$/.test(txt(v.email))) bad.push([el('email'), 'Check this email address.']); }
+  BK.kids.forEach((k, i) => { if (!k.sid && !txt(k.first)) bad.push([el('first' + i), 'Add the child\'s first name.']); if (!k.year) bad.push([el('year' + i), 'Choose their school year.']); else if (!k.cls) bad.push([el('t' + i), 'Choose a time.']); });
+  if (UX.bad(f, bad, msg)) return;
+  // checked again now: someone else may have taken the spot while this was being filled in
+  await load(['trials', 'families', 'students', 'classes', 'enrolments']);
+  for (const k of BK.kids) { const c = cls(k.cls), n = BK.kids.filter(x => x.cls === k.cls && x.date === k.date).length, l = c && c.active ? bkLeft(c, k.date) + (BK.move && S.trials.some(x => x.id === BK.move && x.first_class_id === k.cls && x.pass_start === k.date) ? 1 : 0) : 0;
+    if (l < n) { const w = `${c ? c.name : 'That class'} on ${fmtD(k.date)} has ${l > 0 ? 'only ' + l + ' spot left' : 'just filled up'}. Pick another time.`; Object.assign(k, { cls: '', date: '' }); bkDraw(); $('#bkMsg').textContent = w; return; } }
+  const line = k => { const c = cls(k.cls); return `${k.first}: ${c.name}, ${fmtD(k.date)} at ${fmtT(c.start_time)}`; };
+  // one message for children starting in the same class together, otherwise one each
+  const tell = async (rows, tag) => { const sets = {}; rows.forEach(x => (sets[x.t.first_class_id + x.t.pass_start] = sets[x.t.first_class_id + x.t.pass_start] || []).push(x)); let sent = 0;
+    for (const g of Object.values(sets)) { const t = g[0].t, c = cls(t.first_class_id); if (await queue('pass_welcome', fm, vars(fm, g.map(x => x.s), { pass_start: fmtD(t.pass_start), pass_end: fmtD(t.pass_end), first_class: `${c.name}, ${fmtD(t.pass_start)} at ${fmtT(c.start_time)}` }), 'pass_welcome:' + t.id + tag)) sent++; }
+    const a = S._auto.pass_welcome; return !sent ? 'No message was made: tell the family the class and time yourself.' : a.mode === 'send' ? 'Their confirmation is lined up to send.' : 'Their confirmation is in Automatic messages as Record only, so tell them the class and time yourself.'; };
+  if (BK.move) {
+    const k = BK.kids[0], t = S.trials.find(x => x.id === BK.move); fm = fam(t.family_id); const row = { first_class_id: k.cls, pass_start: k.date, pass_end: addDays(k.date, 6), status: 'booked' };
+    await DB.update('trials', t.id, row); const note = await tell([{ t: Object.assign({}, t, row), s: S._students[t.student_id] }], ':' + k.date);
+    audit('trial_rebooked', { trial: t.id }); const rows = [line(k)]; bkReset(); BK.done = { moved: true, rows, fid: fm.id, note }; await refresh(); window.scrollTo(0, 0); return;
+  }
+  fm = fm || S.families.find(x => !x.erased_at && [x.mobile, x.mobile2].some(m => m9(m) === m9(v.mobile)));
+  if (fm && !BK.ask && bkRunning(fm.id).length) { BK.ask = `${fname(fm)} already has a trial. ${bkRunText(fm.id)}. Book anyway if this is another child or an extra pass.`; bkDraw(); return; }
+  try {
+    if (!fm) fm = await DB.insert('families', Object.assign({ parent_first: txt(v.parent_first), parent_last: txt(v.parent_last), mobile: txt(v.mobile), email: blank(txt(v.email)), source: blank(v.source), status: 'trial' }, v.consent ? { consent_at: new Date().toISOString(), consent_v: 'staff' } : {}));
+    else await (async () => { const up = {}; if (fm.status !== 'active') up.status = 'trial'; if (v.consent && !fm.consent_at) Object.assign(up, { consent_at: new Date().toISOString(), consent_v: 'staff' }); if (Object.keys(up).length) await DB.update('families', fm.id, up); })();
+    const made = [];
+    for (const k of BK.kids) {
+      const last = txt(k.last) || fm.parent_last, was = k.sid ? S._students[k.sid] : S.students.find(s => s.family_id === fm.id && sname(s).toLowerCase() === (txt(k.first) + ' ' + last).toLowerCase());
+      const s = was || await DB.insert('students', { family_id: fm.id, first: txt(k.first), last, school_year: k.year, dob: blank(k.dob), medical: blank(txt(k.medical)), status: 'trial' });
+      if (was && ['past', 'trial'].includes(was.status)) await DB.update('students', was.id, { status: 'trial', school_year: k.year });
+      made.push({ s, t: await DB.insert('trials', { family_id: fm.id, student_id: s.id, first_class_id: k.cls, pass_start: k.date, pass_end: addDays(k.date, 6), created_by: S.me.id }) });
+    }
+    const facts = may('families.notes') ? BK_FACTS.filter(([id]) => txt(v[id])).map(([id, l]) => { const q = l.replace(/ \(.*\)$/, ''); return `${q}${q.endsWith('?') ? '' : ':'} ${txt(v[id])}`; }) : [];
+    if (facts.length) await DB.insert('notes', { family_id: fm.id, body: 'Trial fact find\n' + facts.join('\n'), by: S.me.id });
+    const note = await tell(made, ''); made.forEach(x => audit('pass_booked', { trial: x.t.id }));
+    const rows = BK.kids.map(line); bkReset(); BK.done = { rows, fid: fm.id, note }; await refresh(); window.scrollTo(0, 0);
+  } catch (e) { await load().catch(() => {}); throw e; } // what was saved shows up, so trying again warns instead of booking twice
 };
 FORMS['pass-no'] = async (f, v) => { await DB.update('trials', f.dataset.id, { status: 'not_joining', outcome_note: v.why + (v.note ? ': ' + v.note : '') }); const tr = S.trials.find(x => x.id === f.dataset.id); await DB.update('students', tr.student_id, { status: 'past' }); if (kids(tr.family_id).every(s => s.id === tr.student_id || s.status === 'past')) await DB.update('families', tr.family_id, { status: 'lead' }); closeModal(); await refresh(); };
 FORMS.join = async (f, v) => {
@@ -1789,7 +1917,7 @@ const QS = { q: '', i: 0, items: [] };
 function qsItems(q) {
   q = q.toLowerCase().trim(); const out = [], dig = q.replace(/\D/g, '');
   const go = (grp, ic, t, s, href, act) => out.push({ grp, ic, t, s, href, act });
-  const actions = [['Book a class pass', 'passes', null, 'pass-new'], ['Add a family', 'families', null, 'family-new'], ['New hold', 'memberships', null, 'pick-family:hold-new'], ['New cancellation', 'memberships', null, 'pick-family:cancel-save'], ['New plan change', 'memberships', null, 'pick-family:change-new'], ['Add a to-do', 'today', null, 'task-new'], ['Report an incident', 'incidents', null, 'inc-new'], ['Re-enrolment', 'reenrol', '#/reenrol'], ['New show or exam', 'events', '#/events', 'ev-new'], ['New family email', 'mail', '#/mail', 'mail-new'], ['Open check-in kiosk', 'kiosk', '#/kiosk']];
+  const actions = [['Book a trial', 'trial', null, 'pass-new'], ['Add a family', 'families', null, 'family-new'], ['New hold', 'memberships', null, 'pick-family:hold-new'], ['New cancellation', 'memberships', null, 'pick-family:cancel-save'], ['New plan change', 'memberships', null, 'pick-family:change-new'], ['Add a to-do', 'today', null, 'task-new'], ['Report an incident', 'incidents', null, 'inc-new'], ['Re-enrolment', 'reenrol', '#/reenrol'], ['New show or exam', 'events', '#/events', 'ev-new'], ['New family email', 'mail', '#/mail', 'mail-new'], ['Open check-in kiosk', 'kiosk', '#/kiosk']];
   if (!q) {
     actions.slice(0, 6).forEach(([t, ic, h, a]) => go('Quick actions', ic, t, '', h, a));
     NAV.filter(x => x[0] !== 'hd' && canOpen(x[0])).forEach(([k, t]) => go('Go to', k, t, '', '#/' + k));
@@ -2156,7 +2284,7 @@ function webItem(r) {
     ${r.status === 'new' ? `<div class="acts"><button class="btn sm pri" data-act="web-book" data-id="${r.id}">Book pass</button>${c ? `<button class="btn sm" data-act="web-wait" data-id="${r.id}">Waitlist</button>` : ''}<button class="btn sm" data-act="web-no" data-id="${r.id}">Not now</button></div>` : r.family_id ? `<a class="btn sm" href="#/family/${r.family_id}">Family</a>` : ''}</div>`;
 }
 function passesExtra(tab, sets) {
-  const top = head('Class passes', '7-day Unlimited Class Pass: try every age-appropriate class for a week.', `<button class="btn" data-act="book-link">${icon('link')} Booking page link</button><button class="btn pri" data-act="pass-new">Book a class pass</button>`) + passTabs(tab, sets);
+  const top = head('Class passes', '7-day Unlimited Class Pass: try every age-appropriate class for a week.', `<button class="btn" data-act="book-link">${icon('link')} Booking page link</button><button class="btn pri" data-act="pass-new">Book a trial</button>`) + passTabs(tab, sets);
   if (tab === 'web') {
     const open = webNew().sort((a, b) => a.created_at.localeCompare(b.created_at)), done = (S.pass_requests || []).filter(r => r.status !== 'new').sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 30);
     return top + `<div class="card">${open.length ? `<div class="list">${open.map(webItem).join('')}</div>` : emptyCard('web', 'No new website bookings', 'Put the booking page link on the website and in Instagram. Bookings land here for you to confirm.')}</div>
