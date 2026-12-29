@@ -1,5 +1,5 @@
 {
- "version": "2026-12-29l",
+ "version": "2026-12-29m",
  "files": {
   "demo.js": "demo.194e71f3.js",
   "game.js": "game.c43b2d5e.js",
@@ -10,8 +10,8 @@
   "pub.js": "pub.7dba512a.js",
   "parent.js": "parent.1f17456f.js",
   "back.js": "back.a92b3b7a.js",
-  "app.js": "app.5440c5af.js",
-  "app.css": "app.40bf8f8f.css",
+  "app.js": "app.317ca318.js",
+  "app.css": "app.6e77845d.css",
   "parent.css": "parent.6d95fff0.css"
  },
  "before": [
@@ -24,8 +24,8 @@
   "pub.7dba512a.js",
   "parent.1f17456f.js",
   "back.a92b3b7a.js",
-  "app.ee99e89e.js",
-  "app.a95dd7dd.css",
+  "app.5440c5af.js",
+  "app.40bf8f8f.css",
   "parent.6d95fff0.css"
  ]
 }
