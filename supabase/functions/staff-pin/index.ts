@@ -1,5 +1,5 @@
 // Ascendance Hub: staff sign-in with a mobile and a PIN (29 Dec 2026, the way AMA OS does it).
-//  - sign in (open to everyone): the database counts the try and checks the PIN (pin_try in 0049_staff_pins.sql). If it's right, this makes a
+//  - sign in (open to everyone): the database counts the try and checks the PIN (pin_try in 0050_staff_pins.sql). If it's right, this makes a
 //    normal hub session for that person's own login. A wrong PIN, a mobile that isn't staff and someone with no PIN all get the same answer.
 //  - text (signed-in staff who look after that person): makes a new "choose your PIN" link and texts it through GHL, within the daily limits.
 // The PIN and the link are never logged or kept here.
