@@ -65,6 +65,7 @@ Parents sign at `/sign/?t=…` (no login; the link works once).
 - `supabase/migrations/`: the database (Supabase project "ADA HUB"). Already applied.
   - Only active staff can read or write anything. Owners/admins alone change staff, settings and message wording.
   - Parents reach exactly one form through `sign_get` / `sign_submit`, by its random token.
+- `supabase/functions/observations/`: a child's observations, read from EFC when staff open their profile (never stored). The EFC key needs the role `observationsRead`
 - `supabase/functions/efc/`: read-only bridge to EFC Aquila. The key is the Supabase secret `EFC_KEY`
   (Edge Functions → Secrets); it never appears in the site or this repo. Only staff can call it; only owners/admins can pull.
 - Timed jobs (hold starts, back-soon texts, send-offs, exit surveys, pass check-ins, make-up reminders, status changes)
