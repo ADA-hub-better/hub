@@ -9,10 +9,21 @@ const pr = new Deno.Command(Deno.env.get("POSTGREST") || "postgrest", { stdout: 
 Deno.addSignalListener("SIGTERM", () => { pr.kill(); Deno.exit(); });
 Deno.env.set("SUPABASE_URL", "http://supabase.test"); Deno.env.set("SUPABASE_ANON_KEY", await jwt({ role: "anon" })); Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", await jwt({ role: "service_role" }));
 const people = new Map<string, { id: string; email: string; phone?: string; firstName?: string; tags: string[] }>([["g-has", { id: "g-has", email: "mia@example.com", tags: ["Ada Staff Full Access", "other"] }], ["g-family", { id: "g-family", email: "family@example.com", phone: "+61411222333", firstName: "Pat", tags: [] }]]);
-const real = globalThis.fetch, made = new Map<string, Record<string, string>>(), sent: unknown[] = [];
+const real = globalThis.fetch, made = new Map<string, Record<string, string>>(), sent: unknown[] = [], codes = new Map<string, string>();
 globalThis.fetch = async (i: string | URL | Request, o?: RequestInit) => {
   const r = new Request(i, o), u = new URL(r.url);
   if (u.pathname.startsWith("/storage/v1/object/event-art/")) return r.headers.get("Authorization")?.includes(".") && !u.pathname.includes("gone") ? new Response("photo-bytes") : new Response("no", { status: 404 });
+  // pretend sign-in service: logins are the test database's auth.users (through test_login in stubs.sql); every call is kept to look at
+  if (u.host === "supabase.test" && u.pathname.startsWith("/auth/v1/")) {
+    const b = r.method === "GET" ? {} : await r.json(), key = (r.headers.get("Authorization") || "").replace("Bearer ", ""), admin = key === Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), p = u.pathname.slice(9); sent.push({ auth: r.method + " " + p, ...b });
+    const login = async (a: Record<string, unknown>) => (await real(`http://127.0.0.1:${rest}/rpc/test_login`, { method: "POST", headers: { "content-type": "application/json", Authorization: "Bearer " + Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") }, body: JSON.stringify(a) })).json();
+    if (p.startsWith("admin/") && !admin) return Response.json({ msg: "no" }, { status: 401 });
+    if (p === "admin/users") { const x = await login({ p_email: b.email, p_make: true }); return x.had ? Response.json({ msg: "A user with this email address has already been registered" }, { status: 422 }) : Response.json(x.user); }
+    if (p.startsWith("admin/users/")) { const x = await login({ p_id: p.split("/")[2] }); if (b.password) codes.clear(); return Response.json(x.user); }
+    if (p === "admin/generate_link") { const x = await login({ p_email: b.email }), c = crypto.randomUUID(); codes.set(c, x.user.id); return Response.json({ ...x.user, action_link: "x", email_otp: "1", hashed_token: c, redirect_to: "", verification_type: "magiclink" }); }
+    if (p === "verify") { const id = codes.get(b.token_hash); if (!id) return Response.json({ msg: "Token has expired or is invalid" }, { status: 403 }); codes.delete(b.token_hash); return Response.json({ access_token: await jwt({ sub: id, role: "authenticated" }), refresh_token: "r-" + id, token_type: "bearer", expires_in: 3600, user: { id } }); }
+    throw new Error("auth: " + p);
+  }
   if (u.host === "supabase.test") { const h = new Headers(r.headers); if (!(h.get("Authorization") || "").replace("Bearer", "").trim()) h.set("Authorization", "Bearer " + h.get("apikey")); return real(`http://127.0.0.1:${rest}` + u.pathname.replace("/rest/v1", "") + u.search, { method: r.method, headers: h, body: r.body ? await r.text() : undefined }); }
   if (u.host === "api.stripe.com") { // like Stripe: the same Idempotency-Key gives the same page back
     const key = r.headers.get("Idempotency-Key") || crypto.randomUUID(), form = Object.fromEntries(new URLSearchParams(await r.text())), had = made.get(key);

@@ -29,6 +29,7 @@ Deno.serve(async (req) => {
     if (!p) return json({ ok: false, error: "Staff member not found." }, 404);
     if (!p.active) return json({ ok: false, error: "They are turned off. Turn them on first." });
     const email = s(p.email).trim().toLowerCase(), [firstName, ...rest] = s(p.name).trim().split(/\s+/);
+    if (!email) return json({ ok: false, error: "Add their email first. GHL opens the course by email." }); // someone who signs in with a mobile and PIN may have none
     let id = s((await find("email", email))?.id);
     if (!id && mobile(s(p.mobile))) { // their mobile's contact, only if it has no email and the same first name: it could be a family's
       const c = await find("number", mobile(s(p.mobile)));
