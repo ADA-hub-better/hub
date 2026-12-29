@@ -176,7 +176,7 @@ const NEED = {
   'clock-in': 'roster.clock', 'clock-out': 'roster.clock', 'shift-new': 'roster.shifts', 'shift-edit': 'roster.shifts', 'shift-del': 'roster.shifts', 'r-copy': 'roster.shifts', 'te-edit': 'roster.hours',
   'party-new': 'parties.list', 'party-edit': 'parties.list', 'party-st': 'parties.list', 'party-del': 'parties.list', 'prod-new': 'shop.products', 'prod-edit': 'shop.products', 'prod-del': 'shop.products', stock: 'shop.stock',
   'pr-new': 'prints.requests', 'pr-cancel': 'prints.requests|prints.approve', 'pr-decide': 'prints.approve', 'pr-ordered': 'prints.order', 'pr-recv': 'prints.order',
-  'daily-test': 'settings.studio', 'daily-preview': 'settings.studio', 'cl-new': 'settings.closures', 'cl-del': 'settings.closures', 'staff-active': 'settings.staff', 'photo-pick@k=staff': 'settings.staff', 'photo-del@k=staff': 'settings.staff',
+  'daily-test': 'settings.studio', 'daily-preview': 'settings.studio', 'cl-new': 'settings.closures', 'cl-del': 'settings.closures', 'staff-active': 'settings.staff', 'staff-course': 'settings.staff', 'photo-pick@k=staff': 'settings.staff', 'photo-del@k=staff': 'settings.staff',
   'efc-check': 'settings.efc:read', 'efc-pull': 'settings.efc', 'efc-levels': 'settings.efc', 'efc-sync': 'settings.efc', 'efc-writecheck': 'settings.efc', 'efc-push': 'settings.efc', 'ghl-check': 'settings.ghl:read', 'ghl-pull': 'settings.ghl',
   'pr-open': 'settings.privacy:read', 'priv-new': 'settings.privacy', 'pr-step': 'settings.privacy', 'pr-erase': 'settings.privacy', 'pr-done': 'settings.privacy', 'pr-no': 'settings.privacy'
 };
@@ -826,9 +826,10 @@ SCREENS.settings = () => {
   } else if (tab === 'access' && isOwner()) {
     body = permsCard();
   } else if (tab === 'staff') {
-    body = `<div class="card"><p class="muted small">Add each staff member with the email they will sign in with. Roles: Owner, Admin (manager), Desk (front desk) and Teacher. What each role can do is set in Permissions${isOwner() ? '' : ' (owners only)'}. Only owners change roles.</p><div class="list">${S.staff.map(p => `<div class="item">${avS({ photo: p.photo, first: (p.name || '?').split(' ')[0], last: (p.name || '').split(' ').slice(1).join(' ') })}<div class="grow"><div class="t">${esc(p.name)} ${p.user_id ? '' : chip('Not signed in yet')}</div><div class="s">${esc(p.email)}${p.mobile ? ' · ' + esc(p.mobile) : ''}</div></div>
+    body = `<div class="card"><p class="muted small">Add each staff member with the email they will sign in with. Roles: Owner, Admin (manager), Desk (front desk) and Teacher. What each role can do is set in Permissions${isOwner() ? '' : ' (owners only)'}. Adding someone also gives them the GHL course, where the lesson videos are. Only owners change roles.</p><div class="list">${S.staff.map(p => `<div class="item">${avS({ photo: p.photo, first: (p.name || '?').split(' ')[0], last: (p.name || '').split(' ').slice(1).join(' ') })}<div class="grow"><div class="t">${esc(p.name)} ${p.user_id ? '' : chip('Not signed in yet')}${hasCourse(p) ? ' ' + chip('GHL course', 'ok') : ''}</div><div class="s">${esc(p.email)}${p.mobile ? ' · ' + esc(p.mobile) : ''}</div></div>
       <select data-input="staff-role" data-id="${p.id}" style="width:auto" aria-label="Role" ${p.id === S.me.id || !isOwner() ? 'disabled' : ''}>${['owner', 'admin', 'desk', 'teacher'].map(r => opt(r, r[0].toUpperCase() + r.slice(1), p.role)).join('')}</select>
       <button class="btn sm" data-act="photo-pick" data-k="staff" data-id="${p.id}">${p.photo ? 'Photo' : 'Add photo'}</button>
+      ${p.active && !hasCourse(p) ? `<button class="btn sm" data-act="staff-course" data-id="${p.id}">Give course access</button>` : ''}
       <button class="btn sm" data-act="staff-active" data-id="${p.id}" ${p.id === S.me.id ? 'disabled' : ''}>${p.active ? 'Turn off' : 'Turn on'}</button></div>`).join('')}</div>
       <form class="form" data-form="staff" style="margin-top:14px">${field('Name', inp('name', '', 'text', 'required'))}${field('Email', inp('email', '', 'email', 'required'))}${field('Mobile', inp('mobile'))}${field('Role', `<select name="role">${['teacher', 'desk', 'admin', 'owner'].map(r => opt(r, r[0].toUpperCase() + r.slice(1))).join('')}</select>`)}<div class="full"><button class="btn pri">Add staff member</button></div></form></div>`;
   } else if (tab === 'plans') {
@@ -1007,7 +1008,8 @@ const ACT = {
     if (!ex) await levelDone(d.s, d.k);
   }),
   'skill-del': d => { if (confirm('Remove this skill? Stars already given for it are removed too.')) guard(async () => { await DB.del('skills', d.id); closeModal(); await refresh(['skills', 'student_skills']); }); },
-  'staff-active': d => guard(async () => { const p = S._staff[d.id]; await DB.update('staff', d.id, { active: !p.active }); await refresh(['staff']); }),
+  'staff-active': d => guard(async () => { const p = S._staff[d.id], on = !p.active, had = hasCourse(p); await DB.update('staff', d.id, { active: on }); await refresh(['staff']); if (!on && had) toast('Turned off here. They can still open the GHL course until you remove their tag in GHL.'); }),
+  'staff-course': (d, b) => guard(async () => { b.disabled = true; try { toast(await giveCourse(S._staff[d.id])); } finally { b.disabled = false; } }),
   'class-new': () => classForm({ day: 0, start_time: '16:00', end_time: '16:40', capacity: 14, active: true }),
   'class-edit': d => classForm(cls(d.id)),
   'msg-copy': d => { const o = S.outbox.find(x => x.id === d.id); navigator.clipboard.writeText((o.subject ? o.subject + "\n\n" : "") + withOptOut(o)).then(() => toast('Copied')); },
@@ -1143,7 +1145,11 @@ FORMS['text-family'] = async (f, v) => { if (/\p{Extended_Pictographic}/u.test(v
 FORMS['email-family'] = async (f, v) => { const r = await DB.fn('ghl', { act: 'email', family_id: f.dataset.id, subject: v.subject, text: v.text }); await refresh(['outbox']); if (!r.ok) throw new Error(r.error); closeModal(); toast('Email sent'); };
 FORMS['ghl-loc'] = async (f, v) => { await DB.upsert('settings', { key: 'ghl', value: Object.assign({}, S.ghl, { location_id: v.location_id.trim() }) }, 'key'); await refresh(['settings']); toast('Saved'); };
 FORMS.studio = async (f, v) => { await DB.upsert('settings', { key: 'studio', value: Object.assign({}, S.studio, v, { makeup_weeks: Number(v.makeup_weeks) || 8, notice_days: Number(v.notice_days) || 30, notice: (Number(v.notice_days) || 30) + ' days', hold_max_weeks: Number(v.hold_max_weeks) || 6, daily_email: !!v.daily_email, daily_to: (v.daily_to || '').trim() }) }, 'key'); await refresh(['settings']); toast('Saved'); };
-FORMS.staff = async (f, v) => { await DB.insert('staff', { name: v.name.trim(), email: v.email.trim().toLowerCase(), mobile: blank(v.mobile), role: v.role }); f.reset(); await refresh(['staff']); toast('Added. They can sign in with that email.'); };
+// staff watch the lesson videos in the GHL course, which opens for contacts with this tag. The ghl function looks before it adds it.
+const hasCourse = p => (S.ghl_contacts || []).some(c => (c.email || '').toLowerCase() === (p.email || '').toLowerCase() && (c.tags || []).some(t => t.trim().toLowerCase() === 'ada staff full access'));
+async function giveCourse(p) { const r = await DB.fn('ghl', { act: 'staff-course', id: p.id }); if (!r.ok) throw new Error(r.error); await refresh(['ghl_contacts']); return r.had ? `${p.name.split(' ')[0]} already has the GHL course` : `${p.name.split(' ')[0]} now has the GHL course`; }
+FORMS.staff = async (f, v) => { const p = await DB.insert('staff', { name: v.name.trim(), email: v.email.trim().toLowerCase(), mobile: blank(v.mobile), role: v.role }); f.reset(); await refresh(['staff']);
+  let more = ''; try { more = await giveCourse(p); } catch (e) { console.error('course access', e); more = 'The GHL course didn\'t open for them: tap Give course access to try again'; } toast(`Added. They can sign in with that email. ${more}.`); };
 FORMS.plan = async (f, v) => { const row = { name: v.name, classes_per_week: v.classes_per_week ? Number(v.classes_per_week) : null, weekly_price: Number(v.weekly_price) }; if (f.dataset.id) await DB.update('plans', f.dataset.id, Object.assign(row, { active: !!v.active })); else await DB.insert('plans', Object.assign(row, { sort: S.plans.length + 1 })); await refresh(['plans']); toast('Saved'); };
 FORMS.skill = async (f, v) => { await DB.insert('skills', { discipline: v.discipline, level: v.level, name: v.name, sort: S.skills.length + 1 }); await refresh(['skills']); toast('Added'); };
 FORMS.task = async (f, v) => { await DB.insert('tasks', { title: v.title, due: v.due || today(), assigned_to: blank(v.assigned_to), family_id: blank(f.dataset.f), created_by: S.me.id }); closeModal(); await refresh(['tasks']); };

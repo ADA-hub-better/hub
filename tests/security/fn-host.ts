@@ -8,6 +8,7 @@ async function jwt(c: Record<string, unknown>) {
 const pr = new Deno.Command(Deno.env.get("POSTGREST") || "postgrest", { stdout: "null", stderr: "inherit", env: { PGRST_DB_URI: `postgres://postgres@127.0.0.1:${pg}/hub_test`, PGRST_DB_SCHEMAS: "public", PGRST_DB_ANON_ROLE: "anon", PGRST_JWT_SECRET: secret, PGRST_SERVER_PORT: String(rest), PGRST_SERVER_HOST: "127.0.0.1" } }).spawn();
 Deno.addSignalListener("SIGTERM", () => { pr.kill(); Deno.exit(); });
 Deno.env.set("SUPABASE_URL", "http://supabase.test"); Deno.env.set("SUPABASE_ANON_KEY", await jwt({ role: "anon" })); Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", await jwt({ role: "service_role" }));
+const people = new Map<string, { id: string; email: string; phone?: string; firstName?: string; tags: string[] }>([["g-has", { id: "g-has", email: "mia@example.com", tags: ["Ada Staff Full Access", "other"] }], ["g-family", { id: "g-family", email: "family@example.com", phone: "+61411222333", firstName: "Pat", tags: [] }]]);
 const real = globalThis.fetch, made = new Map<string, Record<string, string>>(), sent: unknown[] = [];
 globalThis.fetch = async (i: string | URL | Request, o?: RequestInit) => {
   const r = new Request(i, o), u = new URL(r.url);
@@ -21,6 +22,13 @@ globalThis.fetch = async (i: string | URL | Request, o?: RequestInit) => {
   // pretend GoHighLevel and pretend Claude: nothing is sent, everything asked of them is kept to look at (/__sent)
   if (u.host === "services.leadconnectorhq.com") {
     const b = r.method === "GET" ? null : await r.json(); if (String(b?.message).includes("GHL-SAYS-NO")) return Response.json({ message: "no" }, { status: 422 }); if (String(b?.message).includes("GHL-FALLS-OVER")) return Response.json({}, { status: 502 }); if (u.pathname === "/conversations/messages") sent.push(b);
+    if (name === "ghl") { // a small pretend address book, for tags
+      if (u.pathname === "/contacts/search/duplicate") return Response.json({ contact: [...people.values()].find((c) => u.searchParams.get("email") ? c.email === u.searchParams.get("email") : c.phone === u.searchParams.get("number")) ?? null });
+      const m = u.pathname.match(/^\/contacts\/([\w@.+-]+)(\/tags)?$/), c = m && people.get(m[1]);
+      if (c && m![2] && r.method === "POST") { sent.push({ tagged: c.id, ...b }); if (!c.email.includes("stuck")) c.tags.push(...b.tags); return Response.json({ tags: c.tags }); }
+      if (c && r.method === "GET") return Response.json({ contact: c });
+      if (u.pathname === "/contacts/" && b.email) people.set("c-" + b.email, { id: "c-" + b.email, email: b.email, firstName: b.firstName, tags: [] });
+    }
     return Response.json(u.pathname === "/contacts/" ? { contact: { id: "c-" + (b.phone || b.email) } } : u.pathname === "/conversations/messages" ? { messageId: "m" + sent.length } : {});
   }
   if (u.host === "oauth2.googleapis.com") return Response.json({ access_token: "fake", expires_in: 3000 });

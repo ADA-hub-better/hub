@@ -18,6 +18,13 @@ const text = (fam = F1, t = 'Hello', who = 'a1') => post(G, { act: 'text', famil
 const write = (x = 'x', who = 'a1') => post(A, { act: 'report', first: 'Kit', last: 'Zed', notes: x }, who);
 const refused = async (u, go, re) => { const c = await count(u), r = await go(); assert.equal(r.ok, false, JSON.stringify(r)); assert.match(r.error, re); assert.equal(await count(u), c, 'something still went out'); };
 
+test('course access for staff: looks first, adds the tag only when it is missing, and only from the staff list', async () => {
+  const add = (id, name, email, mobile = null, active = true) => sql(`insert into staff (id,name,email,mobile,active) values ('${U(id)}','${name}','${email}',${mobile ? `'${mobile}'` : 'null'},${active}) on conflict (id) do nothing`), go = (id, who = 'a1') => post(G, { act: 'staff-course', id: U(id), email: 'someone@else.com' }, who), tagged = async () => (await sent(G)).filter(x => x.tagged);
+  add('71', 'Mia Coach', 'mia@example.com'); add('72', 'Sam New', 'sam@example.com', '0411222333'); add('73', 'Old Staff', 'old@example.com', null, false); add('74', 'Stuck Tag', 'stuck@example.com');
+  assert.deepEqual(await go('71'), { ok: true, had: true }); assert.equal((await tagged()).length, 0, 'nothing written when they have it');
+  assert.deepEqual(await go('72'), { ok: true, had: false }); assert.deepEqual(await tagged(), [{ tagged: 'c-sam@example.com', tags: ['ada staff full access'] }], 'not the family with the same mobile');
+  assert.equal(sql("select array_to_string(tags,',') from ghl_contacts where email='sam@example.com'"), 'ada staff full access'); assert.deepEqual(await go('72'), { ok: true, had: true }); assert.equal((await tagged()).length, 1);
+  assert.match((await go('73')).error, /turned off/); assert.match((await go('74')).error, /isn't showing it/); for (const w of ['a3', 'a4', 'a5']) assert.equal((await go('71', w)).ok, false, w); assert.equal((await tagged()).length, 2); sql(`delete from ghl_contacts where email like '%@example.com' and id like 'c-%'; delete from staff where id in ('${U('71')}','${U('72')}','${U('73')}','${U('74')}')`); });
 test('texts: 40 for each person, then a clear message; someone else can still send', async () => {
   used('text', 39, { staff: U('b1') }); assert.ok((await text()).ok); await refused(G, () => text(F2), /You've sent 40 texts today.*one person.*midnight/); assert.equal(sql("select count(*) from outbox where status='queued'"), '0', 'no half-made copy left'); assert.ok((await text(F2, 'Hi', 'a2')).ok); });
 test('texts: 100 in total, from the Inbox too', async () => { used('text', 100); await refused(G, () => text(), /100 texts today/); await refused(G, () => reply(), /100 texts today/); });
