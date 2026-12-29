@@ -312,7 +312,7 @@
         if (ex && ex.status !== 'absent') throw new Error(s.first + ' is already marked in for this class.');
         if (!ex) D.attendance.push({ id: uid(), student_id: s.id, class_id: c.id, date: a.p_date, status: 'absent', source: 'parent', at: now(), by: null });
         let m = D.makeups.find(x => x.student_id === s.id && x.missed_class_id === c.id && x.missed_date === a.p_date);
-        if (!m) { const wk = Number(((D.settings.find(x => x.key === 'studio') || {}).value || {}).makeup_weeks) || 8; m = { id: uid(), student_id: s.id, missed_class_id: c.id, missed_date: a.p_date, booked_class_id: null, booked_date: null, status: 'owed', expires_on: addD(a.p_date, wk * 7), created_at: now() }; D.makeups.push(m); }
+        if (!m) { m = { id: uid(), student_id: s.id, missed_class_id: c.id, missed_date: a.p_date, booked_class_id: null, booked_date: null, status: 'owed', expires_on: a.p_date.slice(0, 4) + '-12-31', created_at: now() }; D.makeups.push(m); }
         D.notes.push({ id: uid(), family_id: f.id, body: s.first + " can't make " + c.name + ' on ' + a.p_date + ' (parent hub)' + (String(a.p_note || '').trim() ? ': ' + String(a.p_note).trim().slice(0, 200) : '.'), by: null, created_at: now() });
         save(); return { ok: true, makeup: m.id };
       }

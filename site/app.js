@@ -9,6 +9,7 @@ const iso = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`
 const parse = s => { const [y, m, d] = s.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
 const today = () => iso(new Date());
 const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
+const makeupEnd = missed => missed.slice(0, 4) + '-12-31'; // the joining terms: make-ups run out at the end of the calendar year. portal_away() in the database does the same
 const addMonths = (s, n) => { const d = parse(s); const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return iso(d); };
 const dow = s => (parse(s).getDay() + 6) % 7; // Monday = 0
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -71,7 +72,7 @@ function index() {
   S.ghl = ((S.settings || []).find(s => s.key === 'ghl') || {}).value || null;
   S._ghl9 = {}; (S.ghl_contacts || []).forEach(c => { if (c.mobile9) (S._ghl9[c.mobile9] = S._ghl9[c.mobile9] || []).push(c); });
   S._efc9 = {}; (S.efc_members || []).forEach(m => { if (m.mobile9) (S._efc9[m.mobile9] = S._efc9[m.mobile9] || []).push(m); });
-  S.studio = Object.assign({ name: 'Ascendance Academy', phone: '', email: '', makeup_weeks: 8 }, ((S.settings || []).find(s => s.key === 'studio') || {}).value);
+  S.studio = Object.assign({ name: 'Ascendance Academy', phone: '', email: '' }, ((S.settings || []).find(s => s.key === 'studio') || {}).value);
   S.classes.sort((a, b) => a.day - b.day || a.start_time.localeCompare(b.start_time) || a.name.localeCompare(b.name));
   S.plans.sort((a, b) => a.sort - b.sort || a.weekly_price - b.weekly_price);
   S.skills.sort((a, b) => a.sort - b.sort);
@@ -642,7 +643,7 @@ SCREENS.class = (id, d) => {
         <div class="mark"><button class="p ${a && a.status !== 'absent' ? 'on' : ''}" data-act="roll" data-v="present" data-s="${s.id}" data-id="${c.id}" data-d="${d}" data-k="${kind}">Here</button><button class="a ${a && a.status === 'absent' ? 'on' : ''}" data-act="roll" data-v="absent" data-s="${s.id}" data-id="${c.id}" data-d="${d}" data-k="${kind}">Away</button></div></div>`;
     }).join('')}</div>` : '<p class="empty">Nobody booked in yet. Use "Add a student" for make-ups and class passes.</p>'}
     ${onHold.length ? `<p class="muted small">On hold: ${esc(listNames(onHold.map(sname)))}</p>` : ''}
-    <p class="muted small">Marking someone Away gives them a free make-up for the next ${esc(S.studio.makeup_weeks)} weeks.</p></section>
+    <p class="muted small">Marking someone Away gives them a free make-up to use by 31 December.</p></section>
     <section class="card"><h2>Class details</h2><div class="list">
       <div class="item"><div class="grow">Regular students</div><b>${regularCount(c.id)} of ${c.capacity}</b></div>
       <div class="item"><div class="grow">Program</div><span>${chip(progOf(c).name || '', 'brand')}</span></div>
@@ -925,7 +926,7 @@ SCREENS.settings = () => {
     if (may('settings.studio:read')) body = `<form class="card form" data-form="studio">${field('Studio name', inp('name', s.name))}${field('Phone', inp('phone', s.phone))}${field('Email', inp('email', s.email, 'email'))}${field('Address', inp('address', s.address), 'full')}${field('Check-in kiosk staff PIN (stops children leaving the kiosk)', inp('kiosk_pin', s.kiosk_pin, 'text', 'inputmode="numeric" maxlength="8" autocomplete="off" placeholder="e.g. 2468"'))}
       ${field('Referral reward (shown to parents)', inp('referral_reward', s.referral_reward, 'text', 'placeholder="e.g. a free week of classes"'))}${field('Re-enrolment year', inp('reenrol_round', s.reenrol_round || reRound(), 'text', 'maxlength="12"'))}
       ${field('Foyer TV message', inp('tv_message', s.tv_message, 'text', 'placeholder="e.g. Concert tickets on sale now!"'), 'full')}
-      ${field('Notice to cancel (days)', inp('notice_days', s.notice_days || 30, 'number', 'min="0" max="120"'))}${field('Medical holds inside the terms: up to (weeks)', inp('hold_max_weeks', s.hold_max_weeks || 6, 'number', 'min="1" max="26"'))}${field('Make-ups can be used for (weeks)', inp('makeup_weeks', s.makeup_weeks || 8, 'number', 'min="1" max="52"'))}
+      ${field('Notice to cancel (days)', inp('notice_days', s.notice_days || 30, 'number', 'min="0" max="120"'))}${field('Medical holds inside the terms: up to (weeks)', inp('hold_max_weeks', s.hold_max_weeks || 6, 'number', 'min="1" max="26"'))}
       ${field('Signing page address (leave blank to use this site)', inp('sign_base', s.sign_base, 'url', 'placeholder="https://hub.ascendance-online.com/sign/"'), 'full')}
       <div class="full" style="border-top:1px solid var(--line);padding-top:14px"><h3 style="margin:0 0 4px">Daily email</h3><p class="small muted" style="margin:0 0 10px">A summary at 7am each morning: what needs you today, yesterday's numbers, today's classes and parties. Sent through GHL, so sending must be on in Settings, GHL.</p>
         <label class="check"><input type="checkbox" name="daily_email" ${s.daily_email ? 'checked' : ''}> Send the daily email</label></div>
@@ -1016,7 +1017,7 @@ async function markAttendance(sid, cid, d, v, kind) {
   }
   if (ex) await DB.update('attendance', ex.id, Object.assign({ status, at: new Date().toISOString(), by: S.me.id }, ex.source === 'parent' ? { source: 'hub' } : {}));
   else await DB.insert('attendance', { student_id: sid, class_id: cid, date: d, status, by: S.me.id });
-  if (status === 'absent' && kind === 'regular' && !owedHere) await DB.insert('makeups', { student_id: sid, missed_class_id: cid, missed_date: d, expires_on: addDays(d, 7 * (Number(S.studio.makeup_weeks) || 8)), status: 'owed' });
+  if (status === 'absent' && kind === 'regular' && !owedHere) await DB.insert('makeups', { student_id: sid, missed_class_id: cid, missed_date: d, expires_on: makeupEnd(d), status: 'owed' });
   if (status !== 'absent' && owedHere && owedHere.status === 'owed') await DB.del('makeups', owedHere.id);
   if (status === 'makeup') { const m = S.makeups.find(m => m.student_id === sid && m.status === 'booked' && m.booked_class_id === cid && m.booked_date === d) || S.makeups.filter(m => m.student_id === sid && m.status === 'owed').sort((a, b) => a.missed_date.localeCompare(b.missed_date))[0]; if (m) await DB.update('makeups', m.id, { status: 'used', booked_class_id: cid, booked_date: d }); }
 }
@@ -1257,7 +1258,7 @@ const blank = v => v === '' || v === undefined ? null : v;
 FORMS['text-family'] = async (f, v) => { if (/\p{Extended_Pictographic}/u.test(v.text)) throw new Error('Texts can\'t contain emoji.'); const r = await DB.fn('ghl', { act: 'text', family_id: f.dataset.id, text: v.text }); await refresh(['outbox']); if (!r.ok) throw new Error(r.error); closeModal(); toast('Text sent'); };
 FORMS['email-family'] = async (f, v) => { const r = await DB.fn('ghl', { act: 'email', family_id: f.dataset.id, subject: v.subject, text: v.text }); await refresh(['outbox']); if (!r.ok) throw new Error(r.error); closeModal(); toast('Email sent'); };
 FORMS['ghl-loc'] = async (f, v) => { await DB.upsert('settings', { key: 'ghl', value: Object.assign({}, S.ghl, { location_id: v.location_id.trim() }) }, 'key'); await refresh(['settings']); toast('Saved'); };
-FORMS.studio = async (f, v) => { await DB.upsert('settings', { key: 'studio', value: Object.assign({}, S.studio, v, { makeup_weeks: Number(v.makeup_weeks) || 8, notice_days: Number(v.notice_days) || 30, notice: (Number(v.notice_days) || 30) + ' days', hold_max_weeks: Number(v.hold_max_weeks) || 6, daily_email: !!v.daily_email, daily_to: (v.daily_to || '').trim() }) }, 'key'); await refresh(['settings']); toast('Saved'); };
+FORMS.studio = async (f, v) => { await DB.upsert('settings', { key: 'studio', value: Object.assign({}, S.studio, v, { notice_days: Number(v.notice_days) || 30, notice: (Number(v.notice_days) || 30) + ' days', hold_max_weeks: Number(v.hold_max_weeks) || 6, daily_email: !!v.daily_email, daily_to: (v.daily_to || '').trim() }) }, 'key'); await refresh(['settings']); toast('Saved'); };
 FORMS.plan = async (f, v) => { const row = { name: v.name, classes_per_week: v.classes_per_week ? Number(v.classes_per_week) : null, weekly_price: Number(v.weekly_price) }; if (f.dataset.id) await DB.update('plans', f.dataset.id, Object.assign(row, { active: !!v.active })); else await DB.insert('plans', Object.assign(row, { sort: S.plans.length + 1 })); await refresh(['plans']); toast('Saved'); };
 FORMS.skill = async (f, v) => { await DB.insert('skills', { discipline: v.discipline, level: v.level, name: v.name, sort: S.skills.length + 1 }); await refresh(['skills']); toast('Added'); };
 FORMS.task = async (f, v) => { await DB.insert('tasks', { title: v.title, due: v.due || today(), assigned_to: blank(v.assigned_to), family_id: blank(f.dataset.f), created_by: S.me.id }); closeModal(); await refresh(['tasks']); };
@@ -2870,7 +2871,7 @@ const CX_REASONS = [
   { k: 'time', t: 'Class times don\'t work', d: 'Clashes with sport, school, work', offer: 'Change days/times', say: 'You can change class days and times whenever you need to. That\'s part of your membership. Tell me what days and times would work and I\'ll find a class that fits.' },
   { k: 'cost', t: 'Cost', d: 'Money is tight', offer: 'Fewer classes', say: 'Rather than stopping altogether, we can drop to fewer classes a week so it costs less, and keep their progress going. Would you like me to work out what that would come to?' },
   { k: 'injury', t: 'Injury or illness', d: 'Can\'t dance for a while', offer: 'Medical hold', freeze: true, say: 'If it\'s an injury or illness, we can pause payments for up to {max} weeks with a medical certificate, so there\'s no need to cancel. Let\'s do that instead.' },
-  { k: 'holiday', t: 'Going away', d: 'Holidays or travel', offer: 'Make-up classes', say: 'There\'s no need to cancel for a trip. Missed classes can be made up in any class for their age group when they\'re back, within {mw} weeks. We\'ll keep their spot.' },
+  { k: 'holiday', t: 'Going away', d: 'Holidays or travel', offer: 'Make-up classes', say: 'There\'s no need to cancel for a trip. Missed classes can be made up in any class for their age group when they\'re back, up to the end of the year. We\'ll keep their spot.' },
   { k: 'interest', t: 'Lost interest', d: 'Not enjoying it, wants to stop', offer: 'Teacher chat or new style', say: 'Before you decide, can I book a quick chat with their teacher before class? Kids often hit a flat patch, and trying a new style like acro, circus or hip hop can bring the spark back.' },
   { k: 'unhappy', t: 'Unhappy with something', d: 'A complaint about the studio', offer: '', complaint: true, say: 'I\'m sorry to hear that, and thank you for telling me. I\'m going to pass this straight to the owner so it\'s looked at properly.' },
   { k: 'other', t: 'Something else', d: 'Anything not listed', offer: '', say: 'Let them talk, write it down in their words, and see if any of the options below would help.' }];
@@ -3029,7 +3030,7 @@ function cxFormHtml(H) {
       ${H.f && joined ? `<p class="tsum" style="margin:8px 0 0">Joined <b>${esc(fmtLong(joined))}</b> (${months} month${months === 1 ? '' : 's'})${ms[0] && S._plans[ms[0].plan_id] ? ' · ' + esc(S._plans[ms[0].plan_id].name) : ''}.${months < 3 ? ' <b>Under 3 months</b>: the owner is told, to call them.' : ''}</p>` : ''}</div>
     <div class="hf-step"><h3><span>2</span>Why are they stopping?</h3><p class="tsum" style="margin:0 0 8px">Pick the closest, then try the offer before anything is logged as a cancellation.</p>
       ${P('why', CX_REASONS.map(r => [r.k, r.t, r.d]))}
-      ${R ? `<div class="hf-say"><b>Say this</b>${esc(R.say.replace('{max}', holdMax()).replace('{mw}', S.studio.makeup_weeks || 8))}</div>
+      ${R ? `<div class="hf-say"><b>Say this</b>${esc(R.say.replace('{max}', holdMax()))}</div>
         ${R.freeze ? `<p class="hf-warn">Use the hold form for the pause: <button type="button" class="tg" data-act="hf-tohold">Open the hold form</button> Come back here only if they still want to cancel.</p>` : ''}
         ${R.complaint ? '<p class="hf-warn">This goes to the owner as a complaint as well as being logged.</p>' : ''}
         ${hfTag('family')}${F('words', 'In their words', 'area')}<p class="tsum">Shown on the form they sign, as “What you told us”.</p>
@@ -3959,21 +3960,17 @@ function closuresCard() {
   const t = today(), list = closures();
   return `<div class="card" style="margin-top:14px"><div class="row between"><h2 style="margin:0">Studio closures</h2><button class="btn sm pri" data-act="cl-new">Add a closure</button></div>
     <p class="muted small">Breaks and holidays. On these days there are no classes on My Day, the kiosk or the foyer TV, rolls say closed, the parent app shows no classes, and the break doesn't count as anyone missing class.</p>
-    ${list.length ? `<div class="list">${list.map((c, i) => `<div class="item"><div class="grow"><div class="t">${esc(c.name || 'Studio closed')} ${c.to < t ? chip('Past') : c.from <= t ? chip('On now', 'warn') : chip('Coming up', 'brand')}</div><div class="s">${fmtD(c.from)} to ${fmtD(c.to)} · back ${fmtLong(addDays(c.to, 1))}${c.mk ? ' · make-ups extended ' + c.mk + ' days' : ''}</div></div><button class="btn sm" data-act="cl-del" data-i="${i}">Remove</button></div>`).join('')}</div>` : '<p class="empty">No closures yet.</p>'}</div>`;
+    ${list.length ? `<div class="list">${list.map((c, i) => `<div class="item"><div class="grow"><div class="t">${esc(c.name || 'Studio closed')} ${c.to < t ? chip('Past') : c.from <= t ? chip('On now', 'warn') : chip('Coming up', 'brand')}</div><div class="s">${fmtD(c.from)} to ${fmtD(c.to)} · back ${fmtLong(addDays(c.to, 1))}</div></div><button class="btn sm" data-act="cl-del" data-i="${i}">Remove</button></div>`).join('')}</div>` : '<p class="empty">No closures yet.</p>'}</div>`;
 }
 async function saveClosures(list) { await DB.upsert('settings', { key: 'closures', value: list }, 'key'); }
 Object.assign(ACT, {
-  'cl-new': () => modal('Add a studio closure', `<form class="form" data-form="cl-new">${field('Name', inp('name', 'Summer break', 'text', 'required'), 'full')}${field('First day closed', inp('from', '', 'date', 'required'))}${field('Last day closed', inp('to', '', 'date', 'required'))}
-    <label class="check full"><input type="checkbox" name="mk" checked> Add the closure's length to make-up credits that would run out during or after it</label><div class="full"><button class="btn pri">Save</button></div></form>`),
-  'cl-del': d => { const list = closures(), c = list[+d.i]; if (!c || !confirm(`Remove "${c.name}"? (Make-up credits already extended stay extended.)`)) return; guard(async () => { list.splice(+d.i, 1); await saveClosures(list); audit('closure_removed', c); await refresh(['settings']); }, 'Removed'); }
+  'cl-new': () => modal('Add a studio closure', `<form class="form" data-form="cl-new">${field('Name', inp('name', 'Summer break', 'text', 'required'), 'full')}${field('First day closed', inp('from', '', 'date', 'required'))}${field('Last day closed', inp('to', '', 'date', 'required'))}<div class="full"><button class="btn pri">Save</button></div></form>`),
+  'cl-del': d => { const list = closures(), c = list[+d.i]; if (!c || !confirm(`Remove "${c.name}"?`)) return; guard(async () => { list.splice(+d.i, 1); await saveClosures(list); audit('closure_removed', c); await refresh(['settings']); }, 'Removed'); }
 });
 FORMS['cl-new'] = async (f, v) => {
   if (v.to < v.from) { toast('The last day must be on or after the first day'); return; }
-  const len = Math.round((parse(v.to) - parse(v.from)) / 864e5) + 1, c = { name: v.name, from: v.from, to: v.to, mk: v.mk ? len : 0, by: S.me.id, at: new Date().toISOString() };
-  let n = 0;
-  if (v.mk) for (const m of S.makeups.filter(m => m.status === 'owed' && m.expires_on >= v.from)) { await DB.update('makeups', m.id, { expires_on: addDays(m.expires_on, len) }); n++; }
-  await saveClosures(closures().concat([c])); audit('closure_added', Object.assign({ makeups: n }, c)); closeModal(); await refresh(['settings', 'makeups']);
-  toast(`Saved${n ? `. ${n} make-up credit${n === 1 ? '' : 's'} extended by ${len} days` : ''}`);
+  const c = { name: v.name, from: v.from, to: v.to, by: S.me.id, at: new Date().toISOString() };
+  await saveClosures(closures().concat([c])); audit('closure_added', c); closeModal(); await refresh(['settings']); toast('Saved');
 };
 
 // ---------- Event builder (22 Dec 2026, Mark) ----------
