@@ -4328,9 +4328,11 @@ const lnAll = id => [...lnIn(id), ...lnSubs(id).flatMap(x => lnAll(x.id))];
 const lnOpen = s => !s || (s.published && lnOpen(lnSec(s.parent_id)));
 const lnPath = s => s ? [...lnPath(lnSec(s.parent_id)), s] : [];
 const lnN = n => `${n} lesson${n === 1 ? '' : 's'}`;
-const lnEmpty = l => !l.video && !/https:\/\/\S*(youtu|vimeo)/.test(l.body || '') && !(l.body || '').trim();
+// a link to the lesson in the GHL course: staff can watch it there until the video itself is in the hub
+const lnGhl = u => /^https:\/\/[\w-]+\.app\.clientclub\.net\//.test(u || ''), lnPlay = l => l.video && !lnGhl(l.video);
+const lnEmpty = l => !lnPlay(l) && !/https:\/\/\S*(youtu|vimeo)/.test(l.body || '') && !(l.body || '').trim();
 // routines and tutorials are videos, even the ones with timing notes
-const lnNeeds = l => lnEmpty(l) || (!l.video && /\b(routine|tutorial)\b/i.test(l.title) && !/https:\/\/\S*(youtu|vimeo)/.test(l.body || ''));
+const lnNeeds = l => lnEmpty(l) || (!lnPlay(l) && /\b(routine|tutorial)\b/i.test(l.title) && !/https:\/\/\S*(youtu|vimeo)/.test(l.body || ''));
 const lnHid = (x, up) => x.published && lnOpen(up) ? '' : ' ' + chip(x.published ? 'Section hidden' : 'Hidden', 'warn');
 function lnVideo(u) {
   const y = u.match(/^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:\S*&)?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,20})/), v = u.match(/^https:\/\/(?:www\.|player\.)?vimeo\.com\/(?:video\/)?(\d+)(?:\/(\w+))?/);
@@ -4395,7 +4397,7 @@ function lnLesson(id) {
   const l = S.learn_lessons.find(x => x.id === id); if (!l) return gone('Lesson', '#/learn', 'Instructor hub');
   const s = lnSec(l.section_id), all = lnIn(l.section_id), i = all.indexOf(l), own = may('learn.lessons'), step = (x, t) => x ? `<a class="btn" data-swap href="#/learn/l/${x.id}">${t}</a>` : '<span></span>';
   return lnCrumbs(s) + head(esc(l.title) + lnHid(l, s), `${i + 1} of ${all.length}`, own ? `<button class="btn" data-act="ln-show" data-t="learn_lessons" data-id="${id}">${l.published ? 'Hide' : 'Show to staff'}</button><button class="btn" data-act="ln-edit" data-id="${id}">Edit</button>` : '') +
-    `<article class="card ln-body">${l.video ? lnVideo(l.video) : l.pic ? `<div class="ln-vid">${lnPic(l)}</div>` : ''}${lnNeeds(l) ? `<p class="muted">The video for this one isn't in the hub yet.${own ? ' Tap Edit to add its link.' : ''}</p>` : ''}${lnText(l.body)}</article>
+    `<article class="card ln-body">${lnPlay(l) ? lnVideo(l.video) : l.pic ? `<div class="ln-vid">${lnPic(l)}</div>` : ''}${lnGhl(l.video) ? `<p><a class="btn ${lnNeeds(l) ? 'pri' : ''}" href="${esc(l.video)}" target="_blank" rel="noopener">${lnNeeds(l) ? 'Watch the video in GHL' : 'Open this lesson in GHL'}</a></p>` : lnNeeds(l) ? `<p class="muted">The video for this one isn't in the hub yet.${own ? ' Tap Edit to add its link.' : ''}</p>` : ''}${lnText(l.body)}</article>
     <div class="row between" style="margin-top:14px">${step(all[i - 1], '‹ Previous')}${step(all[i + 1], 'Next ›')}</div>`;
 }
 Object.assign(ACT, {
