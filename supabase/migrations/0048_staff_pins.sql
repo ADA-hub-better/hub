@@ -10,7 +10,7 @@ create table private.pin_tries (visitor text not null, hour timestamptz not null
 create table private.pin_links (hash text primary key, staff_id uuid not null unique references public.staff(id) on delete cascade, expires timestamptz not null);
 alter table public.staff alter column email drop not null; -- a mobile and a PIN are enough
 
-create or replace function private.m9(v text) returns text language sql immutable as $$ select right(regexp_replace(coalesce(v, ''), '\D', '', 'g'), 9) $$;
+create or replace function private.mob9(v text) returns text language sql immutable as $$ select right(regexp_replace(coalesce(v, ''), '\D', '', 'g'), 9) $$;
 create or replace function private.pin_mix(p_staff uuid, p_pin text) returns text language sql stable security definer set search_path = private, public, extensions as $$
   select encode(hmac(p_staff::text || ':' || p_pin, (select k from private.pin_key), 'sha256'), 'hex')
 $$;
@@ -33,8 +33,8 @@ end $$;
 -- a mobile belongs to one person, and nobody can point someone else's sign-in at themselves
 create or replace function public.staff_sign_in_guard() returns trigger language plpgsql security definer set search_path = public, private as $$
 begin
-  if new.active and length(m9(new.mobile)) = 9 and (tg_op = 'INSERT' or new.mobile is distinct from old.mobile or not old.active)
-     and exists (select 1 from staff where active and id <> new.id and m9(mobile) = m9(new.mobile)) then raise exception 'Someone else on the staff list already has that mobile.'; end if;
+  if new.active and length(mob9(new.mobile)) = 9 and (tg_op = 'INSERT' or new.mobile is distinct from old.mobile or not old.active)
+     and exists (select 1 from staff where active and id <> new.id and mob9(mobile) = mob9(new.mobile)) then raise exception 'Someone else on the staff list already has that mobile.'; end if;
   if tg_op = 'UPDATE' and auth.uid() is not null and not is_owner() then
     if new.user_id is distinct from old.user_id and not (old.user_id is null and new.user_id = auth.uid()) then raise exception 'Only an owner can change whose login this is.'; end if;
     if (new.mobile, new.email) is distinct from (old.mobile, old.email) and new.id is distinct from my_staff_id() and not can_look_after(new.id) then raise exception 'Only an owner can change this person''s mobile or email.'; end if;
@@ -49,7 +49,7 @@ create unique index staff_mobile_one on public.staff (right(regexp_replace(mobil
 create or replace function private.pin_save(p_staff uuid, p_pin text) returns void language plpgsql security definer set search_path = public, private, extensions as $$
 declare mob text;
 begin
-  select m9(mobile) into mob from staff where id = p_staff and active; if not found then raise exception 'Their sign-in is switched off.'; end if;
+  select mob9(mobile) into mob from staff where id = p_staff and active; if not found then raise exception 'Their sign-in is switched off.'; end if;
   if length(mob) <> 9 then raise exception 'Add their mobile first. They sign in with it.'; end if;
   if coalesce(p_pin, '') !~ '^(\d{4}|\d{6})$' then raise exception 'Use 4 or 6 digits.'; end if;
   if p_pin ~ '^(\d)\1+$' or strpos('01234567890', p_pin) > 0 or strpos('09876543210', p_pin) > 0 or right(mob, length(p_pin)) = p_pin then raise exception 'That one is too easy to guess. Try another.'; end if;
@@ -67,7 +67,7 @@ create or replace function public.pin_link(p_staff uuid) returns text language p
 declare t text := encode(gen_random_bytes(24), 'hex');
 begin
   if not is_staff() or not can_look_after(p_staff) then raise exception 'Only an owner can make this person a PIN link.'; end if;
-  if not exists (select 1 from staff where id = p_staff and active and length(m9(mobile)) = 9) then raise exception 'Add their mobile first. They sign in with it.'; end if;
+  if not exists (select 1 from staff where id = p_staff and active and length(mob9(mobile)) = 9) then raise exception 'Add their mobile first. They sign in with it.'; end if;
   insert into pin_links (hash, staff_id, expires) values (encode(digest(t, 'sha256'), 'hex'), p_staff, now() + interval '3 days') on conflict (staff_id) do update set hash = excluded.hash, expires = excluded.expires;
   insert into audit (action, detail, by) values ('pin_link', jsonb_build_object('staff', p_staff), my_staff_id()); return t;
 end $$;
@@ -92,7 +92,7 @@ $$;
 
 -- ---------- signing in: only the staff-pin function calls these ----------
 create or replace function public.pin_try(p_mobile text, p_pin text, p_visitor text) returns jsonb language plpgsql security definer set search_path = public, private, extensions as $$
-declare mob text := m9(p_mobile); L pin_locks; n_v int; s staff; h text; good boolean;
+declare mob text := mob9(p_mobile); L pin_locks; n_v int; s staff; h text; good boolean;
 begin
   insert into pin_tries as t (visitor, hour) values (p_visitor, date_trunc('hour', now())) on conflict (visitor, hour) do update set n = t.n + 1 returning n into n_v;
   if n_v = 1 then delete from pin_tries where hour < now() - interval '1 day'; delete from pin_locks where at < now() - interval '7 days'; end if;
@@ -104,7 +104,7 @@ begin
     locked_until = case when k.locked_until > now() then k.locked_until when (k.failed + 1) % 5 = 0 then now() + make_interval(mins => least(1440, 15 * power(4, least(9, (k.failed + 1) / 5 - 1)))::int) end, at = now()
     returning * into L;
   if L.go then
-    select * into s from staff where active and m9(mobile) = mob limit 1;
+    select * into s from staff where active and mob9(mobile) = mob limit 1;
     if s.id is not null then select hash into h from staff_pins where staff_id = s.id; end if;
     -- a mobile that isn't on the list takes just as long, so the wait gives nothing away
     good := crypt(pin_mix(coalesce(s.id, '00000000-0000-0000-0000-000000000000'), p_pin), coalesce(h, '$2a$10$CwTycUXWue0Thq9StjUM0uJ8.Hh0h0h0h0h0h0h0h0h0h0h0h0h0h')) = h;
@@ -128,7 +128,7 @@ create trigger pin_link_hide before insert or update on public.msg_threads for e
 create trigger pin_link_hide before insert or update on public.msg_messages for each row execute function public.pin_link_hide();
 
 do $$ declare f text; begin
-  foreach f in array array['private.m9(text)', 'private.pin_mix(uuid,text)', 'private.level_of(public.staff,text)', 'private.can_look_after(uuid)', 'private.pin_save(uuid,text)', 'public.staff_sign_in_guard()', 'public.pin_link_hide()', 'public.pin_set(uuid,text)', 'public.pin_link(uuid)',
+  foreach f in array array['private.mob9(text)', 'private.pin_mix(uuid,text)', 'private.level_of(public.staff,text)', 'private.can_look_after(uuid)', 'private.pin_save(uuid,text)', 'public.staff_sign_in_guard()', 'public.pin_link_hide()', 'public.pin_set(uuid,text)', 'public.pin_link(uuid)',
     'public.pin_choose(text,text)', 'public.staff_access()', 'public.pin_try(text,text,text)', 'public.pin_linked(uuid,uuid)'] loop execute 'revoke all on function ' || f || ' from public, anon, authenticated'; end loop;
 end $$;
 grant execute on function public.pin_set(uuid, text), public.pin_link(uuid), public.staff_access() to authenticated;
