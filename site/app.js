@@ -31,6 +31,7 @@ const ICON = {
   messages: '<path d="M4 5h16v11H8l-4 4z"/>', inbox: '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>', automations: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
   events: '<path d="M12 3v12.5a3 3 0 1 1-2-2.8V6l8-2v9.5a3 3 0 1 1-2-2.8V5"/>', incidents: '<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M12 9v7M8.5 12.5h7M9 5V3h6v2"/>', dashboard: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   care: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  chev: '<path d="m9 6 6 6-6 6"/>',
   phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', text: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8"/>', plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M5 12l5 5 9-10"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>', sign: '<path d="M4 20h16M6 16l9-9 3 3-9 9H6z"/>',
   roster: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><circle cx="12" cy="15" r="3"/><path d="M12 13.5V15l1 1"/>', parties: '<path d="M4 20l4-12 8 8z"/><path d="M13 3c1 2-1 3 0 5M18 6c-2 1-1 3-3 3M20 12c-2 0-2 2-4 1"/>', shop: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>', tv: '<rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/>',
   reenrol: '<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16M20 20v-4h-4"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>', gift: '<rect x="3" y="8" width="18" height="13" rx="1"/><path d="M3 12h18M12 8v13M12 8S10.5 3 7.5 4 9 8 12 8zM12 8s1.5-5 4.5-4S15 8 12 8z"/>', web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
@@ -3778,17 +3779,21 @@ Object.assign(ACT, {
 // ---------- Settings → Permissions: Read and Write for every action, one role at a time (owners only) ----------
 const permChanged = role => Object.keys(PERM).filter(k => permLevel(k, role) !== PERM_WORD[PERM[k].d[role]]).length;
 function permsCard() {
-  const role = UI.permRole || 'admin', n = permChanged(role), who = S.staff.filter(p => p.active && p.role === role).map(p => p.name.split(' ')[0]);
-  const sw = (k, b, on, what) => `<button type="button" class="pm-sw ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="${b === 'r' ? 'Read' : 'Write'}: ${esc(what)}" id="pm-${k}-${b}" data-act="perm-sw" data-k="${k}" data-b="${b}"><i></i></button>`;
-  const cell = (k, b, p, lv, what) => `<span class="pm-c">${p.boxes.includes(b) ? sw(k, b, b === 'r' ? lv !== 'none' : lv === 'write', what) : '<span class="pm-na" aria-hidden="true">–</span>'}</span>`;
-  const area = ([a, title, xs]) => { const ks = xs.map(x => a + '.' + x[0]), on = ks.filter(k => permLevel(k, role) !== 'none').length;
-    return `<section class="card pm-area"><div class="pm-h"><h3>${esc(title)}</h3><span class="muted small">${on ? `${on} of ${ks.length} on` : 'No access'}</span><span class="pm-c pm-l">Read</span><span class="pm-c pm-l">Write</span></div>
-      ${ks.map(k => { const p = PERM[k], lv = permLevel(k, role), ch = lv !== PERM_WORD[p.d[role]]; return `<div class="pm-row"><span class="pm-t">${esc(p.l)}${ch ? ' <span class="pm-dot" title="Changed from the default"><span class="sr">Changed from the default</span></span>' : ''}</span>${cell(k, 'r', p, lv, p.l)}${cell(k, 'w', p, lv, p.l)}</div>`; }).join('')}</section>`; };
+  const role = UI.permRole || 'admin', n = permChanged(role), who = S.staff.filter(p => p.active && p.role === role).map(p => p.name.split(' ')[0]), open = UI.permArea ?? PERMS[0][0];
+  const dot = '<span class="pm-dot" title="Changed from the default"><span class="sr">Changed from the default</span></span>', changed = k => permLevel(k, role) !== PERM_WORD[PERM[k].d[role]];
+  const box = (k, b) => { const p = PERM[k], lv = permLevel(k, role), on = b === 'r' ? lv !== 'none' : lv === 'write';
+    return p.boxes.includes(b) ? `<button type="button" class="pm-box ${on ? 'on' : ''}" role="checkbox" aria-checked="${on}" aria-label="${b === 'r' ? 'Read' : 'Write'}: ${esc(p.l)}" id="pm-${k}-${b}" data-act="perm-sw" data-k="${k}" data-b="${b}"><i>${icon('check')}</i></button>` : '<span></span>'; };
+  const sum = ks => { const ls = ks.map(k => permLevel(k, role)); return ls.every(l => l === 'none') ? 'Nothing' : ks.every((k, i) => ls[i] === (PERM[k].boxes.includes('w') ? 'write' : 'read')) ? 'Everything' : ls.includes('write') ? 'Some' : 'Read only'; };
+  const area = ([a, title, xs]) => { const ks = xs.map(x => a + '.' + x[0]), on = a === open;
+    return `<button type="button" class="pm-a ${on ? 'on' : ''}" id="pm-area-${a}" aria-expanded="${on}" data-act="perm-area" data-v="${a}"><span class="pm-n">${esc(title)}${ks.some(changed) ? dot : ''}</span><span class="pm-s">${sum(ks)}</span>${icon('chev')}</button>
+      ${on ? `<div class="pm-p" role="group" aria-label="${esc(title)}"><div class="pm-in"><div class="pm-h"><h2>${esc(title)}</h2><span>Read</span><span>Write</span></div>
+      ${ks.map(k => { const [l, more] = PERM[k].l.split(': '); return `<div class="pm-row"><div class="pm-t">${esc(l)}${changed(k) ? dot : ''}${more ? `<div class="muted small">${esc(more[0].toUpperCase() + more.slice(1))}</div>` : ''}</div>${box(k, 'r')}${box(k, 'w')}</div>`; }).join('')}</div></div>` : ''}`; };
   return `<div class="pm-top"><div class="seg" role="group" aria-label="Role">${Object.entries(ROLE_NAMES).map(([r, l]) => `<button data-act="perm-role" data-v="${r}" class="${role === r ? 'on' : ''}" aria-pressed="${role === r}">${l}</button>`).join('')}</div>
-      <span class="muted small grow">${who.length ? esc(listNames(who)) : 'Nobody has this role yet'}</span>${n ? `<span class="small"><span class="pm-dot"></span> ${n} changed</span><button class="btn sm" data-act="perm-reset">Reset ${ROLE_NAMES[role].toLowerCase()}</button>` : ''}</div>
-    <p class="muted small" style="margin:0 0 14px"><b>Read</b> lets them see it. <b>Write</b> lets them add, change or do it. Owners can do everything. Changes save straight away, and other people's screens catch up the next time they open the hub.</p>
-    <div class="pm">${PERMS.map(area).join('')}</div>
-    <p class="muted small" style="margin-top:14px">Only owners can change permissions, staff roles, card payments and daily limits, and publish the joining terms. Rolls and My Day use names, classes, medical notes and holds, so staff see those there even with Families or Holds switched off. The "No marketing texts" warning always shows.</p>`;
+      <span class="muted small grow">${who.length ? esc(listNames(who)) : 'Nobody has this role yet'}</span>${n ? `<button class="btn sm" data-act="perm-reset">Reset ${n} change${n === 1 ? '' : 's'}</button>` : ''}</div>
+    <div class="card pm" style="--n:${PERMS.length}">${PERMS.map(area).join('')}</div>
+    <div class="pm-foot muted small"><p><b>Read</b> lets them see it, <b>Write</b> lets them change or do it. Changes save straight away.</p>
+      <p>Only owners can change permissions, staff roles, card payments, daily limits and the joining terms.</p>
+      <p>Rolls and My Day always show names, classes, medical notes and holds, even with Families or Holds off. The "No marketing texts" warning always shows too.</p></div>`;
 }
 let permSaving = Promise.resolve();
 /** Changes the saved permissions: on screen now, then in the database one at a time, on top of whatever is saved there. */
@@ -3803,6 +3808,8 @@ function permSave(change, detail) {
   return permSaving;
 }
 Object.assign(ACT, {
+  // on a phone the list opens and closes in place; on a bigger screen one area always shows beside it
+  'perm-area': d => { UI.permArea = (UI.permArea ?? PERMS[0][0]) === d.v && innerWidth <= 900 ? '' : d.v; UI.keepScroll = true; draw(); },
   'perm-role': d => { UI.permRole = d.v; UI.keepScroll = true; draw(); },
   'perm-sw': d => {
     if (!isOwner()) return toast('Only an owner can change permissions.');
