@@ -112,7 +112,7 @@
       add(sec('Next term', null, 2, false), [['Routine idea', 'Still being planned.']]); save();
     }
     function demoParents() {
-      const about = 'pass_welcome hold_sign hold_remind hold_signed hold_start hold_mid hold_back cancel_sign cancel_signed cancel_earlystop cancel_sendoff change_sign makeup_owed spot_offer portal_invite level_complete'.split(' ');
+      const about = 'trial_welcome pass_welcome hold_sign hold_remind hold_signed hold_start hold_mid hold_back cancel_sign cancel_signed cancel_earlystop cancel_sendoff change_sign makeup_owed spot_offer portal_invite level_complete'.split(' ');
       (D.automations || []).forEach(x => { if (x.marketing == null) x.marketing = x.audience !== 'staff' && !about.includes(x.key); });
       if (D.pass_requests) return;
       D.families.forEach(f => { f.portal_token = f.portal_token || tok(); f.referral_code = f.referral_code || code(); });
@@ -127,6 +127,7 @@
       D.parties = [{ id: uid(), family_id: null, contact_name: 'Sophie Lee', mobile: '0412 555 666', email: null, child_name: 'Mila', child_age: 7, date: dd(12), start_time: '13:00:00', package: 'Acro party', guests: 14, room: 'Studio 1', total: 450, deposit: 100, deposit_paid: false, paid: false, status: 'booked', notes: 'Unicorn theme, one nut allergy', created_at: now() },
         { id: uid(), family_id: null, contact_name: 'Ben Ortiz', mobile: '0413 777 888', email: null, child_name: 'Theo', child_age: 9, date: null, start_time: null, package: 'Circus party', guests: null, room: null, total: null, deposit: null, deposit_paid: false, paid: false, status: 'enquiry', notes: 'Wants a Saturday in February', created_at: now() }];
       const A = (key, flow, name, description, body, sort) => { if (!D.automations.some(x => x.key === key)) D.automations.push({ key, flow, name, description, channel: 'sms', audience: 'family', subject: null, body, mode: 'record', approved_by: null, approved_at: null, sort }); };
+      A('trial_welcome', 'pass', 'Free trial booked', 'Sent when a free trial of one class is booked.', "Hi {parent}, we have a free trial booked for {students} at Ascendance Academy: {first_class}. Wear comfy sports clothes with hair tied up and bring a water bottle; we supply all equipment. Any questions, or if you can't make it, just reply here.", 5);
       A('portal_invite', 'parents', 'Parent app link', 'Sent when staff text a family their parent app link.', 'Hi {parent}, here is your Ascendance parent app: {link} See your classes, book make-ups and update medical details. Save it to your home screen.', 200);
       A('reenrol_invite', 'parents', 'Re-enrolment', 'Sent when re-enrolment links are created for the new year.', "Hi {parent}, it's time to lock in {students}'s spot for {round} at Ascendance Academy. It takes 30 seconds: {link}", 210);
       A('reenrol_chase', 'parents', 'Re-enrolment reminder', 'Sent 5 days after the re-enrolment link if there is no answer yet.', "Hi {parent}, just a reminder to lock in {students}'s {round} spot at Ascendance. It takes 30 seconds: {link}", 215);

@@ -476,8 +476,13 @@ div.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink-
 @media (max-width:600px){.ln-grid{grid-template-columns:1fr 1fr;gap:14px 10px}}
 /* book a trial */
 .bk .hf-foot{position:static}
+.bk-find{margin-bottom:12px}.bk-find .f{margin:0}.bk-find input{width:100%;font-size:16px;padding:10px 12px}
+.bk-part{padding:16px 16px 18px}.bk-part + .bk-part{border-top:1px solid var(--line)}.bk-part h3{margin:0;font-size:16px}
+.bk .hf-2{grid-template-columns:1fr 1fr;align-items:end}@media (max-width:560px){.bk .hf-2{grid-template-columns:1fr}}
+.bk-who{display:flex;gap:8px;align-items:center;min-height:44px;margin:0;font-size:15px;color:var(--ink)}
+.bk-rec{margin-top:14px}.bk-rec summary{color:var(--ink)}.bk .hf-foot{padding-top:0}
 .bk .f{margin-top:8px}.bk-wide{grid-column:1/-1}
-.bk-kid + .bk-kid{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}.bk-kid h4{margin:0;font-size:15px}
+.bk-kid + .bk-kid{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
 .bk-days{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;overscroll-behavior-x:contain}
 .bk-day{flex:none;min-width:76px;padding:8px 10px;border-radius:12px;border:1px solid var(--line-2);background:var(--panel);color:var(--ink);font:inherit;text-align:center;cursor:pointer}
 .bk-day span,.bk-day small{display:block;font-size:12px;color:var(--ink-3)}.bk-day b{display:block;font-size:14px;white-space:nowrap}
