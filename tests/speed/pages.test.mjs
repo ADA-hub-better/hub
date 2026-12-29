@@ -34,7 +34,7 @@ async function open(path, { signedIn, prep } = {}) {
   if (prep) await prep(p); await p.goto(web.url + path); await p.waitForTimeout(1200); return { c, p, urls, errs, has: x => urls.some(u => u.includes(x)) };
 }
 describe('speed', { concurrency: 3 }, () => {
-  for (const path of ['/book/', '/me/', '/sign/', '/enrol/', '/spot/', '/e/']) it(path + ' leaves out the staff library, the demo and Google', async () => {
+  for (const path of ['/book/', '/me/', '/sign/', '/enrol/', '/spot/', '/e/', '/join/']) it(path + ' leaves out the staff library, the demo and Google', async () => {
     const o = await open(path); for (const x of ['supabase.js', 'demo', 'google', 'gstatic', '/a/app.js', '/a/db.js']) assert.ok(!o.has(x), x + ' in ' + o.urls); assert.deepEqual(o.errs, []); assert.doesNotMatch(await o.p.innerText('body'), /Loading/); await o.c.close();
   });
   it('the staff hub opens with one data request and shows the families', async () => {
@@ -54,4 +54,11 @@ describe('speed', { concurrency: 3 }, () => {
     let block = true; const o = await open('/me/?t=' + 'a'.repeat(64), { prep: p => p.route(/\/a\/game\./, r => block ? r.abort() : r.continue()) }); await o.p.locator('.ptabs [data-act=play]').click(); await o.p.waitForSelector('.toast'); assert.match(await o.p.innerText('.toast'), /signal/); block = false; await o.p.locator('.ptabs [data-act=play]').click(); await o.p.waitForSelector('.ss'); await o.c.close();
   });
   it('a refused request shows the database message', async () => { const o = await open('/book/'); assert.match(await o.p.evaluate(() => DB.rpc('portal_message', { p_token: 'x', p_text: 'hello' }).catch(e => e.message)), /Link not valid/); await o.c.close(); });
+  it('the joining form is filled in and signed for real', async () => {
+    const sql = q => execFileSync('psql', ['-XqAt', '-v', 'ON_ERROR_STOP=1', '-h', '127.0.0.1', '-p', process.env.PGPORT || '54329', '-U', 'postgres', 'hub_test', '-c', q]).toString().trim(), T = 'j'.repeat(64);
+    sql(`insert into joins (token, family_id, kids, weekly, terms, terms_v) values ('${T}', '00000000-0000-0000-0000-0000000000f2', '[{"student_id":"00000000-0000-0000-0000-0000000000c2","name":"Ben Beta","plan":"1 class"}]', 35, '[{"title":"Payments","body":"Weekly"}]', 'v1')`);
+    const o = await open('/join/?t=' + T), p = o.p, next = () => p.click('.nav2 .pri'); p.setDefaultTimeout(5000); await p.click('[data-go]'); await p.fill('[name=emergency_name]', 'Gran'); await p.fill('[name=emergency_phone]', '0499000111'); await p.check('[name=consent]'); await next();
+    await p.fill('[name=dob0]', '2017-03-04'); await p.locator('.yn label').first().click(); await next(); await p.check('[name=agree]'); await next(); const r = await p.locator('#pad').boundingBox(); await p.mouse.move(r.x + 20, r.y + 20); await p.mouse.down(); await p.mouse.move(r.x + 150, r.y + 90, { steps: 4 }); await p.mouse.up(); await next();
+    await p.waitForSelector('.done'); assert.equal(sql("select j.status, s.dob, s.media_ok, f.emergency_name from joins j join families f on f.id = j.family_id join students s on s.family_id = f.id"), 'signed|2017-03-04|t|Gran'); assert.deepEqual(o.errs, []); await o.c.close();
+  });
 });

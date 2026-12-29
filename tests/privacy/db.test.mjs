@@ -67,7 +67,7 @@ const full = ['db', `update students set medical='Asthma', dob='2017-01-01', pho
   insert into notes (family_id,body) values ('${F1}','private note'); insert into outbox (family_id,channel,to_addr,body,status) values ('${F1}','sms','0411000001','hi','sent');
   insert into pass_requests (parent_first,mobile,child_first) values ('Ann','0411 000 001','Ava'); insert into incidents (what,person,student_id,family_id) values ('Sprained wrist','Ava Alpha','${AVA}','${F1}'); update holds set cert_file='${PNG}' where family_id='${F1}'`];
 test('nothing is deleted until staff have checked who it is and that billing is finished', () => refused(/check it.s really them/, ask(), erase));
-test('front desk cannot delete a family', () => refused(/owner or admin/, ask(), ready, ['desk', "select family_erase(gen_random_uuid())"]));
+test('front desk cannot delete a family', () => refused(/permissions don't include/, ask(), ready, ['desk', "select family_erase(gen_random_uuid())"]));
 test('a family with a running membership cannot be deleted', () => refused(/still have a membership/, ['db', `insert into plans (id,name,weekly_price) values ('${U('99')}','P',30); insert into memberships (student_id,plan_id,start_date,status) values ('${AVA}','${U('99')}',current_date,'active')`], ask(), ready, erase));
 test('deleting clears every copy, and keeps signed and injury records with names only', async () => {
   const out = await story(full, ask(), ready, erase,

@@ -1,31 +1,31 @@
 {
- "version": "2026-12-29b",
+ "version": "2026-12-29j",
  "files": {
-  "demo.js": "demo.423d0250.js",
+  "demo.js": "demo.194e71f3.js",
   "game.js": "game.c43b2d5e.js",
-  "config.js": "config.ffa3eb60.js",
-  "ui.js": "ui.c9917ef6.js",
+  "config.js": "config.1689d369.js",
+  "ui.js": "ui.ec4710b5.js",
   "supabase.js": "supabase.cd6b2c20.js",
-  "db.js": "db.c61d2666.js",
+  "db.js": "db.e71c36aa.js",
   "pub.js": "pub.7dba512a.js",
-  "parent.js": "parent.98b864e1.js",
+  "parent.js": "parent.1f17456f.js",
   "back.js": "back.a92b3b7a.js",
-  "app.js": "app.16d2e10c.js",
-  "app.css": "app.bba11d2b.css",
-  "parent.css": "parent.eee44f4e.css"
+  "app.js": "app.ea27e3f0.js",
+  "app.css": "app.ea46f024.css",
+  "parent.css": "parent.6d95fff0.css"
  },
  "before": [
-  "demo.423d0250.js",
+  "demo.194e71f3.js",
   "game.c43b2d5e.js",
-  "config.ffa3eb60.js",
-  "ui.c9917ef6.js",
+  "config.1689d369.js",
+  "ui.ec4710b5.js",
   "supabase.cd6b2c20.js",
-  "db.c61d2666.js",
+  "db.e71c36aa.js",
   "pub.7dba512a.js",
-  "parent.98b864e1.js",
+  "parent.1f17456f.js",
   "back.a92b3b7a.js",
-  "app.e9a34b75.js",
-  "app.8c07e1d9.css",
-  "parent.eee44f4e.css"
+  "app.500fef9f.js",
+  "app.0a04ba95.css",
+  "parent.6d95fff0.css"
  ]
 }

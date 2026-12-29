@@ -1,5 +1,5 @@
 // Ascendance Hub: bridge to EFC Aquila (reads; writes only check-ins, and only when switched on).
-// The key lives only in the Supabase secret EFC_KEY. Callers must be signed-in staff; pulling members needs owner/admin.
+// The key lives only in the Supabase secret EFC_KEY. Callers must be signed-in staff; everything else follows their permissions.
 // Attendance sync: EFC check-ins become hub attendance; hub attendance is checked in on EFC only when switched on in Settings.
 import { createClient, SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
@@ -99,16 +99,17 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const url = Deno.env.get("SUPABASE_URL")!, anon = Deno.env.get("SUPABASE_ANON_KEY")!, svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const body = (await req.json().catch(() => ({}))) as { act?: string; cursor?: string; started?: string; from?: string; to?: string; cron?: string; days?: number };
-  let staff: unknown = false, admin: unknown = false;
+  let staff: unknown = false, sees: unknown = false, runs: unknown = false; // Settings, Permissions: EFC connection, Read and Write
   if (body.cron) { // the database timer (key in private.cron_key): the member and bookings pulls, the attendance sync and the write check
     const { data: ok } = await createClient(url, svc).rpc("cron_ok", { p: String(body.cron) });
     if (!ok || !["pull", "bookings", "sync", "writecheck", "levels"].includes(String(body.act))) return json({ ok: false }, 403);
-    staff = admin = true;
+    staff = sees = runs = true;
   } else {
     const user = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
-    staff = (await user.rpc("is_staff")).data; admin = (await user.rpc("is_admin")).data;
+    staff = (await user.rpc("is_staff")).data; sees = (await user.rpc("can_do", { p_do: "settings.efc", p_level: "read" })).data; runs = (await user.rpc("can_do", { p_do: "settings.efc", p_level: "write" })).data;
   }
   if (!staff) return json({ ok: false, error: "Staff only." }, 403);
+  const noAccess = () => json({ ok: false, error: "Your permissions don't include this. An owner can change them in Settings, Permissions." }, 403);
   const key = Deno.env.get("EFC_KEY") ?? "";
   if (!key) return json({ ok: false, connected: false, error: "No EFC key yet. Add EFC_KEY in Supabase: Edge Functions, Secrets." });
   const db = createClient(url, svc);
@@ -120,11 +121,12 @@ Deno.serve(async (req) => {
   const L = "/version/1/locations/" + encodeURIComponent(loc);
 
   if (body.act === "check" || !body.act) {
+    if (!sees) return noAccess();
     return json({ ok: true, connected: true, location: String(locs[0].name ?? ""), locations: locs.length });
   }
 
   if (body.act === "pull") {
-    if (!admin) return json({ ok: false, error: "Owner or admin only." }, 403);
+    if (!runs) return noAccess();
     const started = body.started || new Date().toISOString(), t0 = Date.now();
     let cursor = body.cursor ?? "", got = 0;
     do {
@@ -156,7 +158,7 @@ Deno.serve(async (req) => {
   // 22 Dec 2026 (Mark): each member's levels from EFC (their programmes and current grade), read only. Worked through in pages,
   // from the daily timer or Settings → EFC; each page carries on from where the last one stopped.
   if (body.act === "levels") {
-    if (!admin) return json({ ok: false, error: "Owner or admin only." }, 403);
+    if (!runs) return noAccess();
     const { data: es } = await db.from("settings").select("value").eq("key", "efc").maybeSingle(); const ev = (es?.value ?? {}) as Row;
     // the timer: carry on a round in progress, or start a new one once a day
     if (body.cron && !Number(ev.levels_from) && ev.last_levels && Date.now() - new Date(String(ev.last_levels)).getTime() < 20 * 3600e3) return json({ ok: true, note: "levels done today" });
@@ -183,16 +185,16 @@ Deno.serve(async (req) => {
 
   // the last few weeks of class bookings: which class each member really goes to (read only)
   if (body.act === "bookings") {
-    if (!admin) return json({ ok: false, error: "Owner or admin only." }, 403);
+    if (!runs) return noAccess();
     const days = Math.min(42, Math.max(1, Number(body.days) || 28));
     const dates = Array.from({ length: days + 7 }, (_, i) => new Date(Date.now() + (7 - i) * 864e5).toISOString().slice(0, 10)); // next week too
     const r = await pullBookings(key, L, db, dates); if (r.error) return json({ ok: false, error: r.error });
     return json({ ok: true, ...r, days: dates.length });
   }
 
-  // attendance both ways (the 10-minute timer, or an admin's "Sync now")
+  // attendance both ways (the 10-minute timer, or "Sync now")
   if (body.act === "sync") {
-    if (!admin) return json({ ok: false, error: "Owner or admin only." }, 403);
+    if (!runs) return noAccess();
     const t = sydDate(0), y = sydDate(-1), out: Row = {};
     const pulled = await pullBookings(key, L, db, [y, t]); if (pulled.error) return json({ ok: false, error: pulled.error });
     const { data: added, error } = await db.rpc("efc_att_sync", { p_from: y, p_to: t });
@@ -207,7 +209,7 @@ Deno.serve(async (req) => {
 
   // can this key write to EFC? Asks EFC to check in a booking that doesn't exist: nothing can change.
   if (body.act === "writecheck") {
-    if (!admin) return json({ ok: false, error: "Owner or admin only." }, 403);
+    if (!runs) return noAccess();
     const r = await efcPost(key, `${L}/calendar/bookings/00000000-0000-0000-0000-000000000000/checkin?date=${sydDate(0)}`);
     const write = r.code !== 401 && r.code !== 403;
     const { data: set } = await db.from("settings").select("value").eq("key", "efc").maybeSingle();

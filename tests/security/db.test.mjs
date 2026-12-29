@@ -3,6 +3,7 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const env = { ...process.env, PGHOST: '127.0.0.1', PGPORT: process.env.PGPORT || '54329', PGUSER: 'postgres', PGDATABASE: 'hub_test' };
 const U = n => '00000000-0000-0000-0000-0000000000' + n;
@@ -32,11 +33,67 @@ test('a web page dressed up as a PDF is refused', () => refused('anon', `select 
 test('a real signature and a real certificate still work', async () => { await allowed('anon', `select sign_submit('${SIGN}','Ann Alpha','${PNG}')`); await allowed('anon', `select sign_cert('${SIGN}','data:application/pdf;base64,${b64('%PDF-1.4 test')}')`); await allowed('anon', `select sign_cert('${SIGN}','data:image/jpeg;base64,/9j/4AAQSkZJRg==')`); });
 test('the signing page gets no private studio settings', async () => { const out = await allowed('anon', `select sign_get('${SIGN}')`, `update settings set value = value || '{"daily_to":"private@example.com"}' where key = 'studio';`); assert.ok(!out.includes('private@example.com'), 'daily_to leaked'); assert.ok(out.includes('0432 997 949'), 'phone still shown'); });
 
-// ---- 1: access levels are enforced by the database, not just the menu
+// ---- 1: permissions are enforced by the database, not just the menu
 for (const [t, w] of [['msg_threads', 'inbox'], ['msg_messages', 'inbox'], ['sign_requests', 'signing links and signatures']])
   test(`a teacher cannot read ${t} (${w})`, async () => { assert.equal(await allowed('teacher', `select count(*) from ${t}`), '0'); assert.equal(await allowed('desk', `select count(*) from ${t}`), '1'); });
-test('owners changing the access levels changes what the database allows', async () => { const s = `insert into settings values ('access','{"inbox":{"teacher":"view","desk":"none"}}');`; assert.equal(await allowed('teacher', 'select count(*) from msg_threads', s), '1'); assert.equal(await allowed('desk', 'select count(*) from msg_threads', s), '0'); });
-test('a manager whose Settings access was switched off cannot change settings', () => changed('manager', `update settings set value = value || '{"phone":"999"}' where key = 'studio'`, `select value->>'phone' from settings where key = 'studio'`, `insert into settings values ('access','{"settings":{"admin":"none"}}');`).then(v => assert.equal(v, '0432 997 949')));
+const access = o => `insert into settings values ('access','${JSON.stringify(o)}');`;
+test('owners changing the permissions changes what the database allows', async () => { const s = access({ 'inbox.chats': { teacher: 'read', desk: 'none' } }); assert.equal(await allowed('teacher', 'select count(*) from msg_threads', s), '1'); assert.equal(await allowed('desk', 'select count(*) from msg_threads', s), '0'); assert.equal(await allowed('owner', 'select count(*) from msg_threads', s), '1'); });
+test('one person can be given more or less than their role, and nobody else is changed', async () => {
+  const own = (who, k, l, more = {}) => `insert into settings select 'access', jsonb_build_object('${k}', '${JSON.stringify(more)}'::jsonb || jsonb_build_object(id::text, '${l}')) from staff where user_id = '${WHO[who]}';`, can = (k, l) => `select can_do('${k}', '${l}')`;
+  let s = own('teacher', 'inbox.chats', 'read'); assert.equal(await allowed('teacher', 'select count(*) from msg_threads', s), '1', 'given to them'); assert.equal(await allowed('teacher', can('inbox.chats', 'write'), s), 'f', 'read only'); assert.equal(await allowed('desk', can('inbox.chats', 'write'), s), 't');
+  s = own('desk', 'inbox.chats', 'none', { desk: 'write', teacher: 'read' }); assert.equal(await allowed('desk', 'select count(*) from msg_threads', s), '0', 'taken from them, whatever the role says'); assert.equal(await allowed('teacher', can('inbox.chats', 'read'), s), 't', 'the role still counts for others');
+  assert.equal(await allowed('teacher', can('inbox.chats', 'write'), own('desk', 'inbox.chats', 'write')), 'f', 'someone else\'s does nothing for them'); assert.equal(await allowed('owner', can('inbox.chats', 'write'), own('owner', 'inbox.chats', 'none')), 't', 'owners always can');
+  for (const w of ['manager', 'desk', 'teacher']) await refused(w, `insert into settings select 'access', jsonb_build_object('mail.send', jsonb_build_object(my_staff_id()::text, 'write'))`, 'giving themselves more'); });
+test('a manager whose Studio details were switched off cannot change them, and nobody but an owner can change permissions', async () => {
+  assert.equal(await changed('manager', `update settings set value = value || '{"phone":"999"}' where key = 'studio'`, `select value->>'phone' from settings where key = 'studio'`, access({ 'settings.studio': { admin: 'read' } })), '0432 997 949');
+  for (const w of ['manager', 'desk', 'teacher']) { await refused(w, `insert into settings values ('access','{"mail.send":{"teacher":"write"}}')`, 'own permissions'); assert.equal(await changed(w, `delete from settings where key = 'access'`, `select count(*) from settings where key = 'access'`, access({})), '1'); }
+  await refused('manager', `insert into settings values ('limits','{}')`, 'daily limits'); await allowed('owner', access({ 'mail.send': { desk: 'write' } })); });
+
+// ---- 1b: every action has its own Read and Write (Settings, Permissions)
+const APP = readFileSync(new URL('../../site/app.js', import.meta.url), 'utf8'), PERMS = new Function(APP.slice(APP.indexOf('const PERMS = ['), APP.indexOf('// PERMS end')) + ';return PERMS')();
+const KEYS = PERMS.flatMap(([a, , xs]) => xs.map(([k, , boxes, d]) => [a + '.' + k, boxes, d]));
+test('the list on screen and the list in the database are the same', async () => { const db = JSON.parse((await psql('select perm_defaults()')).out); assert.deepEqual(db, Object.fromEntries(KEYS.map(([k, , d]) => [k, d]))); for (const [k, b, d] of KEYS) for (const c of d) assert.ok(c === '-' || b.includes(c), `${k} starts with ${c} but has no switch for it`); });
+test('every action the database and the server functions ask about is on the list', async () => {
+  const src = (await psql(`select string_agg(coalesce(qual,'') || coalesce(with_check,''), ' ') from pg_policies`)).out + (await psql(`select string_agg(prosrc, ' ') from pg_proc p join pg_namespace n on n.oid = pronamespace where nspname = 'public'`)).out;
+  const fns = ['ghl', 'efc', 'ai', 'staff'].map(f => readFileSync(new URL(`../../supabase/functions/${f}/index.ts`, import.meta.url), 'utf8')).join('\n');
+  const known = new Map(KEYS.map(([k, b]) => [k, b])), used = [...src.matchAll(/'([a-z]+\.[a-z_]+):(read|write)'/g), ...src.matchAll(/can_do\('([a-z]+\.[a-z_]+)'(?:::text)?, '(read|write)'/g), ...fns.matchAll(/may\("([a-z.]+)", "(read|write)"/g), ...fns.matchAll(/p_do: "([a-z.]+)", p_level: "(read|write)"/g)];
+  assert.ok(used.length > 150); for (const [, k, l] of used) { assert.ok(known.has(k), 'unknown action ' + k); if (l === 'write') assert.ok(known.get(k).includes('w'), k + ' has no Write switch'); } });
+test('each action works at its own level: none, read, write', async () => {
+  const all = KEYS.map(([k]) => k), only = (k, l) => access(Object.fromEntries(all.map(x => [x, { desk: x === k ? l : 'none' }])));
+  for (const k of all) { const q = `select string_agg(x, ' ') from jsonb_object_keys(perm_defaults()) x where can_do(x)`; assert.equal(await allowed('desk', q, only(k, 'read')), k); assert.equal(await allowed('desk', `select can_do('${k}','write')`, only(k, 'read')), 'f'); assert.equal(await allowed('desk', `select can_do('${k}','write')`, only(k, 'write')), 't'); }
+  assert.equal(await allowed('desk', `select can_do('made.up') or can_do('inbox.chats','approve')`), 'f'); assert.equal(await allowed('stranger', `select can_do('today.tasks')`), 'f'); });
+test('with everything switched off, staff can change nothing', async () => {
+  const s = access(Object.fromEntries(KEYS.map(([k]) => [k, { desk: 'none', teacher: 'none', admin: 'none' }])));
+  const TRY = ['families', 'students', 'classes', 'attendance', 'enrolments', 'memberships', 'plans', 'events', 'event_groups', 'holds', 'staff', 'automations', 'settings', 'programs', 'msg_threads', 'sign_requests'];
+  for (const w of ['manager', 'desk', 'teacher']) for (const t of TRY) assert.equal(await changed(w, `delete from ${t}; if found then raise notice 'gone'; perform set_config('t.gone', 'yes', true); end if`, `select coalesce(current_setting('t.gone', true), '')`, s), '', `${w} deleted from ${t}`);
+  for (const w of ['desk', 'teacher']) await refused(w, `insert into families (parent_first, parent_last) values ('x','x')`, 'new family', s); });
+test('read only means read only: notes, families and rolls', async () => {
+  const s = access({ 'families.notes': { desk: 'read' }, 'families.list': { desk: 'read' } }) + `insert into notes (family_id, body) values ('${U('f1')}','hello');`;
+  assert.equal(await allowed('desk', 'select count(*) from notes', s), '1'); assert.equal(await changed('desk', `update notes set body = 'x'`, `select body from notes where body in ('x','hello')`, s), 'hello');
+  await refused('desk', `update families set parent_last = 'Changed' where id = '${U('f1')}'`, 'family details', access({ 'families.list': { desk: 'read' }, 'memberships.holds': { desk: 'read' }, 'memberships.cancels': { desk: 'read' } }));
+  assert.equal(await allowed('desk', 'select count(*) from notes', s + `update settings set value = '{"families.notes":{"desk":"none"}}' where key = 'access';`), '0'); });
+test('photos, a child\'s details, fees and the parent app link each need their own permission', async () => {
+  const s = access({ 'families.children': { desk: 'read' }, 'events.fees': { desk: 'none' }, 'families.app': { desk: 'read' } }) + `insert into event_entries (id, event_id, group_id, student_id) values ('${U('99')}','${U('e2')}','${D2}','${U('c1')}');`;
+  await allowed('desk', `update students set photo = 'students/a.jpg' where id = '${U('c1')}'`, s); await refused('desk', `update students set medical = 'x' where id = '${U('c1')}'`, 'medical', s);
+  await refused('desk', `update students set photo = 'x' where id = '${U('c1')}'`, 'photo', access({ 'families.photos': { desk: 'read' } }));
+  await allowed('desk', `update event_entries set size = 'M'`, s); await refused('desk', 'update event_entries set paid = true', 'fees', s); await refused('desk', `update families set portal_token = repeat('b', 64) where id = '${U('f1')}'`, 'app link', s); });
+test('an approval can be handed to one role without the others', async () => {
+  const s = access({ 'memberships.holds_approve': { admin: 'write' } }); await allowed('manager', `update holds set status = 'sent' where id = '${U('d2')}'`, s); await refused('desk', `update holds set status = 'sent' where id = '${U('d2')}'`, 'desk approving', s);
+  await refused('manager', cx('sent', 3), 'early stop is a separate permission', s); await allowed('manager', cx('sent', 3), access({ 'memberships.cancels_approve': { admin: 'write' } })); });
+test('taking notice in person and changing the last payment are their own permissions', async () => {
+  const p = cx('sent', 30).replace("'yes'", "'inperson'"); await allowed('manager', p); await refused('desk', p, 'in person'); await allowed('desk', p, access({ 'memberships.inperson': { desk: 'write' } }));
+  const l = cx('sent', 30) + '; update cancellations set last_payment = last_payment + 7'; await allowed('manager', l); await refused('desk', l, 'last payment'); });
+test('messages: wording, approving and the master switch are separate', async () => {
+  const k = `(select key from automations where audience = 'family' order by key limit 1)`, ok = `update automations set approved_at = now(), mode = 'send' where key = ${k}`;
+  await refused('manager', ok, 'approving'); await allowed('manager', ok, access({ 'automations.approve': { admin: 'write' } })); await refused('manager', `update automations set body = 'x' where key = ${k}`, 'wording', access({ 'automations.approve': { admin: 'write' }, 'automations.wording': { admin: 'read' } }));
+  const sw = `insert into settings values ('ghl','{"send_on":true}') on conflict (key) do update set value = excluded.value`; await refused('manager', sw, 'master switch'); await allowed('manager', sw, access({ 'automations.sending': { admin: 'write' } })); });
+test('levels, moving up and joining forms each follow their own permission', async () => {
+  const up = `insert into level_moves (student_id, programme, from_level, to_level) values ('${U('c1')}','Acrobatics','Pink','Purple')`, ok = up + `; update level_moves set status = 'approved'`;
+  await refused('manager', ok, 'approving a move'); await allowed('manager', ok, access({ 'progress.moves_approve': { admin: 'write' } })); await refused('teacher', up, 'putting a child forward', access({ 'progress.ready': { teacher: 'read' } }));
+  const skill = p => `insert into skills (discipline, level, name, page_id) values ('acro','Pink','x',${p ? '(select id from level_pages limit 1)' : 'null'})`, s = access({ 'progress.skills': { admin: 'none' } });
+  await allowed('manager', skill(true), s); await refused('manager', skill(false), 'the star chart list', s); await allowed('teacher', skill(true), access({ 'progress.levels': { teacher: 'write' } }));
+  assert.equal(await allowed('desk', 'select count(*) from joins'), '0'); await refused('desk', `insert into joins (family_id, kids, terms, terms_v) values ('${U('f1')}','[]','[]','')`, 'joining form', access({ 'passes.joining': { desk: 'read' } })); });
+test('photos in storage follow the same permissions', async () => { const put = (n, b = 'photos') => `insert into storage.objects (bucket_id, name) values ('${b}','${n}')`; await allowed('desk', put('students/a.jpg')); await refused('teacher', put('students/a.jpg'), 'teacher photo'); await refused('desk', put('staff/a.jpg'), 'staff photo'); await allowed('manager', put('staff/a.jpg')); await refused('desk', put('ev/a.jpg', 'event-art'), 'event photo', access({ 'events.list': { desk: 'read' }, 'events.build': { desk: 'none' } })); });
 test('front desk and teachers cannot change prices', async () => { for (const w of ['desk', 'teacher']) assert.equal(await changed(w, 'update plans set weekly_price = 0.01', 'select count(*) from plans where weekly_price < 1'), '0'); });
 test('a teacher cannot change the price of a live event', () => changed('teacher', `update event_groups set fee = 1 where id = '${D1}'`, `select fee::int from event_groups where id = '${D1}'`).then(v => assert.equal(v, '80')));
 

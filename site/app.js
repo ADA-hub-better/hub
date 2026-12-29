@@ -31,6 +31,8 @@ const ICON = {
   messages: '<path d="M4 5h16v11H8l-4 4z"/>', inbox: '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>', automations: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
   events: '<path d="M12 3v12.5a3 3 0 1 1-2-2.8V6l8-2v9.5a3 3 0 1 1-2-2.8V5"/>', incidents: '<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M12 9v7M8.5 12.5h7M9 5V3h6v2"/>', dashboard: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   care: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  learn: '<path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zM12 6.5v14"/>',
+  chev: '<path d="m9 6 6 6-6 6"/>',
   phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', text: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8"/>', plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M5 12l5 5 9-10"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>', sign: '<path d="M4 20h16M6 16l9-9 3 3-9 9H6z"/>',
   roster: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><circle cx="12" cy="15" r="3"/><path d="M12 13.5V15l1 1"/>', parties: '<path d="M4 20l4-12 8 8z"/><path d="M13 3c1 2-1 3 0 5M18 6c-2 1-1 3-3 3M20 12c-2 0-2 2-4 1"/>', shop: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>', tv: '<rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/>',
   reenrol: '<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16M20 20v-4h-4"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>', gift: '<rect x="3" y="8" width="18" height="13" rx="1"/><path d="M3 12h18M12 8v13M12 8S10.5 3 7.5 4 9 8 12 8zM12 8s1.5-5 4.5-4S15 8 12 8z"/>', web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
@@ -42,7 +44,7 @@ const STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 
 // ---------- state ----------
 const S = { me: null };
 const TABLES = ['staff', 'settings', 'age_groups', 'programs', 'classes', 'plans', 'families', 'students', 'memberships', 'enrolments',
-  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'events', 'event_groups', 'event_entries', 'incidents', 'reenrol', 'pass_requests', 'waitlist', 'referrals', 'checklist_ticks', 'shifts', 'parties', 'products', 'stock_moves', 'time_entries', 'workflows', 'print_requests', 'report_cards', 'event_bookings', 'privacy_requests', 'text_suppress', 'mail_suppress'];
+  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'level_pages', 'level_moves', 'joins', 'events', 'event_groups', 'event_entries', 'incidents', 'reenrol', 'pass_requests', 'waitlist', 'referrals', 'checklist_ticks', 'shifts', 'parties', 'products', 'stock_moves', 'time_entries', 'workflows', 'print_requests', 'report_cards', 'event_bookings', 'privacy_requests', 'text_suppress', 'mail_suppress'];
 async function load(list) {
   // opening the hub: one request (hub_load in the database); table by table if the database doesn't have it yet
   if (!list && DB.load) { const d = await DB.load(today()).catch(e => { if (/hub_load/.test(e.message)) return null; throw e; }); if (d) { Object.assign(S, d); index(); return; } }
@@ -73,30 +75,131 @@ function index() {
   S.skills.sort((a, b) => a.sort - b.sort);
   S.automations.sort((a, b) => a.sort - b.sort);
 }
-const isAdmin = () => S.me && ['owner', 'admin'].includes(S.me.role);
-// ---------- Access levels (22 Dec 2026, Mark): by role, owners change them in Settings → Access levels ----------
-// Levels: none < view < edit < approve. Owners always have everything. Managers (admin) see holds and cancellations and recommend;
-// owners approve. Front desk takes holds and cancellations. Payroll and money stay with owners. The database checks approvals too.
-const LEVELS = ['none', 'view', 'edit', 'approve'];
+// ---------- Permissions (29 Dec 2026): every action has its own Read and Write for each role. Owners change them in Settings → Permissions ----------
+// One line per action: key, what it's called, which switches it has (rw, r or w), then what Managers, Front desk and Teachers start with
+// (w = read and write, r = read only, - = neither). Write always includes Read. Owners always have everything.
+// The database enforces the same list (perm_defaults and can_do); a test checks the two match.
+const PERMS = [
+  ['today', 'My Day', [
+    ['tasks', 'To-dos', 'rw', 'www'], ['checklist', 'Opening and closing checklists', 'rw', 'www']]],
+  ['inbox', 'Inbox', [
+    ['chats', 'Conversations: read, take, mark done, add notes', 'rw', 'ww-'], ['send', 'Send texts and emails to a family', 'w', 'ww-']]],
+  ['care', 'Keep in touch', [
+    ['missing', 'Missing classes list', 'rw', 'ww-'], ['fresh', 'New family check-ins', 'rw', 'ww-'], ['overdue', 'Overdue payments list', 'rw', 'ww-']]],
+  ['families', 'Families', [
+    ['list', 'Families and their contact details', 'rw', 'wwr'], ['children', 'Children: details, medical and photo permission', 'rw', 'wwr'], ['photos', 'Children\'s profile photos', 'rw', 'wwr'],
+    ['notes', 'Family notes', 'rw', 'wwr'], ['membership', 'Memberships', 'rw', 'wwr'], ['classes', 'Which classes a child is in', 'rw', 'wwr'],
+    ['app', 'Parent app link', 'rw', 'wwr'], ['efc', 'EFC details and billing', 'r', 'rrr']]],
+  ['timetable', 'Timetable and rolls', [
+    ['view', 'Timetable', 'r', 'rrr'], ['roll', 'Class rolls and make-ups', 'rw', 'www'], ['waitlist', 'Class waitlists', 'rw', 'www'], ['classes', 'Add and change classes', 'w', 'w--'], ['kiosk', 'Check-in kiosk', 'w', 'www'], ['tv', 'Foyer TV', 'r', 'rr-']]],
+  ['passes', 'Class passes', [
+    ['list', 'Class passes and booking one', 'rw', 'ww-'], ['outcome', 'Join a child up, or mark not joining', 'w', 'ww-'], ['joining', 'Joining forms', 'rw', 'ww-'], ['web', 'Website bookings', 'rw', 'ww-'], ['referrals', 'Friend referrals and rewards', 'rw', 'ww-']]],
+  ['memberships', 'Holds and cancellations', [
+    ['holds', 'Holds', 'rw', 'ww-'], ['holds_approve', 'Approve or decline a hold', 'w', '---'], ['cancels', 'Cancellations', 'rw', 'ww-'], ['inperson', 'Take notice in person', 'w', 'w--'],
+    ['lastpay', 'Change a last payment date', 'w', 'w--'], ['cancels_approve', 'Approve an early stop', 'w', '---'], ['changes', 'Plan changes', 'rw', 'ww-']]],
+  ['reenrol', 'Re-enrolment', [['links', 'Re-enrolment links and answers', 'rw', 'ww-']]],
+  ['progress', 'Progress', [['stars', 'Skill stars', 'rw', 'wrw'], ['levels', 'Level pages and their skills', 'rw', 'wrr'], ['ready', 'Ready to move up a level', 'rw', 'www'], ['moves_approve', 'Approve moving up', 'w', '---'], ['skills', 'The star chart\'s list of skills', 'rw', 'w--']]],
+  ['learn', 'Instructor hub', [['lessons', 'Lessons, routines and documents', 'rw', 'wrr'], ['delete', 'Delete a lesson or section', 'w', 'w--']]],
+  ['events', 'Shows and exams', [
+    ['list', 'Events, routines and levels', 'rw', 'www'], ['students', 'Who is in, and costumes', 'rw', 'www'], ['fees', 'Mark fees paid', 'w', 'www'], ['bookings', 'Online bookings', 'r', 'rrr'],
+    ['build', 'Build an event pack', 'w', 'www'], ['approve', 'Put an event live, or close bookings', 'w', '---'], ['cards', 'Report cards', 'rw', 'www'], ['cards_approve', 'Approve and share report cards', 'w', '---'], ['delete', 'Delete an event', 'w', 'w--']]],
+  ['automations', 'Texts and emails', [
+    ['wording', 'Wording and timing', 'rw', 'wr-'], ['approve', 'Approve messages and switch them on', 'w', '---'], ['sending', 'The master sending switch', 'w', '---'], ['queue', 'Automatic messages: the queue', 'rw', 'ww-']]],
+  ['workflows', 'Workflows', [['list', 'Workflows and their steps', 'rw', 'wr-']]],
+  ['mail', 'Family emails', [['drafts', 'Emails and drafts', 'rw', 'w--'], ['send', 'Send to families', 'w', 'w--'], ['optouts', 'Opt-out list', 'rw', 'ww-']]],
+  ['claude', 'Claude', [['use', 'Ask Claude for wording and ideas', 'w', 'w--']]],
+  ['dashboard', 'Dashboard', [['numbers', 'Numbers and money', 'r', 'r--']]],
+  ['incidents', 'Incidents', [['reports', 'Incident reports', 'rw', 'www'], ['delete', 'Delete a report', 'w', 'w--']]],
+  ['roster', 'Roster and hours', [['shifts', 'Roster', 'rw', 'wrr'], ['clock', 'Clock in and out', 'w', 'www'], ['hours', 'Everyone\'s hours', 'rw', 'w--']]],
+  ['parties', 'Birthday parties', [['list', 'Parties', 'rw', 'ww-']]],
+  ['shop', 'Shop and stock', [['stock', 'Sell and restock', 'rw', 'ww-'], ['products', 'Products and prices', 'w', 'w--']]],
+  ['prints', 'Print requests', [['requests', 'Print requests', 'rw', 'wr-'], ['approve', 'Approve or decline', 'w', '---'], ['order', 'Mark ordered and received', 'w', 'w--']]],
+  ['settings', 'Settings', [
+    ['studio', 'Studio details and daily email', 'rw', 'w--'], ['closures', 'Studio closures', 'rw', 'w--'], ['staff', 'Staff logins', 'rw', 'w--'], ['plans', 'Membership plans and prices', 'rw', 'w--'],
+    ['scripts', 'Call scripts', 'rw', 'w--'], ['checklists', 'Checklists', 'rw', 'w--'], ['efc', 'EFC connection', 'rw', 'w--'], ['ghl', 'GHL connection', 'rw', 'w--'], ['privacy', 'Privacy requests', 'rw', 'w--']]],
+];
+// PERMS end
+const PERM = {}; PERMS.forEach(([a, , xs]) => xs.forEach(([k, l, boxes, d]) => { PERM[a + '.' + k] = { l, boxes, d: { admin: d[0], desk: d[1], teacher: d[2] } }; }));
 const ROLE_NAMES = { admin: 'Manager', desk: 'Front desk', teacher: 'Teacher' };
-const ACCESS_AREAS = [
-  ['today', 'My Day', 'view'], ['approvals', 'Approvals (things waiting on an owner)', 'view'], ['inbox', 'Inbox (texts, emails and social messages from GHL)', 'edit'], ['care', 'Keep in touch', 'edit'], ['families', 'Families', 'edit'], ['timetable', 'Timetable and rolls', 'edit'],
-  ['passes', 'Class passes', 'edit'], ['memberships', 'Holds & cancellations', 'approve'], ['reenrol', 'Re-enrolment', 'edit'], ['progress', 'Progress', 'edit'], ['events', 'Shows & exams', 'edit'],
-  ['automations', 'Texts & emails', 'approve'], ['workflows', 'Workflows', 'edit'], ['mail', 'Family emails', 'approve'], ['messages', 'Automatic messages', 'view'],
-  ['dashboard', 'Dashboard (numbers and money)', 'view'], ['incidents', 'Incidents', 'edit'], ['roster', 'Roster & hours', 'edit'], ['payroll', 'Payroll and pay rates', 'edit'],
-  ['parties', 'Birthday parties', 'edit'], ['shop', 'Shop & stock', 'edit'], ['prints', 'Print requests', 'approve'], ['settings', 'Settings', 'edit'], ['kiosk', 'Check-in kiosk', 'view'], ['tv', 'Foyer TV', 'view']];
-const ACCESS_DEFAULT = {
-  today: { admin: 'view', desk: 'view', teacher: 'view' }, approvals: { admin: 'none', desk: 'none', teacher: 'none' }, inbox: { admin: 'edit', desk: 'edit', teacher: 'none' }, care: { admin: 'edit', desk: 'edit', teacher: 'none' },
-  families: { admin: 'edit', desk: 'edit', teacher: 'view' }, timetable: { admin: 'edit', desk: 'edit', teacher: 'edit' }, passes: { admin: 'edit', desk: 'edit', teacher: 'none' },
-  memberships: { admin: 'edit', desk: 'edit', teacher: 'none' }, reenrol: { admin: 'edit', desk: 'edit', teacher: 'none' }, progress: { admin: 'edit', desk: 'view', teacher: 'edit' },
-  events: { admin: 'edit', desk: 'edit', teacher: 'edit' }, automations: { admin: 'edit', desk: 'view', teacher: 'none' }, workflows: { admin: 'edit', desk: 'view', teacher: 'none' },
-  mail: { admin: 'edit', desk: 'none', teacher: 'none' }, messages: { admin: 'view', desk: 'view', teacher: 'none' }, dashboard: { admin: 'view', desk: 'none', teacher: 'none' },
-  incidents: { admin: 'edit', desk: 'edit', teacher: 'edit' }, roster: { admin: 'edit', desk: 'view', teacher: 'view' }, payroll: { admin: 'none', desk: 'none', teacher: 'none' },
-  parties: { admin: 'edit', desk: 'edit', teacher: 'none' }, shop: { admin: 'edit', desk: 'edit', teacher: 'none' }, prints: { admin: 'edit', desk: 'view', teacher: 'none' },
-  settings: { admin: 'edit', desk: 'none', teacher: 'none' }, kiosk: { admin: 'view', desk: 'view', teacher: 'view' }, tv: { admin: 'view', desk: 'view', teacher: 'none' } };
-const accessMap = () => { const saved = ((S.settings || []).find(x => x.key === 'access') || {}).value || {}; const out = {}; ACCESS_AREAS.forEach(([k]) => out[k] = Object.assign({}, ACCESS_DEFAULT[k], saved[k] || {})); return out; };
-function levelOf(area, role) { role = role || (S.me && S.me.role); if (role === 'owner') return 'approve'; const a = accessMap()[area]; return a ? (a[role] || 'none') : (role === 'admin' ? 'edit' : 'none'); }
-const can = (area, lvl = 'view') => !!S.me && LEVELS.indexOf(levelOf(area)) >= LEVELS.indexOf(lvl);
+const PERM_WORD = { w: 'write', r: 'read', '-': 'none' };
+/** What someone can do for one action: 'write' (and read), 'read' or 'none'. who = a role, or a person: their own setting, then their role's. */
+function permLevel(k, who) {
+  const role = who.role || who; if (role === 'owner') return 'write';
+  const p = PERM[k]; if (!p) return 'none';
+  const saved = (((S.settings || []).find(x => x.key === 'access') || {}).value || {})[k] || {};
+  return (who.id && saved[who.id]) || saved[role] || PERM_WORD[p.d[role]] || 'none';
+}
+/** may('families.notes') = can write. ':read' asks for read. '|' = either is enough, '+' = needs both. */
+const may = need => !!S.me && need.split('|').some(x => x.split('+').every(y => { const [k, lv] = y.split(':'), l = permLevel(k, S.me); return lv === 'read' ? l !== 'none' : l === 'write'; }));
+// what opens each screen, and each tab in Settings
+const SETTINGS_TABS = [['studio', 'Studio', 'settings.studio:read|settings.closures:read'], ['staff', 'Staff', 'settings.staff:read'], ['plans', 'Membership plans', 'settings.plans:read'], ['classes', 'Classes', 'timetable.classes'], ['skills', 'Skills', 'progress.skills:read'],
+  ['scripts', 'Call scripts', 'settings.scripts:read'], ['checks', 'Checklists', 'settings.checklists:read'], ['efc', 'EFC', 'settings.efc:read'], ['ghl', 'GHL', 'settings.ghl:read'], ['privacy', 'Privacy', 'settings.privacy:read|mail.optouts:read']];
+const APPROVALS = 'memberships.holds_approve|memberships.cancels_approve|events.approve|events.cards_approve|prints.approve|progress.moves_approve';
+const SCREEN_NEED = {
+  approvals: APPROVALS, inbox: 'inbox.chats:read', care: 'care.missing:read|care.fresh:read|care.overdue:read', families: 'families.list:read', family: 'families.list:read',
+  timetable: 'timetable.view:read', class: 'timetable.roll:read|timetable.waitlist:read', kiosk: 'timetable.kiosk', tv: 'timetable.tv:read', passes: 'passes.list:read|passes.joining:read|passes.web:read|passes.referrals:read',
+  memberships: 'memberships.holds:read|memberships.cancels:read|memberships.changes:read|memberships.holds_approve|memberships.cancels_approve', reenrol: 'reenrol.links:read', progress: 'progress.stars:read|progress.levels:read|progress.ready:read|progress.moves_approve',
+  learn: 'learn.lessons:read', events: 'events.list:read', build: 'events.build', eventpack: 'events.list:read|events.approve', automations: 'automations.wording:read|automations.approve|automations.sending', messages: 'automations.queue:read', workflows: 'workflows.list:read',
+  mail: 'mail.drafts:read|mail.send', dashboard: 'dashboard.numbers:read', incidents: 'incidents.reports:read', roster: 'roster.shifts:read|roster.hours:read|roster.clock', parties: 'parties.list:read', shop: 'shop.stock:read|shop.products',
+  prints: 'prints.requests:read|prints.approve|prints.order', settings: SETTINGS_TABS.map(x => x[2]).join('|') };
+const canOpen = name => !SCREEN_NEED[name] || may(SCREEN_NEED[name]);
+// Which permission each button and form needs. 'name@k=v' is for a button that does different things. Anything not here only opens, copies or
+// filters something, or checks for itself; tests/features/permissions.test.mjs keeps this list complete.
+const NEED = {
+  'task-new': 'today.tasks', 'task-done': 'today.tasks', 'ck-tick': 'today.checklist',
+  'in-take': 'inbox.chats', 'in-done': 'inbox.chats', 'in-unread': 'inbox.chats', 'in-send': 'inbox.send', 'text-family': 'inbox.send', 'email-family': 'inbox.send', 'portal-text': 'inbox.send', 're-text': 'inbox.send',
+  'care-log@k=missing': 'care.missing', 'care-log@k=new': 'care.fresh', 'care-log@k=overdue': 'care.overdue',
+  'family-new': 'families.list', 'family-edit': 'families.list', 'student-new': 'families.children', 'student-edit': 'families.children', 'photo-pick@k=students': 'families.photos', 'photo-del@k=students': 'families.photos',
+  'enrol-add': 'families.classes', 'enrol-end': 'families.classes', 'portal-copy': 'families.app:read', 'portal-new': 'families.app', 'efc-import-all': 'families.list+families.children',
+  roll: 'timetable.roll', 'roll-all': 'timetable.roll', 'roll-add': 'timetable.roll', 'roll-pick': 'timetable.roll', checkin: 'timetable.kiosk', 'class-new': 'timetable.classes', 'class-edit': 'timetable.classes',
+  'wl-add': 'timetable.waitlist', 'wl-offer': 'timetable.waitlist', 'wl-enrol': 'timetable.waitlist', 'wl-del': 'timetable.waitlist',
+  'pass-new': 'passes.list', 'ghl-pass': 'passes.list', 'web-book': 'passes.list+passes.web', join: 'passes.outcome|families.membership+families.classes+families.children+families.list', 'pass-no': 'passes.outcome', 'web-wait': 'passes.web', 'web-no': 'passes.web', 'ref-given': 'passes.referrals',
+  'jf-new': 'passes.joining', 'jf-void': 'passes.joining', 'jf-done': 'passes.joining', 'jf-text': 'passes.joining+inbox.send', 'jf-copy': 'passes.joining:read', 'jf-view': 'passes.joining:read',
+  'hold-new': 'memberships.holds', 'hf-new@k=hold': 'memberships.holds', 'hf-new@k=cx': 'memberships.cancels', 'hf-save': 'memberships.holds|memberships.cancels', 'hf-tohold': 'memberships.holds', 'hold-endnow': 'memberships.holds',
+  'hl-open': 'memberships.holds', 'hl-open@m=dates': 'memberships.holds_approve', 'hl-approve': 'memberships.holds_approve', 'hl-decline': 'memberships.holds_approve', 'hl-resend': 'memberships.holds', 'hl-paper': 'memberships.holds', 'hl-efc': 'memberships.holds', 'hl-cert': 'memberships.holds',
+  'hl-resume': 'memberships.holds', 'hl-cancelling': 'memberships.holds', 'hl-edit': 'memberships.holds', 'hl-extend': 'memberships.holds', 'rec-open@k=hold': 'memberships.holds', 'rec-open@k=cancel': 'memberships.cancels',
+  'cancel-new': 'memberships.cancels', 'cancel-save': 'memberships.cancels', 'cancel-reason': 'memberships.cancels', 'cancel-saved': 'memberships.cancels', 'cancel-anyway': 'memberships.cancels', 'cx-a': 'memberships.cancels', 'cx-a@a=lastpay': 'memberships.cancels+memberships.lastpay', 'cx-early': 'memberships.cancels_approve',
+  'change-new': 'memberships.changes', 'change-apply': 'memberships.changes',
+  'paper-signed@k=hold': 'memberships.holds', 'paper-signed@k=cancel': 'memberships.cancels', 'paper-signed@k=change': 'memberships.changes', 'withdraw@k=hold': 'memberships.holds', 'withdraw@k=cancel': 'memberships.cancels', 'withdraw@k=change': 'memberships.changes',
+  're-make': 'reenrol.links', 're-one': 'reenrol.links', 're-set': 'reenrol.links', skill: 'progress.stars', 'skill-del': 'progress.skills|progress.levels', 'lv-order': 'progress.levels', 'lv-move': 'progress.levels', 'lv-add': 'progress.levels', 'lv-edit': 'progress.levels', 'lv-pub': 'progress.levels', 'lk-edit': 'progress.levels',
+  'mv-new': 'progress.ready', 'mv-set': 'progress.moves_approve', 'mv-set@v=given': 'progress.ready', 'mv-all': 'progress.moves_approve', 'mv-del': 'progress.ready',
+  'ln-edit': 'learn.lessons', 'ln-sec': 'learn.lessons', 'ln-show': 'learn.lessons', 'ln-move': 'learn.lessons', 'ln-todo': 'learn.lessons', 'ln-del': 'learn.lessons+learn.delete',
+  'ev-new': 'events.list', 'ev-edit': 'events.list', 'ev-status': 'events.list', 'ev-group-new': 'events.list', 'ev-group-edit': 'events.list', 'ev-group-del': 'events.list', 'ev-move': 'events.list', 'ev-del': 'events.delete',
+  'ev-fill': 'events.students', 'ev-add-kid': 'events.students', 'ev-kid-pick': 'events.students', 'ev-entry-del': 'events.students', 'ev-enter-exam': 'events.students', 'ev-enter-go': 'events.students', 'ws-guest': 'events.students', 'ev-paid': 'events.fees',
+  'evb-open': 'events.build', 'evb-build': 'events.build', 'evp-edit': 'events.build', 'art-add': 'events.build', 'art-cover': 'events.build', 'art-del': 'events.build', 'evp-approve': 'events.approve', 'evp-close': 'events.approve', 'evp-print-req': 'prints.requests|events.build',
+  'rc-open': 'events.cards:read|events.cards_approve', 'rc-ai': 'claude.use', 'rc-bulk': 'events.cards_approve',
+  'auto-approve': 'automations.approve', 'auto-mode': 'automations.approve|automations.wording', 'auto-mode@v=send': 'automations.approve', 'ap-sw': 'automations.approve|automations.wording', 'ghl-send-on': 'automations.sending', 'msg-set': 'automations.queue', 'msg-ghl': 'automations.queue',
+  'wf-new': 'workflows.list', 'wf-edit': 'workflows.list', 'wf-step': 'workflows.list', 'wf-del': 'workflows.list', 'wf-step-del': 'workflows.list', 'ai-wording': 'claude.use+automations.wording', 'ai-use': 'automations.wording', 'ai-wf': 'claude.use+workflows.list', 'ai-wf-add': 'workflows.list',
+  'mail-new': 'mail.drafts', 'mail-start-from': 'mail.drafts', 'mail-copy': 'mail.drafts', 'mail-save': 'mail.drafts', 'mail-del': 'mail.drafts', 'mail-test': 'mail.drafts', 'mail-send': 'mail.send', 'mail-stop': 'mail.send', 'mail-resend': 'mail.send', 'opt-del': 'mail.optouts', 'sup-del': 'mail.optouts',
+  'inc-new': 'incidents.reports', 'inc-told': 'incidents.reports', 'inc-close': 'incidents.reports', 'inc-del': 'incidents.delete',
+  'clock-in': 'roster.clock', 'clock-out': 'roster.clock', 'shift-new': 'roster.shifts', 'shift-edit': 'roster.shifts', 'shift-del': 'roster.shifts', 'r-copy': 'roster.shifts', 'te-edit': 'roster.hours',
+  'party-new': 'parties.list', 'party-edit': 'parties.list', 'party-st': 'parties.list', 'party-del': 'parties.list', 'prod-new': 'shop.products', 'prod-edit': 'shop.products', 'prod-del': 'shop.products', stock: 'shop.stock',
+  'pr-new': 'prints.requests', 'pr-cancel': 'prints.requests|prints.approve', 'pr-decide': 'prints.approve', 'pr-ordered': 'prints.order', 'pr-recv': 'prints.order',
+  'daily-test': 'settings.studio', 'daily-preview': 'settings.studio', 'cl-new': 'settings.closures', 'cl-del': 'settings.closures', 'staff-active': 'settings.staff', 'staff-course': 'settings.staff', 'photo-pick@k=staff': 'settings.staff', 'photo-del@k=staff': 'settings.staff',
+  'efc-check': 'settings.efc:read', 'efc-pull': 'settings.efc', 'efc-levels': 'settings.efc', 'efc-sync': 'settings.efc', 'efc-writecheck': 'settings.efc', 'efc-push': 'settings.efc', 'ghl-check': 'settings.ghl:read', 'ghl-pull': 'settings.ghl',
+  'pr-open': 'settings.privacy:read', 'priv-new': 'settings.privacy', 'pr-step': 'settings.privacy', 'pr-erase': 'settings.privacy', 'pr-done': 'settings.privacy', 'pr-no': 'settings.privacy'
+};
+const FORM_NEED = {
+  task: 'today.tasks', checks: 'settings.checklists', script: 'settings.scripts', 'text-family': 'inbox.send', 'email-family': 'inbox.send', 'in-note': 'inbox.chats', 'care-log@k=missing': 'care.missing', 'care-log@k=new': 'care.fresh', 'care-log@k=overdue': 'care.overdue',
+  family: 'families.list', student: 'families.children', note: 'families.notes', enrol: 'families.classes', class: 'timetable.classes', 'wl-add': 'timetable.waitlist', pass: 'passes.list', 'pass-no': 'passes.outcome', join: NEED.join,
+  hold: 'memberships.holds', cancel: 'memberships.cancels', change: 'memberships.changes', 'rec@k=hold': 'memberships.holds', 'rec@k=cancel': 'memberships.cancels', skill: 'progress.skills', level: 'progress.levels', levelskill: 'progress.levels', move: 'progress.ready', lesson: 'learn.lessons', lsection: 'learn.lessons', joinform: 'passes.joining',
+  ev: 'events.list', 'ev-group': 'events.list', 'ws-guest': 'events.students', rc: 'events.cards|events.cards_approve', 'evp-edit': 'events.build', auto: 'automations.wording', wf: 'workflows.list', 'wf-step': 'workflows.list', 'ai-wf': 'claude.use+workflows.list',
+  'opt-add': 'mail.optouts', 'sup-add': 'mail.optouts', inc: 'incidents.reports', shift: 'roster.shifts', te: 'roster.hours', party: 'parties.list', product: 'shop.products', stock: 'shop.stock', 'pr-new': 'prints.requests', 'pr-ordered': 'prints.order',
+  studio: 'settings.studio', staff: 'settings.staff', plan: 'settings.plans', 'ghl-loc': 'settings.ghl', 'cl-new': 'settings.closures'
+};
+/** The permission a button or form needs, given its data attributes. */
+const needOf = (map, k, d) => { const s = Object.keys(map).find(x => { const [n, c] = x.split('@'); return c && n === k && d[c.split('=')[0]] === c.split('=')[1]; }); return map[s || k]; };
+const allowed = (map, k, d) => { const n = needOf(map, k, d || {}); return !n || may(n); };
+const NO_PERM = 'Your permissions don\'t include this. An owner can change them in Settings, Permissions.';
+/** Hides the buttons, links and Save buttons this person can't use. Read only forms stay readable. */
+function permCss() {
+  const sel = (attr, k) => { const [n, c] = k.split('@'); return `[${attr}="${n}"]` + (c ? `[data-${c.split('=')[0]}="${c.split('=')[1]}"]` : ''); }, no = m => Object.keys(m).filter(k => !may(m[k])), out = [];
+  no(NEED).forEach(k => { const s = sel('data-act', k); out.push(`${s}:not(input):not(.star){display:none!important}input${s},.star${s}{pointer-events:none;opacity:.75}`); });
+  no(FORM_NEED).forEach(k => { const s = sel('data-form', k); out.push(`${s} button:not([type=button]){display:none!important}${s} :is(input,select,textarea){pointer-events:none;background:transparent}`); });
+  Object.keys(SCREEN_NEED).filter(k => !canOpen(k)).forEach(k => { const s = `:is(a[href="#/${k}"],a[href^="#/${k}/"])`; out.push(`${s}:is(.btn,.see-all){display:none!important}${s}{pointer-events:none}`); });
+  let el = document.getElementById('permCss'); if (!el) { el = document.createElement('style'); el.id = 'permCss'; document.head.appendChild(el); }
+  const css = out.join('\n'); if (el.textContent !== css) el.textContent = css;
+}
 
 const fam = id => S._families[id] || {};
 const kids = fid => S.students.filter(s => s.family_id === fid).sort((a, b) => a.first.localeCompare(b.first));
@@ -140,7 +243,7 @@ const efcFor = f => uniq([m9(f.mobile), m9(f.mobile2)].filter(Boolean)).flatMap(
 const nm = x => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
 function efcStudent(s) { const rows = efcFor(fam(s.family_id)); return rows.find(m => nm(m.student) === nm(s.first + s.last)) || rows.find(m => nm(m.student).startsWith(nm(s.first)) && rows.filter(r => nm(r.student).startsWith(nm(s.first))).length === 1) || null; }
 const efcLevels = s => { const m = efcStudent(s); return m && Array.isArray(m.levels) ? m.levels.filter(x => x.g) : []; };
-const levelChips = s => efcLevels(s).map(x => chip(`${x.p}: ${x.g.replace(/\s+/g, ' ').trim()}`, 'brand')).join(' ');
+const levelChips = s => stuLevels(s).map(x => UX.level(x.g, x.p)).join(' ');
 const ghlOn = () => !DB.demo && !!(S.ghl && S.ghl.location_id);
 const ghlSends = () => ghlOn() && !!S.ghl.send_on;
 const ghlFor = f => uniq([m9(f.mobile), m9(f.mobile2)].filter(Boolean)).flatMap(k => S._ghl9[k] || []);
@@ -287,15 +390,15 @@ async function sweep() {
   if (sweeping) return; sweeping = true;
   const t = today(); const recent = d => d >= addDays(t, -3); let dirty = false;
   try {
-    // teachers can't change holds or cancellations, so another device does that part
-    if (can('memberships', 'edit')) await holdCxTick();
+    // each part runs on the devices of people who may change those records
+    if (may('memberships.holds+memberships.cancels')) await holdCxTick();
     for (const r of S.sign_requests.filter(r => r.status === 'signed')) {
       const rec = (r.kind === 'hold' ? S.holds : r.kind === 'cancel' ? S.cancellations : S.changes).find(x => x.id === r.record_id); if (!rec) continue;
       const f = fam(r.family_id), ss = (rec.student_ids || [rec.student_id]).map(id => S._students[id]).filter(Boolean);
       const v = vars(f, ss, { ref: rec.ref, start: fmtLong(rec.start_date), back: fmtLong(rec.end_date), notice_start: fmtLong(rec.notice_start), last_payment: fmtLong(rec.last_payment), last_class: fmtLong(rec.last_class) });
       if (S._auto[r.kind + '_signed']) await queue(r.kind + '_signed', f, v, r.kind + '_signed:' + rec.id);
     }
-    if (can('memberships', 'edit')) for (const c of S.cancellations) {
+    if (may('memberships.cancels')) for (const c of S.cancellations) {
       const f = fam(c.family_id), ss = c.student_ids.map(id => S._students[id]).filter(Boolean);
       const v = vars(f, ss, { ref: c.ref, last_class: fmtLong(c.last_class), reason: c.reason });
       if (['sent', 'signed'].includes(c.status) && c.last_class && addDays(c.last_class, -2) <= t && c.last_class >= t) await queue('cancel_sendoff', f, v, 'cancel_sendoff:' + c.id);
@@ -311,7 +414,7 @@ async function sweep() {
       }
       if (['sent', 'signed', 'done'].includes(c.status) && c.last_class && c.last_class < t && recent(addDays(c.last_class, 1))) await queue('cancel_survey', f, v, 'cancel_survey:' + c.id);
     }
-    for (const tr of S.trials) {
+    if (may('passes.list')) for (const tr of S.trials) {
       const f = fam(tr.family_id), s = S._students[tr.student_id]; if (!s) continue;
       const v = vars(f, [s], { pass_start: fmtD(tr.pass_start), pass_end: fmtD(tr.pass_end) });
       const visits = S.attendance.filter(a => a.student_id === s.id && a.date >= tr.pass_start && a.date <= tr.pass_end);
@@ -320,15 +423,15 @@ async function sweep() {
       if (['booked', 'attended'].includes(tr.status) && addDays(tr.pass_start, 3) <= t && tr.pass_end >= t) await queue('pass_midway', f, v, 'pass_midway:' + tr.id);
       if (tr.status === 'attended' && tr.pass_end < t && recent(addDays(tr.pass_end, 1))) await queue('pass_end', f, v, 'pass_end:' + tr.id);
     }
-    for (const m of S.makeups) {
+    if (may('timetable.roll')) for (const m of S.makeups) {
       if (m.status === 'booked' && m.booked_date < t && !S.attendance.some(a => a.student_id === m.student_id && a.class_id === m.booked_class_id && a.date === m.booked_date && a.status !== 'absent')) { await DB.update('makeups', m.id, m.expires_on < t ? { status: 'expired' } : { status: 'owed', booked_class_id: null, booked_date: null }); dirty = true; }
       if (m.status === 'owed' && m.expires_on < t) { await DB.update('makeups', m.id, { status: 'expired' }); dirty = true; }
       if (m.status === 'owed' && m.missed_date === addDays(t, -1) && !S.attendance.some(a => a.student_id === m.student_id && a.class_id === m.missed_class_id && a.date === m.missed_date && a.source === 'parent')) { const s = S._students[m.student_id]; if (s) await queue('makeup_owed', fam(s.family_id), vars(fam(s.family_id), [s]), 'makeup_owed:' + m.student_id + ':' + m.missed_date); }
     }
     // keep-in-touch texts: each one once per family (or per absence / birthday)
     const once = async (key, f, v, rel) => { if (!S._auto[key] || S._auto[key].mode === 'off' || S.outbox.some(o => o.related === rel)) return; await queue(key, f, v, rel); };
-    if (can('messages')) try {
-      for (const { s, f, last, days } of careLists().missing) if (days <= 21) await once('miss_you', f, vars(f, [s]), 'miss_you:' + s.id + ':' + last);
+    if (may('automations.queue')) try {
+      for (const { s, f, last, days } of careLists(true).missing) if (days <= 21) await once('miss_you', f, vars(f, [s]), 'miss_you:' + s.id + ':' + last);
       for (const f of S.families.filter(f => f.status === 'active')) {
         const start = kids(f.id).map(s => (membership(s.id) || {}).start_date).filter(Boolean).sort()[0]; if (!start) continue;
         const day = Math.round((parse(t) - parse(start)) / 864e5), ks = kids(f.id).filter(s => s.status === 'active');
@@ -346,7 +449,7 @@ async function sweep() {
 
 // ---------- shell & router ----------
 const NAV = [['today', 'My Day', 'Today'], ['approvals', 'Approvals', 'Approvals'], ['inbox', 'Inbox', 'Inbox'], ['care', 'Keep in touch', 'Keep in touch'],
-  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['reenrol', 'Re-enrolment', 'Re-enrol'], ['progress', 'Progress', 'Progress'], ['events', 'Shows & exams', 'Shows'],
+  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['reenrol', 'Re-enrolment', 'Re-enrol'], ['progress', 'Progress', 'Progress'], ['learn', 'Instructor hub', 'Lessons'], ['events', 'Shows & exams', 'Shows'],
   ['hd', 'Sending'], ['automations', 'Texts & emails', 'Texts & emails'], ['workflows', 'Workflows', 'Workflows'], ['mail', 'Family emails', 'Emails'], ['messages', 'Automatic messages', 'Auto texts'],
   ['hd', 'Studio'], ['dashboard', 'Dashboard', 'Dashboard'], ['incidents', 'Incidents', 'Incidents'], ['roster', 'Roster & hours', 'Roster'], ['parties', 'Birthday parties', 'Parties'], ['shop', 'Shop & stock', 'Shop'], ['prints', 'Print requests', 'Prints'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV']];
 const MOBILE_NAV = ['today', 'timetable', 'families', 'inbox'];
@@ -354,7 +457,7 @@ function route() { const h = location.hash.replace(/^#\/?/, '').split('/'); retu
 function counts() {
   const t = today();
   return {
-    passes: S.trials.filter(x => ['booked', 'attended', 'no_show'].includes(x.status) && x.pass_end < t).length + webNew().length,
+    passes: S.trials.filter(x => ['booked', 'attended', 'no_show'].includes(x.status) && x.pass_end < t).length + webNew().length + joinsOpen().filter(j => j.status === 'signed').length,
     memberships: S.holds.filter(h => { const g = holdStage(h); return g && g !== 'onhold'; }).length + S.cancellations.filter(c => cxStage(c)).length + S.changes.filter(c => c.status === 'signed').length,
     messages: S.outbox.filter(o => o.status === 'queued').length,
     inbox: (typeof IN !== 'undefined' && IN.counts.unread) || 0,
@@ -362,7 +465,7 @@ function counts() {
     shop: (S.products || []).filter(x => x.active && x.stock <= x.low_at).length,
     parties: (S.parties || []).filter(x => x.status === 'enquiry').length,
     approvals: (() => { try { return approvalItems().length; } catch (e) { return 0; } })(),
-    prints: can('prints', 'approve') ? (S.print_requests || []).filter(x => x.status === 'requested').length : (S.print_requests || []).filter(x => x.status === 'approved').length,
+    prints: may('prints.approve') ? (S.print_requests || []).filter(x => x.status === 'requested').length : (S.print_requests || []).filter(x => x.status === 'approved').length,
     events: (S.events || []).filter(e => e.status !== 'done').reduce((a, e) => a + evStats(e.id).toOrder, 0),
     care: (() => { try { const c = careLists(); return c.missing.length + c.fresh.length + c.overdue.length; } catch (e) { return 0; } })()
   };
@@ -381,16 +484,28 @@ function shell(inner) {
 const navOn = (r, k) => r.name === k || (k === 'families' && r.name === 'family') || (k === 'timetable' && r.name === 'class') || (k === 'events' && ['build', 'eventpack'].includes(r.name));
 function head(title, sub, right = '') { return `<div class="head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div class="row">${right}</div></div>`; }
 const UI = { tab: {} };
+// the side menu stays where it was scrolled to; it only moves when the page you're on can't be seen in it
+function sideKeep(at) {
+  const m = $('.side'), on = m && m.querySelector('.nav a.on'); if (!m) return; if (at) m.scrollTop = at;
+  if (!on || !on.offsetWidth) return; const a = on.getBoundingClientRect(), b = m.getBoundingClientRect();
+  if (a.bottom <= b.top || a.top >= b.bottom) m.scrollTop += a.top - b.top - (b.height - a.height) / 2;
+}
+// the same for a row of tabs that scrolls sideways: the chosen tab is always fully in view
+function tabsKeep(was) {
+  document.querySelectorAll('#main .tabs').forEach((t, i) => { if (t.scrollWidth <= t.clientWidth) return; t.scrollLeft = was[i] || 0;
+    const on = t.querySelector('.on'); if (!on) return; const a = on.getBoundingClientRect(), b = t.getBoundingClientRect(); if (a.left < b.left) t.scrollLeft -= b.left - a.left + 24; else if (a.right > b.right) t.scrollLeft += a.right - b.right + 24; });
+}
 function draw() {
   const r = route();
-  if (r.name === 'kiosk') { sessionStorage.setItem('kiosk-lock', '1'); try { localStorage.setItem('kiosk-lock', '1'); } catch (e) {} qsClose(); $('#app').innerHTML = kiosk(r.args); return; }
-  if (r.name === 'tv') { sessionStorage.setItem('tv-lock', '1'); qsClose(); tvStart(); return; }
+  permCss();
+  if (r.name === 'kiosk' && canOpen('kiosk')) { sessionStorage.setItem('kiosk-lock', '1'); try { localStorage.setItem('kiosk-lock', '1'); } catch (e) {} qsClose(); $('#app').innerHTML = kiosk(r.args); return; }
+  if (r.name === 'tv' && canOpen('tv')) { sessionStorage.setItem('tv-lock', '1'); qsClose(); tvStart(); return; }
   tvStop();
-  const area = { family: 'families', class: 'timetable', build: 'events', eventpack: 'events' }[r.name] || r.name;
-  const fn = (SCREENS[r.name] && (!ACCESS_DEFAULT[area] || can(area, 'view'))) ? SCREENS[r.name] : (SCREENS[r.name] ? () => head('No access', '') + '<div class="card"><p class="muted" style="margin:0">Your access level doesn\'t include this part of the hub. An owner can change it in Settings → Access levels.</p></div>' : SCREENS.today);
+  const known = SCREENS[r.name] || ['kiosk', 'tv'].includes(r.name);
+  const fn = !known ? SCREENS.today : canOpen(r.name) ? SCREENS[r.name] : () => head('No access', '') + `<div class="card"><p class="muted" style="margin:0">${NO_PERM}</p></div>`;
   let html; try { html = fn(...r.args); } catch (e) { console.error(e); html = `<div class="card">This screen hit a problem: ${esc(e.message)}</div>`; }
-  const y = window.scrollY, focus = document.activeElement && document.activeElement.id;
-  $('#app').innerHTML = shell(html);
+  const y = window.scrollY, focus = document.activeElement && document.activeElement.id, was = $('.side'), at = was && was.scrollTop, tabs = [...document.querySelectorAll('#main .tabs')].map(t => t.scrollLeft);
+  $('#app').innerHTML = shell(html); sideKeep(at); tabsKeep(tabs);
   if (UI.keepScroll) window.scrollTo(0, y); UI.keepScroll = false;
   afterDrawInbox(); pwaBadge(); pwaBar();
   if (r.name === 'today' && installBtn() && !localStorage.getItem('pwa-hide') && $('#main')) $('#main').insertAdjacentHTML('afterbegin', `<div class="card pwa-card row between"><div class="row"><img src="img/icon-192.png" alt="" width="40" height="40" style="border-radius:10px"><div><b>Install the hub</b><div class="muted small">Its own icon, full screen, opens instantly.</div></div></div><div class="row">${installBtn().replace(/style="[^"]*"/, '')}<button class="btn sm" data-act="pwa-hide">Not now</button></div></div>`);
@@ -447,7 +562,7 @@ SCREENS.today = () => {
     [failed, 'messages', 'message' + (failed === 1 ? '' : 's') + ' failed to send', '#/messages', 'msgTab', 'failed'],
     [queued, 'messages', 'message' + (queued === 1 ? '' : 's') + ' ready to send', '#/messages', 'msgTab', 'queued'],
     [dueTasks, 'check', 'to-do' + (dueTasks === 1 ? '' : 's') + ' due today', '#todo', '', '']
-  ].filter(x => x[0] > 0);
+  ].filter(x => x[0] > 0 && (x[3] === '#todo' ? may('today.tasks:read') : canOpen(x[3].slice(2))));
   const kpi = (n, label, href, k, v) => `<a class="kpi ${n ? '' : 'zero'}" href="${href}" ${k ? `data-act="go" data-k="${k}" data-v="${v}" data-h="${href}"` : ''}><b>${n}</b><span>${label}</span></a>`;
   return (shut ? `<div class="card" style="margin-bottom:12px;background:var(--star-soft, #fff6e0)"><b>The studio is closed today.</b> ${closedNote(shut)}. No classes, and the break doesn't count as anyone missing class.</div>` : '') + head(`${greet}, ${esc(S.me.name.split(' ')[0])}`, fmtLong(t), `<a class="btn" href="#/kiosk">${icon('kiosk')} Check-in kiosk</a><button class="btn pri" data-act="pass-new">${icon('plus')} Book a class pass</button>`) +
   `<section class="card need" style="margin-bottom:14px"><div class="sec-title"><h2>${need.length ? 'Needs you now' : 'All clear'}</h2>${need.length ? `<span class="muted small">${need.reduce((a, x) => a + x[0], 0)} things waiting</span>` : ''}</div>
@@ -464,14 +579,14 @@ SCREENS.today = () => {
       const n = roster(c.id, t).length, done = S.attendance.filter(a => a.class_id === c.id && a.date === t).length, live = c.start_time.slice(0, 5) <= now && c.end_time.slice(0, 5) > now;
       return `<a class="item" style="text-decoration:none;color:inherit" href="#/class/${c.id}/${t}"><span class="bar" style="background:${esc(progOf(c).colour)}"></span><div class="grow"><div class="t">${fmtT(c.start_time)} ${esc(c.name)} ${live ? chip('On now', 'ok') : ''}</div><div class="s">${esc((S._age[c.age_group] || {}).name)} · ${n} expected${done ? ` · ${done} marked` : ''}</div></div><span class="muted small">${done >= n && n ? 'Roll done' : 'Roll'}</span></a>`;
     }).join('') || '<p class="empty">All of today\'s classes are finished.</p>'}</div>` : `<p class="empty">No classes today. The studio runs Monday to Saturday.</p>`}</section>
-    <section class="card"><div class="sec-title"><h2>Class passes</h2><a class="see-all" href="#/passes">See all ›</a></div>${followUp.length ? `<h3 style="margin-bottom:4px">Finished: did they join?</h3><div class="list">${followUp.slice(0, 6).map(x => passItem(x)).join('')}</div>${followUp.length > 6 ? `<a class="see-all" href="#/passes" data-act="go" data-k="passTab" data-v="follow" data-h="#/passes">All ${followUp.length} ›</a>` : ''}` : (running.length ? '' : '<p class="empty">No class passes running or waiting.</p>')}
-      ${running.length ? `<h3 style="margin:${followUp.length ? '14px' : '0'} 0 4px">Running now</h3><div class="list">${running.map(x => passItem(x)).join('')}</div>` : ''}</section>
-    <section class="card"><h2>Coming up this week</h2>${holdsSoon.length + lastClasses.length + chase.length ? `<div class="list">
+    ${canOpen('passes') ? `<section class="card"><div class="sec-title"><h2>Class passes</h2><a class="see-all" href="#/passes">See all ›</a></div>${followUp.length ? `<h3 style="margin-bottom:4px">Finished: did they join?</h3><div class="list">${followUp.slice(0, 6).map(x => passItem(x)).join('')}</div>${followUp.length > 6 ? `<a class="see-all" href="#/passes" data-act="go" data-k="passTab" data-v="follow" data-h="#/passes">All ${followUp.length} ›</a>` : ''}` : (running.length ? '' : '<p class="empty">No class passes running or waiting.</p>')}
+      ${running.length ? `<h3 style="margin:${followUp.length ? '14px' : '0'} 0 4px">Running now</h3><div class="list">${running.map(x => passItem(x)).join('')}</div>` : ''}</section>` : ''}
+    ${canOpen('memberships') ? `<section class="card"><h2>Coming up this week</h2>${holdsSoon.length + lastClasses.length + chase.length ? `<div class="list">
       ${holdsSoon.map(h => `<div class="item"><div class="grow"><div class="t">${esc(listNames(h.student_ids.map(id => (S._students[id] || {}).first)))} ${h.start_date >= t ? 'starts a hold' : 'is back'} ${fmtD(h.start_date >= t ? h.start_date : h.end_date)}</div><div class="s">${esc(h.ref)} · ${esc(fname(fam(h.family_id)))}</div></div><a class="btn sm" href="#/family/${h.family_id}">Family</a></div>`).join('')}
       ${lastClasses.map(c => `<div class="item"><div class="grow"><div class="t">${esc(listNames(c.student_ids.map(id => (S._students[id] || {}).first)))}: last class ${fmtD(c.last_class)}</div><div class="s">${esc(c.ref)} · give them a send-off</div></div><a class="btn sm" href="#/family/${c.family_id}">Family</a></div>`).join('')}
       ${chase.map(r => `<div class="item"><div class="grow"><div class="t">Not signed yet: ${esc(r.title)}</div><div class="s">${esc(fname(fam(r.family_id)))} · sent ${fmtD(r.created_at.slice(0, 10))}</div></div><button class="btn sm" data-act="copy-link" data-token="${r.token}">Copy link</button></div>`).join('')}
-    </div>` : '<p class="empty">Nothing starting or ending in the next 7 days.</p>'}</section>
-    <section class="card" id="todo"><div class="sec-title"><h2>To do</h2><button class="btn sm" data-act="task-new">${icon('plus')} Add</button></div>${tasks.length ? `<div class="list">${tasks.map(x => taskItem(x)).join('')}</div>` : '<p class="empty">Nothing due this week.</p>'}
+    </div>` : '<p class="empty">Nothing starting or ending in the next 7 days.</p>'}</section>` : ''}
+    <section class="card" id="todo">${may('today.tasks:read') ? `<div class="sec-title"><h2>To do</h2><button class="btn sm" data-act="task-new">${icon('plus')} Add</button></div>${tasks.length ? `<div class="list">${tasks.map(x => taskItem(x)).join('')}</div>` : '<p class="empty">Nothing due this week.</p>'}` : ''}
       ${bdays.length ? `<h3 style="margin-top:14px">Birthdays this week</h3><div class="list">${bdays.map(s => `<a class="item" style="text-decoration:none;color:inherit" href="#/family/${s.family_id}">${avS(s)}<div class="grow"><div class="t">${esc(sname(s))}</div><div class="s">turns ${parse(today()).getFullYear() - parse(s.dob).getFullYear() + (s.dob.slice(5) < today().slice(5) ? 1 : 0)} on ${fmtD(today().slice(0, 4) + s.dob.slice(4))}</div></div></a>`).join('')}</div>` : ''}</section>
   </div>`;
 };
@@ -495,7 +610,7 @@ SCREENS.timetable = () => {
   const now = ttNow(), wk = UI.ttWeek || now, days = [0, 1, 2, 3, 4, 5].map(i => addDays(wk, i)), td = dow(today()), pick = UI.ttDay ?? (td < 6 ? td : 0);
   const nav = `<div class="row tt-nav"><button class="btn" data-act="tt-week" data-v="${addDays(wk, -7)}" aria-label="Week before">‹</button><span class="b">${fmtD(wk)} – ${fmtD(days[5])}</span><button class="btn" data-act="tt-week" data-v="${addDays(wk, 7)}" aria-label="Week after">›</button>${wk === now ? '' : `<button class="btn" data-act="tt-week" data-v="${now}">This week</button>`}</div>`;
   const tc = closedOn(today()) || closures().find(c => c.from > today() && c.from <= addDays(today(), 14));
-  return (tc ? `<div class="card" style="margin-bottom:12px"><b>${closedOn(today()) ? 'Closed now.' : 'Closing soon.'}</b> ${closedNote(tc)}.</div>` : '') + head('Timetable', `${S.classes.filter(c => c.active).length} classes a week. Tap a class to open its roll for that day.`, nav + (isAdmin() ? '<button class="btn" data-act="class-new">Add class</button>' : '')) +
+  return (tc ? `<div class="card" style="margin-bottom:12px"><b>${closedOn(today()) ? 'Closed now.' : 'Closing soon.'}</b> ${closedNote(tc)}.</div>` : '') + head('Timetable', `${S.classes.filter(c => c.active).length} classes a week. Tap a class to open its roll for that day.`, nav + '<button class="btn" data-act="class-new">Add class</button>') +
     `<div class="row" style="margin-bottom:14px"><div class="seg">${groups.map(([k, t]) => `<button data-act="tt-age" data-v="${k}" class="${ag === k ? 'on' : ''}">${t}</button>`).join('')}</div>
      <div class="seg">${[['all', 'Everything'], ['dance', 'Dance'], ['acro', 'Acro'], ['circus', 'Circus'], ['mixed', 'Tiny & Star']].map(([k, t]) => `<button data-act="tt-disc" data-v="${k}" class="${ds === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
     ${wlSummary()}<div class="seg tt-days">${days.map((d, i) => `<button data-act="tt-day" data-v="${i}" class="${pick === i ? 'on' : ''}">${DAYS[i].slice(0, 3)}<br>${parse(d).getDate()}${d === today() ? ' •' : ''}</button>`).join('')}</div>
@@ -527,7 +642,7 @@ SCREENS.class = (id, d) => {
       <div class="item"><div class="grow">Regular students</div><b>${regularCount(c.id)} of ${c.capacity}</b></div>
       <div class="item"><div class="grow">Program</div><span>${chip(progOf(c).name || '', 'brand')}</span></div>
       <div class="item"><div class="grow">Room</div><span>${esc(c.room || '—')}</span></div></div>
-      ${isAdmin() ? `<button class="btn" style="margin-top:12px" data-act="class-edit" data-id="${c.id}">Edit class</button>` : ''}
+      <button class="btn" style="margin-top:12px" data-act="class-edit" data-id="${c.id}">Edit class</button>
       <h3 style="margin-top:16px">Progress</h3><p class="muted small">Tick off skills for this class on the <a href="#/progress/${c.id}">Progress</a> screen.</p></section>
     ${waitCard(c)}</div>`;
 };
@@ -551,36 +666,36 @@ SCREENS.families = () => {
 SCREENS.family = (id) => {
   const f = S._families[id]; if (!f) return gone('Family', '#/families', 'See all families');
   const ks = kids(f.id);
-  const recs = [...S.holds.filter(h => h.family_id === id).map(r => ({ r, k: 'hold' })), ...S.cancellations.filter(c => c.family_id === id).map(r => ({ r, k: 'cancel' })), ...S.changes.filter(c => c.family_id === id).map(r => ({ r, k: 'change' }))].sort((a, b) => (b.r.created_at || '').localeCompare(a.r.created_at || ''));
+  const recs = [...(may('memberships.holds:read|memberships.holds_approve') ? S.holds : []).filter(h => h.family_id === id).map(r => ({ r, k: 'hold' })), ...S.cancellations.filter(c => c.family_id === id).map(r => ({ r, k: 'cancel' })), ...S.changes.filter(c => c.family_id === id).map(r => ({ r, k: 'change' }))].sort((a, b) => (b.r.created_at || '').localeCompare(a.r.created_at || ''));
   const msgs = S.outbox.filter(o => o.family_id === id);
-  const notes = S.notes.filter(n => n.family_id === id).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const seeNotes = may('families.notes:read'), notes = S.notes.filter(n => n.family_id === id).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const tasks = S.tasks.filter(x => x.family_id === id && !x.done);
   const passes = S.trials.filter(x => x.family_id === id);
   return head(esc(fname(f)), `${f.mobile ? `<a href="tel:${esc(f.mobile)}">${esc(f.mobile)}</a>` : ''}${f.email ? ` · <a href="mailto:${esc(f.email)}">${esc(f.email)}</a>` : ''}${optedOut('sms', f.mobile) ? ' · ' + chip('No marketing texts') : ''}${optedOut('email', f.email) ? ' · ' + chip('No marketing emails') : ''} · ${st(f.status)}${f.erased_at ? ' ' + chip('Details deleted ' + fmtD(f.erased_at.slice(0, 10))) : `<div class="muted tiny" style="margin-top:4px">${f.consent_at ? 'Parent agreed to the privacy page ' + fmtD(f.consent_at.slice(0, 10)) : 'Parent\'s OK to keep details: not recorded'}</div>`}`,
-    `${backBtn()}${f.mobile ? `<a class="btn" href="tel:${esc(f.mobile)}">${icon('phone')} Call</a>` : ''}${ghlOn() && can('inbox', 'edit') && f.mobile ? `<button class="btn pri" data-act="text-family" data-id="${id}">${icon('text')} Text</button>` : ''}${ghlOn() && can('inbox', 'edit') && f.email ? `<button class="btn" data-act="email-family" data-id="${id}">${icon('mail')} Email</button>` : ''}<button class="btn" data-act="family-edit" data-id="${id}">Edit details</button><button class="btn" data-act="student-new" data-id="${id}">${icon('plus')} Add child</button>`) +
+    `${backBtn()}${f.mobile ? `<a class="btn" href="tel:${esc(f.mobile)}">${icon('phone')} Call</a>` : ''}${ghlOn() && may('inbox.send') && f.mobile ? `<button class="btn pri" data-act="text-family" data-id="${id}">${icon('text')} Text</button>` : ''}${ghlOn() && may('inbox.send') && f.email ? `<button class="btn" data-act="email-family" data-id="${id}">${icon('mail')} Email</button>` : ''}<button class="btn" data-act="family-edit" data-id="${id}">Edit details</button><button class="btn" data-act="student-new" data-id="${id}">${icon('plus')} Add child</button>`) +
   `<div class="grid two"><div class="stack">${ks.map(s => studentCard(s)).join('') || '<div class="card"><p class="empty">No children yet.</p></div>'}
     ${passes.length ? `<section class="card"><h2>Class passes</h2><div class="list">${passes.map(x => passItem(x, true)).join('')}</div></section>` : ''}</div>
   <div class="stack">
-    <section class="card"><div class="row between"><h2>Holds, cancellations and changes</h2><div class="row"><button class="btn sm" data-act="hold-new" data-f="${id}">Hold</button><button class="btn sm" data-act="cancel-save" data-f="${id}">Cancel</button><button class="btn sm" data-act="change-new" data-f="${id}">Change plan</button></div></div>
-      ${recs.length ? `<div class="hcx">${recs.filter(x => x.k !== 'change').map(({ r, k }) => k === 'hold' ? hlCard(r) : cxCard(r)).join('')}</div>${recs.some(x => x.k === 'change') ? `<div class="list">${recs.filter(x => x.k === 'change').map(({ r, k }) => recordItem(r, k)).join('')}</div>` : ''}` : '<p class="empty">None yet.</p>'}</section>
-    ${famParent(f)}${famEvents(id)}${famIncidents(id)}
-    ${ghlOn() ? `<section class="card"><h2>Texts and emails</h2><div data-fam-msgs="${id}"><p class="muted small">Loading…</p></div></section>` : ''}
-    <section class="card"><div class="row between"><h2>Notes</h2></div>
-      <form data-form="note" data-f="${id}" class="row" style="margin-bottom:6px"><input name="body" class="grow" placeholder="Add a note or call log" required aria-label="Note"><button class="btn sm pri">Save</button></form>
+    ${canOpen('memberships') ? `<section class="card"><div class="row between"><h2>Holds, cancellations and changes</h2><div class="row"><button class="btn sm" data-act="hold-new" data-f="${id}">Hold</button><button class="btn sm" data-act="cancel-save" data-f="${id}">Cancel</button><button class="btn sm" data-act="change-new" data-f="${id}">Change plan</button></div></div>
+      ${recs.length ? `<div class="hcx">${recs.filter(x => x.k !== 'change').map(({ r, k }) => k === 'hold' ? hlCard(r) : cxCard(r)).join('')}</div>${recs.some(x => x.k === 'change') ? `<div class="list">${recs.filter(x => x.k === 'change').map(({ r, k }) => recordItem(r, k)).join('')}</div>` : ''}` : '<p class="empty">None yet.</p>'}</section>` : ''}
+    ${famJoin(f)}${famParent(f)}${famEvents(id)}${famIncidents(id)}
+    ${ghlOn() && may('inbox.chats:read') ? `<section class="card"><h2>Texts and emails</h2><div data-fam-msgs="${id}"><p class="muted small">Loading…</p></div></section>` : ''}
+    <section class="card">${seeNotes ? `<div class="row between"><h2>Notes</h2></div>
+      ${may('families.notes') ? `<form data-form="note" data-f="${id}" class="row" style="margin-bottom:6px"><input name="body" class="grow" placeholder="Add a note or call log" required aria-label="Note"><button class="btn sm pri">Save</button></form>` : ''}
       ${f.notes ? `<p class="small" style="white-space:pre-wrap">${esc(f.notes)}</p>` : ''}
-      <div class="list">${notes.map(n => `<div class="item"><div class="grow"><div style="white-space:pre-wrap">${esc(n.body)}</div><div class="s">${esc((S._staff[n.by] || {}).name || '')} · ${fmtTS(n.created_at)}</div></div></div>`).join('')}</div>
+      <div class="list">${notes.map(n => `<div class="item"><div class="grow"><div style="white-space:pre-wrap">${esc(n.body)}</div><div class="s">${esc((S._staff[n.by] || {}).name || '')} · ${fmtTS(n.created_at)}</div></div></div>`).join('') || (may('families.notes') ? '' : '<p class="empty">No notes yet.</p>')}</div>` : '<h2>To do</h2>'}
       ${tasks.length ? `<h3 style="margin-top:10px">To do</h3><div class="list">${tasks.map(taskItem).join('')}</div>` : ''}
       <button class="btn sm" style="margin-top:8px" data-act="task-new" data-f="${id}">Add a to-do</button></section>
-    ${efcFor(f).length ? `<section class="card"><h2>In EFC</h2><div class="list">${efcFor(f).map(m => { const x = efcFlags(m); return `<div class="item"><div class="grow"><div class="t">${esc(m.student || '')} ${x.flags.filter(g => g[0] !== 'Not in the hub').map(g => chip(g[0], g[1])).join(' ')}</div><div class="s">${esc(m.groups || 'No group')} · last in class ${m.last_attended ? fmtD(m.last_attended) : 'never'}${m.month_classes != null ? ' · ' + m.month_classes + ' this month' : ''}${m.next_invoice ? ` · next invoice ${money(m.next_amount)} on ${fmtD(m.next_invoice)}` : ' · no invoice scheduled'}</div></div></div>`; }).join('')}</div><p class="muted tiny">From EFC${S.efc ? ', pulled ' + fmtTS(S.efc.last_pull) : ''}. Matched on the parent's mobile.</p></section>` : ''}
+    ${may('families.efc:read') && efcFor(f).length ? `<section class="card"><h2>In EFC</h2><div class="list">${efcFor(f).map(m => { const x = efcFlags(m); return `<div class="item"><div class="grow"><div class="t">${esc(m.student || '')} ${x.flags.filter(g => g[0] !== 'Not in the hub').map(g => chip(g[0], g[1])).join(' ')}</div><div class="s">${esc(m.groups || 'No group')} · last in class ${m.last_attended ? fmtD(m.last_attended) : 'never'}${m.month_classes != null ? ' · ' + m.month_classes + ' this month' : ''}${m.next_invoice ? ` · next invoice ${money(m.next_amount)} on ${fmtD(m.next_invoice)}` : ' · no invoice scheduled'}</div></div></div>`; }).join('')}</div><p class="muted tiny">From EFC${S.efc ? ', pulled ' + fmtTS(S.efc.last_pull) : ''}. Matched on the parent's mobile.</p></section>` : ''}
     ${ghlFor(f).length ? `<section class="card"><h2>In GHL</h2><div class="list">${ghlFor(f).map(c => `<div class="item"><div class="grow"><div class="t">${esc(c.name || '')} ${(c.tags || []).map(t => chip(t)).join(' ')}</div><div class="s">${c.source ? esc(c.source) + ' · ' : ''}added ${c.added_at ? fmtD(c.added_at.slice(0, 10)) : 'unknown'}</div></div></div>`).join('')}</div><p class="muted tiny">From GoHighLevel${S.ghl && S.ghl.last_pull ? ', pulled ' + fmtTS(S.ghl.last_pull) : ''}. Matched on the parent's mobile.</p></section>` : ''}
-    <section class="card"><h2>Messages</h2>${msgs.length ? `<div class="list">${msgs.slice(0, 12).map(o => `<div class="item"><div class="grow"><div class="t">${esc((S._auto[o.automation] || {}).name || o.subject || 'Message')}</div><div class="s">${o.channel === 'sms' ? 'Text' : 'Email'} · ${fmtTS(o.created_at)}</div></div>${st(o.status)}</div>`).join('')}</div>` : '<p class="empty">No messages yet.</p>'}</section>
+    ${may('automations.queue:read') || msgs.length ? `<section class="card"><h2>Messages</h2>${msgs.length ? `<div class="list">${msgs.slice(0, 12).map(o => `<div class="item"><div class="grow"><div class="t">${esc((S._auto[o.automation] || {}).name || o.subject || 'Message')}</div><div class="s">${o.channel === 'sms' ? 'Text' : 'Email'} · ${fmtTS(o.created_at)}</div></div>${st(o.status)}</div>`).join('')}</div>` : '<p class="empty">No messages yet.</p>'}</section>` : ''}
   </div></div>`;
 };
 function famEvents(fid) {
   const ks = new Set(kids(fid).map(s => s.id)), es = (S.event_entries || []).filter(e => ks.has(e.student_id)).map(e => ({ e, ev: (S.events || []).find(x => x.id === e.event_id), g: (S.event_groups || []).find(x => x.id === e.group_id) })).filter(x => x.ev && x.g && x.ev.status !== 'done');
-  return es.length ? `<section class="card"><h2>Shows & exams</h2><div class="list">${es.map(({ e, ev, g }) => `<a class="item" href="#/events/${ev.id}" style="text-decoration:none;color:inherit"><div class="grow"><div class="t">${esc((S._students[e.student_id] || {}).first)} · ${esc(g.name)}</div><div class="s">${esc(ev.name)}${ev.date ? ' · ' + fmtD(ev.date) : ''}${g.costume ? ' · ' + esc(g.costume) + (e.size ? ' (' + esc(e.size) + ')' : ' (no size yet)') : ''}${e.result ? ' · ' + esc(e.result) : ''}</div></div>${g.fee && !e.paid ? chip(money(g.fee) + ' to pay', 'err') : g.fee ? chip('Paid', 'ok') : ''} ${ev.kind !== 'exam' && e.costume_status !== 'none' ? chip((COSTUME.find(c => c[0] === e.costume_status) || [])[1] || '', e.costume_status === 'handed_out' ? 'ok' : '') : ''}</a>`).join('')}</div></section>` : '';
+  return es.length && canOpen('events') && may('events.students:read') ? `<section class="card"><h2>Shows & exams</h2><div class="list">${es.map(({ e, ev, g }) => `<a class="item" href="#/events/${ev.id}" style="text-decoration:none;color:inherit"><div class="grow"><div class="t">${esc((S._students[e.student_id] || {}).first)} · ${esc(g.name)}</div><div class="s">${esc(ev.name)}${ev.date ? ' · ' + fmtD(ev.date) : ''}${g.costume ? ' · ' + esc(g.costume) + (e.size ? ' (' + esc(e.size) + ')' : ' (no size yet)') : ''}${e.result ? ' · ' + esc(e.result) : ''}</div></div>${g.fee && !e.paid ? chip(money(g.fee) + ' to pay', 'err') : g.fee ? chip('Paid', 'ok') : ''} ${ev.kind !== 'exam' && e.costume_status !== 'none' ? chip((COSTUME.find(c => c[0] === e.costume_status) || [])[1] || '', e.costume_status === 'handed_out' ? 'ok' : '') : ''}</a>`).join('')}</div></section>` : '';
 }
-function famIncidents(fid) { const is = (S.incidents || []).filter(i => i.family_id === fid).sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)); return is.length ? `<section class="card"><h2>Incidents</h2><div class="list">${is.slice(0, 5).map(incItem).join('')}</div></section>` : ''; }
+function famIncidents(fid) { const is = (canOpen('incidents') ? S.incidents || [] : []).filter(i => i.family_id === fid).sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)); return is.length ? `<section class="card"><h2>Incidents</h2><div class="list">${is.slice(0, 5).map(incItem).join('')}</div></section>` : ''; }
 function studentCard(s) {
   const en = activeEnrol(s.id).map(e => ({ e, c: cls(e.class_id) })).filter(x => x.c).sort((a, b) => a.c.day - b.c.day || a.c.start_time.localeCompare(b.c.start_time));
   const m = membership(s.id), plan = m && S._plans[m.plan_id];
@@ -589,10 +704,10 @@ function studentCard(s) {
   const last = S.attendance.filter(a => a.student_id === s.id && a.status !== 'absent').sort((a, b) => b.date.localeCompare(a.date))[0];
   const g = starGroup(s.school_year);
   return `<section class="card"><div class="row between"><div class="row">${avS(s)}<div><h2 style="margin:0">${esc(sname(s))}</h2><div class="muted small">${esc(yearLabel(s.school_year))}${g ? ' · ' + esc(g.name) : ''}${s.dob ? ' · born ' + fmtD(s.dob) + ' ' + s.dob.slice(0, 4) : ''}</div></div></div><div class="row">${st(s.status)}<button class="btn sm" data-act="photo-pick" data-k="students" data-id="${s.id}">${s.photo ? 'Change photo' : 'Add photo'}</button><button class="btn sm" data-act="student-edit" data-id="${s.id}">Edit</button></div></div>
-    ${efcLevels(s).length ? `<p class="small" style="margin:10px 0 0"><span class="muted">Levels (from EFC):</span> ${levelChips(s)}</p>` : ''}${s.medical ? `<p class="small" style="margin:10px 0 0">${chip('Medical', 'err')} ${esc(s.medical)}</p>` : ''}
+    ${efcLevels(s).length ? `<p class="small" style="margin:10px 0 0"><a href="#/progress/s/${s.id}">Levels</a> ${levelChips(s)}</p>` : ''}${s.medical && may('families.children:read') ? `<p class="small" style="margin:10px 0 0">${chip('Medical', 'err')} ${esc(s.medical)}</p>` : ''}
     <div class="list" style="margin-top:8px">
-      <div class="item"><div class="grow"><div class="s">Membership</div><div class="t">${plan ? `${esc(plan.name)} · ${money(plan.weekly_price)}/wk` : 'No membership'}</div></div>${m ? '' : `<button class="btn sm" data-act="join" data-s="${s.id}">Start membership</button>`}</div>
-      <div class="item"><div class="grow"><div class="s">Regular classes</div>${en.length ? en.map(({ e, c }) => `<div class="row between"><span>${DAYS[c.day].slice(0, 3)} ${fmtT(c.start_time)} · ${esc(c.name)} <span class="muted small">${esc((S._age[c.age_group] || {}).name)}</span></span><button class="btn sm" data-act="enrol-end" data-id="${e.id}" title="Remove from this class">Remove</button></div>`).join('') : '<div class="muted">None. Classes are flexible: they can also just check in.</div>'}</div></div>
+      ${may('families.membership:read') ? `<div class="item"><div class="grow"><div class="s">Membership</div><div class="t">${plan ? `${esc(plan.name)} · ${money(plan.weekly_price)}/wk` : 'No membership'}</div></div>${m ? '' : `<button class="btn sm" data-act="join" data-s="${s.id}">Start membership</button>`}</div>` : ''}
+      ${may('families.classes:read') ? `<div class="item"><div class="grow"><div class="s">Regular classes</div>${en.length ? en.map(({ e, c }) => `<div class="row between"><span>${DAYS[c.day].slice(0, 3)} ${fmtT(c.start_time)} · ${esc(c.name)} <span class="muted small">${esc((S._age[c.age_group] || {}).name)}</span></span><button class="btn sm" data-act="enrol-end" data-id="${e.id}" title="Remove from this class">Remove</button></div>`).join('') : '<div class="muted">None. Classes are flexible: they can also just check in.</div>'}</div></div>` : ''}
       ${S.makeups.filter(x => x.student_id === s.id && x.status === 'booked').map(x => `<div class="item"><div class="grow small">${chip('Make-up booked', 'brand')} ${fmtD(x.booked_date)} · ${esc((cls(x.booked_class_id) || {}).name || '')} ${cls(x.booked_class_id) ? fmtT(cls(x.booked_class_id).start_time) : ''}</div></div>`).join('')}
       <div class="item"><div class="grow small">${owed.length ? chip(owed.length + ' make-up' + (owed.length > 1 ? 's' : '') + ' owed', 'warn') + ' ' : ''}${last ? 'Last in class ' + fmtD(last.date) : 'Not in class yet'} · <a href="#/progress/s/${s.id}">${done} skill${done === 1 ? '' : 's'} achieved</a></div><button class="btn sm" data-act="enrol-add" data-s="${s.id}">Add class</button></div>
     </div></section>`;
@@ -616,10 +731,10 @@ function passItem(x, compact) {
   const open = ['booked', 'attended', 'no_show'].includes(x.status);
   return `<div class="item stack-m"><span class="av">${esc(s.first ? initials(s) : '?')}</span><div class="grow"><div class="t">${compact ? esc(sname(s)) : `<a href="#/family/${f.id}" style="color:inherit">${esc(sname(s))}</a>`} ${st(x.status)}</div>
     <div class="s">${compact ? '' : esc(fname(f)) + (f.mobile ? ` · <a href="tel:${esc(f.mobile)}">${esc(f.mobile)}</a>` : '') + ' · '}${fmtD(x.pass_start)} to ${fmtD(x.pass_end)} · ${visits.length} visit${visits.length === 1 ? '' : 's'}${c ? ' · first: ' + esc(c.name) + ' ' + fmtT(c.start_time) : ''}${x.outcome_note ? ' · ' + esc(x.outcome_note) : ''}</div></div>
-    ${open ? `<div class="acts">${!compact && x.pass_end < today() ? `<button class="btn sm" data-act="script" data-k="pass" data-f="${f.id}" title="What to say on the call">${icon('phone')} Script</button>` : ''}${!compact && f.mobile && ghlOn() ? `<button class="btn sm" data-act="text-family" data-id="${f.id}">${icon('text')} Text</button>` : ''}<button class="btn sm pri" data-act="join" data-s="${x.student_id}" data-t="${x.id}">Joined</button><button class="btn sm" data-act="pass-no" data-id="${x.id}">Not joining</button></div>` : ''}</div>`;
+    ${open ? `<div class="acts">${!compact && x.pass_end < today() ? `<button class="btn sm" data-act="script" data-k="pass" data-f="${f.id}" title="What to say on the call">${icon('phone')} Script</button>` : ''}${!compact && f.mobile && ghlOn() ? `<button class="btn sm" data-act="text-family" data-id="${f.id}">${icon('text')} Text</button>` : ''}${!compact && may('passes.joining') ? joinBtn(f.id) : ''}<button class="btn sm pri" data-act="join" data-s="${x.student_id}" data-t="${x.id}">Joined</button><button class="btn sm" data-act="pass-no" data-id="${x.id}">Not joining</button></div>` : ''}</div>`;
 }
 SCREENS.passes = () => {
-  const t = today(), tab = UI.passTab || 'running';
+  const t = today(), seen = passTabsFor(), tab = seen.includes(UI.passTab) ? UI.passTab : seen[0];
   const sets = {
     running: S.trials.filter(x => ['booked', 'attended'].includes(x.status) && x.pass_end >= t),
     follow: S.trials.filter(x => ['booked', 'attended', 'no_show'].includes(x.status) && x.pass_end < t),
@@ -628,6 +743,7 @@ SCREENS.passes = () => {
   };
   const all = S.trials.filter(x => x.pass_start >= addDays(t, -90)), conv = all.filter(x => x.status === 'joined').length, closed = all.filter(x => ['joined', 'not_joining'].includes(x.status)).length;
   const list = (sets[tab] || []).sort((a, b) => tab === 'running' ? a.pass_start.localeCompare(b.pass_start) : b.pass_end.localeCompare(a.pass_end));
+  if (tab === 'forms') return joinsScreen(sets);
   if (tab === 'web' || tab === 'refer') return passesExtra(tab, sets, conv, closed);
   return head('Class passes', '7-day Unlimited Class Pass: try every age-appropriate class for a week.', '<button class="btn pri" data-act="pass-new">Book a class pass</button>') +
     `<div class="kpis"><div class="kpi"><b>${sets.running.length}</b><span>running now</span></div><div class="kpi"><b>${sets.follow.length}</b><span>to follow up</span></div><div class="kpi"><b>${closed ? Math.round(100 * conv / closed) : 0}%</b><span>joined (last 90 days, ${conv} of ${closed})</span></div></div>
@@ -638,6 +754,10 @@ SCREENS.passes = () => {
 // ---------- Holds & cancellations ----------
 // ---------- Progress ----------
 SCREENS.progress = (a, b) => {
+  const seen = progTabsFor(), pt = seen.includes(UI.progTab) ? UI.progTab : seen[0];
+  if (a === 'l' && seen.includes('levels')) return levelPage(b);
+  if (a ? a !== 's' && !seen.includes('stars') : pt !== 'stars') return pt === 'moves' ? movesScreen() : levelsScreen();
+  if (a === 's' && !seen.includes('stars')) return head('Progress', '') + S.students.filter(s => s.id === b).map(stuLevelCards).join('');
   let studs, title, disc = UI.progDisc;
   if (a === 's') { const s = S._students[b]; studs = s ? [s] : []; title = s ? sname(s) : ''; disc = disc || 'acro'; }
   else {
@@ -645,18 +765,19 @@ SCREENS.progress = (a, b) => {
     UI.progClass = c && c.id; studs = c ? roster(c.id, nextDate(c.day)).map(r => r.s) : []; title = c ? classLabel(c) : '';
     disc = disc || (c && (c.age_group === 'tiny' ? 'tiny' : ['acro', 'circus', 'dance'].includes(progOf(c).discipline) ? progOf(c).discipline : 'dance'));
   }
-  const sk = S.skills.filter(x => x.discipline === disc);
+  const sk = S.skills.filter(x => x.discipline === disc && !x.page_id);
   const levels = uniq(sk.map(x => x.level));
   const has = new Set(S.student_skills.map(x => x.student_id + ':' + x.skill_id));
-  return head('Progress', 'Level pathway: tap a star when a student shows the skill. Informal gradings move them up when they are ready.',
+  return head('Progress', a === 's' ? 'Tap a star when they show the skill.' : 'Level pathway: tap a star when a student shows the skill. Informal gradings move them up when they are ready.',
     a === 's' ? `<a class="btn" href="#/family/${(studs[0] || {}).family_id}">Back to family</a>` : `<select data-input="progClass" id="progClass" aria-label="Class" style="max-width:340px">${classOptions(UI.progClass)}</select>`) +
+    (a === 's' ? studs.map(stuLevelCards).join('') + '<h2 style="margin:18px 0 8px">Star chart</h2>' : progTabs('stars')) +
     `<div class="row between" style="margin-bottom:12px"><h2 style="margin:0">${esc(title)}</h2><div class="seg">${[['dance', 'Dance'], ['acro', 'Acro'], ['circus', 'Circus'], ['tiny', 'Tiny Stars']].map(([k, l]) => `<button data-act="prog-disc" data-v="${k}" class="${disc === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
     ${!studs.length ? '<div class="card"><p class="empty">No students in this class yet.</p></div>' : `<div class="matrix"><table><thead><tr><th>Student</th>${levels.map(l => sk.filter(x => x.level === l).map((x, i) => `<th class="sk" title="${esc(l)}">${i === 0 ? `<b>${esc(l)}</b> · ` : ''}${esc(x.name)}</th>`).join('')).join('')}<th>Level</th></tr></thead><tbody>
     ${studs.map(s => {
       const lvl = levels.filter(l => sk.filter(x => x.level === l).every(x => has.has(s.id + ':' + x.id))).pop();
-      return `<tr><td><b>${esc(sname(s))}</b></td>${sk.map(x => `<td><button class="star ${has.has(s.id + ':' + x.id) ? 'on' : ''}" data-act="skill" data-s="${s.id}" data-k="${x.id}" aria-label="${esc(x.name)} for ${esc(s.first)}" aria-pressed="${has.has(s.id + ':' + x.id)}">${STAR}</button></td>`).join('')}<td>${lvl ? chip(lvl + ' complete', 'warn') : '<span class="muted small">—</span>'}</td></tr>`;
+      return `<tr><td><a href="#/progress/s/${s.id}" style="color:inherit"><b>${esc(sname(s))}</b></a></td>${sk.map(x => `<td><button class="star ${has.has(s.id + ':' + x.id) ? 'on' : ''}" data-act="skill" data-s="${s.id}" data-k="${x.id}" aria-label="${esc(x.name)} for ${esc(s.first)}" aria-pressed="${has.has(s.id + ':' + x.id)}">${STAR}</button></td>`).join('')}<td>${lvl ? chip(lvl + ' complete', 'warn') : '<span class="muted small">—</span>'}</td></tr>`;
     }).join('')}</tbody></table></div>`}
-    ${isAdmin() ? '<p class="muted small">Edit the skills list in Settings → Skills.</p>' : ''}`;
+    ${may('progress.skills') ? '<p class="muted small">Edit the skills list in Settings → Skills.</p>' : ''}`;
 };
 
 // ---------- Messages ----------
@@ -686,13 +807,13 @@ SCREENS.messages = () => {
 
 // ---------- Settings ----------
 SCREENS.settings = () => {
-  if (!can('settings', 'view')) return '<p>Your access level doesn\'t include settings.</p>';
-  const tab = UI.setTab || 'studio';
-  const tabs = `<div class="tabs">${[['studio', 'Studio'], ['staff', 'Staff'], ...(isOwner() ? [['access', 'Access levels'], ['payments', 'Payments'], ['limits', 'Daily limits']] : []), ['plans', 'Membership plans'], ['classes', 'Classes'], ['skills', 'Skills'], ['scripts', 'Call scripts'], ['checks', 'Checklists'], ['efc', 'EFC'], ['ghl', 'GHL'], ['privacy', 'Privacy' + (openPriv().length ? ` (${openPriv().length})` : '')]].map(([k, l]) => `<button data-act="set-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const mine = SETTINGS_TABS.filter(x => may(x[2])).map(x => x.slice(0, 2)).concat(isOwner() ? [['access', 'Permissions'], ['payments', 'Payments'], ['limits', 'Daily limits'], ['jterms', 'Joining terms']] : []);
+  const tab = mine.some(x => x[0] === UI.setTab) ? UI.setTab : (mine[0] || [''])[0];
+  const tabs = `<div class="tabs">${mine.map(([k, l]) => `<button data-act="set-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}${k === 'privacy' && openPriv().length ? ` (${openPriv().length})` : ''}</button>`).join('')}</div>`;
   let body = '';
   if (tab === 'studio') {
     const s = S.studio;
-    body = `<form class="card form" data-form="studio">${field('Studio name', inp('name', s.name))}${field('Phone', inp('phone', s.phone))}${field('Email', inp('email', s.email, 'email'))}${field('Address', inp('address', s.address), 'full')}${field('Check-in kiosk staff PIN (stops children leaving the kiosk)', inp('kiosk_pin', s.kiosk_pin, 'text', 'inputmode="numeric" maxlength="8" autocomplete="off" placeholder="e.g. 2468"'))}
+    if (may('settings.studio:read')) body = `<form class="card form" data-form="studio">${field('Studio name', inp('name', s.name))}${field('Phone', inp('phone', s.phone))}${field('Email', inp('email', s.email, 'email'))}${field('Address', inp('address', s.address), 'full')}${field('Check-in kiosk staff PIN (stops children leaving the kiosk)', inp('kiosk_pin', s.kiosk_pin, 'text', 'inputmode="numeric" maxlength="8" autocomplete="off" placeholder="e.g. 2468"'))}
       ${field('Referral reward (shown to parents)', inp('referral_reward', s.referral_reward, 'text', 'placeholder="e.g. a free week of classes"'))}${field('Re-enrolment year', inp('reenrol_round', s.reenrol_round || reRound(), 'text', 'maxlength="12"'))}
       ${field('Foyer TV message', inp('tv_message', s.tv_message, 'text', 'placeholder="e.g. Concert tickets on sale now!"'), 'full')}
       ${field('Notice to cancel (days)', inp('notice_days', s.notice_days || 30, 'number', 'min="0" max="120"'))}${field('Medical holds inside the terms: up to (weeks)', inp('hold_max_weeks', s.hold_max_weeks || 6, 'number', 'min="1" max="26"'))}${field('Make-ups can be used for (weeks)', inp('makeup_weeks', s.makeup_weeks || 8, 'number', 'min="1" max="52"'))}
@@ -701,22 +822,18 @@ SCREENS.settings = () => {
         <label class="check"><input type="checkbox" name="daily_email" ${s.daily_email ? 'checked' : ''}> Send the daily email</label></div>
       ${field('Send it to (leave blank for the owners on the Staff tab; separate several with commas)', inp('daily_to', s.daily_to, 'text', 'placeholder="owner@example.com"'), 'full')}
       <div class="full row"><button class="btn pri">Save</button>${DB.demo ? '' : '<button type="button" class="btn" data-act="daily-preview">Preview the email</button><button type="button" class="btn" data-act="daily-test">Send a test now</button>'}<span class="small muted" id="dailyMsg"></span></div></form>`;
-    body += closuresCard();
+    if (may('settings.closures:read')) body += closuresCard();
   } else if (tab === 'payments' && isOwner()) {
     body = paymentsCard();
   } else if (tab === 'limits' && isOwner()) {
     body = limitsCard();
   } else if (tab === 'access' && isOwner()) {
-    const m = accessMap();
-    body = `<div class="card"><h2 style="margin-top:0">Access levels</h2><p class="muted small">What each role can do. Owners always have everything. <b>View</b> sees it, <b>Edit</b> works in it, <b>Approve</b> makes the final call (holds and cancellations, texts and emails going live, print orders). Changes apply the next time each person opens the hub.</p>
-      <div style="overflow:auto"><table class="tbl"><thead><tr><th>Area</th><th>Owner</th>${Object.entries(ROLE_NAMES).map(([r, l]) => `<th>${l}</th>`).join('')}</tr></thead><tbody>
-      ${ACCESS_AREAS.map(([k, l, top]) => `<tr><td>${esc(l)}</td><td>${chip('Everything', 'ok')}</td>${Object.keys(ROLE_NAMES).map(r => `<td><select data-input="access" data-k="${k}" data-r="${r}" style="width:auto">${LEVELS.slice(0, LEVELS.indexOf(top) + 1).map(v => opt(v, v[0].toUpperCase() + v.slice(1), m[k][r])).join('')}</select></td>`).join('')}</tr>`).join('')}
-      </tbody></table></div><button class="btn sm" style="margin-top:12px" data-act="access-reset">Back to the defaults</button></div>`;
+    body = permsCard();
   } else if (tab === 'staff') {
-    body = `<div class="card"><p class="muted small">Add each staff member with the email they will sign in with. Roles: Owner, Admin (manager), Desk (front desk) and Teacher. What each role can do is set in Access levels${isOwner() ? '' : ' (owners only)'}. Only owners change roles.</p><div class="list">${S.staff.map(p => `<div class="item">${avS({ photo: p.photo, first: (p.name || '?').split(' ')[0], last: (p.name || '').split(' ').slice(1).join(' ') })}<div class="grow"><div class="t">${esc(p.name)} ${p.user_id ? '' : chip('Not signed in yet')}</div><div class="s">${esc(p.email)}${p.mobile ? ' · ' + esc(p.mobile) : ''}</div></div>
-      <select data-input="staff-role" data-id="${p.id}" style="width:auto" aria-label="Role" ${p.id === S.me.id || !isOwner() ? 'disabled' : ''}>${['owner', 'admin', 'desk', 'teacher'].map(r => opt(r, r[0].toUpperCase() + r.slice(1), p.role)).join('')}</select>
-      <button class="btn sm" data-act="photo-pick" data-k="staff" data-id="${p.id}">${p.photo ? 'Photo' : 'Add photo'}</button>
-      <button class="btn sm" data-act="staff-active" data-id="${p.id}" ${p.id === S.me.id ? 'disabled' : ''}>${p.active ? 'Turn off' : 'Turn on'}</button></div>`).join('')}</div>
+    body = `<div class="card"><p class="muted small">Add each staff member with the email they will sign in with. Roles: Owner, Admin (manager), Desk (front desk) and Teacher. Each person starts with what their role can do${isOwner() ? '. Tap Permissions to change it for one person' : ''}. Adding someone also gives them the GHL course, where the lesson videos are. Only owners change roles.</p><div class="list">${S.staff.map(p => `<div class="item staff-it">${avS({ photo: p.photo, first: (p.name || '?').split(' ')[0], last: (p.name || '').split(' ').slice(1).join(' ') })}<div class="grow"><div class="t">${esc(p.name)} ${p.user_id ? '' : chip('Not signed in yet')}${hasCourse(p) ? ' ' + chip('GHL course', 'ok') : ''}</div><div class="s">${esc(p.email)}${p.mobile ? ' · ' + esc(p.mobile) : ''}</div></div>
+      <div class="row staff-b"><select data-input="staff-role" data-id="${p.id}" style="width:auto" aria-label="Role" ${p.id === S.me.id || !isOwner() ? 'disabled' : ''}>${['owner', 'admin', 'desk', 'teacher'].map(r => opt(r, r[0].toUpperCase() + r.slice(1), p.role)).join('')}</select>
+      ${isOwner() && p.active && p.role !== 'owner' ? `<button class="btn sm" data-act="perm-person" data-id="${p.id}">Permissions</button>` : ''}<button class="btn sm" data-act="photo-pick" data-k="staff" data-id="${p.id}">${p.photo ? 'Photo' : 'Add photo'}</button>
+      ${p.active && !hasCourse(p) ? `<button class="btn sm" data-act="staff-course" data-id="${p.id}">Give course access</button>` : ''}<button class="btn sm" data-act="staff-active" data-id="${p.id}" ${p.id === S.me.id ? 'disabled' : ''}>${p.active ? 'Turn off' : 'Turn on'}</button></div></div>`).join('')}</div>
       <form class="form" data-form="staff" style="margin-top:14px">${field('Name', inp('name', '', 'text', 'required'))}${field('Email', inp('email', '', 'email', 'required'))}${field('Mobile', inp('mobile'))}${field('Role', `<select name="role">${['teacher', 'desk', 'admin', 'owner'].map(r => opt(r, r[0].toUpperCase() + r.slice(1))).join('')}</select>`)}<div class="full"><button class="btn pri">Add staff member</button></div></form></div>`;
   } else if (tab === 'plans') {
     body = `<div class="card"><p class="muted small">All-inclusive weekly memberships. Changing a price here does not change what families already pay.</p><div class="list">${S.plans.map(p => `<form class="item" data-form="plan" data-id="${p.id}"><input name="name" value="${esc(p.name)}" aria-label="Plan name" class="grow"><input name="classes_per_week" type="number" min="1" value="${esc(p.classes_per_week ?? '')}" placeholder="Unlimited" style="width:110px" aria-label="Classes a week"><input name="weekly_price" type="number" step="0.01" value="${esc(p.weekly_price)}" style="width:100px" aria-label="Price a week"><label class="check"><input type="checkbox" name="active" ${p.active ? 'checked' : ''}> On sale</label><button class="btn sm">Save</button></form>`).join('')}</div>
@@ -741,20 +858,22 @@ SCREENS.settings = () => {
     const leads = (S.ghl_contacts || []).filter(c => !(c.mobile9 && famBy9(c.mobile9)) && (!since || (c.added_at || '') >= since)).sort((a, b) => (b.added_at || '').localeCompare(a.added_at || ''));
     body = `<div class="card"><div class="row between"><div><h2 style="margin:0">GoHighLevel</h2><p class="muted small" style="margin:4px 0 0">${S.ghl && S.ghl.last_pull ? `${S.ghl.contacts} contacts · pulled ${fmtTS(S.ghl.last_pull)}` : 'Not pulled yet. Add the GHL_TOKEN secret in Supabase (Edge Functions → Secrets) and the location ID below, then check the connection.'}</p></div>
       <div class="row"><button class="btn" data-act="ghl-check">Check connection</button><button class="btn pri" data-act="ghl-pull">Pull contacts from GHL</button></div></div><p id="ghlMsg" class="small"></p>
-      <div class="item" style="margin:10px 0"><div class="grow"><div class="t">Send messages through GHL ${S.ghl && S.ghl.send_on ? chip('On', 'ok') : chip('Off')}</div><div class="s">When on, messages from flows set to Send (and approved in Automations) go out by themselves from GHL, 8am to 8pm. Record-only flows never send.</div></div>${isAdmin() ? `<button class="btn sm ${S.ghl && S.ghl.send_on ? 'danger' : 'pri'}" data-act="ghl-send-on" data-v="${S.ghl && S.ghl.send_on ? '' : '1'}">${S.ghl && S.ghl.send_on ? 'Turn off' : 'Turn on'}</button>` : ''}</div>
+      <div class="item" style="margin:10px 0"><div class="grow"><div class="t">Send messages through GHL ${S.ghl && S.ghl.send_on ? chip('On', 'ok') : chip('Off')}</div><div class="s">When on, messages from flows set to Send (and approved in Automations) go out by themselves from GHL, 8am to 8pm. Record-only flows never send.</div></div>${may('automations.sending') ? `<button class="btn sm ${S.ghl && S.ghl.send_on ? 'danger' : 'pri'}" data-act="ghl-send-on" data-v="${S.ghl && S.ghl.send_on ? '' : '1'}">${S.ghl && S.ghl.send_on ? 'Turn off' : 'Turn on'}</button>` : ''}</div>
       <form class="form" data-form="ghl-loc">${field('GHL location ID', inp('location_id', (S.ghl || {}).location_id || '', 'text', 'required'))}<div class="full"><button class="btn">Save location ID</button></div></form>
       ${(() => { const y = ((S.settings || []).find(x => x.key === 'ghl_sync') || {}).value; return y && y.last ? `<p class="small">Inbox: last synced ${fmtTS(y.last)}${y.left ? `, ${y.left} conversations still importing` : ''}${y.hist_done ? ', full history in' : ', history still importing'}.</p>` : '<p class="small muted">Inbox: the first import starts within 2 minutes of the token working.</p>'; })()}
       <p class="muted small">The private integration in GHL needs these scopes: View Contacts, Edit Contacts, View Conversations, View Conversation Messages, Edit Conversation Messages, View Users. The token stays in Supabase and is never shown here.</p></div>
       ${(S.ghl_contacts || []).length ? `<h3 style="margin:16px 0 8px">Enquiries not in the hub yet</h3><div class="row" style="margin-bottom:10px"><div class="seg">${[['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['all', 'All']].map(([k, l]) => `<button data-act="ghl-f" data-v="${k}" class="${(UI.ghlF || '30') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div class="card">${leads.length ? `<div class="list">${leads.slice(0, 400).map(c => `<div class="item"><div class="grow"><div class="t">${esc(c.name || 'No name')} ${(c.tags || []).map(x => chip(x)).join(' ')}</div><div class="s">${c.phone ? esc(c.phone) : 'no mobile'}${c.email ? ' · ' + esc(c.email) : ''}${c.source ? ' · ' + esc(c.source) : ''} · added ${c.added_at ? fmtD(c.added_at.slice(0, 10)) : 'unknown'}</div></div>${c.phone ? `<button class="btn sm" data-act="ghl-pass" data-id="${esc(c.id)}">Book pass</button>` : ''}</div>`).join('')}</div>` : '<p class="muted small">Everyone in this range is already in the hub.</p>'}</div>${S.ghl && S.ghl.contacts > S.ghl_contacts.length ? `<p class="muted small">${S.ghl.contacts - S.ghl_contacts.length} contacts are hidden here because we've had nothing to do with them for 12 months. They're still in GHL.</p>` : ''}` : ''}`;
   } else {
-    body = `<div class="card"><p class="muted small">These skills drive the Progress stars. The starter list is a placeholder: replace it with the studio's own level pathway.</p>
-      ${uniq(S.skills.map(x => x.discipline)).map(d => `<h3 style="margin-top:12px;text-transform:capitalize">${esc(d)}</h3><div class="list">${S.skills.filter(x => x.discipline === d).map(x => `<div class="item"><div class="grow">${esc(x.level)} · ${esc(x.name)}</div><button class="btn sm danger" data-act="skill-del" data-id="${x.id}">Remove</button></div>`).join('')}</div>`).join('')}
+    body = `<div class="card"><p class="muted small">These skills drive the star chart. Skills for a colour level are on its own page, in Progress. The starter list is a placeholder: replace it with the studio's own level pathway.</p>
+      ${uniq(S.skills.filter(x => !x.page_id).map(x => x.discipline)).map(d => `<h3 style="margin-top:12px;text-transform:capitalize">${esc(d)}</h3><div class="list">${S.skills.filter(x => x.discipline === d && !x.page_id).map(x => `<div class="item"><div class="grow">${esc(x.level)} · ${esc(x.name)}</div><button class="btn sm danger" data-act="skill-del" data-id="${x.id}">Remove</button></div>`).join('')}</div>`).join('')}
       <form class="form" data-form="skill" style="margin-top:14px">${field('Program', `<select name="discipline">${['dance', 'acro', 'circus', 'tiny'].map(d => opt(d, d)).join('')}</select>`)}${field('Level', inp('level', 'Level 1', 'text', 'required'))}${field('Skill', inp('name', '', 'text', 'required'), 'full')}<div class="full"><button class="btn pri">Add skill</button></div></form></div>`;
   }
+  if (tab === 'jterms' && isOwner()) body = joinTermsSettings();
   if (tab === 'scripts') body = scriptsSettings();
   if (tab === 'checks') body = checksSettings();
   if (tab === 'privacy') body = privacySettings();
+  if (!tab) return head('No access', '') + `<div class="card"><p class="muted" style="margin:0">${NO_PERM}</p></div>`;
   return head('Settings', esc(S.studio.name)) + tabs + body;
 };
 
@@ -828,7 +947,7 @@ const ACT = {
   'tt-age': d => { UI.ttAge = d.v; draw(); }, 'tt-disc': d => { UI.ttDisc = d.v; draw(); },
   'fam-tab': d => { UI.famTab = d.v; UI.famQ = ''; draw(); }, 'pass-tab': d => { UI.passTab = d.v; draw(); },
   'mem-tab': d => { UI.memTab = d.v; draw(); }, 'mem-hist': d => { UI.memHist = d.v; draw(); },
-  'msg-tab': d => { UI.msgTab = d.v; draw(); }, 'set-tab': d => { UI.setTab = d.v; UI.useT = null; draw(); }, 'prog-disc': d => { UI.progDisc = d.v; draw(); },
+  'msg-tab': d => { UI.msgTab = d.v; draw(); }, 'set-tab': d => { UI.setTab = d.v; UI.useT = null; draw(); }, 'prog-tab': d => { UI.progTab = d.v; if (/^#\/progress\/./.test(location.hash)) swapTo('#/progress'); draw(); }, 'prog-disc': d => { UI.progDisc = d.v; draw(); },
   'tt-week': d => { UI.ttWeek = d.v === ttNow() ? null : d.v; UI.keepScroll = true; draw(); },
   'tt-day': d => { UI.ttDay = +d.v; draw(); },
   'class-open': d => { const c = cls(d.id); goTo(`#/class/${c.id}/${d.d || nextDate(c.day)}`); },
@@ -849,7 +968,7 @@ const ACT = {
   'task-new': d => modal('Add a to-do', `<form class="form" data-form="task" data-f="${d.f || ''}">${field('What needs doing', inp('title', '', 'text', 'required'), 'full')}${field('Due', inp('due', today(), 'date'))}${field('For', `<select name="assigned_to">${opt('', 'Anyone')}${S.staff.filter(s => s.active).map(s => opt(s.id, s.name)).join('')}</select>`)}<div class="full"><button class="btn pri">Add</button></div></form>`),
   'task-done': (d, el) => guard(async () => { await DB.update('tasks', d.id, { done: el.checked, done_at: el.checked ? new Date().toISOString() : null }); await refresh(['tasks']); }),
   'family-new': () => familyForm(),
-  'family-edit': d => familyForm(fam(d.id)), 'pr-new': d => prNew(d.f),
+  'family-edit': d => familyForm(fam(d.id)), 'priv-new': d => prNew(d.f),
   'student-new': d => studentForm({ family_id: d.id, last: fam(d.id).parent_last }),
   'student-edit': d => studentForm(S._students[d.id]),
   'pass-new': () => passForm(),
@@ -892,8 +1011,9 @@ const ACT = {
     await refresh(['student_skills']);
     if (!ex) await levelDone(d.s, d.k);
   }),
-  'skill-del': d => { if (confirm('Remove this skill? Stars already given for it are removed too.')) guard(async () => { await DB.del('skills', d.id); await refresh(['skills', 'student_skills']); }); },
-  'staff-active': d => guard(async () => { const p = S._staff[d.id]; await DB.update('staff', d.id, { active: !p.active }); await refresh(['staff']); }),
+  'skill-del': d => { if (confirm('Remove this skill? Stars already given for it are removed too.')) guard(async () => { await DB.del('skills', d.id); closeModal(); await refresh(['skills', 'student_skills']); }); },
+  'staff-active': d => guard(async () => { const p = S._staff[d.id], on = !p.active, had = hasCourse(p); await DB.update('staff', d.id, { active: on }); await refresh(['staff']); if (!on && had) toast('Turned off here. They can still open the GHL course until you remove their tag in GHL.'); }),
+  'staff-course': (d, b) => guard(async () => { b.disabled = true; try { toast(await giveCourse(S._staff[d.id])); } finally { b.disabled = false; } }),
   'class-new': () => classForm({ day: 0, start_time: '16:00', end_time: '16:40', capacity: 14, active: true }),
   'class-edit': d => classForm(cls(d.id)),
   'msg-copy': d => { const o = S.outbox.find(x => x.id === d.id); navigator.clipboard.writeText((o.subject ? o.subject + "\n\n" : "") + withOptOut(o)).then(() => toast('Copied')); },
@@ -943,19 +1063,19 @@ const keptText = r => { const k = r.kept || {}, n = (c, one, many) => c ? c + ' 
 function privacySettings() {
   const all = (S.privacy_requests || []).slice().sort((a, b) => b.created_at.localeCompare(a.created_at)), done = all.filter(r => r.status !== 'open'), SRC = { app: 'Parent app', web: 'Privacy page', staff: 'Added by staff' };
   const opts = [...(S.text_suppress || []).map(x => ({ k: 'text', id: x.mobile9, show: '0' + x.mobile9, x })), ...(S.mail_suppress || []).map(x => ({ k: 'mail', id: x.email, show: x.email, x }))].sort((a, b) => b.x.at.localeCompare(a.x.at));
-  return `<div class="card"><div class="row between"><h2 style="margin:0">Requests to delete data</h2><a class="btn sm" href="privacy/${DB.demo ? '?demo=1' : ''}" target="_blank" rel="noopener">Privacy page</a></div>
+  return `${may('settings.privacy:read') ? `<div class="card"><div class="row between"><h2 style="margin:0">Requests to delete data</h2><a class="btn sm" href="privacy/${DB.demo ? '?demo=1' : ''}" target="_blank" rel="noopener">Privacy page</a></div>
       <p class="muted small">Aim to finish within 30 days. To start one yourself, open the family, tap Edit details, then Delete this family's data.</p>
       ${openPriv().length ? `<div class="list">${openPriv().sort((a, b) => a.created_at.localeCompare(b.created_at)).map(r => { const n = PR_STEPS.filter(([k]) => r.steps[k]).length, left = 30 - Math.floor((Date.now() - new Date(r.created_at)) / 864e5);
         return `<div class="item"><div class="grow"><div class="t">${esc(r.name)} ${left < 0 ? chip('Overdue', 'err') : chip(left + ' days left', left < 8 ? 'warn' : '')}</div><div class="s">${esc(r.ref)} · ${SRC[r.source]} · asked ${fmtTS(r.created_at)} · ${n} of ${PR_STEPS.length} steps done</div></div><button class="btn sm pri" data-act="pr-open" data-id="${r.id}">Open</button></div>`; }).join('')}</div>` : '<p class="empty">No open requests.</p>'}
-      ${done.length ? `<h3 style="margin:14px 0 4px">Finished</h3><div class="list">${done.slice(0, 30).map(r => `<div class="item"><div class="grow"><div class="t">${esc(r.name)} ${chip(r.status === 'done' ? 'Deleted' : 'Not needed', r.status === 'done' ? 'ok' : '')}</div><div class="s">${esc(r.ref)} · ${r.done_at ? fmtTS(r.done_at) : ''}${keptText(r) ? ' · we still keep ' + esc(keptText(r)) : ''}</div></div></div>`).join('')}</div>` : ''}</div>
-    <div class="card" style="margin-top:14px"><h2 style="margin-top:0">Who has opted out of marketing</h2><p class="muted small">Families add themselves by replying STOP, using the unsubscribe link, or in the parent app. They still get messages about their own classes and bookings.</p>
+      ${done.length ? `<h3 style="margin:14px 0 4px">Finished</h3><div class="list">${done.slice(0, 30).map(r => `<div class="item"><div class="grow"><div class="t">${esc(r.name)} ${chip(r.status === 'done' ? 'Deleted' : 'Not needed', r.status === 'done' ? 'ok' : '')}</div><div class="s">${esc(r.ref)} · ${r.done_at ? fmtTS(r.done_at) : ''}${keptText(r) ? ' · we still keep ' + esc(keptText(r)) : ''}</div></div></div>`).join('')}</div>` : ''}</div>` : ''}
+    ${may('mail.optouts:read') ? `<div class="card" style="margin-top:14px"><h2 style="margin-top:0">Who has opted out of marketing</h2><p class="muted small">Families add themselves by replying STOP, using the unsubscribe link, or in the parent app. They still get messages about their own classes and bookings.</p>
       <form class="form" data-form="opt-add">${field('Mobile or email', inp('to', '', 'text', 'required'))}${field('Why', inp('why', 'Asked us'))}<div class="full"><button class="btn">Add</button></div></form>
-      ${opts.length ? `<div class="list" style="margin-top:10px">${opts.map(o => `<div class="item"><div class="grow"><div class="t">${esc(o.show)}</div><div class="s">${o.k === 'text' ? 'Texts' : 'Emails'} · ${esc(o.x.why || '')} · ${fmtTS(o.x.at)}</div></div><button class="btn sm" data-act="opt-del" data-k="${o.k}" data-v="${esc(o.id)}">Remove</button></div>`).join('')}</div>` : '<p class="empty">Nobody yet.</p>'}</div>
+      ${opts.length ? `<div class="list" style="margin-top:10px">${opts.map(o => `<div class="item"><div class="grow"><div class="t">${esc(o.show)}</div><div class="s">${o.k === 'text' ? 'Texts' : 'Emails'} · ${esc(o.x.why || '')} · ${fmtTS(o.x.at)}</div></div><button class="btn sm" data-act="opt-del" data-k="${o.k}" data-v="${esc(o.id)}">Remove</button></div>`).join('')}</div>` : '<p class="empty">Nobody yet.</p>'}</div>` : ''}
     <div class="card" style="margin-top:14px"><h2 style="margin-top:0">What clears itself</h2><ul class="small" style="margin:0;padding-left:18px;line-height:1.7"><li>Medical certificates: 12 months after the hold ends.</li><li>Inbox messages in the hub: after 12 months. The originals stay in GHL.</li><li>GHL contacts we've had nothing to do with for 12 months are hidden here.</li></ul>
       <h3 style="margin:14px 0 4px">What we have to keep</h3><ul class="small" style="margin:0;padding-left:18px;line-height:1.7"><li>Signed agreements and payment records: 7 years. Nothing here deletes them by itself.</li><li>Injury and child safety records: check with your insurer or lawyer before deleting any.</li></ul></div>`;
 }
 function prOpen(id) {
-  const r = (S.privacy_requests || []).find(x => x.id === id); if (!r) return; const f = r.family_id && S._families[r.family_id], ed = isAdmin(), ready = r.steps.identity && r.steps.billing;
+  const r = (S.privacy_requests || []).find(x => x.id === id); if (!r) return; const f = r.family_id && S._families[r.family_id], ed = may('settings.privacy'), ready = r.steps.identity && r.steps.billing;
   modal('Delete data: ' + r.name, `<p class="small" style="margin-top:0">${esc(r.ref)} · asked ${fmtTS(r.created_at)}${r.mobile ? ' · ' + esc(r.mobile) : ''}${r.email ? ' · ' + esc(r.email) : ''}</p>${r.note ? `<p class="small">"${esc(r.note)}"</p>` : ''}
     ${r.source === 'web' && !r.erased_at ? `<label class="f">Which family is this? Anyone can fill in that form, so check.<select data-input="pr-fam" data-id="${r.id}">${opt('', 'Not in the hub', r.family_id || '')}${S.families.filter(x => !x.erased_at).sort((a, b) => fname(a).localeCompare(fname(b))).map(x => opt(x.id, fname(x) + (x.mobile ? ' · ' + x.mobile : ''), r.family_id || '')).join('')}</select></label>` : f ? `<p class="small"><a href="#/family/${f.id}">Open the family</a></p>` : ''}
     <div class="list">${PR_STEPS.map(([k, t, why], i) => { const on = r.steps[k];
@@ -987,7 +1107,7 @@ FORMS['opt-add'] = async (f, v) => {
 function familyForm(f = {}) {
   modal(f.id ? 'Edit family' : 'Add family', `<form class="form" data-form="family" data-id="${f.id || ''}">${field('Parent first name', inp('parent_first', f.parent_first, 'text', 'required'))}${field('Parent last name', inp('parent_last', f.parent_last, 'text', 'required'))}
     ${field('Mobile', inp('mobile', f.mobile, 'tel'))}${field('Email', inp('email', f.email, 'email'))}
-    ${field('How did they hear about us?', inp('source', f.source))}${f.id ? field('Status', `<select name="status">${['lead', 'trial', 'active', 'past'].map(s => opt(s, s, f.status)).join('')}</select>`) : ''}${field('Family notes', `<textarea name="notes">${esc(f.notes || '')}</textarea>`, 'full')}${consentTick(f.consent_at)}<div class="full row between"><button class="btn pri">Save</button>${f.id && isAdmin() && !f.erased_at ? `<button type="button" class="btn sm" data-act="pr-new" data-f="${f.id}">Delete this family's data</button>` : ''}</div></form>`);
+    ${field('How did they hear about us?', inp('source', f.source))}${f.id ? field('Status', `<select name="status">${['lead', 'trial', 'active', 'past'].map(s => opt(s, s, f.status)).join('')}</select>`) + field('Emergency contact', inp('emergency_name', f.emergency_name)) + field('Emergency contact\'s phone', inp('emergency_phone', f.emergency_phone, 'tel')) : ''}${field('Family notes', `<textarea name="notes">${esc(f.notes || '')}</textarea>`, 'full')}${consentTick(f.consent_at)}<div class="full row between"><button class="btn pri">Save</button>${f.id && may('settings.privacy') && !f.erased_at ? `<button type="button" class="btn sm" data-act="priv-new" data-f="${f.id}">Delete this family's data</button>` : ''}</div></form>`);
 }
 const consentTick = on => on ? '' : '<label class="check full"><input type="checkbox" name="consent"> The parent or guardian is happy for us to keep these details (tell them about the privacy page)</label>';
 function studentForm(s) {
@@ -1004,7 +1124,7 @@ function passForm(p = {}) {
 }
 function joinForm(sid, tid) {
   const s = S._students[sid];
-  modal('Start membership: ' + sname(s), `<form class="form" data-form="join" data-s="${sid}" data-t="${tid || ''}">${field('Plan', `<select name="plan_id" required>${S.plans.filter(p => p.active).map(p => opt(p.id, `${p.name} · ${money(p.weekly_price)}/wk`)).join('')}</select>`)}${field('Starts', inp('start_date', today(), 'date', 'required'))}
+  modal('Start membership: ' + sname(s), `<form class="form" data-form="join" data-s="${sid}" data-t="${tid || ''}">${field('Plan', `<select name="plan_id" required>${S.plans.filter(p => p.active).map(p => opt(p.id, `${p.name} · ${money(p.weekly_price)}/wk`, joinPlan(s))).join('')}</select>`)}${field('Starts', inp('start_date', today(), 'date', 'required'))}
     <div class="full"><div class="f" style="font-size:13px;font-weight:500;color:var(--ink-2)">Regular classes (optional: members can change times and days whenever they like)</div><div style="max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:4px">
     ${S.classes.filter(c => c.active && eligible(s, c) && c.age_group !== 'star').map(c => `<label class="check"><input type="checkbox" name="class_id" value="${c.id}"> ${DAYS[c.day].slice(0, 3)} ${fmtT(c.start_time)} · ${esc(c.name)} <span class="muted small">${regularCount(c.id)}/${c.capacity}</span></label>`).join('')}</div></div>
     <div class="full"><button class="btn pri">Start membership</button></div></form>`);
@@ -1029,7 +1149,11 @@ FORMS['text-family'] = async (f, v) => { if (/\p{Extended_Pictographic}/u.test(v
 FORMS['email-family'] = async (f, v) => { const r = await DB.fn('ghl', { act: 'email', family_id: f.dataset.id, subject: v.subject, text: v.text }); await refresh(['outbox']); if (!r.ok) throw new Error(r.error); closeModal(); toast('Email sent'); };
 FORMS['ghl-loc'] = async (f, v) => { await DB.upsert('settings', { key: 'ghl', value: Object.assign({}, S.ghl, { location_id: v.location_id.trim() }) }, 'key'); await refresh(['settings']); toast('Saved'); };
 FORMS.studio = async (f, v) => { await DB.upsert('settings', { key: 'studio', value: Object.assign({}, S.studio, v, { makeup_weeks: Number(v.makeup_weeks) || 8, notice_days: Number(v.notice_days) || 30, notice: (Number(v.notice_days) || 30) + ' days', hold_max_weeks: Number(v.hold_max_weeks) || 6, daily_email: !!v.daily_email, daily_to: (v.daily_to || '').trim() }) }, 'key'); await refresh(['settings']); toast('Saved'); };
-FORMS.staff = async (f, v) => { await DB.insert('staff', { name: v.name.trim(), email: v.email.trim().toLowerCase(), mobile: blank(v.mobile), role: v.role }); f.reset(); await refresh(['staff']); toast('Added. They can sign in with that email.'); };
+// staff watch the lesson videos in the GHL course, which opens for contacts with this tag. The staff function looks before it adds it.
+const hasCourse = p => (S.ghl_contacts || []).some(c => (c.email || '').toLowerCase() === (p.email || '').toLowerCase() && (c.tags || []).some(t => t.trim().toLowerCase() === 'ada staff full access'));
+async function giveCourse(p) { const r = await DB.fn('staff', { id: p.id }); if (!r.ok) throw new Error(r.error); await refresh(['ghl_contacts']); return r.had ? `${p.name.split(' ')[0]} already has the GHL course` : `${p.name.split(' ')[0]} now has the GHL course`; }
+FORMS.staff = async (f, v) => { const p = await DB.insert('staff', { name: v.name.trim(), email: v.email.trim().toLowerCase(), mobile: blank(v.mobile), role: v.role }); f.reset(); await refresh(['staff']);
+  let more = ''; try { more = await giveCourse(p); } catch (e) { console.error('course access', e); more = 'The GHL course didn\'t open for them: tap Give course access to try again'; } toast(`Added. They can sign in with that email. ${more}.`); };
 FORMS.plan = async (f, v) => { const row = { name: v.name, classes_per_week: v.classes_per_week ? Number(v.classes_per_week) : null, weekly_price: Number(v.weekly_price) }; if (f.dataset.id) await DB.update('plans', f.dataset.id, Object.assign(row, { active: !!v.active })); else await DB.insert('plans', Object.assign(row, { sort: S.plans.length + 1 })); await refresh(['plans']); toast('Saved'); };
 FORMS.skill = async (f, v) => { await DB.insert('skills', { discipline: v.discipline, level: v.level, name: v.name, sort: S.skills.length + 1 }); await refresh(['skills']); toast('Added'); };
 FORMS.task = async (f, v) => { await DB.insert('tasks', { title: v.title, due: v.due || today(), assigned_to: blank(v.assigned_to), family_id: blank(f.dataset.f), created_by: S.me.id }); closeModal(); await refresh(['tasks']); };
@@ -1038,6 +1162,7 @@ FORMS.family = async (f, v) => {
   const row = { parent_first: v.parent_first.trim(), parent_last: v.parent_last.trim(), mobile: blank(v.mobile), email: blank(v.email), source: blank(v.source), notes: blank(v.notes) };
   if (v.consent) Object.assign(row, { consent_at: new Date().toISOString(), consent_v: 'staff' });
   if (v.status) row.status = v.status;
+  if ('emergency_name' in v) Object.assign(row, { emergency_name: blank(v.emergency_name.trim()), emergency_phone: blank(v.emergency_phone.trim()) });
   let id = f.dataset.id; if (id) await DB.update('families', id, row); else id = (await DB.insert('families', row)).id;
   closeModal(); await refresh(['families']); goTo('#/family/' + id);
 };
@@ -1122,12 +1247,14 @@ FORMS.change = async (f, v) => {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   const fn = ACT[b.dataset.act]; if (!fn) return;
+  if (!allowed(NEED, b.dataset.act, b.dataset)) { e.preventDefault(); toast(NO_PERM); return; }
   if (b.tagName !== 'INPUT') e.preventDefault();
   fn(b.dataset, b, e);
 });
 document.addEventListener('submit', e => {
   const f = e.target.closest('[data-form]'); if (!f) return; e.preventDefault();
   const fn = FORMS[f.dataset.form]; if (!fn) return;
+  if (!allowed(FORM_NEED, f.dataset.form, f.dataset)) { toast(NO_PERM); return; }
   const btn = f.querySelector('button:not([type=button])'); if (btn) btn.disabled = true;
   const m = f.closest('#modal'); if (m) m._typed = false; // being saved: pressing back now must not offer to send it again
   guard(() => fn(f, data(f))).finally(() => { if (btn && document.body.contains(btn)) btn.disabled = false; if (m && document.body.contains(m)) m._typed = true; });
@@ -1147,6 +1274,7 @@ document.addEventListener('input', e => {
   if (el.hasAttribute('data-notice')) { const f = el.form; f.last_payment.value = addDays(addMonths(el.value, 1), -1); f.last_class.value = f.last_payment.value; }
   if (!k) return;
   if (k === 'famQ') { UI.famQ = el.value; draw(); }
+  if (k === 'lnQ') { UI.lnQ = el.value; draw(); }
   if (k === 'kq') { UI.kq = el.value; draw(); }
   if (k === 'rollq') $('#rollres').innerHTML = pickList(el.value, 'roll-pick');
   if (k === 'pickq') $('#pickres').innerHTML = pickList(el.value, 'pick-go');
@@ -1160,10 +1288,9 @@ document.addEventListener('change', e => {
     if (first) sel.value = first.c.id;
   }
   if (k === 'progClass') swapTo('#/progress/' + el.value);
-  if (k === 'pr-fam') { guard(async () => { await DB.update('privacy_requests', el.dataset.id, { family_id: el.value || null }); await refresh(['privacy_requests']); prOpen(el.dataset.id); }); }
+  if (k === 'pr-fam') { if (!may('settings.privacy')) return toast(NO_PERM); guard(async () => { await DB.update('privacy_requests', el.dataset.id, { family_id: el.value || null }); await refresh(['privacy_requests']); prOpen(el.dataset.id); }); }
+  if (k === 'perm-id') { UI.permId = el.value; UI.keepScroll = true; draw(); }
   if (k === 'staff-role') { if (!isOwner()) { toast('Only an owner can change roles'); draw(); return; } guard(async () => { await DB.update('staff', el.dataset.id, { role: el.value }); await refresh(['staff']); }, 'Role changed'); }
-  if (k === 'access') guard(async () => { const cur = ((S.settings || []).find(x => x.key === 'access') || {}).value || {}; const v = JSON.parse(JSON.stringify(cur)); (v[el.dataset.k] = v[el.dataset.k] || {})[el.dataset.r] = el.value;
-    await DB.upsert('settings', { key: 'access', value: v }, 'key'); audit('access_change', { area: el.dataset.k, role: el.dataset.r, level: el.value }); await refresh(['settings']); }, 'Saved');
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal('kept'); });
 
@@ -1448,16 +1575,16 @@ SCREENS.mail = (id) => {
   if (!MAIL.jobs || Date.now() - MAIL.last > 60000) { if (!MAIL.loading) { MAIL.loading = true; mailLoad().then(() => { MAIL.loading = false; UI.keepScroll = true; draw(); }).catch(e => { MAIL.loading = false; toast(e.message); }); } if (!MAIL.jobs) return head('Family emails', '') + '<p class="muted">Loading…</p>'; }
   if (id === 'unsubscribed') return mailSupView();
   if (id) { const j = MAIL.jobs.find(x => x.id === id); if (!j) return gone('Email', '#/mail', 'See all emails'); return j.status === 'draft' ? mailEditor(j) : mailReport(j); }
-  return head('Family emails', 'Branded emails to many families at once, with opens, clicks and unsubscribes. Sent from GHL.', `<a class="btn" href="#/mail/unsubscribed">Unsubscribed (${MAIL.sup.length})</a><button class="btn pri" data-act="mail-new">New email</button>`) +
+  return head('Family emails', 'Branded emails to many families at once, with opens, clicks and unsubscribes. Sent from GHL.', `${may('mail.optouts:read') ? `<a class="btn" href="#/mail/unsubscribed">Unsubscribed (${MAIL.sup.length})</a>` : ''}<button class="btn pri" data-act="mail-new">New email</button>`) +
     `<div class="card"><div class="list">${MAIL.jobs.map(j => { const x = MAIL.stats[j.id] || {};
       return `<a class="item" href="#/mail/${j.id}"><div class="grow"><div class="t">${esc(j.name)} ${st(j.status === 'sending' ? 'sending' : j.status)}</div><div class="s">${esc(j.subject || 'No subject yet')}${j.status === 'draft' ? '' : ` · ${x.sent || 0} of ${j.total} sent · ${pct(x.opened || 0, x.sent)} opened · ${pct(x.clicked || 0, x.sent)} clicked${x.unsubs ? ` · ${x.unsubs} unsubscribed` : ''}`} · ${j.send_at ? (j.status === 'scheduled' ? 'goes ' : 'sent ') + fmtTS(j.send_at) : 'made ' + fmtTS(j.created_at)}</div></div></a>`; }).join('') || '<p class="empty">No family emails yet. Tap <b>New email</b> and start from a ready-made Ascendance template.</p>'}</div></div>`;
 };
 function mailEditor(j) {
   const d = Object.assign({ mode: 'simple' }, j.design), a = Object.assign({ status: ['active'], ages: [] }, j.audience), aud = mailAudience(a), view = MAIL.view;
-  const html = buildEmail(d), canSend = isAdmin() && !DB.demo && ghlOn();
+  const html = buildEmail(d), canSend = may('mail.send') && !DB.demo && ghlOn();
   const ta = (n, label, rows, ph = '') => field(label, `<textarea name="${n}" rows="${rows}" placeholder="${esc(ph)}" data-mail-f>${esc(d[n] || '')}</textarea>`, 'full');
   const ti = (n, label, ph = '') => field(label, `<input name="${n}" value="${esc(d[n] || '')}" placeholder="${esc(ph)}" data-mail-f>`);
-  return head(esc(j.name), 'Draft. Only the owner or an admin can send it.', `<a class="btn" data-swap href="#/mail">All emails</a><button class="btn danger" data-act="mail-del" data-id="${j.id}">Delete draft</button>`) +
+  return head(esc(j.name), may('mail.send') ? 'Draft. Nothing goes until you send it.' : 'Draft. Your permissions don\'t include sending it.', `<a class="btn" data-swap href="#/mail">All emails</a><button class="btn danger" data-act="mail-del" data-id="${j.id}">Delete draft</button>`) +
   `<div class="grid two mail-ed"><div class="stack"><section class="card"><h2>1. The email</h2><form class="form" id="mailForm" data-id="${j.id}">
     ${field('Name (for staff)', `<input name="name" value="${esc(j.name)}" data-mail-f>`)}${field('Subject', `<input name="subject" value="${esc(j.subject)}" placeholder="e.g. Holiday classes are open" data-mail-f>`)}
     <div class="full seg">${[['simple', 'Ascendance template'], ['html', 'My own HTML']].map(([k, l]) => `<button type="button" class="${d.mode === k ? 'on' : ''}" data-act="mail-mode" data-v="${k}">${l}</button>`).join('')}</div>
@@ -1488,7 +1615,7 @@ function mailReport(j) {
   const links = (j.links || []).map((l, i) => [l, uniq(it.clicks.filter(c => c.link === i).map(c => c.item)).length]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
   const failed = it.items.filter(i => i.status === 'failed');
   return head(esc(j.name), `${esc(j.subject)} · ${j.status === 'scheduled' ? 'goes ' + fmtTS(j.send_at) : j.status === 'sending' ? 'sending now' : j.status === 'stopped' ? 'stopped' : 'sent ' + fmtTS(j.send_at)}`,
-    `<a class="btn" data-swap href="#/mail">All emails</a>${isAdmin() && ['scheduled', 'sending'].includes(j.status) ? `<button class="btn danger" data-act="mail-stop" data-id="${j.id}">Stop sending</button>` : ''}${isAdmin() && j.status === 'done' && x.sent > (x.opened || 0) ? `<button class="btn" data-act="mail-resend" data-id="${j.id}">Resend to ${x.sent - (x.opened || 0)} who didn't open</button>` : ''}`) +
+    `<a class="btn" data-swap href="#/mail">All emails</a>${['scheduled', 'sending'].includes(j.status) ? `<button class="btn danger" data-act="mail-stop" data-id="${j.id}">Stop sending</button>` : ''}${j.status === 'done' && x.sent > (x.opened || 0) ? `<button class="btn" data-act="mail-resend" data-id="${j.id}">Resend to ${x.sent - (x.opened || 0)} who didn't open</button>` : ''}`) +
   `<div class="kpis"><div class="kpi"><b>${x.sent || 0} / ${j.total}</b><span>sent</span></div><div class="kpi"><b>${pct(x.opened || 0, x.sent)}</b><span>opened (${x.opened || 0})</span></div><div class="kpi"><b>${pct(x.clicked || 0, x.sent)}</b><span>clicked (${x.clicked || 0})</span></div><div class="kpi"><b>${x.unsubs || 0}</b><span>unsubscribed</span></div><div class="kpi"><b>${x.failed || 0}</b><span>failed</span></div></div>
   <p class="muted tiny">Opens are a guide: some mail apps block the tracking image, and Apple Mail opens everything by itself.</p>
   <div class="grid two"><section class="card"><h2>Top links</h2>${links.length ? `<div class="list">${links.map(([l, n]) => `<div class="item"><div class="grow small" style="word-break:break-all">${esc(l)}</div><b>${n}</b></div>`).join('')}</div>` : '<p class="muted small">No clicks yet.</p>'}</section>
@@ -1496,6 +1623,7 @@ function mailReport(j) {
   <section class="card" style="margin-top:14px"><h2>The email</h2><iframe sandbox="" style="width:100%;height:520px" srcdoc="${esc(j.html.replace(/\{\{\s*first\s*\}\}/g, 'Jane'))}"></iframe></section>`;
 }
 function mailSupView() {
+  if (!may('mail.optouts:read')) return head('No access', '') + `<div class="card"><p class="muted" style="margin:0">${NO_PERM}</p></div>`;
   return head('Unsubscribed', 'These emails never get family emails. Families add themselves with the link in every email; staff can add or remove here.', '<a class="btn" data-swap href="#/mail">All emails</a>') +
     `<div class="card"><form class="form" data-form="sup-add">${field('Email', inp('email', '', 'email', 'required'))}${field('Why', inp('why', 'Asked us'))}<div class="full"><button class="btn">Add</button></div></form></div>
     <div class="card" style="margin-top:14px"><div class="list">${MAIL.sup.map(x => `<div class="item"><div class="grow"><div class="t">${esc(x.email)}</div><div class="s">${esc(x.why || '')} · ${fmtTS(x.at)}</div></div><button class="btn sm" data-act="sup-del" data-v="${esc(x.email)}">Remove</button></div>`).join('') || '<p class="empty">Nobody yet.</p>'}</div></div>`;
@@ -1506,7 +1634,7 @@ function mailRead() {
   return { j, name: v.name || j.name, subject: v.subject ?? j.subject, design: d };
 }
 async function mailSave(quiet) {
-  const r = mailRead(); if (!r) return; const html = buildEmail(r.design);
+  const r = mailRead(); if (!r || !may('mail.drafts|mail.send')) return; const html = buildEmail(r.design);
   if (HAS_EMOJI.test(r.subject)) throw new Error('No emoji in the subject.');
   Object.assign(r.j, { name: r.name, subject: r.subject, design: r.design, html });
   await DB.update('mail_jobs', r.j.id, { name: r.name, subject: r.subject, design: r.design, html, audience: r.j.audience });
@@ -1589,7 +1717,8 @@ function lastSeen(s) {
   const efc = efcFor(f).filter(m => (m.student || '').toLowerCase().split(/\s+/)[0] === first).reduce((m, x) => (x.last_attended || '') > m ? x.last_attended : m, '');
   return hub > efc ? hub : efc;
 }
-function careLists() {
+/** The calls to make. Only the lists this person may see, unless the hub itself is asking (all). */
+function careLists(all) {
   const t = today(), ck = S.checkins || [];
   const since = (pred, d) => ck.some(c => pred(c) && (c.created_at || '').slice(0, 10) >= d);
   const missing = [];
@@ -1617,12 +1746,13 @@ function careLists() {
     seen.add(key); overdue.push({ key, f: fm, m, amount: Number(m.overdue), who: [m.student] });
   });
   overdue.sort((a, b) => b.amount - a.amount);
-  return { missing, fresh, overdue };
+  const see = (k, l) => all || may(`care.${k}:read`) ? l : [];
+  return { missing: see('missing', missing), fresh: see('fresh', fresh), overdue: see('overdue', overdue) };
 }
-const contactBtns = (f, extra = '') => !f ? '' : `<div class="acts">${f.mobile ? `<a class="btn sm" href="tel:${esc(f.mobile)}">${icon('phone')} Call</a>` : ''}${ghlOn() && can('inbox', 'edit') && f.mobile ? `<button class="btn sm" data-act="text-family" data-id="${f.id}">${icon('text')} Text</button>` : ''}${extra}</div>`;
+const contactBtns = (f, extra = '') => !f ? '' : `<div class="acts">${f.mobile ? `<a class="btn sm" href="tel:${esc(f.mobile)}">${icon('phone')} Call</a>` : ''}${ghlOn() && may('inbox.send') && f.mobile ? `<button class="btn sm" data-act="text-family" data-id="${f.id}">${icon('text')} Text</button>` : ''}${extra}</div>`;
 SCREENS.care = () => {
-  const c = careLists(), tab = UI.careTab || (c.missing.length ? 'missing' : c.fresh.length ? 'fresh' : c.overdue.length ? 'overdue' : 'missing');
-  const tabs = [['missing', 'Missing classes', c.missing.length], ['fresh', 'New families', c.fresh.length], ['overdue', 'Overdue payments', c.overdue.length]];
+  const c = careLists(), first = ['missing', 'fresh', 'overdue'].filter(k => may(`care.${k}:read`)), tab = first.includes(UI.careTab) ? UI.careTab : c[first[0]].length ? first[0] : first.find(k => c[k].length) || first[0];
+  const tabs = [['missing', 'Missing classes', c.missing.length], ['fresh', 'New families', c.fresh.length], ['overdue', 'Overdue payments', c.overdue.length]].filter(x => first.includes(x[0]));
   const rows = {
     missing: c.missing.map(({ s, f, last, days }) => `<div class="item stack-m">${avS(s)}<div class="grow"><div class="t"><a href="#/family/${f.id}" style="color:inherit">${esc(sname(s))}</a> ${chip(days + ' days', days >= 28 ? 'err' : 'warn')}</div><div class="s">${esc(fname(f))} · last in class ${fmtD(last)}${activeEnrol(s.id).length ? ' · usually ' + activeEnrol(s.id).map(e => cls(e.class_id)).filter(Boolean).map(x => DAYS[x.day].slice(0, 3) + ' ' + fmtT(x.start_time)).join(', ') : ''}</div></div>${contactBtns(f, `<button class="btn sm pri" data-act="care-log" data-k="missing" data-f="${f.id}" data-s="${s.id}">${icon('check')} Contacted</button>`)}</div>`),
     fresh: c.fresh.map(({ f, start, day, step }) => `<div class="item stack-m"><span class="av">${esc((f.parent_first[0] + (f.parent_last[0] || '')).toUpperCase())}</span><div class="grow"><div class="t"><a href="#/family/${f.id}" style="color:inherit">${esc(fname(f))}</a> ${chip(step + ' check-in', 'brand')}</div><div class="s">${esc(listNames(kids(f.id).map(s => s.first)))} · joined ${fmtD(start)} (${day} days ago)</div></div>${contactBtns(f, `<button class="btn sm pri" data-act="care-log" data-k="new" data-f="${f.id}" data-step="${esc(step)}">${icon('check')} Done</button>`)}</div>`),
@@ -1665,7 +1795,7 @@ function qsItems(q) {
   const actions = [['Book a class pass', 'passes', null, 'pass-new'], ['Add a family', 'families', null, 'family-new'], ['New hold', 'memberships', null, 'pick-family:hold-new'], ['New cancellation', 'memberships', null, 'pick-family:cancel-save'], ['New plan change', 'memberships', null, 'pick-family:change-new'], ['Add a to-do', 'today', null, 'task-new'], ['Report an incident', 'incidents', null, 'inc-new'], ['Re-enrolment', 'reenrol', '#/reenrol'], ['New show or exam', 'events', '#/events', 'ev-new'], ['New family email', 'mail', '#/mail', 'mail-new'], ['Open check-in kiosk', 'kiosk', '#/kiosk']];
   if (!q) {
     actions.slice(0, 6).forEach(([t, ic, h, a]) => go('Quick actions', ic, t, '', h, a));
-    NAV.filter(x => x[0] !== 'hd' && !(['settings', 'dashboard'].includes(x[0]) && !isAdmin())).forEach(([k, t]) => go('Go to', k, t, '', '#/' + k));
+    NAV.filter(x => x[0] !== 'hd' && canOpen(x[0])).forEach(([k, t]) => go('Go to', k, t, '', '#/' + k));
     return out;
   }
   const words = q.split(/\s+/);
@@ -1673,7 +1803,7 @@ function qsItems(q) {
   S.families.filter(famHit).sort((a, b) => (a.status === 'past') - (b.status === 'past') || fname(a).localeCompare(fname(b))).slice(0, 8).forEach(f => go('Families', 'families', fname(f), [kids(f.id).map(s => s.first).join(', '), f.mobile, f.status !== 'active' ? f.status : ''].filter(Boolean).join(' · '), '#/family/' + f.id));
   S.classes.filter(c => c.active && words.every(w => [c.name, DAYS[c.day], (S._age[c.age_group] || {}).name, fmtT(c.start_time)].join(' ').toLowerCase().includes(w))).slice(0, 6).forEach(c => go('Classes', 'timetable', `${c.name} · ${DAYS[c.day]} ${fmtT(c.start_time)}`, (S._age[c.age_group] || {}).name || '', `#/class/${c.id}/${nextDate(c.day)}`));
   actions.filter(([t]) => t.toLowerCase().includes(q)).forEach(([t, ic, h, a]) => go('Quick actions', ic, t, '', h, a));
-  NAV.filter(x => x[0] !== 'hd' && x[1].toLowerCase().includes(q) && !(['settings', 'dashboard'].includes(x[0]) && !isAdmin())).forEach(([k, t]) => go('Go to', k, t, '', '#/' + k));
+  NAV.filter(x => x[0] !== 'hd' && x[1].toLowerCase().includes(q) && canOpen(x[0])).forEach(([k, t]) => go('Go to', k, t, '', '#/' + k));
   return out;
 }
 function qsDraw() {
@@ -1768,38 +1898,39 @@ SCREENS.events = (id) => {
     return `<a class="card ev-card" href="#/events/${e.id}"><div class="row between"><span class="chip ${e.kind === 'exam' ? 'warn' : 'brand'}">${esc(EV_KIND[e.kind] || e.kind)}</span>${e.status === 'done' ? chip('Done') : days !== null ? `<span class="muted small">${days < 0 ? 'was ' + fmtD(e.date) : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : 'in ' + days + ' days'}</span>` : ''}</div>
       <h2 style="margin:8px 0 2px">${esc(e.name)}</h2><div class="muted small">${e.date ? fmtLong(e.date) : 'No date yet'}${e.venue ? ' · ' + esc(e.venue) : ''}</div>
       <div class="ev-nums"><span><b>${x.kids}</b> students</span>${e.kind !== 'exam' ? `<span class="${x.toOrder ? 'hot' : ''}"><b>${x.toOrder}</b> costumes to order</span>` : ''}<span class="${x.unpaid.length ? 'hot' : ''}"><b>${x.unpaid.length}</b> not paid${x.owed ? ' (' + money(x.owed) + ')' : ''}</span></div></a>`; };
-  return head('Shows & exams', 'Concerts, exams and competitions: who is in each routine or level, costume sizes and orders, fees and results.', `<button class="btn" data-act="ev-new">${icon('plus')} New event</button>${can('events', 'edit') ? `<button class="btn pri" data-act="evb-open">Build an event</button>` : ''}`) +
+  return head('Shows & exams', 'Concerts, exams and competitions: who is in each routine or level, costume sizes and orders, fees and results.', `<button class="btn" data-act="ev-new">${icon('plus')} New event</button><button class="btn pri" data-act="evb-open">Build an event</button>`) +
     `${evs.length ? `<div class="grid">${evs.filter(e => e.status !== 'done').map(card).join('')}</div>` : `<div class="card">${emptyCard('events', 'No events yet', 'Add your next concert, exam or competition. Then add each routine (or exam level) and the students in it.')}</div>`}
     ${ready.length ? `<section class="card" style="margin-top:14px"><div class="sec-title"><h2>Ready for an exam</h2><span class="muted small">Every star in the level, not entered yet</span></div><div class="list">${ready.slice(0, 60).map(r => `<div class="item stack-m"><span class="av">${esc(initials(r.s))}</span><div class="grow"><div class="t"><a href="#/family/${r.s.family_id}" style="color:inherit">${esc(sname(r.s))}</a> ${chip(r.disc[0].toUpperCase() + r.disc.slice(1) + ' ' + r.level, 'warn')}</div><div class="s">${esc(yearLabel(r.s.school_year))}</div></div><div class="acts"><button class="btn sm" data-act="ev-enter-exam" data-s="${r.s.id}" data-d="${esc(r.disc)}" data-l="${esc(r.level)}">Enter in an exam</button></div></div>`).join('')}</div></section>` : ''}
     ${evs.some(e => e.status === 'done') ? `<h2 style="margin:18px 0 10px">Past</h2><div class="grid">${evs.filter(e => e.status === 'done').map(card).join('')}</div>` : ''}`;
 };
 function eventView(id) {
+  const who = may('events.students:read'), edS = may('events.students') ? '' : 'disabled', edF = may('events.fees') ? '' : 'disabled', cards = may('events.cards:read|events.cards_approve');
   const e = (S.events || []).find(x => x.id === id); if (!e) return gone('Event', '#/events', 'See all events');
-  const gs = evGroups(id), es = evEntries(id), x = evStats(id), exam = e.kind === 'exam', tab = UI.evTab || 'groups';
+  const gs = evGroups(id), es = evEntries(id), x = evStats(id), exam = e.kind === 'exam', tab = who ? UI.evTab || 'groups' : 'groups';
   const tally = g => { const n = {}; es.filter(en => en.group_id === g.id && en.costume_status !== 'none').forEach(en => { const k = en.size || 'No size yet'; n[k] = (n[k] || 0) + 1; }); return Object.entries(n).sort().map(([k, v]) => `${v} × ${esc(k)}`).join(', ') || 'Nobody yet'; };
   const entryRow = (en, g) => { const s = S._students[en.student_id] || {}, f = fam(s.family_id);
     return `<tr><td><a href="#/family/${s.family_id}"><b>${esc(sname(s))}</b></a>${s.media_ok ? '' : ' ' + photoChip(s)}${s.medical ? ' ' + chip('Medical', 'warn') : ''}<div class="muted tiny">${esc(fname(f))}</div></td>
-      ${exam ? '' : `<td><input class="mini" value="${esc(en.size || '')}" placeholder="Size" data-ev-f="size" data-id="${en.id}" list="sizes" aria-label="Size"></td><td><select class="mini" data-ev-f="costume_status" data-id="${en.id}" aria-label="Costume">${COSTUME.map(([k, l]) => opt(k, l, en.costume_status)).join('')}</select></td>`}
-      <td><label class="check"><input type="checkbox" data-ev-f="paid" data-id="${en.id}" ${en.paid ? 'checked' : ''}> ${g.fee ? money(g.fee) : 'Paid'}</label></td>
-      ${exam ? `<td><select class="mini" data-ev-f="result" data-id="${en.id}" aria-label="Result">${RESULTS.map(r => opt(r, r || '—', en.result || '')).join('')}</select></td>` : ''}
-      ${exam ? `<td>${rcCell(en)}</td>` : ''}
+      ${exam ? '' : `<td><input class="mini" value="${esc(en.size || '')}" placeholder="Size" data-ev-f="size" ${edS} data-id="${en.id}" list="sizes" aria-label="Size"></td><td><select class="mini" data-ev-f="costume_status" ${edS} data-id="${en.id}" aria-label="Costume">${COSTUME.map(([k, l]) => opt(k, l, en.costume_status)).join('')}</select></td>`}
+      <td><label class="check"><input type="checkbox" data-ev-f="paid" ${edF} data-id="${en.id}" ${en.paid ? 'checked' : ''}> ${g.fee ? money(g.fee) : 'Paid'}</label></td>
+      ${exam ? `<td><select class="mini" data-ev-f="result" ${edS} data-id="${en.id}" aria-label="Result">${RESULTS.map(r => opt(r, r || '—', en.result || '')).join('')}</select></td>` : ''}
+      ${exam && cards ? `<td>${rcCell(en)}</td>` : ''}
       <td><button class="btn sm" data-act="ev-entry-del" data-id="${en.id}" aria-label="Remove ${esc(s.first)}">Remove</button></td></tr>`; };
   const groupsHtml = gs.map(g => { const rows = es.filter(en => en.group_id === g.id).sort((a, b) => sname(S._students[a.student_id]).localeCompare(sname(S._students[b.student_id]))); const c = g.class_id && cls(g.class_id);
     return `<section class="card"><div class="sec-title"><div><h2>${esc(g.name)}</h2><div class="muted small">${c ? esc(classLabel(c)) + ' · ' : ''}${g.costume ? 'Costume: ' + esc(g.costume) + ' · ' : ''}${g.fee ? money(g.fee) + ' each' : 'No fee'}</div></div><div class="acts"><button class="btn sm" data-act="ev-add-kid" data-g="${g.id}">${icon('plus')} Student</button>${c ? `<button class="btn sm" data-act="ev-fill" data-g="${g.id}" title="Add everyone in ${esc(c.name)}">Add whole class</button>` : ''}<button class="btn sm" data-act="ev-group-edit" data-g="${g.id}">Edit</button></div></div>
-      ${rows.length ? `<div class="tbl-wrap"><table class="tbl entries"><thead><tr><th>Student</th>${exam ? '' : '<th>Size</th><th>Costume</th>'}<th>Paid</th>${exam ? '<th>Result</th><th>Report card</th>' : ''}<th></th></tr></thead><tbody>${rows.map(en => entryRow(en, g)).join('')}</tbody></table></div>${exam ? '' : `<p class="muted small" style="margin:8px 0 0"><b>Order:</b> ${tally(g)}</p>`}` : '<p class="empty">No students yet.</p>'}</section>`; }).join('');
+      ${!who ? `<p class="empty">${rows.length} student${rows.length === 1 ? '' : 's'}.</p>` : rows.length ? `<div class="tbl-wrap"><table class="tbl entries"><thead><tr><th>Student</th>${exam ? '' : '<th>Size</th><th>Costume</th>'}<th>Paid</th>${exam ? `<th>Result</th>${cards ? '<th>Report card</th>' : ''}` : ''}<th></th></tr></thead><tbody>${rows.map(en => entryRow(en, g)).join('')}</tbody></table></div>${exam ? '' : `<p class="muted small" style="margin:8px 0 0"><b>Order:</b> ${tally(g)}</p>`}` : '<p class="empty">No students yet.</p>'}</section>`; }).join('');
   const unpaid = x.unpaid, order = gs.filter(g => g.costume).map(g => `<div class="item"><div class="grow"><div class="t">${esc(g.costume)}</div><div class="s">${esc(g.name)}</div></div><div class="small" style="text-align:right">${tally(g)}<div class="muted tiny">${es.filter(en => en.group_id === g.id && en.costume_status === 'to_order').length} to order · ${es.filter(en => en.group_id === g.id && en.costume_status === 'arrived').length} to hand out</div></div></div>`).join('');
   return head(esc(e.name), `${esc(EV_KIND[e.kind])} · ${e.date ? fmtLong(e.date) : 'no date yet'}${e.venue ? ' · ' + esc(e.venue) : ''}`, `<a class="btn" data-swap href="#/events">‹ All events</a><button class="btn" data-act="ev-edit" data-id="${id}">Edit</button><button class="btn pri" data-act="ev-group-new" data-id="${id}">${icon('plus')} ${exam ? 'Exam level' : 'Routine'}</button>`) +
     (e.notes ? `<p class="muted" style="margin-top:-8px">${esc(e.notes)}</p>` : '') +
     `<div class="kpis"><div class="kpi"><b>${x.kids}</b><span>students</span></div>${exam ? `<div class="kpi"><b>${es.filter(en => passedRes(en.result)).length}</b><span>passed</span></div>` : `<a href="javascript:void 0" data-act="ev-tab" data-v="order" class="kpi ${x.toOrder ? 'hot' : 'zero'}"><b>${x.toOrder}</b><span>costumes to order</span></a><div class="kpi ${x.noSize ? 'hot' : 'zero'}"><b>${x.noSize}</b><span>sizes missing</span></div>`}<a href="javascript:void 0" data-act="ev-tab" data-v="money" class="kpi ${unpaid.length ? 'hot' : 'zero'}"><b>${money(x.owed)}</b><span>not paid yet (${unpaid.length})</span></a></div>
-    ${exam ? rcSummary(id) : ''}
+    ${exam && cards ? rcSummary(id) : ''}
     ${e.kind === 'workshop' ? `<div class="card row between" style="margin-bottom:12px"><p class="small" style="margin:0">Holiday workshop: add each day or session as a group with its fee. Children who aren't members can come too.</p><button class="btn sm pri" data-act="ws-guest" data-id="${id}">${icon('plus')} Add a non-member</button></div>` : ''}
-    <div class="tabs">${[['groups', exam ? 'Levels' : e.kind === 'workshop' ? 'Days & sessions' : 'Routines'], ...(exam || e.kind === 'workshop' ? [] : [['run', 'Run sheet'], ['order', 'Costume order']]), ['money', 'Not paid']].map(([k, l]) => `<button data-act="ev-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}<button data-act="ev-print" style="margin-left:auto">Print</button></div>
+    <div class="tabs">${[['groups', exam ? 'Levels' : e.kind === 'workshop' ? 'Days & sessions' : 'Routines'], ...(exam || e.kind === 'workshop' || !who ? [] : [['run', 'Run sheet'], ['order', 'Costume order']]), ...(who ? [['money', 'Not paid']] : [])].map(([k, l]) => `<button data-act="ev-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}<button data-act="ev-print" style="margin-left:auto">Print</button></div>
     <datalist id="sizes">${['Child XXS', 'Child XS', 'Child S', 'Child M', 'Child L', 'Child XL', 'Adult XS', 'Adult S', 'Adult M', 'Adult L'].map(z => `<option value="${z}">`).join('')}</datalist>
     ${tab === 'groups' ? (gs.length ? `<div class="stack">${groupsHtml}</div>` : `<div class="card">${emptyCard('events', exam ? 'Add the first exam level' : 'Add the first routine', exam ? 'Each level (e.g. Acro Level 2) holds the students sitting it.' : 'Each routine has a class, a costume and a fee. "Add whole class" fills in the students.')}</div>`)
     : tab === 'run' && !exam ? runSheet(e, gs, es)
     : tab === 'order' ? `<div class="card">${order ? `<div class="list">${order}</div>` : emptyCard('events', 'No costumes yet', 'Add a costume to a routine to see the order list.')}</div>`
     : `<div class="card">${unpaid.length ? `<div class="list">${unpaid.map(en => { const s = S._students[en.student_id] || {}, f = fam(s.family_id), g = gs.find(g => g.id === en.group_id) || {}; return `<div class="item stack-m"><div class="grow"><div class="t">${esc(sname(s))} ${chip(money(g.fee), 'err')}</div><div class="s">${esc(g.name)} · ${esc(fname(f))}</div></div>${contactBtns(f, `<button class="btn sm pri" data-act="ev-paid" data-id="${en.id}">${icon('check')} Paid</button>`)}</div>`; }).join('')}</div>` : emptyCard('check', 'Everyone has paid')}</div>`}
-    <p class="row" style="margin-top:16px">${e.status === 'done' ? `<button class="btn sm" data-act="ev-status" data-id="${id}" data-v="upcoming">Move back to upcoming</button>` : `<button class="btn sm" data-act="ev-status" data-id="${id}" data-v="done">Mark as done</button>`}${isAdmin() ? `<button class="btn sm danger" data-act="ev-del" data-id="${id}">Delete event</button>` : ''}</p>`;
+    <p class="row" style="margin-top:16px">${e.status === 'done' ? `<button class="btn sm" data-act="ev-status" data-id="${id}" data-v="upcoming">Move back to upcoming</button>` : `<button class="btn sm" data-act="ev-status" data-id="${id}" data-v="done">Mark as done</button>`}${may('events.delete') ? `<button class="btn sm danger" data-act="ev-del" data-id="${id}">Delete event</button>` : ''}</p>`;
 }
 const evForm = (e = {}) => `${field('Name', inp('name', e.name || '', 'text', 'required placeholder="e.g. End of Year Concert 2027"'), 'full')}${field('Type', `<select name="kind">${Object.entries(EV_KIND).map(([k, l]) => opt(k, l, e.kind || 'concert')).join('')}</select>`)}${field('Date', inp('date', e.date || '', 'date'))}${field('Venue', inp('venue', e.venue || ''), 'full')}${field('Notes (rehearsals, call times…)', `<textarea name="notes" rows="3">${esc(e.notes || '')}</textarea>`, 'full')}`;
 const discLevels = () => uniq(S.skills.map(k => k.discipline + '|' + k.level));
@@ -1840,6 +1971,7 @@ FORMS['ev-group'] = async (f, v) => { const ev = S.events.find(x => x.id === f.d
   if (f.dataset.id) await DB.update('event_groups', f.dataset.id, row); else { row.event_id = ev.id; row.sort = evGroups(ev.id).length; const g = await DB.insert('event_groups', row); if (g.class_id) { closeModal(); await refresh(['event_groups']); return ACT['ev-fill']({ g: g.id }); } }
   closeModal(); await refresh(['event_groups']); };
 document.addEventListener('change', e => { const el = e.target; if (!el.dataset || !el.dataset.evF) return;
+  if (!may(el.dataset.evF === 'paid' ? 'events.fees' : 'events.students')) { toast(NO_PERM); UI.keepScroll = true; draw(); return; }
   const k = el.dataset.evF, v = el.type === 'checkbox' ? el.checked : el.value || null;
   guard(async () => { await DB.update('event_entries', el.dataset.id, { [k]: v }); const en = S.event_entries.find(x => x.id === el.dataset.id); if (en) en[k] = v; if (k !== 'size') { UI.keepScroll = true; draw(); } }); });
 document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.input === 'evq') { const q = e.target.value.toLowerCase().trim(); $('#evres').innerHTML = q.length < 2 ? '' : S.students.filter(s => s.status !== 'past' && sname(s).toLowerCase().includes(q)).slice(0, 12).map(s => `<button class="item btn" style="justify-content:flex-start" data-act="ev-kid-pick" data-s="${s.id}"><b>${esc(sname(s))}</b>&nbsp;<span class="muted small">${esc(yearLabel(s.school_year))} · ${esc(fname(fam(s.family_id)))}</span></button>`).join(''); } });
@@ -1876,7 +2008,7 @@ Object.assign(ACT, {
     const rowx = (l, v) => v ? `<div class="item"><div class="grow"><div class="s">${l}</div><div style="white-space:pre-wrap">${esc(v)}</div></div></div>` : '';
     modal('Incident report', `<div class="print-area"><div class="row" style="gap:6px;margin-bottom:6px">${chip(INC_KIND[i.kind], 'brand')} ${chip(SEV[i.severity][0], SEV[i.severity][1])} ${chip(i.status === 'open' ? 'Open' : 'Closed', i.status === 'open' ? 'warn' : 'ok')}</div>
       <div class="list">${rowx('Who', s ? sname(s) + (f ? ' (parent: ' + fname(f) + (f.mobile ? ', ' + f.mobile : '') + ')' : '') : i.person)}${rowx('When', fmtTS(i.occurred_at))}${rowx('Class', c ? classLabel(c) : '')}${rowx('What happened', i.what)}${rowx('What staff did', i.action)}${rowx('Parent told', i.parent_told ? 'Yes' + (i.parent_told_how ? ': ' + i.parent_told_how : '') : 'Not yet')}${rowx('Witnesses', i.witnesses)}${rowx('Follow-up', i.follow_up)}${rowx('Closed', i.closed_note)}${rowx('Written by', (S._staff[i.by] || {}).name)}</div></div>
-      <div class="row" style="margin-top:12px">${i.parent_told ? '' : `<button class="btn" data-act="inc-told" data-id="${i.id}">Parent told now</button>`}${i.status === 'open' ? `<button class="btn pri" data-act="inc-close" data-id="${i.id}">Close it</button>` : ''}<button class="btn" data-act="ev-print">Print</button>${f ? `<a class="btn" href="#/family/${f.id}" data-act="close-go-h" data-h="#/family/${f.id}">Family</a>` : ''}${isAdmin() ? `<button class="btn danger" data-act="inc-del" data-id="${i.id}">Delete</button>` : ''}</div>`); },
+      <div class="row" style="margin-top:12px">${i.parent_told ? '' : `<button class="btn" data-act="inc-told" data-id="${i.id}">Parent told now</button>`}${i.status === 'open' ? `<button class="btn pri" data-act="inc-close" data-id="${i.id}">Close it</button>` : ''}<button class="btn" data-act="ev-print">Print</button>${f ? `<a class="btn" href="#/family/${f.id}" data-act="close-go-h" data-h="#/family/${f.id}">Family</a>` : ''}${may('incidents.delete') ? `<button class="btn danger" data-act="inc-del" data-id="${i.id}">Delete</button>` : ''}</div>`); },
   'close-go-h': d => { closeModal(); goTo(d.h); },
   'inc-told': d => guard(async () => { const how = prompt('How and when were they told?', 'Phoned '); if (how === null) return; await DB.update('incidents', d.id, { parent_told: true, parent_told_how: how }); await refresh(['incidents']); ACT['inc-view'](d); }),
   'inc-close': d => guard(async () => { const n = prompt('How was it followed up? (e.g. "Back in class, all fine")'); if (n === null) return; await DB.update('incidents', d.id, { status: 'closed', closed_note: n }); closeModal(); await refresh(['incidents']); toast('Closed'); }),
@@ -1916,7 +2048,6 @@ Object.assign(ACT, {
 // ---------- Owner dashboard ----------
 const weekStart = d => addDays(d, -dow(d));
 SCREENS.dashboard = () => {
-  if (!isAdmin()) return '<div class="card">Only the owner and admins can see the dashboard.</div>';
   const t = today(), d90 = addDays(t, -90), wk0 = weekStart(t);
   const active = S.students.filter(s => ['active', 'cancelling', 'hold'].includes(s.status)), fams = S.families.filter(f => f.status === 'active');
   const weekly = active.filter(s => s.status !== 'hold').map(s => membership(s.id)).filter(Boolean).reduce((a, m) => a + Number((S._plans[m.plan_id] || {}).weekly_price || 0), 0);
@@ -2014,9 +2145,11 @@ const offerLive = w => w.status === 'offered' && Date.parse(w.offered_at) > Date
 function openSpots() { return S.classes.filter(c => c.active && regularCount(c.id) < c.capacity && (S.waitlist || []).some(w => w.class_id === c.id && w.status === 'waiting') && !(S.waitlist || []).some(w => w.class_id === c.id && (offerLive(w) || w.status === 'accepted'))); }
 function rewardsDue() { return (S.referrals || []).filter(r => r.status === 'earned'); }
 const wlName = w => w.student_id && S._students[w.student_id] ? sname(S._students[w.student_id]) : (w.name || 'Someone');
+const passTabsFor = () => [...(may('passes.list:read') ? ['running', 'follow', 'joined', 'no'] : []), ...(may('passes.joining:read') ? ['forms'] : []), ...(may('passes.web:read') ? ['web'] : []), ...(may('passes.referrals:read') ? ['refer'] : [])];
 function passTabs(tab, sets) {
-  return `<div class="tabs">${[['running', 'Running'], ['follow', 'Follow up'], ['joined', 'Joined'], ['no', 'Not joining']].map(([k, l]) => `<button data-act="pass-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l} (${sets[k].length})</button>`).join('')}
-    <button data-act="pass-tab" data-v="web" class="${tab === 'web' ? 'on' : ''}">From the website${webNew().length ? ` (${webNew().length})` : ''}</button><button data-act="pass-tab" data-v="refer" class="${tab === 'refer' ? 'on' : ''}">Referrals${rewardsDue().length ? ` (${rewardsDue().length})` : ''}</button></div>`;
+  const seen = passTabsFor();
+  return `<div class="tabs">${[['running', 'Running'], ['follow', 'Follow up'], ['joined', 'Joined'], ['no', 'Not joining']].filter(x => seen.includes(x[0])).map(([k, l]) => `<button data-act="pass-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l} (${sets[k].length})</button>`).join('')}
+    ${seen.includes('forms') ? `<button data-act="pass-tab" data-v="forms" class="${tab === 'forms' ? 'on' : ''}">Joining forms${joinsOpen().length ? ` (${joinsOpen().length})` : ''}</button>` : ''}${seen.includes('web') ? `<button data-act="pass-tab" data-v="web" class="${tab === 'web' ? 'on' : ''}">From the website${webNew().length ? ` (${webNew().length})` : ''}</button>` : ''}${seen.includes('refer') ? `<button data-act="pass-tab" data-v="refer" class="${tab === 'refer' ? 'on' : ''}">Referrals${rewardsDue().length ? ` (${rewardsDue().length})` : ''}</button>` : ''}</div>`;
 }
 function webItem(r) {
   const c = cls(r.class_id), full = c && regularCount(c.id) >= c.capacity, refF = r.referrer_family_id && S._families[r.referrer_family_id];
@@ -2033,14 +2166,15 @@ function passesExtra(tab, sets) {
       ${done.length ? `<h3 style="margin:16px 0 8px">Handled</h3><div class="card"><div class="list">${done.map(webItem).join('')}</div></div>` : ''}`;
   }
   const rs = (S.referrals || []).slice().sort((a, b) => ({ earned: 0, pending: 1, given: 2 }[a.status] - { earned: 0, pending: 1, given: 2 }[b.status]) || b.created_at.localeCompare(a.created_at));
-  return top + `<div class="card"><p class="muted small" style="margin-top:0">Every family has a code in their parent app. When a friend books with it and then joins, the reward shows here to give. Reward: <b>${esc(S.studio.referral_reward || 'not set')}</b>${isAdmin() ? ' (change it in Settings)' : ''}.</p>
+  return top + `<div class="card"><p class="muted small" style="margin-top:0">Every family has a code in their parent app. When a friend books with it and then joins, the reward shows here to give. Reward: <b>${esc(S.studio.referral_reward || 'not set')}</b>${may('settings.studio') ? ' (change it in Settings)' : ''}.</p>
     ${rs.length ? `<div class="list">${rs.map(r => `<div class="item stack-m"><div class="grow"><div class="t"><a href="#/family/${r.referrer_family_id}" style="color:inherit">${esc(fname(fam(r.referrer_family_id)))}</a> brought <a href="#/family/${r.new_family_id}" style="color:inherit">${esc(fname(fam(r.new_family_id)))}</a></div><div class="s">${r.status === 'pending' ? 'On a class pass, not joined yet' : r.status === 'earned' ? 'Joined. Reward to give: ' + esc(r.reward || S.studio.referral_reward || '') : 'Reward given'} · ${fmtD(r.created_at.slice(0, 10))}</div></div>${r.status === 'earned' ? `<button class="btn sm pri" data-act="ref-given" data-id="${r.id}">Mark given</button>` : chip(r.status === 'pending' ? 'Waiting' : 'Given', r.status === 'given' ? 'ok' : '')}</div>`).join('')}</div>` : emptyCard('gift', 'No referrals yet', 'They appear when someone books through a family\'s link.')}</div>`;
 }
 function famParent(f) {
   const t = f.portal_token, round = S.studio.reenrol_round || reRound(), re = (S.reenrol || []).find(r => r.family_id === f.id && r.round === round);
   const by = f.referred_by && S._families[f.referred_by], brought = (S.referrals || []).filter(r => r.referrer_family_id === f.id), wl = (S.waitlist || []).filter(w => w.family_id === f.id && ['waiting', 'offered', 'accepted'].includes(w.status));
+  if (!may('families.app:read')) return '';
   return `<section class="card"><h2>Parent app</h2><p class="muted small" style="margin-top:0">Their own page: classes, make-up booking, medical and photo details, shows and fees, and their friend code.</p>
-    ${t ? `<div class="row"><button class="btn sm pri" data-act="portal-copy" data-id="${f.id}">${icon('link')} Copy link</button>${ghlOn() && can('inbox', 'edit') && f.mobile ? `<button class="btn sm" data-act="portal-text" data-id="${f.id}">${icon('text')} Text it</button>` : ''}<a class="btn sm" target="_blank" rel="noopener" href="${esc(pageUrl('me', t))}">Open</a><button class="btn sm" data-act="portal-new" data-id="${f.id}" title="Stops the old link working">New link</button></div>` : '<p class="small">No link yet.</p>'}
+    ${t ? `<div class="row"><button class="btn sm pri" data-act="portal-copy" data-id="${f.id}">${icon('link')} Copy link</button>${ghlOn() && may('inbox.send') && f.mobile ? `<button class="btn sm" data-act="portal-text" data-id="${f.id}">${icon('text')} Text it</button>` : ''}<a class="btn sm" target="_blank" rel="noopener" href="${esc(pageUrl('me', t))}">Open</a><button class="btn sm" data-act="portal-new" data-id="${f.id}" title="Stops the old link working">New link</button></div>` : '<p class="small">No link yet.</p>'}
     <div class="list" style="margin-top:8px">
       <div class="item"><div class="grow small">Friend code <b>${esc(f.referral_code || '')}</b>${by ? ` · referred by <a href="#/family/${by.id}">${esc(fname(by))}</a>` : ''}${brought.length ? ` · brought ${brought.length} famil${brought.length === 1 ? 'y' : 'ies'}${brought.some(r => r.status === 'earned') ? ' ' + chip('Reward to give', 'warn') : ''}` : ''}</div></div>
       ${re ? `<div class="item"><div class="grow small">${esc(round)} re-enrolment: ${chip({ sent: 'No answer yet', confirmed: 'Coming back', changes: 'Wants changes', leaving: 'Not returning' }[re.status], { confirmed: 'ok', changes: 'warn', leaving: 'err' }[re.status] || '')}${re.note ? ' "' + esc(re.note) + '"' : ''}</div><button class="btn sm" data-act="re-copy" data-id="${re.id}">Copy link</button></div>` : ''}
@@ -2151,14 +2285,13 @@ document.addEventListener('input', e => { if (e.target.dataset && e.target.datas
 
 // ---------- teacher mode ----------
 const isTeacher = () => S.me && S.me.role === 'teacher';
-const TEACHER_NAV = ['today', 'timetable', 'families', 'progress', 'events', 'incidents', 'roster', 'kiosk'];
 function navList() {
-  const ok = k => can(k, 'view');
+  const ok = canOpen;
   const out = [];
   NAV.forEach(x => { if (x[0] === 'hd') out.push(x); else if (ok(x[0])) out.push(x); });
   return out.filter((x, i) => x[0] !== 'hd' || (out[i + 1] && out[i + 1][0] !== 'hd'));
 }
-const mobNav = () => isTeacher() ? ['today', 'timetable', 'progress', 'incidents'] : MOBILE_NAV;
+const mobNav = () => (isTeacher() ? ['today', 'timetable', 'progress', 'incidents'] : MOBILE_NAV).filter(canOpen);
 function teacherDay() {
   const t = today(), d = dow(t), mineAll = S.classes.filter(c => c.active && c.teacher_id === S.me.id);
   const todays = d < 6 && !closedOn(t) ? (mineAll.length ? mineAll : S.classes.filter(c => c.active)).filter(c => c.day === d) : [];
@@ -2178,7 +2311,7 @@ function teacherDay() {
       ${mineAll.length ? '' : '<p class="muted small">No classes are set to you yet, so this shows them all. The owner can set the teacher on each class in Settings, Classes.</p>'}</section>
     <div class="stack">${week.length ? `<section class="card"><h2>Your week</h2><div class="list">${week.map(([dn, cs]) => `<div class="item"><div class="grow"><div class="t">${dn}</div><div class="s">${cs.map(c => `<a href="#/class/${c.id}">${fmtT(c.start_time)} ${esc(c.name)}</a>`).join(' · ')}</div></div></div>`).join('')}</div></section>` : ''}
       ${bdays.length ? `<section class="card"><h2>Birthdays this week</h2><div class="list">${bdays.map(s => `<div class="item">${avS(s)}<div class="grow"><div class="t">${esc(sname(s))}</div><div class="s">${fmtD(today().slice(0, 4) + s.dob.slice(4))}</div></div></div>`).join('')}</div></section>` : ''}
-      <section class="card"><h2>Quick links</h2><div class="row"><a class="btn" href="#/progress">${icon('progress')} Tick off skills</a><a class="btn" href="#/events">${icon('events')} Shows & exams</a></div></section></div></div>`;
+      <section class="card"><h2>Quick links</h2><div class="row"><a class="btn" href="#/learn">${icon('learn')} Instructor hub</a><a class="btn" href="#/progress">${icon('progress')} Tick off skills</a><a class="btn" href="#/events">${icon('events')} Shows & exams</a></div></section></div></div>`;
 }
 
 // ---------- opening and closing checklists ----------
@@ -2189,7 +2322,7 @@ const CHECK_DEF = {
 const setting = k => ((S.settings || []).find(x => x.key === k) || {}).value;
 const checklists = () => Object.assign({}, CHECK_DEF, setting('checklists') || {});
 function checkCard() {
-  const t = today(); if (dow(t) > 5) return '';
+  const t = today(); if (dow(t) > 5 || !may('today.checklist:read')) return '';
   const L = checklists(), list = UI.ckList || (new Date().getHours() < 15 ? 'open' : 'close');
   const ticks = (S.checklist_ticks || []).filter(x => x.date === t), done = l => L[l].filter(i => ticks.some(x => x.list === l && x.item === i)).length;
   if (!L.open.length && !L.close.length) return '';
@@ -2278,24 +2411,24 @@ const myOpen = () => (S.time_entries || []).filter(x => x.staff_id === S.me.id &
 function shiftCard() {
   const t = today(), mine = (S.shifts || []).filter(x => x.staff_id === S.me.id && x.date === t).sort((a, b) => a.start_time.localeCompare(b.start_time)), open = myOpen();
   if (!mine.length && !open) return '';
-  return `<section class="card row between" style="margin-bottom:14px"><div class="row">${icon('clock')}<div><b>${mine.length ? 'Your shift today: ' + mine.map(x => fmtT(x.start_time) + '–' + fmtT(x.end_time)).join(', ') : 'You are clocked in'}</b><div class="muted small">${open ? 'Clocked in at ' + tOf(open.clock_in) : 'Not clocked in yet'}</div></div></div>
+  return `<section class="card row between" style="margin-bottom:14px"><div class="row" style="flex-wrap:nowrap"><span class="av">${icon('clock')}</span><div><b>${mine.length ? 'Your shift today: ' + mine.map(x => fmtT(x.start_time) + '–' + fmtT(x.end_time)).join(', ') : 'You are clocked in'}</b><div class="muted small">${open ? 'Clocked in at ' + tOf(open.clock_in) : 'Not clocked in yet'}</div></div></div>
     ${open ? `<button class="btn" data-act="clock-out" data-id="${open.id}">Clock out</button>` : '<button class="btn pri" data-act="clock-in">Clock in</button>'}</section>`;
 }
 SCREENS.roster = () => {
-  const tab = UI.rTab || 'week', wk = UI.rWeek || monday(today()), days = [0, 1, 2, 3, 4, 5].map(i => addDays(wk, i));
+  const tab = may('roster.shifts:read') ? UI.rTab || 'week' : 'hours', wk = UI.rWeek || monday(today()), days = [0, 1, 2, 3, 4, 5].map(i => addDays(wk, i));
   const staff = S.staff.filter(x => x.active), sh = (S.shifts || []);
-  const tabs = `<div class="tabs"><button data-act="r-tab" data-v="week" class="${tab === 'week' ? 'on' : ''}">Roster</button><button data-act="r-tab" data-v="hours" class="${tab === 'hours' ? 'on' : ''}">${isAdmin() ? 'Hours' : 'My hours'}</button></div>`;
+  const tabs = `<div class="tabs">${may('roster.shifts:read') ? `<button data-act="r-tab" data-v="week" class="${tab === 'week' ? 'on' : ''}">Roster</button>` : ''}<button data-act="r-tab" data-v="hours" class="${tab === 'hours' ? 'on' : ''}">${may('roster.hours:read') ? 'Hours' : 'My hours'}</button></div>`;
   const nav = `<button class="btn" data-act="r-week" data-v="${addDays(wk, -7)}">‹</button><span class="b">${fmtD(wk)} – ${fmtD(addDays(wk, 5))}</span><button class="btn" data-act="r-week" data-v="${addDays(wk, 7)}">›</button>`;
   if (tab === 'week') {
-    const rows = staff.map(p => { const mine = sh.filter(x => x.staff_id === p.id && x.date >= wk && x.date <= days[5]); return `<tr><td><b>${esc(p.name)}</b><div class="muted tiny">${esc(p.role)} · ${hrs(mine.reduce((a, x) => a + shiftHrs(x), 0))}</div></td>${days.map(d => `<td class="${d === today() ? 'today' : ''}">${mine.filter(x => x.date === d).sort((a, b) => a.start_time.localeCompare(b.start_time)).map(x => isAdmin() ? `<button class="shift" data-act="shift-edit" data-id="${x.id}">${fmtT(x.start_time)}–${fmtT(x.end_time)}${x.note ? `<small>${esc(x.note)}</small>` : ''}</button>` : `<span class="shift">${fmtT(x.start_time)}–${fmtT(x.end_time)}${x.note ? `<small>${esc(x.note)}</small>` : ''}</span>`).join('')}${isAdmin() ? `<button class="shift add" data-act="shift-new" data-s="${p.id}" data-d="${d}" aria-label="Add shift">+</button>` : ''}</td>`).join('')}</tr>`; }).join('');
-    return head('Roster & hours', 'Who is on each day. Staff clock in and out on My Day.', nav + (isAdmin() ? `<button class="btn" data-act="r-copy">Copy last week</button>` : '') + (myOpen() ? `<button class="btn" data-act="clock-out" data-id="${myOpen().id}">Clock out</button>` : '<button class="btn pri" data-act="clock-in">Clock in</button>')) + tabs +
+    const rows = staff.map(p => { const mine = sh.filter(x => x.staff_id === p.id && x.date >= wk && x.date <= days[5]); return `<tr><td><b>${esc(p.name)}</b><div class="muted tiny">${esc(p.role)} · ${hrs(mine.reduce((a, x) => a + shiftHrs(x), 0))}</div></td>${days.map(d => `<td class="${d === today() ? 'today' : ''}">${mine.filter(x => x.date === d).sort((a, b) => a.start_time.localeCompare(b.start_time)).map(x => may('roster.shifts') ? `<button class="shift" data-act="shift-edit" data-id="${x.id}">${fmtT(x.start_time)}–${fmtT(x.end_time)}${x.note ? `<small>${esc(x.note)}</small>` : ''}</button>` : `<span class="shift">${fmtT(x.start_time)}–${fmtT(x.end_time)}${x.note ? `<small>${esc(x.note)}</small>` : ''}</span>`).join('')}${may('roster.shifts') ? `<button class="shift add" data-act="shift-new" data-s="${p.id}" data-d="${d}" aria-label="Add shift">+</button>` : ''}</td>`).join('')}</tr>`; }).join('');
+    return head('Roster & hours', 'Who is on each day. Staff clock in and out on My Day.', nav + (may('roster.shifts') ? `<button class="btn" data-act="r-copy">Copy last week</button>` : '') + (myOpen() ? `<button class="btn" data-act="clock-out" data-id="${myOpen().id}">Clock out</button>` : '<button class="btn pri" data-act="clock-in">Clock in</button>')) + tabs +
       `<div class="card tbl-wrap"><table class="tbl roster"><thead><tr><th>Staff</th>${days.map(d => `<th class="${d === today() ? 'today' : ''}">${DAYS[dow(d)].slice(0, 3)} ${fmtD(d).split(' ').slice(1).join(' ')}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
   }
-  const from = UI.hFrom || addDays(monday(today()), -7), to = addDays(from, 13), people = isAdmin() ? staff : staff.filter(p => p.id === S.me.id);
+  const from = UI.hFrom || addDays(monday(today()), -7), to = addDays(from, 13), people = may('roster.hours:read') ? staff : staff.filter(p => p.id === S.me.id);
   const te = (S.time_entries || []).filter(x => x.clock_in.slice(0, 10) >= from && x.clock_in.slice(0, 10) <= to);
   return head('Roster & hours', 'Clocked hours against the roster, two weeks at a time (for pay runs).', `<button class="btn" data-act="h-from" data-v="${addDays(from, -14)}">‹</button><span class="b">${fmtD(from)} – ${fmtD(to)}</span><button class="btn" data-act="h-from" data-v="${addDays(from, 14)}">›</button>`) + tabs +
     `<div class="stack">${people.map(p => { const es = te.filter(x => x.staff_id === p.id).sort((a, b) => a.clock_in.localeCompare(b.clock_in)), ro = sh.filter(x => x.staff_id === p.id && x.date >= from && x.date <= to).reduce((a, x) => a + shiftHrs(x), 0), wk = es.reduce((a, x) => a + entryHrs(x), 0);
-      return `<section class="card"><div class="sec-title"><h2>${esc(p.name)}</h2><span>${chip(hrs(wk) + ' worked', 'brand')} ${chip(hrs(ro) + ' rostered')}</span></div>${es.length ? `<div class="list">${es.map(x => `<div class="item"><div class="grow"><div class="t">${fmtD(x.clock_in.slice(0, 10))}: ${tOf(x.clock_in)} – ${x.clock_out ? tOf(x.clock_out) : chip('Still clocked in', 'warn')}</div>${x.note ? `<div class="s">${esc(x.note)}</div>` : ''}</div><b>${x.clock_out ? hrs(entryHrs(x)) : ''}</b>${isAdmin() ? `<button class="btn sm" data-act="te-edit" data-id="${x.id}">Fix</button>` : ''}</div>`).join('')}</div>` : '<p class="empty">No clock-ins in these two weeks.</p>'}</section>`; }).join('')}</div>`;
+      return `<section class="card"><div class="sec-title"><h2>${esc(p.name)}</h2><span>${chip(hrs(wk) + ' worked', 'brand')} ${chip(hrs(ro) + ' rostered')}</span></div>${es.length ? `<div class="list">${es.map(x => `<div class="item"><div class="grow"><div class="t">${fmtD(x.clock_in.slice(0, 10))}: ${tOf(x.clock_in)} – ${x.clock_out ? tOf(x.clock_out) : chip('Still clocked in', 'warn')}</div>${x.note ? `<div class="s">${esc(x.note)}</div>` : ''}</div><b>${x.clock_out ? hrs(entryHrs(x)) : ''}</b>${may('roster.hours') ? `<button class="btn sm" data-act="te-edit" data-id="${x.id}">Fix</button>` : ''}</div>`).join('')}</div>` : '<p class="empty">No clock-ins in these two weeks.</p>'}</section>`; }).join('')}</div>`;
 };
 const shiftForm = (x = {}) => modal(x.id ? 'Edit shift' : 'Add shift', `<form class="form" data-form="shift" data-id="${x.id || ''}">${field('Who', `<select name="staff_id">${S.staff.filter(p => p.active).map(p => opt(p.id, p.name, x.staff_id)).join('')}</select>`)}${field('Date', inp('date', x.date, 'date', 'required'))}${field('Starts', inp('start_time', (x.start_time || '15:30').slice(0, 5), 'time', 'required'))}${field('Ends', inp('end_time', (x.end_time || '19:30').slice(0, 5), 'time', 'required'))}${field('Note', inp('note', x.note, 'text', 'placeholder="e.g. front desk, Acro classes"'), 'full')}
   <div class="full row"><button class="btn pri">Save</button>${x.id ? `<button type="button" class="btn danger" data-act="shift-del" data-id="${x.id}">Delete shift</button>` : ''}</div></form>`);
@@ -2341,13 +2474,13 @@ SCREENS.shop = () => {
   const pr = id => (S.products || []).find(x => x.id === id) || {};
   const sold = moves.filter(m => m.reason === 'sale' && m.at.slice(0, 7) === t.slice(0, 7)).reduce((a, m) => a + -m.change * Number(pr(m.product_id).price || 0), 0);
   const low = ps.filter(x => x.active && x.stock <= x.low_at);
-  return head('Shop & stock', 'Uniform, merch and costume stock. Tap Sold when something goes out the door.', isAdmin() ? `<button class="btn pri" data-act="prod-new">${icon('plus')} Add product</button>` : '') +
+  return head('Shop & stock', 'Uniform, merch and costume stock. Tap Sold when something goes out the door.', may('shop.products') ? `<button class="btn pri" data-act="prod-new">${icon('plus')} Add product</button>` : '') +
     `<div class="kpis"><div class="kpi ${low.length ? 'hot' : 'zero'}"><b>${low.length}</b><span>running low</span></div><div class="kpi"><b>${money(sold)}</b><span>sold this month</span></div><div class="kpi"><b>${money(ps.reduce((a, x) => a + Math.max(0, x.stock) * Number(x.price || 0), 0))}</b><span>stock on the shelf</span></div></div>
     ${ps.length ? cats.map(c => `<h3 style="margin:14px 0 8px">${esc(c)}</h3><div class="card"><div class="list">${ps.filter(x => x.category === c).sort((a, b) => a.name.localeCompare(b.name) || String(a.size || '').localeCompare(String(b.size || ''), undefined, { numeric: true })).map(x => `<div class="item stack-m"><div class="grow"><div class="t">${esc(x.name)}${x.size ? ' · ' + esc(x.size) : ''} ${x.active ? '' : chip('Not for sale')}</div><div class="s">${money(x.price)}</div></div>
-      ${chip(x.stock + ' in stock', x.stock <= 0 ? 'err' : x.stock <= x.low_at ? 'warn' : 'ok')}<div class="acts"><button class="btn sm pri" data-act="stock" data-id="${x.id}" data-k="sale" ${x.stock > 0 ? '' : 'disabled'}>Sold</button><button class="btn sm" data-act="stock" data-id="${x.id}" data-k="restock">Restock</button>${isAdmin() ? `<button class="btn sm" data-act="prod-edit" data-id="${x.id}">Edit</button>` : ''}</div></div>`).join('')}</div></div>`).join('')
-      : `<div class="card">${emptyCard('shop', 'No products yet', isAdmin() ? 'Add uniform items, merch or costume pieces with how many you have.' : 'The owner adds products here.')}</div>`}
+      ${chip(x.stock + ' in stock', x.stock <= 0 ? 'err' : x.stock <= x.low_at ? 'warn' : 'ok')}<div class="acts"><button class="btn sm pri" data-act="stock" data-id="${x.id}" data-k="sale" ${x.stock > 0 ? '' : 'disabled'}>Sold</button><button class="btn sm" data-act="stock" data-id="${x.id}" data-k="restock">Restock</button>${may('shop.products') ? `<button class="btn sm" data-act="prod-edit" data-id="${x.id}">Edit</button>` : ''}</div></div>`).join('')}</div></div>`).join('')
+      : `<div class="card">${emptyCard('shop', 'No products yet', may('shop.products') ? 'Add uniform items, merch or costume pieces with how many you have.' : 'The owner adds products here.')}</div>`}
     ${moves.length ? `<h3 style="margin:18px 0 8px">Recent</h3><div class="card"><div class="list">${moves.slice(0, 15).map(m => { const p = pr(m.product_id); return `<div class="item"><div class="grow"><div class="t">${m.change > 0 ? '+' : ''}${m.change} ${esc(p.name || '')}${p.size ? ' (' + esc(p.size) + ')' : ''}</div><div class="s">${{ sale: 'Sold', restock: 'Restocked', adjust: 'Stock count', costume: 'Costume' }[m.reason]}${m.family_id ? ' to ' + esc(fname(fam(m.family_id))) : ''}${m.note ? ' · ' + esc(m.note) : ''} · ${esc(((S._staff[m.by] || {}).name || '').split(' ')[0])} ${fmtTS(m.at)}</div></div></div>`; }).join('')}</div></div>` : ''}
-    ${isAdmin() ? `<p><label class="check"><input type="checkbox" data-act="shop-all" ${UI.shopAll ? 'checked' : ''}> Show products not for sale</label></p>` : ''}`;
+    ${may('shop.products') ? `<p><label class="check"><input type="checkbox" data-act="shop-all" ${UI.shopAll ? 'checked' : ''}> Show products not for sale</label></p>` : ''}`;
 };
 const prodForm = (x = {}) => modal(x.id ? 'Edit product' : 'Add product', `<form class="form" data-form="product" data-id="${x.id || ''}">${field('Name', inp('name', x.name, 'text', 'required placeholder="e.g. Ascendance leotard"'), 'full')}${field('Category', inp('category', x.category || 'Uniform', 'text', 'list="pcats"'))}<datalist id="pcats">${['Uniform', 'Merch', 'Costume', 'Shoes', 'Drinks & snacks'].map(c => `<option value="${c}">`).join('')}</datalist>${field('Size', inp('size', x.size, 'text', 'placeholder="e.g. Child 8"'))}
   ${field('Price', inp('price', x.price ?? '', 'number', 'min="0" step="0.01" required'))}${x.id ? field('Stock count (if you just counted)', inp('count', x.stock, 'number')) : field('How many you have', inp('count', 0, 'number', 'min="0"'))}${field('Warn me at', inp('low_at', x.low_at ?? 2, 'number', 'min="0"'))}<label class="check"><input type="checkbox" name="active" ${x.active !== false ? 'checked' : ''}> For sale</label>
@@ -2504,7 +2637,7 @@ async function efcImport(list) {
   await refresh(['families', 'students']);
   return { fams: newFams.length, kids: newKids.length, famOf };
 }
-const efcNotice = () => { const n = efcMissing().length; return n && isAdmin() ? `<div class="card" style="border-color:var(--brand);margin-bottom:14px"><div class="row between"><div><b>${n} EFC ${n === 1 ? 'member isn\'t' : 'members aren\'t'} in the hub yet.</b><div class="small muted">Add them so you can find them for holds, cancellations, rolls and messages. Nothing changes in EFC.</div></div><button class="btn pri" data-act="efc-import-all">Add them to the hub</button></div></div>` : ''; };
+const efcNotice = () => { const n = efcMissing().length; return n && may(NEED['efc-import-all']) ? `<div class="card" style="border-color:var(--brand);margin-bottom:14px"><div class="row between"><div><b>${n} EFC ${n === 1 ? 'member isn\'t' : 'members aren\'t'} in the hub yet.</b><div class="small muted">Add them so you can find them for holds, cancellations, rolls and messages. Nothing changes in EFC.</div></div><button class="btn pri" data-act="efc-import-all">Add them to the hub</button></div></div>` : ''; };
 const efcPickList = q => {
   const d = q.replace(/\D/g, ''), seen = new Set(), out = [];
   for (const m of efcMissing()) {
@@ -2801,7 +2934,7 @@ function hfCheck(H) {
   if (v.outcome === 'stay') return !R.complaint && !v.offer ? 'Choose the offer that kept them.' : '';
   if (!R.complaint && !v.offer) return 'Choose what you offered.';
   if (!v.ein) return 'Choose whether they have emailed their notice.';
-  if (v.ein === 'inperson' && !isAdmin()) return 'Only the owner or an admin can take notice in person. Ask them to email instead.';
+  if (v.ein === 'inperson' && !may('memberships.inperson')) return 'Your permissions don\'t include taking notice in person. Ask them to email instead.';
   if (!/@/.test(v.email || '')) return 'Add their email: the form is emailed to them to sign.';
   if (cxShort(v) && !v.push) return 'Choose how they took the notice.';
   return '';
@@ -2908,7 +3041,7 @@ function hlCard(h) {
     ${h.cert_file ? hcRow('Medical certificate ', `<a href="#" data-act="cert-view" data-id="${h.id}">Uploaded by the family</a>`) : ''}
     ${h.words ? `<p class="note">Family's words: ${esc(h.words)}</p>` : ''}${h.staff_note ? `<p class="note">Staff notes: ${esc(h.staff_note)}</p>` : ''}
     ${ext && g === 'efc' ? `<p class="note">Extension: in EFC, change the date billing restarts to ${esc(fmtD(h.end_date))}.</p>` : ''}
-    ${g ? `<div class="chips" style="margin-top:8px">${g === 'waiting' && !can('memberships', 'approve') && can('memberships', 'edit') ? `<button type="button" class="tg" data-act="rec-open" data-k="hold" data-id="${h.id}">Recommend to the owner</button>` : ''}${g === 'waiting' ? (can('memberships', 'approve') ? B('approve', 'Approve', 1) + `<button type="button" class="tg" data-act="hl-open" data-id="${h.id}" data-m="dates">Change dates and approve</button>` + B('decline', 'Decline') : '<span class="tsum">The owner approves or declines this.</span>') : ''}
+    ${g ? `<div class="chips" style="margin-top:8px">${g === 'waiting' && !may('memberships.holds_approve') ? `<button type="button" class="tg" data-act="rec-open" data-k="hold" data-id="${h.id}">Recommend to the owner</button>` : ''}${g === 'waiting' ? (may('memberships.holds_approve') ? B('approve', 'Approve', 1) + `<button type="button" class="tg" data-act="hl-open" data-id="${h.id}" data-m="dates">Change dates and approve</button>` + B('decline', 'Decline') : '<span class="tsum">An owner approves or declines this.</span>') : ''}
       ${g === 'sign' ? B('resend', 'Resend signing link', 1) + B('paper', 'Signed on paper') + B('efc', 'Done in EFC anyway') : ''}${g === 'cert' ? B('cert', 'Certificate received', 1) : ''}${g === 'efc' ? B('efc', 'Done in EFC', 1) : ''}
       ${g === 'resume' || g === 'onhold' ? B('resume', 'Restarted in EFC', g === 'resume') : ''}${canExt ? `<button type="button" class="tg" data-act="hl-open" data-id="${h.id}" data-m="extend">Extend this hold</button>` : ''}
       <button type="button" class="tg" data-act="hl-open" data-id="${h.id}" data-m="edit">Edit hold</button>${B('cancelling', 'Cancelling instead')}</div>` : `<p class="tsum" style="margin-top:6px">${st(h.status)}</p>`}
@@ -2943,10 +3076,10 @@ function cxCard(c) {
     ${c.efc_done_at ? hcRow('Done in EFC ', esc(fmtTS(c.efc_done_at)) + (c.efc_done_by ? ' by ' + esc(c.efc_done_by) : '')) : ''}
     ${sg ? hcRow('Signed ', esc(fmtTS(sg.signed_at)) + ' by ' + esc(sg.signed_name) + ` · <a href="#" data-act="sr-view" data-id="${sg.id}">Signed copy</a>`) : sr ? hcRow('Not signed yet · ', `link for ${esc(f.email || 'no email')} · <a href="#" data-act="copy-link" data-token="${sr.token}">Copy signing link</a>`) : ''}
     ${c.words ? `<p class="note">${esc(c.words)}</p>` : ''}${c.complaint_outcome ? hcRow('Complaint outcome: ', esc(c.complaint_outcome)) : ''}${c.staff_note ? `<p class="note">Staff notes: ${esc(c.staff_note)}</p>` : ''}
-    ${g ? `<div class="bkf">${c.complaint && !c.complaint_outcome ? `<label class="hf-l">Complaint: what happened, and how it was resolved<input id="cx_note_${c.id}"></label>` : ''}${sg2 ? `<label class="hf-l">Date their email came in<input type="date" id="cx_date_${c.id}" value="${t}" max="${t}"></label>` : ''}${c.last_payment && !sg2 && isAdmin() ? `<label class="hf-l">New last payment date (only if changing it)<input type="date" id="cx_date_${c.id}"></label>` : ''}
+    ${g ? `<div class="bkf">${c.complaint && !c.complaint_outcome ? `<label class="hf-l">Complaint: what happened, and how it was resolved<input id="cx_note_${c.id}"></label>` : ''}${sg2 ? `<label class="hf-l">Date their email came in<input type="date" id="cx_date_${c.id}" value="${t}" max="${t}"></label>` : ''}${c.last_payment && !sg2 && may('memberships.lastpay') ? `<label class="hf-l">New last payment date (only if changing it)<input type="date" id="cx_date_${c.id}"></label>` : ''}
       <label class="hf-l">Saved by<select id="cx_by_${c.id}">${opt('', 'Me')}${S.staff.filter(s => s.active && s.id !== S.me.id).map(s => opt(s.name.split(' ')[0], s.name.split(' ')[0])).join('')}</select></label></div>
-    <div class="chips" style="margin-top:8px">${g === 'awaiting' && !can('memberships', 'approve') && can('memberships', 'edit') ? `<button type="button" class="tg" data-act="rec-open" data-k="cancel" data-id="${c.id}">Recommend to the owner</button>` : ''}${g === 'awaiting' && can('memberships', 'approve') ? `<button type="button" class="btn pri sm" data-act="cx-early" data-id="${c.id}" data-v="1">Approve early stop</button><button type="button" class="tg" data-act="cx-early" data-id="${c.id}" data-v="">Hold to ${noticeDays()} days</button>` : ''}
-      ${c.complaint && !c.complaint_outcome ? `<button type="button" class="tg" data-act="cx-a" data-a="complaint" data-id="${c.id}">Save complaint outcome</button>` : ''}${sg2 ? `<button type="button" class="btn pri sm" data-act="cx-a" data-a="email" data-id="${c.id}">Email received</button>` : ''}${c.last_payment && !sg2 && isAdmin() ? `<button type="button" class="tg" data-act="cx-a" data-a="lastpay" data-id="${c.id}">Change last payment</button>` : ''}
+    <div class="chips" style="margin-top:8px">${g === 'awaiting' && !may('memberships.cancels_approve') ? `<button type="button" class="tg" data-act="rec-open" data-k="cancel" data-id="${c.id}">Recommend to the owner</button>` : ''}${g === 'awaiting' && may('memberships.cancels_approve') ? `<button type="button" class="btn pri sm" data-act="cx-early" data-id="${c.id}" data-v="1">Approve early stop</button><button type="button" class="tg" data-act="cx-early" data-id="${c.id}" data-v="">Hold to ${noticeDays()} days</button>` : ''}
+      ${c.complaint && !c.complaint_outcome ? `<button type="button" class="tg" data-act="cx-a" data-a="complaint" data-id="${c.id}">Save complaint outcome</button>` : ''}${sg2 ? `<button type="button" class="btn pri sm" data-act="cx-a" data-a="email" data-id="${c.id}">Email received</button>` : ''}${c.last_payment && !sg2 && may('memberships.lastpay') ? `<button type="button" class="tg" data-act="cx-a" data-a="lastpay" data-id="${c.id}">Change last payment</button>` : ''}
       ${act ? `<button type="button" class="btn pri sm" data-act="cx-a" data-a="efc" data-id="${c.id}">Done in EFC</button>` : ''}${!sg && sr && f.email ? `<button type="button" class="tg" data-act="cx-a" data-a="resend" data-id="${c.id}">Resend signing link</button>` : ''}
       ${['waiting', 'awaiting', 'sent', 'signed'].includes(c.status) ? `<button type="button" class="tg" data-act="cx-a" data-a="withdrawn" data-id="${c.id}">Changed their mind</button><button type="button" class="tg" data-act="cx-a" data-a="saved" data-id="${c.id}">Saved: they're staying</button>` : ''}</div>` : `<p class="tsum" style="margin-top:6px">${st(c.status)}</p>`}</div>`;
 }
@@ -2975,13 +3108,14 @@ function cancelsSection() {
   return h;
 }
 function historySection() {
-  const rows = [...S.holds.filter(h => !holdStage(h)).map(r => ({ r, k: 'hold' })), ...S.cancellations.filter(c => !cxStage(c)).map(r => ({ r, k: 'cancel' }))].sort((a, b) => (b.r.created_at || '').localeCompare(a.r.created_at || ''));
+  const rows = [...(may('memberships.holds:read|memberships.holds_approve') ? S.holds : []).filter(h => !holdStage(h)).map(r => ({ r, k: 'hold' })), ...S.cancellations.filter(c => !cxStage(c)).map(r => ({ r, k: 'cancel' }))].sort((a, b) => (b.r.created_at || '').localeCompare(a.r.created_at || ''));
   return rows.length ? rows.map(({ r, k }) => k === 'hold' ? hlCard(r) : cxCard(r)).join('') : '<div class="box"><p style="margin:0">Nothing here yet.</p></div>';
 }
 SCREENS.memberships = () => {
-  const tab = UI.memTab || 'holds';
+  const seen = [['holds', 'memberships.holds:read|memberships.holds_approve'], ['cancels', 'memberships.cancels:read|memberships.cancels_approve'], ['changes', 'memberships.changes:read']].filter(x => may(x[1])).map(x => x[0]).concat('hist');
+  const tab = seen.includes(UI.memTab) ? UI.memTab : seen[0];
   const nH = S.holds.filter(h => { const g = holdStage(h); return g && g !== 'onhold'; }).length, nC = S.cancellations.filter(c => cxStage(c)).length, nM = S.changes.filter(c => ['sent', 'signed'].includes(c.status)).length;
-  const T = (k, l, n) => `<button type="button" class="tg" data-act="mem-tab" data-v="${k}" aria-pressed="${tab === k}">${l}${n ? ` <small>${n}</small>` : ''}</button>`;
+  const T = (k, l, n) => !seen.includes(k) ? '' : `<button type="button" class="tg" data-act="mem-tab" data-v="${k}" aria-pressed="${tab === k}">${l}${n ? ` <small>${n}</small>` : ''}</button>`;
   let body;
   if (tab === 'changes') {
     const rows = S.changes.filter(r => UI.memHist ? !['sent', 'signed'].includes(r.status) : ['sent', 'signed'].includes(r.status)).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
@@ -3021,7 +3155,6 @@ Object.assign(ACT, {
   'cx-tab': d => { UI.cxTab = d.v; draw(); },
   'hl-open': d => { UI.hlOpen = d.id ? { id: d.id, mode: d.m } : null; UI.keepScroll = true; draw(); },
   'hl-approve': d => guard(async () => {
-    if (!can('memberships', 'approve')) return toast('Only an owner can approve holds. Use Recommend to the owner.');
     const h = S.holds.find(x => x.id === d.id); if (!h || h.status !== 'waiting') return;
     const p = { status: 'sent', approved_by: meFirst(), approved_at: new Date().toISOString() };
     if (d.dates) { const s0 = $('#hl_s').value, e0 = $('#hl_e').value; if (!s0 || !e0 || e0 <= s0) return toast('Check the dates: the hold must end after it starts.');
@@ -3029,7 +3162,7 @@ Object.assign(ACT, {
     await DB.update('holds', h.id, p); UI.hlOpen = null; await load(['holds', 'sign_requests']);
     await holdSend(S.holds.find(x => x.id === h.id)); audit('hold_approved', { ref: h.ref }); await refresh();
   }, 'Approved. The agreement is ready for the family to sign.'),
-  'hl-decline': d => { if (!can('memberships', 'approve')) return toast('Only an owner can decline a hold. Use Recommend to the owner.'); if (!confirm('Decline this hold? It is acted on straight away. Please call the family to let them know and talk through the options.')) return; guard(async () => {
+  'hl-decline': d => { if (!confirm('Decline this hold? It is acted on straight away. Please call the family to let them know and talk through the options.')) return; guard(async () => {
     const h = S.holds.find(x => x.id === d.id); await DB.update('holds', h.id, { status: 'declined', approved_by: meFirst() + ' (declined)', approved_at: new Date().toISOString() });
     if (h.extends) await DB.update('holds', h.extends, { extended_by: null });
     audit('hold_declined', { ref: h.ref }); await refresh();
@@ -3067,7 +3200,6 @@ Object.assign(ACT, {
     toast(meets ? `Saved as ${n.ref} (${total} weeks in total). The extension agreement is ready for the family to sign.` : `Saved as ${n.ref}. Sent to the owner to approve.`);
   }),
   'cx-early': d => guard(async () => {
-    if (!can('memberships', 'approve')) return toast('Only an owner can decide this. Use Recommend to the owner.');
     const c = S.cancellations.find(x => x.id === d.id), back = signedOf(c) ? 'signed' : 'sent';
     if (d.v) { await DB.update('cancellations', c.id, { status: back, early: true, last_class: c.wanted_last, last_payment: c.wanted_last, approved_by: meFirst(), approved_at: new Date().toISOString() });
       await load(['cancellations']); const nc = S.cancellations.find(x => x.id === c.id); await queue('cancel_earlystop', fam(c.family_id), cxVars(nc), 'cancel_earlystop:' + c.id); }
@@ -3216,7 +3348,7 @@ SCREENS.automations = () => {
   const stat = c => { const l = all.filter(a => a.channel === c); return `<div><b>${l.filter(a => a.mode === 'send').length}</b> of ${l.length} ${c === 'sms' ? 'texts' : 'emails'} on · ${l.filter(a => a.approved_at).length} approved</div>`; };
   const master = `<section class="card ap-master"><div class="row between" style="gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="margin:0">Sending ${sending ? chip('On', 'ok') : chip('Off', 'warn')}</h2>
     <p class="muted small" style="margin:4px 0 0">${sending ? 'Messages switched on go to families between 8am and 8pm, and family emails you start go out. Everything else is kept on record only.' : 'Nothing goes to families on its own: no automatic texts or emails, no family email sends, no daily email. Messages are still prepared and kept on record, so you can see what would have gone. Replying to a family yourself still works.'}</p></div>
-    ${isOwner() ? `<button class="btn ${sending ? '' : 'pri'}" data-act="ghl-send-on" data-v="${sending ? '' : '1'}">${sending ? 'Switch sending off' : 'Switch sending on'}</button>` : '<span class="muted small">Only an owner can switch sending on.</span>'}</div>
+    ${may('automations.sending') ? `<button class="btn ${sending ? '' : 'pri'}" data-act="ghl-send-on" data-v="${sending ? '' : '1'}">${sending ? 'Switch sending off' : 'Switch sending on'}</button>` : '<span class="muted small">Your permissions don\'t include this switch.</span>'}</div>
     <div class="ap-stats">${stat('sms')}${stat('email')}</div></section>`;
   const tabs = `<div class="row between" style="margin:4px 0 12px;flex-wrap:wrap;gap:8px"><div class="tabs" style="margin:0">${[['sms', 'Texts'], ['email', 'Emails']].map(([k, l]) => `<button data-act="ap-tab" data-v="${k}" class="${ch === k ? 'on' : ''}">${l} (${all.filter(a => a.channel === k).length})</button>`).join('')}</div>
     <a class="btn" href="#/workflows">${icon('automations')} Workflows map</a></div>`;
@@ -3224,41 +3356,41 @@ SCREENS.automations = () => {
     const list = all.filter(a => a.channel === ch && a.flow === k);
     if (!list.length && !TRIGGERS[k]) return '';
     return `<div class="ap-grp"><h3><span>${esc(l)} <span class="muted small" style="font-weight:400">${list.filter(a => a.mode === 'send').length} of ${list.length} on</span></span>
-      ${isAdmin() && TRIGGERS[k] ? `<button class="btn sm" data-act="wf-new" data-flow="${k}" data-ch="${ch}">${icon('plus')} New ${ch === 'sms' ? 'text' : 'email'}</button>` : ''}</h3>
+      ${may('workflows.list') && TRIGGERS[k] ? `<button class="btn sm" data-act="wf-new" data-flow="${k}" data-ch="${ch}">${icon('plus')} New ${ch === 'sms' ? 'text' : 'email'}</button>` : ''}</h3>
       ${list.length ? list.map(apRow).join('') : `<div class="ap-row" style="cursor:default"><span class="muted small">No ${ch === 'sms' ? 'texts' : 'emails'} here yet.</span></div>`}</div>`;
   }).join('');
   return head('Texts & emails', 'Every text and email the hub can send, by section. All of them start switched off. Tap one to read the exact wording, approve it, and switch it on.') + master + tabs + groups;
 };
 function apRow(a) {
-  const wf = a.workflow && wfOf(a.workflow), canOn = isOwner() && a.approved_at;
+  const wf = a.workflow && wfOf(a.workflow), canOn = may('automations.approve') && a.approved_at;
   const prev = render(a.subject ? a.subject + ': ' + a.body : a.body, SAMPLE).replace(/\s+/g, ' ');
   return `<div class="ap-row" data-act="auto-edit" data-k="${esc(a.key)}"><div class="t"><div class="n">${esc(a.name)} ${a.audience === 'staff' ? '<span class="chip">To staff</span>' : a.marketing === false ? '' : '<span class="chip">Marketing</span>'} ${wf ? `<span class="chip">${esc(wf.name)}</span>` : a.custom ? '<span class="chip">Built in the hub</span>' : ''}</div>
     <div class="w">${esc(whenText(a))}</div><div class="p">${esc(prev.slice(0, 180))}</div></div>
     <div class="row" style="gap:8px;flex:none">${apprChip(a)} ${modeChip(a)}
-    <button type="button" class="ap-sw ${a.mode === 'send' ? 'on' : ''}" role="switch" aria-checked="${a.mode === 'send'}" aria-label="Switch ${esc(a.name)} on or off" title="${a.approved_at ? (isOwner() ? 'Switch on or off' : 'Only an owner can switch messages on') : 'Approve the wording first'}" data-act="ap-sw" data-k="${esc(a.key)}" ${a.mode === 'send' ? (isAdmin() ? '' : 'disabled') : (canOn ? '' : 'disabled')}><i></i></button></div></div>`;
+    <button type="button" class="ap-sw ${a.mode === 'send' ? 'on' : ''}" role="switch" aria-checked="${a.mode === 'send'}" aria-label="Switch ${esc(a.name)} on or off" title="${a.approved_at ? (may('automations.approve') ? 'Switch on or off' : 'Your permissions don\'t include switching messages on') : 'Approve the wording first'}" data-act="ap-sw" data-k="${esc(a.key)}" ${a.mode === 'send' ? (may(NEED['ap-sw']) ? '' : 'disabled') : (canOn ? '' : 'disabled')}><i></i></button></div></div>`;
 }
 
 // the message editor (replaces the old one): wording, preview, when it sends, approve, on/off
 function autoForm(a) {
   if (!a) return;
-  const ro = isAdmin() ? '' : 'readonly', wf = a.workflow && wfOf(a.workflow);
+  const ed = may('automations.wording'), appr = may('automations.approve'), ro = ed ? '' : 'readonly', wf = a.workflow && wfOf(a.workflow);
   const vars = Object.keys(SAMPLE).map(k => `<code>{${k}}</code>`).join(' ');
   modal(a.name, `<form class="form" data-form="auto" data-k="${esc(a.key)}">
     <div class="full row" style="gap:8px;flex-wrap:wrap">${chip(a.channel === 'sms' ? 'Text' : 'Email', 'brand')} ${chip(secName(a.flow))} ${a.audience === 'staff' ? chip('To staff') : chip('To the family')} ${wf ? chip('Workflow: ' + wf.name) : ''} ${apprChip(a)} ${modeChip(a)}</div>
     <p class="full small" style="margin:0"><b>When it sends:</b> ${esc(whenText(a))}</p>
     ${a.custom ? field('Name', inp('name', a.name, 'text', ro + ' required')) + field(a.trigger === 'away' ? 'Days away from class' : 'Days', inp('trigger_days', a.trigger_days, 'number', ro + ' min="0" max="400"')) : ''}
     ${a.channel === 'email' ? field('Subject', inp('subject', a.subject, 'text', ro + ' data-preview'), 'full') : ''}
-    ${a.audience === 'staff' ? '' : `<label class="check full"><input type="checkbox" name="marketing" data-preview ${a.marketing === false ? '' : 'checked'} ${isOwner() ? '' : 'disabled'}> <span>This is marketing <span class="muted small">(news, offers, reminders to come back). It gets ${a.channel === 'sms' ? '"Reply STOP to opt out"' : 'an unsubscribe link'} and never goes to families who opted out. Untick only for messages about something they already have, like a booking or a hold.</span></span></label>`}
+    ${a.audience === 'staff' ? '' : `<label class="check full"><input type="checkbox" name="marketing" data-preview ${a.marketing === false ? '' : 'checked'} ${ed && appr ? '' : 'disabled'}> <span>This is marketing <span class="muted small">(news, offers, reminders to come back). It gets ${a.channel === 'sms' ? '"Reply STOP to opt out"' : 'an unsubscribe link'} and never goes to families who opted out. Untick only for messages about something they already have, like a booking or a hold.</span></span></label>`}
     ${field(a.channel === 'sms' ? 'Text' : 'Email', `<textarea name="body" rows="10" ${ro} data-preview style="min-height:${a.channel === 'sms' ? 120 : 260}px">${esc(a.body)}</textarea>`, 'full')}
     <p class="muted small full">Fill-ins: ${vars}</p>
-    ${isAdmin() && !DB.demo ? `<div class="full"><button type="button" class="btn sm" data-act="ai-wording" data-k="${esc(a.key)}">Ask Claude for better wording</button><div id="aiOpts"></div></div>` : ''}
+    ${!DB.demo ? `<div class="full"><button type="button" class="btn sm" data-act="ai-wording" data-k="${esc(a.key)}">Ask Claude for better wording</button><div id="aiOpts"></div></div>` : ''}
     <div class="full"><h3>Exactly what the family gets (Sample family)</h3><div class="card flat msg" style="margin-top:6px" id="autoPrev"></div></div>
-    ${isAdmin() ? `<div class="full row" style="flex-wrap:wrap;gap:8px"><button class="btn pri">Save wording</button>
-      ${isOwner() && !a.approved_at ? `<button type="button" class="btn" data-act="auto-approve" data-k="${esc(a.key)}">Approve as is</button>` : ''}
-      ${isOwner() && a.approved_at && a.mode !== 'send' ? `<button type="button" class="btn" data-act="auto-mode" data-k="${esc(a.key)}" data-v="send">Switch on</button>` : ''}
+    ${ed || appr ? `<div class="full row" style="flex-wrap:wrap;gap:8px"><button class="btn pri">Save wording</button>
+      ${appr && !a.approved_at ? `<button type="button" class="btn" data-act="auto-approve" data-k="${esc(a.key)}">Approve as is</button>` : ''}
+      ${appr && a.approved_at && a.mode !== 'send' ? `<button type="button" class="btn" data-act="auto-mode" data-k="${esc(a.key)}" data-v="send">Switch on</button>` : ''}
       ${a.mode === 'send' ? `<button type="button" class="btn" data-act="auto-mode" data-k="${esc(a.key)}" data-v="record">Switch off</button>` : ''}
       ${a.custom ? `<button type="button" class="btn" style="margin-left:auto" data-act="wf-step-del" data-k="${esc(a.key)}">Delete</button>` : ''}</div>
-      <p class="muted small full">${isOwner() ? 'Saving new wording or timing clears the approval: approve it again before it can send.' : 'An owner approves the wording and switches it on. Saving new wording clears any approval.'}</p>` : ''}
+      <p class="muted small full">${appr ? 'Saving new wording or timing clears the approval: approve it again before it can send.' : 'An owner approves the wording and switches it on. Saving new wording clears any approval.'}</p>` : ''}
     ${linkCheck(a)}</form>`, { wide: true, nofocus: true });
   autoPreview();
 }
@@ -3273,7 +3405,7 @@ FORMS.auto = async (f, v) => {
   const a = S._auto[f.dataset.k];
   if (a.channel === 'sms' && hasEmoji(v.body)) { toast('Remove the emoji first: texts must not have emoji'); return; }
   const patch = { subject: blank(v.subject), body: v.body };
-  if (isOwner() && a.audience !== 'staff') patch.marketing = !!v.marketing;
+  if (may('automations.approve') && a.audience !== 'staff') patch.marketing = !!v.marketing;
   if (a.custom) { patch.name = v.name || a.name; patch.trigger_days = Math.max(0, parseInt(v.trigger_days, 10) || 0); }
   const changed = patch.body !== a.body || (patch.subject || null) !== (a.subject || null) || (a.custom && patch.trigger_days !== a.trigger_days);
   if (changed) { patch.approved_at = null; patch.approved_by = null; if (a.mode === 'send') patch.mode = 'record'; }
@@ -3284,14 +3416,13 @@ Object.assign(ACT, {
   'ap-tab': d => { UI.apTab = d.v; draw(); },
   'ap-sw': (d, el) => ACT['auto-mode']({ k: d.k, v: el.classList.contains('on') ? 'record' : 'send' }),
   'auto-approve': d => guard(async () => {
-    if (!isOwner()) { toast('Only an owner can approve a message'); return; }
     await DB.update('automations', { key: d.k }, { approved_by: S.me.id, approved_at: new Date().toISOString() });
     audit('automation_approved', { key: d.k }); closeModal(); await refresh(['automations', 'workflows']);
   }, 'Approved. Switch it on when you want it to send.'),
   'auto-mode': d => guard(async () => {
     const a = S._auto[d.k];
     if (d.v === 'send' && !a.approved_at) { toast('Approve the wording first'); draw(); return; }
-    if (d.v === 'send' && !isOwner()) { toast('Only an owner can switch a message on'); draw(); return; }
+    if (d.v === 'send' && !may('automations.approve')) { toast(NO_PERM); draw(); return; }
     await DB.update('automations', { key: d.k }, { mode: d.v }); audit('automation_mode', { key: d.k, mode: d.v });
     closeModal(); await refresh(['automations']);
     if (d.v === 'send' && !(S.ghl && S.ghl.send_on)) toast('Switched on. Sending is still off overall, so it is only recorded until an owner switches sending on.');
@@ -3317,16 +3448,16 @@ SCREENS.workflows = () => {
   const mine = (S.workflows || []).map(w => {
     const steps = S.automations.filter(a => a.workflow === w.id && a.flow !== 'archived').sort((a, b) => (TRIG[w.trigger] && TRIG[w.trigger][1].startsWith('before') ? b.trigger_days - a.trigger_days : a.trigger_days - b.trigger_days));
     let prev = null;
-    return `<article class="wf"><div class="row between"><h3>${esc(w.name)}</h3>${isAdmin() ? `<button class="btn sm" data-act="wf-edit" data-id="${w.id}">Edit</button>` : ''}</div><p class="muted small" style="margin:0">${esc(secName(w.flow))}${w.notes ? ' · ' + esc(w.notes) : ''}</p>
+    return `<article class="wf"><div class="row between"><h3>${esc(w.name)}</h3>${may('workflows.list') ? `<button class="btn sm" data-act="wf-edit" data-id="${w.id}">Edit</button>` : ''}</div><p class="muted small" style="margin:0">${esc(secName(w.flow))}${w.notes ? ' · ' + esc(w.notes) : ''}</p>
       <div class="wf-flow"><div class="wf-node trig">${esc(trigFirst(w.trigger))}</div>
       ${steps.map(a => { const gap = prev == null ? a.trigger_days : Math.abs(a.trigger_days - prev); prev = a.trigger_days;
         return `<div class="wf-line"></div><div class="wf-node wait">${esc(trigText(a.trigger || w.trigger, a.trigger_days))}</div><div class="wf-line"></div>
         <div class="wf-node" data-act="auto-edit" data-k="${esc(a.key)}"><div class="r"><span>${a.channel === 'sms' ? 'Text' : 'Email'}: <b>${esc(a.name)}</b></span><span>${apprChip(a)} ${modeChip(a)}</span></div></div>`; }).join('')}
-      </div>${isAdmin() ? `<div class="row wf-add" style="gap:8px"><button class="btn sm" data-act="wf-step" data-id="${w.id}" data-ch="sms">${icon('plus')} Text</button><button class="btn sm" data-act="wf-step" data-id="${w.id}" data-ch="email">${icon('plus')} Email</button></div>` : ''}</article>`;
+      </div>${may('workflows.list') ? `<div class="row wf-add" style="gap:8px"><button class="btn sm" data-act="wf-step" data-id="${w.id}" data-ch="sms">${icon('plus')} Text</button><button class="btn sm" data-act="wf-step" data-id="${w.id}" data-ch="email">${icon('plus')} Email</button></div>` : ''}</article>`;
   }).join('');
   return head('Workflows', 'How each part of the hub talks to families: what starts it, the wait, and each text or email in order. Build your own below. Everything here follows Texts & emails: nothing sends until it is approved and switched on.',
-    `<a class="btn" href="#/automations">Texts & emails</a>${isAdmin() && !DB.demo ? `<button class="btn" data-act="ai-wf">Suggest workflows</button>` : ''}${isAdmin() ? `<button class="btn pri" data-act="wf-new">${icon('plus')} New workflow</button>` : ''}`) +
-    `<h2 style="margin-top:6px">Your workflows</h2>${mine ? `<div class="wf-grid">${mine}</div>` : `<div class="card"><p class="empty" style="margin:0">None yet. ${isAdmin() ? 'Press New workflow: pick a section, what starts it, then add texts and emails with a wait before each.' : ''}</p></div>`}
+    `<a class="btn" href="#/automations">Texts & emails</a>${!DB.demo ? `<button class="btn" data-act="ai-wf">Suggest workflows</button>` : ''}${may('workflows.list') ? `<button class="btn pri" data-act="wf-new">${icon('plus')} New workflow</button>` : ''}`) +
+    `<h2 style="margin-top:6px">Your workflows</h2>${mine ? `<div class="wf-grid">${mine}</div>` : `<div class="card"><p class="empty" style="margin:0">None yet. ${may('workflows.list') ? 'Press New workflow: pick a section, what starts it, then add texts and emails with a wait before each.' : ''}</p></div>`}
     <h2 style="margin-top:22px">Built into the hub</h2><div class="wf-grid">${built}</div>`;
 };
 function wfForm(w, flow, ch) {
@@ -3385,7 +3516,6 @@ FORMS['wf-step'] = async (f, v) => {
 
 
 Object.assign(ACT, {
-  'access-reset': () => { if (!confirm('Put every access level back to the defaults?')) return; guard(async () => { await DB.upsert('settings', { key: 'access', value: {} }, 'key'); await refresh(['settings']); }, 'Back to the defaults'); },
   'rec-open': d => modal('Recommend to the owner', `<form class="form" data-form="rec" data-k="${d.k}" data-id="${d.id}">${field('Your recommendation', `<select name="rec">${opt('approve', d.k === 'hold' ? 'Approve the hold as asked' : 'Approve the early stop')}${opt('change', d.k === 'hold' ? 'Approve with different dates' : 'Hold them to the full notice')}${opt('decline', d.k === 'hold' ? 'Decline' : 'Talk to the family first')}</select>`, 'full')}
     ${field('Why (the owner sees this)', '<textarea name="why" rows="4" required></textarea>', 'full')}<div class="full"><button class="btn pri">Send to the owner</button></div><p class="muted small full">It goes on the record and on the owners' to-do list. The owner makes the final call.</p></form>`)
 });
@@ -3402,8 +3532,9 @@ FORMS.rec = async (f, v) => {
 // Shrunk to 480px on the device before upload. Shown as the avatar on the family page, roll, kiosk, lists and the staff list.
 // A child marked "no photos" can still have a photo here: it's for staff to recognise them, never published.
 const PH = { url: {}, want: new Set(), busy: false };
-const avS = (s, size) => s && s.photo ? `<span class="av ph ${size || ''}" data-ph="${esc(s.photo)}" style="${PH.url[s.photo] ? `background-image:url('${PH.url[s.photo]}')` : ''}">${PH.url[s.photo] ? '' : esc(s.first ? initials(s) : '?')}</span>` : `<span class="av">${esc(s && s.first ? initials(s) : '?')}</span>`;
+const avS = (s, size) => s && s.photo && may('families.photos:read') ? `<span class="av ph ${size || ''}" data-ph="${esc(s.photo)}" style="${PH.url[s.photo] ? `background-image:url('${PH.url[s.photo]}')` : ''}">${PH.url[s.photo] ? '' : esc(s.first ? initials(s) : '?')}</span>` : `<span class="av">${esc(s && s.first ? initials(s) : '?')}</span>`;
 async function photoHydrate() {
+  learnPics();
   const els = [...document.querySelectorAll('[data-ph]')]; if (!els.length) return;
   const need = [...new Set(els.map(e => e.dataset.ph).filter(p => !PH.url[p]))];
   if (need.length && !PH.busy) { PH.busy = true; try { Object.assign(PH.url, await DB.photoUrls(need)); } catch (e) { console.error('photos', e); } PH.busy = false; }
@@ -3455,11 +3586,11 @@ SCREENS.prints = () => {
       <div class="s">${[x.qty && 'Qty ' + esc(x.qty), x.size && esc(x.size), x.needed_by && 'Needed by ' + fmtD(x.needed_by), x.est_cost != null && 'About $' + Number(x.est_cost).toFixed(2)].filter(Boolean).join(' · ')}</div>
       ${x.details ? `<div class="s">${esc(x.details)}</div>` : ''}${/^https?:\/\//i.test(x.link || '') ? `<div class="s"><a href="${esc(x.link)}" target="_blank" rel="noopener">The file or design</a></div>` : ''}
       <div class="s muted">Asked by ${esc(staffNm2(x.requested_by))} ${fmtD((x.requested_at || '').slice(0, 10))}${x.decided_by ? ` · ${x.status === 'declined' ? 'Declined' : 'Approved'} by ${esc(staffNm2(x.decided_by))}${x.decision_note ? ': ' + esc(x.decision_note) : ''}` : ''}${x.ordered_at ? ` · Ordered by ${esc(staffNm2(x.ordered_by))} ${fmtD(x.ordered_at.slice(0, 10))}${x.order_no ? ' (#' + esc(x.order_no) + ')' : ''}${x.cost != null ? ', $' + Number(x.cost).toFixed(2) : ''}` : ''}${x.received_at ? ' · Received ' + fmtD(x.received_at.slice(0, 10)) : ''}</div></div>
-      <div class="row" style="gap:6px;flex-wrap:wrap">${x.status === 'requested' && can('prints', 'approve') ? `<button class="btn sm pri" data-act="pr-decide" data-id="${x.id}" data-v="approved">Approve</button><button class="btn sm" data-act="pr-decide" data-id="${x.id}" data-v="declined">Decline</button>` : ''}
-      ${x.status === 'approved' && can('prints', 'edit') ? `<a class="btn sm" href="https://www.officeworks.com.au/" target="_blank" rel="noopener">Officeworks</a><button class="btn sm pri" data-act="pr-ordered" data-id="${x.id}">Mark ordered</button>` : ''}
-      ${x.status === 'ordered' && can('prints', 'edit') ? `<button class="btn sm" data-act="pr-recv" data-id="${x.id}">Received</button>` : ''}
-      ${['requested', 'approved'].includes(x.status) && (x.requested_by === S.me.id || can('prints', 'approve')) ? `<button class="btn sm" data-act="pr-cancel" data-id="${x.id}">Cancel</button>` : ''}</div></div>`; };
-  return head('Print requests', 'Ask for anything that needs printing. An owner approves it, then it\'s ordered on Officeworks. Every request is kept here.', can('prints', 'edit') ? `<button class="btn pri" data-act="pr-new">${icon('plus')} New request</button>` : '') +
+      <div class="row" style="gap:6px;flex-wrap:wrap">${x.status === 'requested' && may('prints.approve') ? `<button class="btn sm pri" data-act="pr-decide" data-id="${x.id}" data-v="approved">Approve</button><button class="btn sm" data-act="pr-decide" data-id="${x.id}" data-v="declined">Decline</button>` : ''}
+      ${x.status === 'approved' && may('prints.order') ? `<a class="btn sm" href="https://www.officeworks.com.au/" target="_blank" rel="noopener">Officeworks</a><button class="btn sm pri" data-act="pr-ordered" data-id="${x.id}">Mark ordered</button>` : ''}
+      ${x.status === 'ordered' && may('prints.order') ? `<button class="btn sm" data-act="pr-recv" data-id="${x.id}">Received</button>` : ''}
+      ${['requested', 'approved'].includes(x.status) && (x.requested_by === S.me.id || may('prints.approve')) ? `<button class="btn sm" data-act="pr-cancel" data-id="${x.id}">Cancel</button>` : ''}</div></div>`; };
+  return head('Print requests', 'Ask for anything that needs printing. An owner approves it, then it\'s ordered on Officeworks. Every request is kept here.', may('prints.requests') ? `<button class="btn pri" data-act="pr-new">${icon('plus')} New request</button>` : '') +
     `<div class="tabs">${[['open', `Open (${open.length})`], ['all', `All (${list.length})`]].map(([k, l]) => `<button data-act="pr-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <section class="card">${shown.length ? `<div class="list">${shown.map(row).join('')}</div>` : '<p class="empty">Nothing here.</p>'}</section>`;
 };
@@ -3510,7 +3641,7 @@ function rcSummary(evId) {
   const es = evEntries(evId), rs = es.map(rcOf).filter(Boolean), c = k => rs.filter(r => r.status === k).length;
   if (!es.length) return '';
   return `<section class="card" style="margin-bottom:12px"><div class="row between" style="flex-wrap:wrap;gap:8px"><div><h2 style="margin:0">Report cards</h2><p class="muted small" style="margin:4px 0 0">${rs.length} of ${es.length} written · ${c('ready')} ready for the owner · ${c('approved')} approved · ${c('shared')} shared with families</p></div>
-    <div class="row" style="gap:6px">${can('events', 'approve') && c('ready') ? `<button class="btn sm" data-act="rc-bulk" data-ev="${evId}" data-v="approve">Approve all ${c('ready')} ready</button>` : ''}${can('events', 'approve') && c('approved') ? `<button class="btn sm pri" data-act="rc-bulk" data-ev="${evId}" data-v="share">Share ${c('approved')} with families</button>` : ''}</div></div>
+    <div class="row" style="gap:6px">${may('events.cards_approve') && c('ready') ? `<button class="btn sm" data-act="rc-bulk" data-ev="${evId}" data-v="approve">Approve all ${c('ready')} ready</button>` : ''}${may('events.cards_approve') && c('approved') ? `<button class="btn sm pri" data-act="rc-bulk" data-ev="${evId}" data-v="share">Share ${c('approved')} with families</button>` : ''}</div></div>
     <p class="muted tiny" style="margin:6px 0 0">Families see shared cards in their parent app under My kids. Nothing is texted or emailed.</p></section>`;
 }
 function rcForm(en) {
@@ -3527,9 +3658,9 @@ function rcForm(en) {
     ${field("Teacher's comment", `<textarea name="comment" rows="4">${esc(r.comment || '')}</textarea>`, 'full')}
     ${!DB.demo ? '<div class="full"><button type="button" class="btn sm" data-act="rc-ai">Draft with Claude</button> <span class="muted tiny">Fills the three boxes from the level, result and stars. Read and change it before saving.</span></div>' : ''}
     <div class="full row" style="gap:8px;flex-wrap:wrap"><button class="btn pri" name="go" value="draft">Save draft</button><button class="btn" name="go" value="ready">Ready for the owner</button>
-      ${can('events', 'approve') ? `<button class="btn" name="go" value="approved">Approve</button>${r.status === 'shared' ? '' : '<button class="btn" name="go" value="shared">Approve and share</button>'}` : ''}
+      ${may('events.cards_approve') ? `<button class="btn" name="go" value="approved">Approve</button>${r.status === 'shared' ? '' : '<button class="btn" name="go" value="shared">Approve and share</button>'}` : ''}
       ${r.id ? `<button type="button" class="btn" style="margin-left:auto" data-act="rc-print" data-id="${en.id}">Print</button>` : ''}</div>
-    <p class="muted small full">${r.status === 'shared' ? 'Already in the family\'s parent app. Saving changes keeps it shared.' : 'Shared cards appear in the family\'s parent app. Only an owner approves and shares.'}</p></form>`, { wide: true });
+    <p class="muted small full">${r.status === 'shared' ? 'Already in the family\'s parent app. Saving changes keeps it shared.' : 'Shared cards appear in the family\'s parent app. An owner approves and shares them.'}</p></form>`, { wide: true });
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-form=rc] button[name=go]'); if (b) b.form.dataset.go = b.value; }, true);
 FORMS.rc = async (f, v) => {
@@ -3565,11 +3696,71 @@ Object.assign(ACT, {
       <p class="m">${t ? esc(t.split(' ')[0]) + ', ' : ''}Ascendance Academy</p></div><script>setTimeout(()=>print(),300)<\/script>`); w.document.close(); }
 });
 
+// ---------- Settings → Permissions: Read and Write for every action, for one person or a whole role (owners only) ----------
+const ROLE_MANY = { admin: 'Managers', desk: 'Front desk', teacher: 'Teachers' };
+const permPeople = () => S.staff.filter(p => p.active && p.role !== 'owner').sort((a, b) => a.name.localeCompare(b.name));
+/** Who the page is showing: a person, or a role. */
+const permWho = () => { const all = permPeople(); return UI.permBy === 'role' ? UI.permRole || 'admin' : all.find(p => p.id === UI.permId) || all[0]; };
+/** What it would be without their own change: a person goes back to their role, a role to the default. */
+const permBase = (k, who) => who.id ? permLevel(k, who.role) : PERM_WORD[PERM[k].d[who]];
+const permChanged = who => Object.keys(PERM).filter(k => permLevel(k, who) !== permBase(k, who)).length;
+function permsCard() {
+  const role = permWho(), by = `<div class="seg" role="group" aria-label="Set permissions for">${[['person', 'Each person'], ['role', 'Whole role']].map(([k, l]) => `<button data-act="perm-by" data-v="${k}" id="pm-by-${k}" class="${(UI.permBy || 'person') === k ? 'on' : ''}" aria-pressed="${(UI.permBy || 'person') === k}">${l}</button>`).join('')}</div>`;
+  if (!role) return `<div class="pm-top">${by}</div><div class="card" style="max-width:920px"><h2>Everyone here is an owner</h2><p class="muted">Owners can do everything. Add your staff, or change someone's role to Admin, Desk or Teacher, and you can choose what each person can do here.</p><button class="btn pri" data-act="set-tab" data-v="staff">Go to Staff</button></div>`;
+  const one = !!role.id, first = one ? esc(role.name.split(' ')[0]) : '', n = permChanged(role), who = one ? [] : S.staff.filter(p => p.active && p.role === role).map(p => p.name.split(' ')[0]), open = UI.permArea ?? PERMS[0][0];
+  const why = one ? 'Different from their role' : 'Changed from the default', dot = `<span class="pm-dot" title="${why}"><span class="sr">${why}</span></span>`, changed = k => permLevel(k, role) !== permBase(k, role);
+  const box = (k, b) => { const p = PERM[k], lv = permLevel(k, role), on = b === 'r' ? lv !== 'none' : lv === 'write';
+    return p.boxes.includes(b) ? `<button type="button" class="pm-box ${on ? 'on' : ''}" role="checkbox" aria-checked="${on}" aria-label="${b === 'r' ? 'Read' : 'Write'}: ${esc(p.l)}" id="pm-${k}-${b}" data-act="perm-sw" data-k="${k}" data-b="${b}"><i>${icon('check')}</i></button>` : '<span></span>'; };
+  const sum = ks => { const ls = ks.map(k => permLevel(k, role)); return ls.every(l => l === 'none') ? 'Nothing' : ks.every((k, i) => ls[i] === (PERM[k].boxes.includes('w') ? 'write' : 'read')) ? 'Everything' : ls.includes('write') ? 'Some' : 'Read only'; };
+  const area = ([a, title, xs]) => { const ks = xs.map(x => a + '.' + x[0]), on = a === open;
+    return `<button type="button" class="pm-a ${on ? 'on' : ''}" id="pm-area-${a}" aria-expanded="${on}" data-act="perm-area" data-v="${a}"><span class="pm-n">${esc(title)}${ks.some(changed) ? dot : ''}</span><span class="pm-s">${sum(ks)}</span>${icon('chev')}</button>
+      ${on ? `<div class="pm-p" role="group" aria-label="${esc(title)}"><div class="pm-in"><div class="pm-h"><h2>${esc(title)}</h2><span>Read</span><span>Write</span></div>
+      ${ks.map(k => { const [l, more] = PERM[k].l.split(': '); return `<div class="pm-row"><div class="pm-t">${esc(l)}${changed(k) ? dot : ''}${more ? `<div class="muted small">${esc(more[0].toUpperCase() + more.slice(1))}</div>` : ''}</div>${box(k, 'r')}${box(k, 'w')}</div>`; }).join('')}</div></div>` : ''}`; };
+  const reset = n ? `<button class="btn sm" data-act="perm-reset">${one ? 'Same as their role' : `Reset ${n} change${n === 1 ? '' : 's'}`}</button>` : '';
+  const pick = one ? `<select data-input="perm-id" id="permId" aria-label="Person">${permPeople().map(p => { const c = permChanged(p); return opt(p.id, `${p.name} · ${ROLE_NAMES[p.role]}${c ? ` · ${c} of their own` : ''}`, role.id); }).join('')}</select>`
+    : `<div class="seg" role="group" aria-label="Role">${Object.entries(ROLE_MANY).map(([r, l]) => `<button data-act="perm-role" data-v="${r}" class="${role === r ? 'on' : ''}" aria-pressed="${role === r}">${l}</button>`).join('')}</div>`;
+  const say = one ? (n ? `${n} thing${n === 1 ? '' : 's'} set just for ${first}. The rest follows ${ROLE_MANY[role.role]}.` : `${first} has the same as ${ROLE_MANY[role.role]}. Tick or untick to change it just for ${first}.`)
+    : `${who.length ? esc(listNames(who)) : 'Nobody has this role yet'}. Anything set for one person stays as it is.`;
+  return `<div class="pm-top">${by}${pick}<span class="muted small grow" id="pmSay">${say}</span>${reset}</div>
+    <div class="card pm" style="--n:${PERMS.length}">${PERMS.map(area).join('')}</div>
+    <div class="pm-foot muted small"><p><b>Read</b> lets them see it, <b>Write</b> lets them change or do it. Changes save straight away.</p>
+      <p>Only owners can change permissions, staff roles, card payments, daily limits and the joining terms.</p>
+      <p>Rolls and My Day always show names, classes, medical notes and holds, even with Families or Holds off. The "No marketing texts" warning always shows too.</p></div>`;
+}
+let permSaving = Promise.resolve();
+/** Changes the saved permissions: on screen now, then in the database one at a time, on top of whatever is saved there. */
+function permSave(change, detail) {
+  const put = v => { const row = (S.settings || []).find(x => x.key === 'access'); if (row) row.value = v; else S.settings = (S.settings || []).concat({ key: 'access', value: v }); };
+  const clone = v => JSON.parse(JSON.stringify(v || {}));
+  const now = clone(((S.settings || []).find(x => x.key === 'access') || {}).value); change(now); put(now); UI.keepScroll = true; draw();
+  permSaving = permSaving.then(async () => {
+    const v = clone(((await DB.all('settings', { eq: { key: 'access' } }))[0] || {}).value); change(v);
+    await DB.upsert('settings', { key: 'access', value: v }, 'key'); audit('access_change', detail);
+  }).catch(async e => { toast('Not saved: ' + e.message); await refresh(['settings']).catch(() => {}); });
+  return permSaving;
+}
+Object.assign(ACT, {
+  // on a phone the list opens and closes in place; on a bigger screen one area always shows beside it
+  'perm-area': d => { UI.permArea = (UI.permArea ?? PERMS[0][0]) === d.v && innerWidth <= 900 ? '' : d.v; UI.keepScroll = true; draw(); },
+  'perm-role': d => { UI.permRole = d.v; UI.keepScroll = true; draw(); },
+  'perm-by': d => { UI.permBy = d.v; UI.keepScroll = true; draw(); },
+  'perm-person': d => { UI.setTab = 'access'; UI.permBy = 'person'; UI.permId = d.id; draw(); },
+  'perm-sw': d => {
+    if (!isOwner()) return toast('Only an owner can change permissions.');
+    const role = permWho(), key = role.id || role, p = PERM[d.k], lv = permLevel(d.k, role), rw = p.boxes.includes('r');
+    // Write needs Read, so switching Write on switches Read on, and switching Read off switches Write off
+    const to = d.b === 'r' ? (lv === 'none' ? 'read' : 'none') : lv === 'write' ? (rw ? 'read' : 'none') : 'write';
+    permSave(v => { const x = Object.assign({}, v[d.k]); if (to === permBase(d.k, role)) delete x[key]; else x[key] = to; if (Object.keys(x).length) v[d.k] = x; else delete v[d.k]; }, role.id ? { action: d.k, person: role.id, level: to } : { action: d.k, role, level: to });
+  },
+  'perm-reset': () => { const role = permWho(), key = role.id || role; if (!isOwner() || !confirm(role.id ? `Give ${role.name.split(' ')[0]} the same permissions as ${ROLE_MANY[role.role]}?` : `Put every ${ROLE_NAMES[role]} permission back to the defaults?`)) return;
+    permSave(v => { Object.keys(v).forEach(k => { delete v[k][key]; if (!Object.keys(v[k]).length) delete v[k]; }); }, role.id ? { action: 'reset', person: role.id } : { action: 'reset', role }); }
+});
+
 function closuresCard() {
   const t = today(), list = closures();
-  return `<div class="card" style="margin-top:14px"><div class="row between"><h2 style="margin:0">Studio closures</h2>${can('settings', 'edit') ? '<button class="btn sm pri" data-act="cl-new">Add a closure</button>' : ''}</div>
+  return `<div class="card" style="margin-top:14px"><div class="row between"><h2 style="margin:0">Studio closures</h2><button class="btn sm pri" data-act="cl-new">Add a closure</button></div>
     <p class="muted small">Breaks and holidays. On these days there are no classes on My Day, the kiosk or the foyer TV, rolls say closed, the parent app shows no classes, and the break doesn't count as anyone missing class.</p>
-    ${list.length ? `<div class="list">${list.map((c, i) => `<div class="item"><div class="grow"><div class="t">${esc(c.name || 'Studio closed')} ${c.to < t ? chip('Past') : c.from <= t ? chip('On now', 'warn') : chip('Coming up', 'brand')}</div><div class="s">${fmtD(c.from)} to ${fmtD(c.to)} · back ${fmtLong(addDays(c.to, 1))}${c.mk ? ' · make-ups extended ' + c.mk + ' days' : ''}</div></div>${can('settings', 'edit') ? `<button class="btn sm" data-act="cl-del" data-i="${i}">Remove</button>` : ''}</div>`).join('')}</div>` : '<p class="empty">No closures yet.</p>'}</div>`;
+    ${list.length ? `<div class="list">${list.map((c, i) => `<div class="item"><div class="grow"><div class="t">${esc(c.name || 'Studio closed')} ${c.to < t ? chip('Past') : c.from <= t ? chip('On now', 'warn') : chip('Coming up', 'brand')}</div><div class="s">${fmtD(c.from)} to ${fmtD(c.to)} · back ${fmtLong(addDays(c.to, 1))}${c.mk ? ' · make-ups extended ' + c.mk + ' days' : ''}</div></div><button class="btn sm" data-act="cl-del" data-i="${i}">Remove</button></div>`).join('')}</div>` : '<p class="empty">No closures yet.</p>'}</div>`;
 }
 async function saveClosures(list) { await DB.upsert('settings', { key: 'closures', value: list }, 'key'); }
 Object.assign(ACT, {
@@ -3613,7 +3804,6 @@ function evbDays(a) {
   return out;
 }
 SCREENS.build = () => {
-  if (!can('events', 'edit')) return '<p>Your access level doesn\'t include building events.</p>';
   const B = UI.evb = UI.evb || { step: 0, a: {} }, a = B.a, st = EVB_STEPS[B.step], k = EVB_KINDS[a.kind] || {};
   const q = (t, h) => `<h2 style="margin:0 0 6px">${t}</h2>${h ? `<p class="muted" style="margin:0 0 14px">${h}</p>` : ''}`;
   let body = '';
@@ -3675,11 +3865,11 @@ Object.assign(ACT, {
   'evb-build': () => guard(async () => {
     const B = UI.evb, a = Object.assign({ theme: 'stars' }, B.a), k = EVB_KINDS[a.kind], ds = evbDays(a); if (!ds.length) return toast('Pick the dates first');
     if (a.friend === undefined) a.friend = 'Bring a friend: share the link so they can book too'; if (a.bring === undefined && k.multi) a.bring = 'Lunch, snacks, a water bottle, comfy clothes and a hat';
-    B.busy = 'Claude is writing the page, texts and email…'; draw();
+    B.busy = may('claude.use') ? 'Claude is writing the page, texts and email…' : 'Writing the page, texts and email…'; draw();
     const slug = (a.name || 'event').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) + '-' + ds[0].slice(0, 7) + '-' + Math.random().toString(36).slice(2, 6);
     const link = hubBase() + '/e/?s=' + slug;
     let p = evbTemplate(a, link);
-    if (!DB.demo) { try { const r = await DB.fn('ai', { act: 'event_pack', a: Object.assign({}, a, { kind_label: k.label, days: ds, link }) }); if (r && r.ok && r.pack) p = Object.assign(p, r.pack, { email: Object.assign({}, p.email, r.pack.email || {}), flyer: Object.assign({}, p.flyer, r.pack.flyer || {}) }); else if (r && r.error) toast(r.error + ' The standard wording was used, and you can change it.'); } catch (e) { console.warn('ai pack', e); } }
+    if (!DB.demo && may('claude.use')) { try { const r = await DB.fn('ai', { act: 'event_pack', a: Object.assign({}, a, { kind_label: k.label, days: ds, link }) }); if (r && r.ok && r.pack) p = Object.assign(p, r.pack, { email: Object.assign({}, p.email, r.pack.email || {}), flyer: Object.assign({}, p.flyer, r.pack.flyer || {}) }); else if (r && r.error) toast(r.error + ' The standard wording was used, and you can change it.'); } catch (e) { console.warn('ai pack', e); } }
     B.busy = 'Building the page, workflow, email and flyer…'; draw();
     const times = `${fmtT(a.start || k.start)} to ${fmtT(a.end || k.end)}`, fee = Number(a.fee ?? k.fee) || 0, cap = Number(a.cap ?? k.cap) || null;
     const e = [].concat(await DB.insert('events', { name: a.name.trim(), kind: a.kind, date: ds[0], end_date: ds[ds.length - 1], venue: a.venue || '9A Resolution Drive, Caringbah', slug, pack: 'review', status: 'upcoming',
@@ -3736,10 +3926,10 @@ SCREENS.eventpack = id => {
   if (!MAIL.jobs && !UI.evpMail) { UI.evpMail = 1; DB.all('mail_jobs').then(r => { MAIL.jobs = MAIL.jobs || r; UI.keepScroll = true; draw(); }).catch(() => {}); }
   const job = (MAIL.jobs || []).find(j => j.id === d.mail_job);
   return head(esc(e.name), `${esc(EV_KIND[e.kind] || '')} · ${gs.length ? fmtD(gs[0].date) + (gs.length > 1 ? ' to ' + fmtD(gs[gs.length - 1].date) : '') : ''} · ${chip(st[0], st[1])}`,
-      `<a class="btn" href="#/events/${id}">Bookings & days</a>${can('events', 'approve') && !live ? `<button class="btn pri" data-act="evp-approve" data-id="${id}">Approve everything and go live</button>` : ''}${live && can('events', 'approve') ? `<button class="btn" data-act="evp-close" data-id="${id}">Close bookings</button>` : ''}`) +
-    (live ? '' : `<div class="card" style="margin-bottom:12px;background:var(--star-soft)"><b>Nothing is live yet.</b> Look through every piece below. ${can('events', 'approve') ? 'Approve everything and go live opens bookings and switches the event\'s texts on (they still follow the master sending switch).' : 'An owner approves the whole event.'}</div>`) +
+      `<a class="btn" href="#/events/${id}">Bookings & days</a>${may('events.approve') && !live ? `<button class="btn pri" data-act="evp-approve" data-id="${id}">Approve everything and go live</button>` : ''}${live && may('events.approve') ? `<button class="btn" data-act="evp-close" data-id="${id}">Close bookings</button>` : ''}`) +
+    (live ? '' : `<div class="card" style="margin-bottom:12px;background:var(--star-soft)"><b>Nothing is live yet.</b> Look through every piece below. ${may('events.approve') ? 'Approve everything and go live opens bookings and switches the event\'s texts on (they still follow the master sending switch).' : 'An owner approves the whole event.'}</div>`) +
     sec('Summary', `<div class="list"><div class="item"><div class="grow"><div class="t">${esc(d.tagline || '')}</div><div class="s">${gs.length} day${gs.length === 1 ? '' : 's'} · ${esc(d.times || '')} · ages ${esc(d.ages || '')} · ${esc(d.price_note || '')} · ${gs[0] && gs[0].capacity ? gs[0].capacity + ' places' + (gs.length > 1 ? ' a day' : '') : 'no limit'}</div></div></div>
-      <div class="item"><div class="grow"><div class="t">${bk.length} booked so far</div><div class="s">${gs.map(g => `${esc(g.name)}: ${bk.filter(b => b.group_id === g.id).length}${g.capacity ? '/' + g.capacity : ''}`).join(' · ')}</div></div></div></div>
+      ${may('events.bookings:read') ? `<div class="item"><div class="grow"><div class="t">${bk.length} booked so far</div><div class="s">${gs.map(g => `${esc(g.name)}: ${bk.filter(b => b.group_id === g.id).length}${g.capacity ? '/' + g.capacity : ''}`).join(' · ')}</div></div></div>` : ''}</div>
       <button class="btn sm" data-act="evp-edit" data-id="${id}">Edit the words</button>`) +
     sec('Landing page', `<p class="small" style="margin-top:0"><a href="${esc(evPreviewUrl(e))}" target="_blank" rel="noopener">${esc(eventUrl(e))}</a>${live ? '' : ' (preview link: works before it\'s live, bookings off)'} <button class="btn sm" data-act="copy-text" data-v="${esc(eventUrl(e))}">Copy link</button></p>
       <iframe src="${esc(evPreviewUrl(e))}" style="width:100%;height:620px;border:1px solid var(--line);border-radius:12px" title="Landing page preview"></iframe>`) +
@@ -3770,14 +3960,15 @@ FORMS['evp-edit'] = async (f, v) => { const e = S.events.find(x => x.id === f.da
 
 // ---------- Approvals: everything waiting on an owner, at the top ----------
 function approvalItems() {
-  if (!can('memberships', 'approve') && !can('events', 'approve') && !can('prints', 'approve')) return [];
+  if (!canOpen('approvals')) return [];
   const out = [];
-  (S.events || []).filter(e => e.pack === 'review').forEach(e => out.push(['events', `New event pack: ${e.name}`, 'Landing page, texts, email, flyer and social posts to look at', '#/eventpack/' + e.id]));
-  S.holds.filter(h => h.status === 'waiting').forEach(h => out.push(['memberships', `Hold ${h.ref}: ${fname(fam(h.family_id))}`, (h.staff_note || '').split('\n').filter(l => /^Recommended/.test(l)).pop() || 'Waiting for your yes or no', '#/memberships']));
-  S.cancellations.filter(c => c.status === 'awaiting').forEach(c => out.push(['memberships', `Early stop ${c.ref}: ${fname(fam(c.family_id))}`, (c.staff_note || '').split('\n').filter(l => /^Recommended/.test(l)).pop() || 'Waiting for your decision', '#/memberships']));
-  (S.print_requests || []).filter(x => x.status === 'requested').forEach(x => out.push(['prints', `Print: ${x.title}`, `Asked by ${staffNm2(x.requested_by)}`, '#/prints']));
-  (S.report_cards || []).filter(r => r.status === 'ready').forEach(r => out.push(['events', `Report card: ${sname(S._students[r.student_id] || {})}`, 'Ready for you', '#/events/' + r.event_id]));
-  return out.filter(x => can(x[0], 'approve'));
+  (S.events || []).filter(e => e.pack === 'review').forEach(e => out.push(['events.approve', `New event pack: ${e.name}`, 'Landing page, texts, email, flyer and social posts to look at', '#/eventpack/' + e.id]));
+  S.holds.filter(h => h.status === 'waiting').forEach(h => out.push(['memberships.holds_approve', `Hold ${h.ref}: ${fname(fam(h.family_id))}`, (h.staff_note || '').split('\n').filter(l => /^Recommended/.test(l)).pop() || 'Waiting for your yes or no', '#/memberships']));
+  S.cancellations.filter(c => c.status === 'awaiting').forEach(c => out.push(['memberships.cancels_approve', `Early stop ${c.ref}: ${fname(fam(c.family_id))}`, (c.staff_note || '').split('\n').filter(l => /^Recommended/.test(l)).pop() || 'Waiting for your decision', '#/memberships']));
+  (S.print_requests || []).filter(x => x.status === 'requested').forEach(x => out.push(['prints.approve', `Print: ${x.title}`, `Asked by ${staffNm2(x.requested_by)}`, '#/prints']));
+  (S.report_cards || []).filter(r => r.status === 'ready').forEach(r => out.push(['events.cards_approve', `Report card: ${sname(S._students[r.student_id] || {})}`, 'Ready for you', '#/events/' + r.event_id]));
+  openMoves().filter(m => m.status === 'ready').forEach(m => out.push(['progress.moves_approve', `Moving up: ${sname(S._students[m.student_id])}`, `${m.programme}: ${UX.levelName(m.from_level)} to ${UX.levelName(m.to_level)}`, '#/progress']));
+  return out.filter(x => may(x[0]));
 }
 SCREENS.approvals = () => {
   const items = approvalItems(), un = S.automations.filter(a => a.audience === 'family' && !a.approved_at && a.flow !== 'archived').length;
@@ -3913,6 +4104,244 @@ async function customSweep(t) {
   return true;
 }
 
+// ---------- Colour levels (29 Dec 2026): the studio's "belts". Which level a student is on comes from EFC; the hub never writes it ----------
+const tidy = x => String(x || '').replace(/\s+/g, ' ').trim();
+const stuLevels = s => efcLevels(s).map(x => ({ p: tidy(x.p), g: tidy(x.g) })).filter(x => x.p && x.g && !/private/i.test(x.p));
+const pageFor = (p, g) => (S.level_pages || []).find(x => x.programme === p && x.level === g);
+const pageLink = (p, g) => { const x = pageFor(p, g); return x ? `<a class="lvl" href="#/progress/l/${x.id}">${UX.level(g)}</a>` : UX.level(g); };
+const progPages = p => (S.level_pages || []).filter(x => x.programme === p).sort((a, b) => a.sort - b.sort || a.level.localeCompare(b.level));
+const pageSkills = id => S.skills.filter(k => k.page_id === id);
+const nextLevel = (p, g) => { const l = progPages(p), i = l.findIndex(x => x.level === g); return i < 0 ? null : l[i + 1] || null; };
+const discOf = p => /acro/i.test(p) ? 'acro' : /circus/i.test(p) ? 'circus' : /tiny/i.test(p) ? 'tiny' : 'dance';
+const skillLevel = (p, g) => discOf(p) === 'dance' ? `${p} ${UX.levelName(g)}` : UX.levelName(g); // what report cards and "level complete" messages call it
+const curLevel = (sid, p) => { const s = S._students[sid], x = s && stuLevels(s).find(x => x.p === p); return x ? x.g : ''; };
+// a move is finished once EFC shows the new level
+const openMoves = () => (S.level_moves || []).filter(m => m.status !== 'no' && S._students[m.student_id] && S._students[m.student_id].status !== 'past' && curLevel(m.student_id, m.programme) !== m.to_level && !(m.status === 'given' && m.from_level && curLevel(m.student_id, m.programme) !== m.from_level));
+const moveFor = (sid, p) => openMoves().find(m => m.student_id === sid && m.programme === p);
+const MOVE_ST = { ready: ['Waiting for the owner', 'warn'], approved: ['Approved', 'ok'], given: ['Change it in EFC', 'brand'] };
+const progTabsFor = () => [...(may('progress.levels:read') ? ['levels'] : []), ...(may('progress.ready:read|progress.moves_approve') ? ['moves'] : []), ...(may('progress.stars:read') ? ['stars'] : [])];
+function progTabs(on) { const n = openMoves().length, seen = progTabsFor(); return `<div class="tabs">${[['levels', 'Levels'], ['moves', `Moving up${n ? ` (${n})` : ''}`], ['stars', 'Star chart']].filter(x => seen.includes(x[0])).map(([k, l]) => `<button data-act="prog-tab" data-v="${k}" class="${on === k ? 'on' : ''}">${l}</button>`).join('')}</div>`; }
+function levelCounts() { const by = {}; S.students.filter(s => s.status !== 'past').forEach(s => stuLevels(s).forEach(x => { const k = x.p + '|' + x.g; (by[k] = by[k] || []).push(s); })); return by; }
+const doneOf = (sid, ks, has) => ks.filter(k => has.has(sid + ':' + k.id)).length;
+const starSet = () => new Set(S.student_skills.map(x => x.student_id + ':' + x.skill_id));
+function levelsScreen() {
+  const by = levelCounts(), progs = uniq([...(S.level_pages || []).map(x => x.programme), ...Object.keys(by).map(k => k.split('|')[0])]).sort((a, b) => (discOf(a) === 'dance') - (discOf(b) === 'dance') || a.localeCompare(b));
+  return head('Progress', 'Every level, who is on it and what they\'re working on. Levels come from EFC each day.') + progTabs('levels') +
+    `<div class="grid two">${progs.map(p => { const ps = progPages(p), extra = uniq(Object.keys(by).filter(k => k.startsWith(p + '|')).map(k => k.slice(p.length + 1))).filter(g => !pageFor(p, g));
+      return `<section class="card"><h2>${esc(p)}</h2><div class="list">${ps.map((x, i) => { const n = (by[p + '|' + x.level] || []).length, k = pageSkills(x.id).length; return `<div class="item lvrow"><a class="grow" href="#/progress/l/${x.id}">${UX.level(x.level)}<span class="s">${n} student${n === 1 ? '' : 's'}${k ? ` · ${k} skill${k === 1 ? '' : 's'}` : ''}${x.published ? ' · families can see it' : ''}</span></a>${may('progress.levels') && UI.lvOrder === p ? `<button class="btn sm" data-act="lv-move" data-id="${x.id}" data-d="-1" aria-label="Move ${esc(UX.levelName(x.level))} up" ${i ? '' : 'disabled'}>↑</button><button class="btn sm" data-act="lv-move" data-id="${x.id}" data-d="1" aria-label="Move ${esc(UX.levelName(x.level))} down" ${i < ps.length - 1 ? '' : 'disabled'}>↓</button>` : '<span class="muted">›</span>'}</div>`; }).join('')}
+        ${extra.map(g => `<div class="item lvrow"><span class="grow">${UX.level(g)}<span class="s">${by[p + '|' + g].length} student${by[p + '|' + g].length === 1 ? '' : 's'} · new in EFC</span></span>${may('progress.levels') ? `<button class="btn sm" data-act="lv-add" data-p="${esc(p)}" data-g="${esc(g)}">Add its page</button>` : ''}</div>`).join('')}</div>
+        ${may('progress.levels') && ps.length > 1 ? `<button class="btn sm" style="margin-top:8px" data-act="lv-order" data-p="${esc(p)}">${UI.lvOrder === p ? 'Done' : 'Change the order'}</button>` : ''}</section>`; }).join('')}</div>`;
+}
+const starBtn = (s, k, on) => `<button class="star ${on ? 'on' : ''}" data-act="skill" data-s="${s.id}" data-k="${k.id}" aria-label="${esc(k.name)} for ${esc(s.first)}" aria-pressed="${on}">${STAR}</button>`;
+function moveBit(s, p) { const m = may('progress.ready:read|progress.moves_approve') && moveFor(s.id, p), g = curLevel(s.id, p); if (m) return `<a href="#/progress" data-act="prog-tab" data-v="moves">${chip('Moving to ' + UX.levelName(m.to_level) + ': ' + MOVE_ST[m.status][0], MOVE_ST[m.status][1])}</a>`; return may('progress.ready') && nextLevel(p, g) ? `<button class="btn sm" data-act="mv-new" data-s="${s.id}" data-p="${esc(p)}">Ready to move up</button>` : ''; }
+function levelPage(id) {
+  const x = (S.level_pages || []).find(y => y.id === id); if (!x) return head('Level not found', '', '<a class="btn" href="#/progress">All levels</a>');
+  const ks = pageSkills(id), st = (levelCounts()[x.programme + '|' + x.level] || []).sort((a, b) => a.first.localeCompare(b.first)), has = starSet(), nx = nextLevel(x.programme, x.level), edit = may('progress.stars'), own = may('progress.levels');
+  return head(`${esc(x.programme)}: ${esc(UX.levelName(x.level))}`, `${UX.level(x.level)} ${st.length} student${st.length === 1 ? '' : 's'}${nx ? ` · next is ${UX.level(nx.level)}` : ''}`, `<a class="btn" href="#/progress">All levels</a>${own ? `<button class="btn" data-act="lv-edit" data-id="${id}">Edit page</button><button class="btn ${x.published ? '' : 'pri'}" data-act="lv-pub" data-id="${id}">${x.published ? 'Hide from families' : 'Show to families'}</button>` : ''}`) +
+    `<section class="card" style="margin-bottom:12px"><h2>What to work on ${x.published ? chip('Families can see this', 'ok') : chip('Staff only')}</h2>${x.notes ? `<p style="white-space:pre-wrap;margin:0 0 8px">${esc(x.notes)}</p>` : `<p class="muted small">Nothing written yet.${own ? ' Tap Edit page to add it.' : ''}</p>`}${x.video ? `<a class="btn sm" href="${esc(x.video)}" target="_blank" rel="noopener">Watch the practice video</a>` : ''}
+      <h3 style="margin:14px 0 4px">Skills to tick off</h3><div class="list">${ks.map(k => `<div class="item"><div class="grow">${esc(k.name)}${k.video ? ` · <a href="${esc(k.video)}" target="_blank" rel="noopener">video</a>` : ''}</div>${own ? `<button class="btn sm" data-act="lk-edit" data-id="${k.id}" aria-label="Edit ${esc(k.name)}">Edit</button>` : ''}</div>`).join('') || '<p class="muted small">None yet.</p>'}</div>${own ? `<button class="btn sm" style="margin-top:8px" data-act="lk-edit" data-p="${id}">${icon('plus')} Add a skill</button>` : ''}</section>
+    <h2 style="margin:16px 0 8px">Students on this level</h2>${!st.length ? '<div class="card"><p class="empty">Nobody right now.</p></div>' : `<div class="card"><div class="list">${st.map(s => { const n = doneOf(s.id, ks, has); return `<div class="item stack-m"><div class="grow"><div class="t"><a href="#/progress/s/${s.id}" style="color:inherit">${esc(sname(s))}</a></div>${ks.length ? `<div class="s">${n} of ${ks.length} skills${n === ks.length ? ' · all done' : ''}</div>` : ''}</div>${moveBit(s, x.programme)}</div>`; }).join('')}</div></div>
+    ${ks.length && edit ? `<h2 style="margin:16px 0 8px">Tick off skills</h2><div class="matrix"><table><thead><tr><th>Student</th>${ks.map(k => `<th class="sk">${esc(k.name)}</th>`).join('')}</tr></thead><tbody>${st.map(s => `<tr><td><b>${esc(sname(s))}</b></td>${ks.map(k => `<td>${starBtn(s, k, has.has(s.id + ':' + k.id))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}`}`;
+}
+function stuLevelCards(s) {
+  const has = starSet(), ls = stuLevels(s), edit = may('progress.stars');
+  if (!ls.length) return '<div class="card"><p class="muted small" style="margin:0">No level in EFC yet.</p></div>';
+  return `<div class="grid two">${ls.map(x => { const pg = pageFor(x.p, x.g), ks = pg ? pageSkills(pg.id) : [], nx = nextLevel(x.p, x.g);
+    return `<section class="card"><div class="row between"><h2 style="margin:0">${esc(x.p)}</h2>${pageLink(x.p, x.g)}</div>${nx ? `<p class="muted small" style="margin:6px 0">Working towards ${esc(UX.levelName(nx.level))}</p>` : ''}
+      ${ks.length ? `<div class="list">${ks.map(k => { const on = has.has(s.id + ':' + k.id); return `<div class="item"><div class="grow">${esc(k.name)}</div>${edit ? starBtn(s, k, on) : on ? chip('Done', 'ok') : ''}</div>`; }).join('')}</div>` : ''}<div style="margin-top:10px">${moveBit(s, x.p)}</div></section>`; }).join('')}</div>`;
+}
+function movesScreen() {
+  const ms = openMoves().sort((a, b) => a.programme.localeCompare(b.programme) || a.created_at.localeCompare(b.created_at)), boss = may('progress.moves_approve'), need = {};
+  ms.filter(m => m.status === 'approved').forEach(m => { const k = m.programme + '|' + m.to_level; need[k] = (need[k] || 0) + 1; });
+  const item = m => `<div class="item stack-m"><div class="grow"><div class="t"><a href="#/progress/s/${m.student_id}" style="color:inherit">${esc(sname(S._students[m.student_id]))}</a></div><div class="s">${esc(m.programme)} ${m.from_level ? UX.level(m.from_level) + ' to ' : ''}${UX.level(m.to_level)}${m.by && S._staff[m.by] ? ' · from ' + esc(S._staff[m.by].name) : ''}${m.note ? ' · ' + esc(m.note) : ''}</div></div><div class="acts">${m.status === 'ready' ? (boss ? `<button class="btn sm pri" data-act="mv-set" data-id="${m.id}" data-v="approved">Approve</button><button class="btn sm" data-act="mv-set" data-id="${m.id}" data-v="no">Not yet</button>` : may('progress.levels') || m.by === S.me.id ? `<button class="btn sm" data-act="mv-del" data-id="${m.id}">Take off</button>` : '') : m.status === 'approved' && may('progress.ready') ? `<button class="btn sm pri" data-act="mv-set" data-id="${m.id}" data-v="given">Handed over</button>` : ''}</div></div>`;
+  const box = (t, s, k) => { const l = ms.filter(m => m.status === k); return l.length ? `<section class="card" style="margin-bottom:12px"><div class="row between"><h2 style="margin:0">${t} (${l.length})</h2>${k === 'ready' && boss && l.length > 1 ? '<button class="btn sm" data-act="mv-all">Approve all</button>' : ''}</div><p class="muted small" style="margin:4px 0 0">${s}</p>${k === 'approved' ? `<p style="margin:8px 0 0"><b>To get ready:</b> ${Object.entries(need).map(([x, n]) => `${n} × ${esc(x.split('|')[0])} ${UX.level(x.split('|')[1])}`).join(', ')}</p>` : ''}<div class="list">${l.map(item).join('')}</div></section>` : ''; };
+  return head('Progress', 'A teacher says a student is ready, an owner approves, then you hand it over and change it in EFC.') + progTabs('moves') +
+    (box('Waiting for the owner', 'Nobody is told until you hand it over.', 'ready') + box('Approved', 'Get these ready, then tap Handed over.', 'approved') + box('Change in EFC', 'Put the new level in EFC. They leave this list when EFC shows it (the hub checks once a day).', 'given') ||
+    `<div class="card">${emptyCard('progress', 'Nobody is moving up yet', 'Open a level or a student and tap Ready to move up.')}</div>`);
+}
+const https = (v, what) => { v = String(v || '').trim(); if (v && !/^https:\/\/[^\s"<>]+$/.test(v)) throw new Error(`The ${what} needs to start with https://`); return v || null; };
+Object.assign(ACT, {
+  'lv-order': d => { UI.lvOrder = UI.lvOrder === d.p ? null : d.p; UI.keepScroll = true; draw(); },
+  'lv-move': d => guard(async () => { const x = S.level_pages.find(y => y.id === d.id), l = progPages(x.programme), i = l.indexOf(x), j = i + Number(d.d); if (!l[j]) return; l.splice(i, 1); l.splice(j, 0, x);
+    for (const [n, y] of l.entries()) if (y.sort !== (n + 1) * 10) await DB.update('level_pages', y.id, { sort: (n + 1) * 10 }); await refresh(['level_pages']); }),
+  'lv-add': d => guard(async () => { const l = progPages(d.p), x = await DB.insert('level_pages', { programme: d.p, level: d.g, sort: ((l[l.length - 1] || {}).sort || 0) + 10 }); await refresh(['level_pages']); goTo('#/progress/l/' + x.id); }),
+  'lv-edit': d => { const x = S.level_pages.find(y => y.id === d.id); modal(`${x.programme}: ${UX.levelName(x.level)}`, `<form class="form" data-form="level" data-id="${x.id}">${field('What to work on', `<textarea name="notes" rows="6" maxlength="2000">${esc(x.notes || '')}</textarea>`, 'full')}${field('Practice video link (YouTube or similar)', inp('video', x.video, 'url', 'placeholder="https://"'), 'full')}<div class="full"><button class="btn pri">Save</button></div></form>`); },
+  'lv-pub': d => { const x = S.level_pages.find(y => y.id === d.id); if (!x.published && !x.notes && !x.video && !pageSkills(x.id).length) return toast('Add what to work on, a video or a skill first'); guard(async () => { await DB.update('level_pages', x.id, { published: !x.published }); await refresh(['level_pages']); toast(x.published ? 'Hidden from families' : 'Families on this level can now see it in their parent app'); }); },
+  'lk-edit': d => { const k = d.id ? S.skills.find(y => y.id === d.id) : {}; modal(d.id ? 'Edit skill' : 'Add a skill', `<form class="form" data-form="levelskill" data-id="${d.id || ''}" data-p="${d.p || k.page_id}">${field('Skill', inp('name', k.name, 'text', 'required maxlength="120"'), 'full')}${field('Video link (if you have one)', inp('video', k.video, 'url', 'placeholder="https://"'), 'full')}<div class="full row between"><button class="btn pri">Save</button>${d.id ? `<button type="button" class="btn sm danger" data-act="skill-del" data-id="${d.id}">Remove</button>` : ''}</div></form>`); },
+  'mv-new': d => { const s = S._students[d.s], g = curLevel(s.id, d.p), l = progPages(d.p), i = l.findIndex(x => x.level === g); modal(`${s.first} is ready to move up`, `<form class="form" data-form="move" data-s="${s.id}" data-p="${esc(d.p)}"><p class="full" style="margin:0">${esc(d.p)}, now on ${UX.level(g)}</p>${field('Moving to', `<select name="to">${l.slice(i + 1).map(x => opt(x.level, UX.levelName(x.level))).join('')}</select>`, 'full')}${field('Anything the owner should know?', inp('note', '', 'text', 'maxlength="300"'), 'full')}<div class="full"><button class="btn pri">Send to the owner</button></div></form>`); },
+  'mv-set': d => guard(async () => { await DB.update('level_moves', d.id, { status: d.v }); await refresh(['level_moves']); toast({ approved: 'Approved', no: 'Taken off the list', given: 'Now change it in EFC' }[d.v]); }),
+  'mv-all': () => guard(async () => { for (const m of openMoves().filter(m => m.status === 'ready')) await DB.update('level_moves', m.id, { status: 'approved' }); await refresh(['level_moves']); toast('All approved'); }),
+  'mv-del': d => guard(async () => { await DB.del('level_moves', d.id); await refresh(['level_moves']); toast('Taken off the list'); }),
+});
+FORMS.level = async (f, v) => { await DB.update('level_pages', f.dataset.id, { notes: blank(v.notes.trim()), video: https(v.video, 'video link'), updated_at: new Date().toISOString() }); closeModal(); await refresh(['level_pages']); toast('Saved'); };
+FORMS.levelskill = async (f, v) => { const row = { name: v.name.trim(), video: https(v.video, 'video link') }, p = S.level_pages.find(x => x.id === f.dataset.p);
+  if (f.dataset.id) await DB.update('skills', f.dataset.id, row); else await DB.insert('skills', Object.assign(row, { page_id: p.id, discipline: discOf(p.programme), level: skillLevel(p.programme, p.level), sort: 1000 + S.skills.length })); closeModal(); await refresh(['skills']); toast('Saved'); };
+FORMS.move = async (f, v) => { await DB.insert('level_moves', { student_id: f.dataset.s, programme: f.dataset.p, from_level: curLevel(f.dataset.s, f.dataset.p) || null, to_level: v.to, note: blank(v.note) }); closeModal(); await refresh(['level_moves']); toast('Sent to the owner to approve'); };
+
+// ---------- Joining form (29 Dec 2026): the family fills it in and signs on their phone, then sets up payments in EFC ----------
+const joinTerms = () => ((S.settings || []).find(x => x.key === 'join_terms') || {}).value || {};
+const joinOld = j => j.status === 'open' && Date.now() - Date.parse(j.created_at) > 60 * 864e5;
+const joinsOpen = () => (S.joins || []).filter(j => (j.status === 'open' && !joinOld(j)) || (j.status === 'signed' && !j.done_at)).sort((a, b) => (a.status === 'signed' ? 0 : 1) - (b.status === 'signed' ? 0 : 1) || b.created_at.localeCompare(a.created_at));
+const joinOpenFor = fid => joinsOpen().find(j => j.family_id === fid);
+const joinPlan = s => { const j = (S.joins || []).filter(x => x.family_id === s.family_id && x.status === 'signed').sort((a, b) => b.signed_at.localeCompare(a.signed_at))[0], k = j && j.kids.find(x => x.student_id === s.id); return k && k.plan_id; };
+const joinBtn = fid => joinOpenFor(fid) ? `<a class="btn sm" href="#/family/${fid}">Joining form</a>` : `<button class="btn sm" data-act="jf-new" data-f="${fid}">Joining form</button>`;
+const joinSt = j => j.status === 'signed' ? (j.done_at ? ['Finished', 'ok'] : ['Signed', 'ok']) : j.status === 'void' ? ['Withdrawn', ''] : joinOld(j) ? ['Expired', ''] : j.step ? [`Started: step ${j.step + 1} of 4`, 'warn'] : j.opened_at ? ['Opened', 'brand'] : ['Not opened yet', ''];
+function joinItem(j, named) {
+  const f = fam(j.family_id), edit = may('passes.joining'), x = joinSt(j), live = j.status === 'open' && !joinOld(j);
+  return `<div class="item stack-m"><div class="grow"><div class="t">${named ? `<a href="#/family/${j.family_id}" style="color:inherit">${esc(fname(f))}</a> ` : ''}${chip(x[0], x[1])} <span class="muted small" style="font-weight:400">${esc(j.ref)}</span></div><div class="s">${j.kids.map(k => `${esc(k.name)}: ${esc(k.plan)}`).join(' · ')} · ${money(j.weekly)} a week${j.signed_at ? ` · signed by ${esc(j.signed_name)} ${fmtTS(j.signed_at)}` : ` · made ${fmtD(j.created_at.slice(0, 10))}`}</div>
+    ${j.status === 'signed' && !j.done_at ? '<div class="s">Next: set up their payments in EFC, start each membership here, then tap All set up.</div>' : ''}</div>
+    <div class="acts">${live ? `${edit && ghlOn() && may('inbox.send') && f.mobile ? `<button class="btn sm" data-act="jf-text" data-id="${j.id}">${icon('text')} Text it</button>` : ''}<button class="btn sm" data-act="jf-copy" data-id="${j.id}">${icon('link')} Copy link</button><a class="btn sm" target="_blank" rel="noopener" href="${esc(pageUrl('join', j.token))}&preview=1">Look at it</a>${edit ? `<button class="btn sm danger" data-act="jf-void" data-id="${j.id}">Withdraw</button>` : ''}` : ''}
+    ${j.status === 'signed' ? `<button class="btn sm" data-act="jf-view" data-id="${j.id}">Signed copy</button>${edit && !j.done_at ? j.kids.filter(k => S._students[k.student_id] && !membership(k.student_id)).map(k => `<button class="btn sm pri" data-act="join" data-s="${k.student_id}">Start ${esc(S._students[k.student_id].first)}'s membership</button>`).join('') + `<button class="btn sm" data-act="jf-done" data-id="${j.id}">All set up</button>` : ''}` : ''}</div></div>`;
+}
+function famJoin(f) {
+  if (!may('passes.joining:read')) return f.emergency_name ? `<section class="card"><h2>Emergency contact</h2><p style="margin:0">${esc(f.emergency_name)} · <a href="tel:${esc(f.emergency_phone)}">${esc(f.emergency_phone)}</a></p></section>` : '';
+  const js = (S.joins || []).filter(j => j.family_id === f.id && j.status !== 'void' && !joinOld(j)).sort((a, b) => b.created_at.localeCompare(a.created_at)), em = f.emergency_name ? `<p class="small" style="margin:8px 0 0"><span class="muted">Emergency contact:</span> ${esc(f.emergency_name)} · <a href="tel:${esc(f.emergency_phone)}">${esc(f.emergency_phone)}</a></p>` : '';
+  if (f.erased_at && !js.length) return '';
+  return `<section class="card"><div class="row between"><h2 style="margin:0">Joining form</h2>${!joinOpenFor(f.id) && may('passes.joining') && !f.erased_at ? `<button class="btn sm" data-act="jf-new" data-f="${f.id}">New joining form</button>` : ''}</div>${js.length ? `<div class="list">${js.map(j => joinItem(j)).join('')}</div>` : '<p class="muted small" style="margin:6px 0 0">They fill in their details and sign on their phone.</p>'}${em}</section>`;
+}
+function joinsScreen(sets) {
+  const done = (S.joins || []).filter(j => j.done_at).sort((a, b) => b.done_at.localeCompare(a.done_at)).slice(0, 20), l = joinsOpen();
+  return head('Class passes', 'Joining forms: who has one, how far they are, and what to do next.') + passTabs('forms', sets) + (joinTerms().live ? '' : `<div class="card" style="margin-bottom:12px"><b>Joining terms aren't published yet</b><p class="small" style="margin:4px 0 0">${isOwner() ? 'Check them once and publish, then forms can be sent. <button class="btn sm pri" data-act="jf-terms">Open joining terms</button>' : 'An owner needs to publish them in Settings, Joining terms, before a form can be sent.'}</p></div>`) +
+    `<div class="card">${l.length ? `<div class="list">${l.map(j => joinItem(j, true)).join('')}</div>` : emptyCard('passes', 'No joining forms waiting', 'Open a family and tap New joining form.')}</div>${done.length ? `<h3 style="margin:16px 0 8px">Finished</h3><div class="card"><div class="list">${done.map(j => joinItem(j, true)).join('')}</div></div>` : ''}`;
+}
+const joinSum = f => { const n = [...f.querySelectorAll('[name=who]:checked')].reduce((t, x) => t + Number((S._plans[f['plan_' + x.value].value] || {}).weekly_price || 0), 0); f.weekly.value = n || ''; };
+Object.assign(ACT, {
+  'jf-terms': () => { UI.setTab = 'jterms'; if (location.hash === '#/settings') draw(); else goTo('#/settings'); closeModal(); },
+  'jf-new': d => {
+    if (!joinTerms().live) return modal('Joining terms first', `<p>${isOwner() ? 'Families sign your joining terms on this form. Check them once and publish, then you can send it.' : 'An owner needs to publish the joining terms first, in Settings, Joining terms.'}</p>${isOwner() ? '<button class="btn pri" data-act="jf-terms">Open joining terms</button>' : ''}`);
+    const f = fam(d.f), ks = kids(f.id).filter(s => s.status !== 'past'), ps = S.plans.filter(p => p.active); if (!ks.length) return toast('Add their child first'); if (!ps.length) return toast('Add a membership plan first, in Settings');
+    modal('Joining form: ' + fname(f), `<form class="form" data-form="joinform" data-f="${f.id}"><div class="full"><b class="small">Who is joining?</b>${ks.map(s => `<div class="row jfk"><label class="check grow"><input type="checkbox" name="who" value="${s.id}" ${membership(s.id) ? '' : 'checked'}> ${esc(sname(s))}</label><select name="plan_${s.id}" aria-label="Membership for ${esc(s.first)}">${ps.map(p => opt(p.id, `${p.name} · ${money(p.weekly_price)}/wk`)).join('')}</select></div>`).join('')}</div>
+      ${field('Total each week ($)', inp('weekly', '', 'number', 'required min="0" step="0.01"'))}${field('To pay when they join ($)', inp('due', '0', 'number', 'min="0" step="0.01"'))}${field('What that covers (if anything)', inp('due_note', '', 'text', 'maxlength="200" placeholder="e.g. joining fee and first week"'), 'full')}${field('EFC payment link (they see it after signing)', inp('pay_url', '', 'url', 'placeholder="https://"'), 'full')}
+      <p class="muted small full" style="margin:0">Nothing is sent yet. You get a link to text or copy.</p><div class="full"><button class="btn pri">Make the form</button></div></form>`); joinSum($('[data-form=joinform]')); },
+  'jf-copy': d => copyText(pageUrl('join', S.joins.find(x => x.id === d.id).token)),
+  'jf-text': d => { const j = S.joins.find(x => x.id === d.id), f = fam(j.family_id); ACT['text-family']({ id: f.id, text: `Hi ${f.parent_first}, here is the ${S.studio.name} joining form for ${listNames(j.kids.map(k => (S._students[k.student_id] || {}).first || k.name))}. It takes about 5 minutes and saves as you go: ${pageUrl('join', j.token)}` }); },
+  'jf-void': d => { if (confirm('Withdraw this form? The link stops working and anything they typed is not used.')) guard(async () => { await DB.update('joins', d.id, { status: 'void' }); await refresh(['joins']); }, 'Withdrawn'); },
+  'jf-done': d => guard(async () => { await DB.update('joins', d.id, { done_at: new Date().toISOString(), pay_url: null }); await refresh(['joins']); }, 'Done. Welcome to them!'),
+  'jf-view': d => {
+    const j = S.joins.find(x => x.id === d.id), w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to see the signed copy');
+    guard(async () => { const x = (await DB.all('join_forms', { eq: { join_id: j.id } }))[0] || {}, a = x.data || {}, rows = [['Parent or guardian', [a.parent_first, a.parent_last].filter(Boolean).join(' ')], ['Mobile', a.mobile], ['Email', a.email], ['Emergency contact', [a.emergency_name, a.emergency_phone].filter(Boolean).join(', ')], ...(a.kids || j.kids).flatMap(k => [[k.name, k.plan + (k.dob ? ', born ' + new Date(k.dob + 'T12:00').toLocaleDateString('en-AU') : '') + (k.photos == null ? '' : ', photos: ' + (k.photos ? 'yes' : 'no'))]]), ['Each week', money(j.weekly)], ['To pay when joining', money(j.due) + (j.due_note ? ` (${j.due_note})` : '')]].filter(r => r[1]);
+      w.document.write(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Joining form ${esc(j.ref)}</title><style>body{font:15px/1.5 system-ui,sans-serif;max-width:720px;margin:30px auto;padding:0 16px;color:#1f1830;background:#fff}h1{font-size:22px}h2{font-size:16px;margin:16px 0 2px}table{border-collapse:collapse;width:100%}th{text-align:left;color:#666;font-weight:600;padding:6px 12px 6px 0;width:38%;vertical-align:top}td{padding:6px 0}p{white-space:pre-wrap;margin:0 0 8px}img{max-width:320px}@media print{button{display:none}}</style><img src="${location.origin}/img/logo.png" alt="" style="height:54px"><h1>Joining form ${esc(j.ref)}</h1><table>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table>${j.terms.map(t => `<h2>${esc(t.title)}</h2><p>${esc(t.body)}</p>`).join('')}<h2>Signed</h2><p>${esc(j.signed_name)}, ${esc(new Date(j.signed_at).toLocaleString('en-AU', { dateStyle: 'long', timeStyle: 'short' }))}. Terms version ${esc(j.terms_v)}.</p>${x.signature ? `<img src="${esc(x.signature)}" alt="Signature">` : ''}<p><button onclick="print()">Print or save as PDF</button></p></html>`); w.document.close(); });
+  },
+  'jt-add': () => { const f = $('[data-form=jterms]'); $('#jtList').insertAdjacentHTML('beforeend', jtBox({ title: '', body: '' })); f.querySelector('.jt:last-child input').focus(); },
+  'jt-del': (d, el) => { const b = (el || document.activeElement).closest('.jt'); if (b && confirm('Remove this section?')) b.remove(); },
+  'jt-save': () => guard(() => jtSave(false), 'Draft saved. Families still sign the published version.'),
+});
+document.addEventListener('change', e => { const f = e.target.closest && e.target.closest('[data-form=joinform]'); if (f && (e.target.name === 'who' || /^plan_/.test(e.target.name))) joinSum(f); });
+FORMS.joinform = async (f, v) => {
+  const who = [].concat(v.who || []); if (!who.length) throw new Error('Tick who is joining.');
+  const j = await DB.insert('joins', { family_id: f.dataset.f, kids: who.map(id => { const p = S._plans[v['plan_' + id]]; return { student_id: id, name: sname(S._students[id]), plan: p.name, plan_id: p.id }; }), weekly: Number(v.weekly) || 0, due: Number(v.due) || 0, due_note: blank(v.due_note), pay_url: https(v.pay_url, 'payment link'), terms: [], terms_v: '' });
+  closeModal(); await refresh(['joins']); modal('The form is ready', `<p style="margin-top:0">Look at it first if you like. Then send the family the link.</p><div class="list">${joinItem(S.joins.find(x => x.id === j.id))}</div>`, { nofocus: true });
+};
+// the terms families sign: an owner writes and publishes them. Each signed form keeps the wording as it was that day.
+const jtStart = () => [{ title: 'Payments', body: '' }, { title: 'Medical holds', body: S.studio.hold_terms || `If a student cannot attend because of an injury or illness, payments can be paused for up to ${holdMax()} weeks with a medical certificate. Billing restarts on the return date and the membership is not extended. There is no fee for a hold.` }, { title: 'Cancelling', body: cxTerms().replace(/^Cancelling\. /, '') }, { title: 'Health and safety', body: '' }];
+const jtBox = t => `<div class="jt"><div class="row"><input name="title" value="${esc(t.title)}" maxlength="80" placeholder="Heading" aria-label="Heading" class="grow"><button type="button" class="btn sm" data-act="jt-del">Remove</button></div><textarea name="body" rows="5" maxlength="4000" aria-label="Wording" placeholder="Write this part in your own words">${esc(t.body)}</textarea></div>`;
+function joinTermsSettings() {
+  const t = joinTerms();
+  return `<div class="card"><h2>Joining terms</h2><p class="small" style="margin-top:0">${t.live ? `Published ${fmtD(t.live.at.slice(0, 10))} (version ${esc(t.live.v)}). Forms already sent keep the wording they were sent with.` : 'Not published yet, so joining forms can\'t be sent. The holds and cancelling parts start from the wording already in the hub. Write the empty parts yourself, and have someone who knows contracts read it before you publish.'}</p>
+    <form data-form="jterms" class="stack"><div id="jtList">${(t.draft || (t.live && t.live.list) || jtStart()).map(jtBox).join('')}</div><button type="button" class="btn sm" data-act="jt-add" style="align-self:flex-start">${icon('plus')} Add a section</button><div class="row"><button class="btn pri">Publish these terms</button><button type="button" class="btn" data-act="jt-save">Save draft</button></div></form></div>`;
+}
+async function jtSave(live) {
+  const list = [...document.querySelectorAll('.jt')].map(b => ({ title: b.querySelector('input').value.trim(), body: b.querySelector('textarea').value.trim() })), t = joinTerms();
+  if (live && (!list.length || list.some(x => !x.title || !x.body))) throw new Error('Every section needs a heading and wording. Remove any you don\'t want.');
+  const had = t.live && t.live.v.startsWith(today()) ? Number(t.live.v.split('.')[1] || 1) : 0;
+  await DB.upsert('settings', { key: 'join_terms', value: live ? { live: { v: today() + (had ? '.' + (had + 1) : ''), at: new Date().toISOString(), by: S.me.id, list } } : { ...t, draft: list } }, 'key'); await refresh(['settings']);
+}
+FORMS.jterms = async () => { if (!confirm('Publish these terms? New joining forms will use them.')) return; await jtSave(true); toast('Published. You can send joining forms now.'); };
+// ---------- Instructor hub (29 Dec 2026): the studio's curriculum, for staff. Loaded when it's first opened, not with the hub ----------
+// Lessons are kept as plain text with a few marks (# heading, - list, 1. list, **bold**, | table |, [words](https://link)), never as HTML.
+const LN = { pics: {}, busy: false, err: '' };
+const lnLoad = async () => { if (LN.busy) return; LN.busy = true; LN.err = ''; try { await load(['learn_sections', 'learn_lessons']); } catch (e) { LN.err = e.message; } LN.busy = false; if (route().name === 'learn') draw(); };
+const lnBy = (a, b) => a.sort - b.sort || a.title.localeCompare(b.title);
+const lnSec = id => S.learn_sections.find(x => x.id === id), lnSubs = id => S.learn_sections.filter(x => (x.parent_id || null) === id).sort(lnBy), lnIn = id => S.learn_lessons.filter(x => x.section_id === id).sort(lnBy);
+const lnAll = id => [...lnIn(id), ...lnSubs(id).flatMap(x => lnAll(x.id))];
+const lnOpen = s => !s || (s.published && lnOpen(lnSec(s.parent_id)));
+const lnPath = s => s ? [...lnPath(lnSec(s.parent_id)), s] : [];
+const lnN = n => `${n} lesson${n === 1 ? '' : 's'}`;
+// a link to the lesson in the GHL course: staff can watch it there until the video itself is in the hub
+const lnGhl = u => /^https:\/\/[\w-]+\.app\.clientclub\.net\//.test(u || ''), lnPlay = l => l.video && !lnGhl(l.video);
+const lnEmpty = l => !lnPlay(l) && !/https:\/\/\S*(youtu|vimeo)/.test(l.body || '') && !(l.body || '').trim();
+// routines and tutorials are videos, even the ones with timing notes
+const lnNeeds = l => lnEmpty(l) || (!lnPlay(l) && /\b(routine|tutorial)\b/i.test(l.title) && !/https:\/\/\S*(youtu|vimeo)/.test(l.body || ''));
+const lnHid = (x, up) => x.published && lnOpen(up) ? '' : ' ' + chip(x.published ? 'Section hidden' : 'Hidden', 'warn');
+function lnVideo(u) {
+  const y = u.match(/^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:\S*&)?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,20})/), v = u.match(/^https:\/\/(?:www\.|player\.)?vimeo\.com\/(?:video\/)?(\d+)(?:\/(\w+))?/);
+  const src = y ? 'https://www.youtube-nocookie.com/embed/' + y[1] : v ? `https://player.vimeo.com/video/${v[1]}${v[2] ? '?h=' + v[2] : ''}` : '';
+  if (src) return `<div class="ln-vid"><iframe src="${esc(src)}" title="Lesson video" loading="lazy" allow="fullscreen; picture-in-picture" allowfullscreen></iframe></div>`;
+  if (/\.(mp4|m4v|mov|webm)(\?|$)/i.test(u)) return `<div class="ln-vid"><video src="${esc(u)}" controls playsinline preload="metadata"></video></div>`;
+  return `<p><a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Watch the video</a></p>`;
+}
+function lnText(t) {
+  const L = String(t || '').split('\n'), out = [], a = (u, w) => `<a href="${u}" target="_blank" rel="noopener">${w}</a>`;
+  const inl = x => esc(x).replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)|(https:\/\/[^\s<]+)/g, (m, w, u, b) => b ? a(b, b.replace(/^https:\/\/(www\.)?/, '').slice(0, 48)) : a(u, w)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  const LI = /^(\s*)(-|\d+\.) (.*)$/;
+  for (let i = 0; i < L.length; i++) {
+    const x = L[i]; let m; if (!x.trim()) continue;
+    if ((m = x.match(/^(#{1,2}) (.*)$/))) out.push(m[1] === '#' ? `<h2>${inl(m[2])}</h2>` : `<h3>${inl(m[2])}</h3>`);
+    else if (/^https:\/\/\S+$/.test(x.trim()) && /youtu|vimeo/.test(x)) out.push(lnVideo(x.trim()));
+    else if (/^\|.*\|$/.test(x.trim())) {
+      const rows = []; for (; i < L.length && /^\|.*\|$/.test(L[i].trim()); i++) rows.push(L[i].trim().slice(1, -1).split('|').map(c => c.trim())); i--;
+      const w = Math.max(...rows.map(r => r.length));
+      out.push(`<div class="ln-tab" tabindex="0" role="region" aria-label="Table"><table>${rows.map(r => { const c = []; r.forEach(v => { if (v === '<' && c.length) c[c.length - 1].n++; else c.push({ v, n: 1 }); }); if (c.length === 1) c[0].n = w; return `<tr>${c.map(q => `<td${q.n > 1 ? ` colspan="${q.n}"` : ''}>${inl(q.v)}</td>`).join('')}</tr>`; }).join('')}</table></div>`);
+    } else if (LI.test(x)) {
+      const st = []; let h = '';
+      for (; i < L.length && LI.test(L[i]); i++) { const [, sp, k, v] = L[i].match(LI), d = Math.min(Math.floor(sp.length / 2), st.length), tag = k === '-' ? 'ul' : 'ol';
+        while (st.length > d + 1) h += `</li></${st.pop()}>`;
+        if (st.length === d + 1) { if (st[d] !== tag) { h += `</li></${st.pop()}>`; h += `<${tag}>`; st.push(tag); } else h += '</li>'; } else { h += `<${tag}>`; st.push(tag); }
+        h += `<li${tag === 'ol' ? ` value="${parseInt(k, 10)}"` : ''}>${inl(v)}`; } i--;
+      while (st.length) h += `</li></${st.pop()}>`; out.push(h);
+    } else { const p = [x]; while (i + 1 < L.length && L[i + 1].trim() && !/^(#{1,2} |\||https:\/\/\S+$)/.test(L[i + 1]) && !LI.test(L[i + 1])) p.push(L[++i]); out.push(`<p>${p.map(inl).join('<br>')}</p>`); }
+  }
+  return out.join('');
+}
+async function learnPics() { // private pictures, through links that last a few hours
+  const els = [...document.querySelectorAll('[data-lp]')], need = [...new Set(els.map(e => e.dataset.lp).filter(p => !(p in LN.pics)))];
+  if (need.length) { need.forEach(p => { LN.pics[p] = ''; }); try { Object.assign(LN.pics, await DB.lessonPics(need)); } catch (e) { console.error('lesson pictures', e); need.forEach(p => { delete LN.pics[p]; }); } }
+  document.querySelectorAll('[data-lp]').forEach(e => { const u = LN.pics[e.dataset.lp]; if (u && !e.style.backgroundImage) e.style.backgroundImage = `url('${u}')`; });
+}
+const lnPic = l => l.pic ? `<span class="ln-pic" data-lp="${esc(l.pic)}"${LN.pics[l.pic] ? ` style="background-image:url('${esc(LN.pics[l.pic])}')"` : ''}></span>` : `<span class="ln-pic none">${icon('learn')}</span>`;
+const lnCard = (l, where) => `<a class="ln-card" href="#/learn/l/${l.id}">${lnPic(l)}<span class="ln-t">${esc(l.title)}</span>${where || !l.published ? `<span class="s">${where ? esc(where) : ''}${l.published ? '' : ' ' + chip('Hidden', 'warn')}</span>` : ''}</a>`;
+const lnRow = s => { const n = lnAll(s.id).length, k = lnSubs(s.id).length; return `<a class="item ln-row" href="#/learn/${s.id}"><span class="grow"><span class="t">${esc(s.title)}</span>${lnHid(s)}<span class="s">${k ? `${k} section${k === 1 ? '' : 's'} · ` : ''}${lnN(n)}</span></span>${icon('chev')}</a>`; };
+const lnCrumbs = s => `<nav class="ln-crumbs" aria-label="Where you are"><a href="#/learn">Instructor hub</a>${lnPath(s).map(x => ` › <a href="#/learn/${x.id}">${esc(x.title)}</a>`).join('')}</nav>`;
+SCREENS.learn = (a, b) => {
+  if (!S.learn_sections || !S.learn_lessons) { if (LN.err) return head('Instructor hub', '') + `<div class="card"><p>The lessons didn't load. Check your connection and try again.</p><button class="btn" data-act="ln-retry">Try again</button></div>`; lnLoad(); return head('Instructor hub', '') + '<div class="card"><p class="muted" style="margin:0">Opening the lessons…</p></div>'; }
+  return a === 'l' ? lnLesson(b) : a ? lnSection(a) : lnHome();
+};
+function lnHome() {
+  const q = (UI.lnQ || '').toLowerCase().trim(), w = q.split(/\s+/), own = may('learn.lessons'), todo = own && UI.lnTodo, need = own ? S.learn_lessons.filter(lnNeeds) : [];
+  const name = l => lnPath(lnSec(l.section_id)).map(x => x.title).join(' › '), hit = l => { const t = (l.title + ' ' + name(l)).toLowerCase(); return w.every(x => t.includes(x)); }, inside = l => w.every(x => (l.title + ' ' + (l.body || '')).toLowerCase().includes(x));
+  const pool = todo ? need : S.learn_lessons, first = q ? pool.filter(hit) : pool, found = q ? [...first, ...pool.filter(l => !hit(l) && inside(l))] : first;
+  return head('Instructor hub', 'Lesson plans, skills, routines and documents. Staff only.', own ? `<button class="btn" data-act="ln-sec">${icon('plus')} Add section</button>` : '') +
+    `<div class="row" style="margin-bottom:14px"><input id="lnQ" class="search" placeholder="Search lessons, skills and songs" value="${esc(UI.lnQ || '')}" data-input="lnQ" aria-label="Search lessons">${need.length ? `<button class="btn ${todo ? 'pri' : ''}" data-act="ln-todo" aria-pressed="${!!todo}">Needs its video (${need.length})</button>` : ''}</div>` +
+    (q || todo ? (found.length ? `<p class="muted small" role="status">${lnN(found.length)}${found.length > 60 ? ', showing the first 60' : ''}</p><div class="ln-grid">${found.slice(0, 60).map(l => lnCard(l, name(l))).join('')}</div>` : `<div class="card"><p class="empty" role="status">${q ? `Nothing found for "${esc(UI.lnQ)}".` : 'Every lesson has its video.'}</p></div>`)
+      : lnSubs(null).length ? `<div class="card"><div class="list">${lnSubs(null).map(lnRow).join('')}</div></div>` : `<div class="card">${emptyCard('learn', 'No lessons yet', own ? 'Add a section to start.' : 'Lessons show here once they are added.')}</div>`);
+}
+function lnSection(id) {
+  const s = lnSec(id); if (!s) return gone('Section', '#/learn', 'Instructor hub');
+  const subs = lnSubs(id), ls = lnIn(id), own = may('learn.lessons');
+  return lnCrumbs(lnSec(s.parent_id)) + head(esc(s.title) + lnHid(s, lnSec(s.parent_id)), s.about ? esc(s.about) : lnN(lnAll(id).length),
+    own ? `<button class="btn" data-act="ln-show" data-t="learn_sections" data-id="${id}">${s.published ? 'Hide' : 'Show to staff'}</button><button class="btn" data-act="ln-sec" data-id="${id}">Edit</button>${s.parent_id ? '' : `<button class="btn" data-act="ln-sec" data-p="${id}">Add section</button>`}<button class="btn" data-act="ln-edit" data-s="${id}">${icon('plus')} Add lesson</button>` : '') +
+    (subs.length ? `<div class="card" style="margin-bottom:14px"><div class="list">${subs.map(lnRow).join('')}</div></div>` : '') + (ls.length ? `<div class="ln-grid">${ls.map(l => lnCard(l)).join('')}</div>` : subs.length ? '' : '<div class="card"><p class="empty">No lessons in here yet.</p></div>');
+}
+function lnLesson(id) {
+  const l = S.learn_lessons.find(x => x.id === id); if (!l) return gone('Lesson', '#/learn', 'Instructor hub');
+  const s = lnSec(l.section_id), all = lnIn(l.section_id), i = all.indexOf(l), own = may('learn.lessons'), step = (x, t) => x ? `<a class="btn" data-swap href="#/learn/l/${x.id}">${t}</a>` : '<span></span>';
+  return lnCrumbs(s) + head(esc(l.title) + lnHid(l, s), `${i + 1} of ${all.length}`, own ? `<button class="btn" data-act="ln-show" data-t="learn_lessons" data-id="${id}">${l.published ? 'Hide' : 'Show to staff'}</button><button class="btn" data-act="ln-edit" data-id="${id}">Edit</button>` : '') +
+    `<article class="card ln-body">${lnPlay(l) ? lnVideo(l.video) : l.pic ? `<div class="ln-vid">${lnPic(l)}</div>` : ''}${lnGhl(l.video) ? `<p><a class="btn ${lnNeeds(l) ? 'pri' : ''}" href="${esc(l.video)}" target="_blank" rel="noopener">${lnNeeds(l) ? 'Watch the video in GHL' : 'Open this lesson in GHL'}</a></p>` : lnNeeds(l) ? `<p class="muted">The video for this one isn't in the hub yet.${own ? ' Tap Edit to add its link.' : ''}</p>` : ''}${lnText(l.body)}</article>
+    <div class="row between" style="margin-top:14px">${step(all[i - 1], '‹ Previous')}${step(all[i + 1], 'Next ›')}</div>`;
+}
+Object.assign(ACT, {
+  'ln-retry': () => lnLoad(), 'ln-todo': () => { UI.lnTodo = !UI.lnTodo; draw(); },
+  'ln-show': d => guard(async () => { const x = S[d.t].find(y => y.id === d.id), on = !x.published; await DB.update(d.t, d.id, { published: on }); await refresh([d.t]); toast(on ? 'Staff can see it now' : 'Hidden from staff'); }),
+  'ln-sec': d => { const s = d.id ? lnSec(d.id) : { parent_id: d.p || null }; modal(d.id ? 'Edit section' : 'Add section', `<form class="form" data-form="lsection" data-id="${d.id || ''}" data-p="${s.parent_id || ''}">${field('Name', inp('title', s.title, 'text', 'required maxlength="160"'), 'full')}${field('A line about it (if you like)', inp('about', s.about, 'text', 'maxlength="300"'), 'full')}<div class="full row between"><button class="btn pri">Save</button>${d.id ? `<span class="row"><button type="button" class="btn sm" data-act="ln-move" data-t="learn_sections" data-id="${d.id}" data-d="-1">Move up</button><button type="button" class="btn sm" data-act="ln-move" data-t="learn_sections" data-id="${d.id}" data-d="1">Move down</button><button type="button" class="btn sm danger" data-act="ln-del" data-t="learn_sections" data-id="${d.id}">Delete</button></span>` : ''}</div></form>`); },
+  'ln-edit': d => { const l = d.id ? S.learn_lessons.find(x => x.id === d.id) : { section_id: d.s }; modal(d.id ? 'Edit lesson' : 'Add lesson', `<form class="form" data-form="lesson" data-id="${d.id || ''}" data-s="${l.section_id}">${field('Name', inp('title', l.title, 'text', 'required maxlength="160"'), 'full')}${field('Video link (YouTube, Vimeo or similar)', inp('video', l.video, 'url', 'placeholder="https://" maxlength="600"'), 'full')}${field('Text', `<textarea name="body" rows="12" maxlength="60000">${esc(l.body || '')}</textarea>`, 'full')}<p class="muted small full" style="margin:0"># starts a heading, - starts a list, **two stars** make bold.</p><div class="full row between"><button class="btn pri">Save</button>${d.id ? `<span class="row"><button type="button" class="btn sm" data-act="ln-move" data-t="learn_lessons" data-id="${d.id}" data-d="-1">Move up</button><button type="button" class="btn sm" data-act="ln-move" data-t="learn_lessons" data-id="${d.id}" data-d="1">Move down</button><button type="button" class="btn sm danger" data-act="ln-del" data-t="learn_lessons" data-id="${d.id}">Delete</button></span>` : ''}</div></form>`); },
+  'ln-move': d => guard(async () => { const x = S[d.t].find(y => y.id === d.id), l = d.t === 'learn_sections' ? lnSubs(x.parent_id || null) : lnIn(x.section_id), i = l.indexOf(x), j = i + Number(d.d); if (!l[j]) return toast(Number(d.d) < 0 ? 'Already first' : 'Already last');
+    l.splice(i, 1); l.splice(j, 0, x); for (const [n, y] of l.entries()) if (y.sort !== n) await DB.update(d.t, y.id, { sort: n }); await refresh([d.t]); toast(`Now ${j + 1} of ${l.length}`); }),
+  'ln-del': d => { const sec = d.t === 'learn_sections', x = S[d.t].find(y => y.id === d.id); if (sec && (lnSubs(x.id).length || lnIn(x.id).length)) return toast('Move or delete what is inside it first, or hide it instead');
+    if (!confirm(`Delete "${x.title}"? This can't be undone. Hide keeps it.`)) return; guard(async () => { await DB.del(d.t, d.id); closeModal(); const up = sec ? x.parent_id : x.section_id; await load([d.t]); swapTo('#/learn' + (up ? '/' + up : '')); draw(); toast('Deleted'); }); },
+});
+const lnEnd = l => l.length ? Math.max(...l.map(x => x.sort)) + 1 : 0;
+FORMS.lsection = async (f, v) => { const row = { title: v.title.trim(), about: blank(v.about.trim()) }, p = f.dataset.p || null; if (f.dataset.id) await DB.update('learn_sections', f.dataset.id, row); else await DB.insert('learn_sections', Object.assign(row, { parent_id: p, sort: lnEnd(lnSubs(p)), published: true })); closeModal(); await refresh(['learn_sections']); toast('Saved'); };
+FORMS.lesson = async (f, v) => { const row = { title: v.title.trim(), video: https(v.video, 'video link'), body: blank(v.body.replace(/\r/g, '').trim()), updated_at: new Date().toISOString() }, s = f.dataset.s; if (f.dataset.id) await DB.update('learn_lessons', f.dataset.id, row); else await DB.insert('learn_lessons', Object.assign(row, { section_id: s, sort: lnEnd(lnIn(s)), published: true })); closeModal(); await refresh(['learn_lessons']); toast('Saved'); };
 window.HUB = { S, load, sweep, draw };
 start();
 })();

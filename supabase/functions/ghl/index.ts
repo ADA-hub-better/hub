@@ -507,11 +507,10 @@ Deno.serve(async (req) => {
   const user = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
   const { data: staff } = await user.rpc("is_staff");
   if (!staff) return json({ ok: false, error: "Staff only." }, 403);
-  const { data: admin } = await user.rpc("is_admin");
   const { data: me } = await user.rpc("my_staff_id");
-  // the same access levels as the hub's screens, checked in the database
-  const may = async (area: string, level: string) => !!(await user.rpc("can_area", { p_area: area, p_level: level })).data;
-  const noAccess = () => json({ ok: false, error: "Your access level doesn't include this. An owner can change it in Settings, Access levels." }, 403);
+  // the same permissions as the hub's screens (Settings, Permissions), checked in the database
+  const may = async (action: string, level: "read" | "write") => !!(await user.rpc("can_do", { p_do: action, p_level: level })).data;
+  const noAccess = () => json({ ok: false, error: "Your permissions don't include this. An owner can change them in Settings, Permissions." }, 403);
   const act = s(body.act || "check");
   if (!TOKEN) return json({ ok: false, connected: false, error: "No GHL token yet. Add GHL_TOKEN in Supabase: Edge Functions, Secrets." });
   if (!LOC) return json({ ok: false, connected: false, error: "No GHL location ID yet. Add it in Settings, GHL." });
@@ -519,14 +518,15 @@ Deno.serve(async (req) => {
 
   try {
     if (act === "daily-test") {
-      if (!admin) return json({ ok: false, error: "Owners and admins only." }, 403);
+      if (!(await may("settings.studio", "write"))) return noAccess();
       try { return json({ ok: true, ...(await dailySend(db, studio, hubBase, s(me))) }); } catch (e) { return fail(e); }
     }
     if (act === "daily-preview") {
-      if (!admin) return json({ ok: false, error: "Owners and admins only." }, 403);
+      if (!(await may("settings.studio", "write"))) return noAccess();
       const m = await dailyBuild(db, studio, hubBase); return json({ ok: true, subject: m.subject, html: m.html });
     }
     if (act === "check") {
+      if (!(await may("settings.ghl", "read"))) return noAccess();
       const r = await call("POST", "/contacts/search", { locationId: LOC, page: 1, pageLimit: 1 }, "2021-07-28");
       if (r.code !== 200) return json({ ok: false, connected: false, error: `GHL did not accept the token for this location (answer ${r.code}: ${r.text}).` });
       const c = await call("GET", "/conversations/search" + qs({ locationId: LOC, limit: 1 }));
@@ -534,7 +534,7 @@ Deno.serve(async (req) => {
     }
 
     if (act === "pull") {
-      if (!admin) return json({ ok: false, error: "Owner or admin only." }, 403);
+      if (!(await may("settings.ghl", "write"))) return noAccess();
       const started = s(body.started) || new Date().toISOString(), t0 = Date.now();
       let page = Math.max(1, Number(body.page) || 1), got = 0, more = true;
       while (more && Date.now() - t0 < 45000) {
@@ -560,13 +560,13 @@ Deno.serve(async (req) => {
 
     // the Inbox: fetch now (the screen calls this when it opens), and reply in a conversation
     if (act === "sync") {
-      if (!(await may("inbox", "view"))) return noAccess();
+      if (!(await may("inbox.chats", "read"))) return noAccess();
       const { data: lock } = await db.rpc("take_lock", { p_name: "ghl_tick" });
       if (!lock) return json({ ok: true, busy: true });
       try { return json({ ok: true, ...(await inboxSync(db, 25000)) }); } finally { await db.rpc("drop_lock", { p_name: "ghl_tick" }); }
     }
     if (act === "reply") {
-      if (!(await may("inbox", "edit"))) return noAccess();
+      if (!(await may("inbox.send", "write"))) return noAccess();
       const { data: t } = await db.from("msg_threads").select("id, contact_id, name, phone, email, handler").eq("id", s(body.conv)).maybeSingle();
       if (!t?.contact_id) return json({ ok: false, error: "Conversation not found." }, 404);
       const ch = s(body.channel || "sms");
@@ -592,14 +592,14 @@ Deno.serve(async (req) => {
 
     // one prepared message, now
     if (act === "send-one") {
-      if (!(await may("messages", "view"))) return noAccess();
+      if (!(await may("automations.queue", "write"))) return noAccess();
       const { data: m } = await db.from("outbox").select(OUTCOLS).eq("id", s(body.id)).maybeSingle();
       if (!m) return json({ ok: false, error: "Message not found." }, 404);
       return json(await sendRow(db, m as Msg, (me as string | null) ?? null, unsubUrl));
     }
     // a staff member writes to one family: a text, or an email
     if (act === "text" || act === "email") {
-      if (!(await may("inbox", "edit"))) return noAccess();
+      if (!(await may("inbox.send", "write"))) return noAccess();
       const text = s(body.text).trim(), subject = s(body.subject).trim();
       if (!text) return json({ ok: false, error: "Write a message first." }, 400);
       if (act === "text" && text.length > 640) return json({ ok: false, error: LONG }, 400);
@@ -616,7 +616,7 @@ Deno.serve(async (req) => {
 
     // family emails
     if (act === "mail-test") {
-      if (!(await may("mail", "edit"))) return noAccess();
+      if (!(await may("mail.drafts", "write"))) return noAccess();
       const { data: j } = await db.from("mail_jobs").select("subject, html").eq("id", s(body.job)).maybeSingle();
       if (!j) return json({ ok: false, error: "Email not found." }, 404);
       const { data: who } = await db.from("staff").select("name, email, mobile").eq("id", me).maybeSingle();
@@ -627,7 +627,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, to: who.email });
     }
     if (act === "mail-start") {
-      if (!admin) return json({ ok: false, error: "Only the owner or an admin can send family emails." }, 403);
+      if (!(await may("mail.send", "write"))) return noAccess();
       const { data: j } = await db.from("mail_jobs").select("id, status, subject, html").eq("id", s(body.job)).maybeSingle();
       if (!j || j.status !== "draft") return json({ ok: false, error: "This email has already been sent or scheduled." });
       if (!s(j.subject).trim() || !s(j.html).trim()) return json({ ok: false, error: "Add a subject and the email first." });
@@ -650,12 +650,12 @@ Deno.serve(async (req) => {
       return json({ ok: true, total: items.length, send_at: at.toISOString() });
     }
     if (act === "mail-stop") {
-      if (!admin) return json({ ok: false, error: "Owner or admin only." }, 403);
+      if (!(await may("mail.send", "write"))) return noAccess();
       await db.from("mail_jobs").update({ status: "stopped", finished_at: new Date().toISOString() }).eq("id", s(body.job)).in("status", ["scheduled", "sending"]);
       return json({ ok: true });
     }
     if (act === "mail-resend") { // a copy for the families who didn't open it
-      if (!admin) return json({ ok: false, error: "Owner or admin only." }, 403);
+      if (!(await may("mail.send", "write"))) return noAccess();
       const { data: j } = await db.from("mail_jobs").select("*").eq("id", s(body.job)).maybeSingle();
       if (!j) return json({ ok: false, error: "Email not found." }, 404);
       const { data: items } = await db.from("mail_items").select("family_id").eq("job", j.id).eq("status", "sent").is("opened_at", null);
