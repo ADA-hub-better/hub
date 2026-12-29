@@ -4459,7 +4459,8 @@ async function learnPics() { // private pictures, through links that last a few 
 const lnPic = l => l.pic ? `<span class="ln-pic" data-lp="${esc(l.pic)}"${LN.pics[l.pic] ? ` style="background-image:url('${esc(LN.pics[l.pic])}')"` : ''}></span>` : `<span class="ln-pic none">${icon('learn')}</span>`;
 const lnCard = (l, where) => `<a class="ln-card" href="#/learn/l/${l.id}">${lnPic(l)}<span class="ln-t">${esc(l.title)}</span>${where || !l.published ? `<span class="s">${where ? esc(where) : ''}${l.published ? '' : ' ' + chip('Hidden', 'warn')}</span>` : ''}</a>`;
 const lnRow = s => { const n = lnAll(s.id).length, k = lnSubs(s.id).length; return `<a class="item ln-row" href="#/learn/${s.id}"><span class="grow"><span class="t">${esc(s.title)}</span>${lnHid(s)}<span class="s">${k ? `${k} section${k === 1 ? '' : 's'} · ` : ''}${lnN(n)}</span></span>${icon('chev')}</a>`; };
-const lnCrumbs = s => `<nav class="ln-crumbs" aria-label="Where you are"><a href="#/learn">Instructor hub</a>${lnPath(s).map(x => ` › <a href="#/learn/${x.id}">${esc(x.title)}</a>`).join('')}</nav>`;
+const lnCrumbs = s => `<nav class="ln-crumbs" aria-label="Where you are"><a href="#/learn">Instructor hub</a>${lnPath(s).map(x => `${icon('chev')}<a href="#/learn/${x.id}">${esc(x.title)}</a>`).join('')}</nav>`;
+const lnStep = (x, way) => x ? `<a data-swap href="#/learn/l/${x.id}" aria-label="${way} lesson: ${esc(x.title)}" title="${esc(x.title)}">${icon('chev')}</a>` : `<span aria-hidden="true">${icon('chev')}</span>`;
 SCREENS.learn = (a, b) => {
   if (!S.learn_sections || !S.learn_lessons) { if (LN.err) return head('Instructor hub', '') + `<div class="card"><p>The lessons didn't load. Check your connection and try again.</p><button class="btn" data-act="ln-retry">Try again</button></div>`; lnLoad(); return head('Instructor hub', '') + '<div class="card"><p class="muted" style="margin:0">Opening the lessons…</p></div>'; }
   return a === 'l' ? lnLesson(b) : a ? lnSection(a) : lnHome();
@@ -4476,15 +4477,15 @@ function lnHome() {
 function lnSection(id) {
   const s = lnSec(id); if (!s) return gone('Section', '#/learn', 'Instructor hub');
   const subs = lnSubs(id), ls = lnIn(id), own = may('learn.lessons');
-  return lnCrumbs(lnSec(s.parent_id)) + head(esc(s.title) + lnHid(s, lnSec(s.parent_id)), s.about ? esc(s.about) : lnN(lnAll(id).length),
-    own ? `<button class="btn" data-act="ln-show" data-t="learn_sections" data-id="${id}">${s.published ? 'Hide' : 'Show to staff'}</button><button class="btn" data-act="ln-sec" data-id="${id}">Edit</button>${s.parent_id ? '' : `<button class="btn" data-act="ln-sec" data-p="${id}">Add section</button>`}<button class="btn" data-act="ln-edit" data-s="${id}">${icon('plus')} Add lesson</button>` : '') +
+  return '<div class="ln-top wide">' + lnCrumbs(lnSec(s.parent_id)) + head(esc(s.title) + lnHid(s, lnSec(s.parent_id)), s.about ? esc(s.about) : lnN(lnAll(id).length),
+    own ? `<button class="btn" data-act="ln-show" data-t="learn_sections" data-id="${id}">${s.published ? 'Hide' : 'Show to staff'}</button><button class="btn" data-act="ln-sec" data-id="${id}">Edit</button>${s.parent_id ? '' : `<button class="btn" data-act="ln-sec" data-p="${id}">Add section</button>`}<button class="btn" data-act="ln-edit" data-s="${id}">${icon('plus')} Add lesson</button>` : '') + '</div>' +
     (subs.length ? `<div class="card" style="margin-bottom:14px"><div class="list">${subs.map(lnRow).join('')}</div></div>` : '') + (ls.length ? `<div class="ln-grid">${ls.map(l => lnCard(l)).join('')}</div>` : subs.length ? '' : '<div class="card"><p class="empty">No lessons in here yet.</p></div>');
 }
 function lnLesson(id) {
   const l = S.learn_lessons.find(x => x.id === id); if (!l) return gone('Lesson', '#/learn', 'Instructor hub');
   const s = lnSec(l.section_id), all = lnIn(l.section_id), i = all.indexOf(l), own = may('learn.lessons'), step = (x, t) => x ? `<a class="btn" data-swap href="#/learn/l/${x.id}">${t}</a>` : '<span></span>';
-  return lnCrumbs(s) + head(esc(l.title) + lnHid(l, s), `${i + 1} of ${all.length}`, own ? `<button class="btn" data-act="ln-show" data-t="learn_lessons" data-id="${id}">${l.published ? 'Hide' : 'Show to staff'}</button><button class="btn" data-act="ln-edit" data-id="${id}">Edit</button>` : '') +
-    `<article class="card ln-body">${lnPlay(l) ? lnVideo(l.video) : l.pic ? `<div class="ln-vid">${lnPic(l)}</div>` : ''}${lnGhl(l.video) ? `<p><a class="btn ${lnNeeds(l) ? 'pri' : ''}" href="${esc(l.video)}" target="_blank" rel="noopener">${lnNeeds(l) ? 'Watch the video in GHL' : 'Open this lesson in GHL'}</a></p>` : lnNeeds(l) ? `<p class="muted">The video for this one isn't in the hub yet.${own ? ' Tap Edit to add its link.' : ''}</p>` : ''}${lnText(l.body)}</article>
+  return '<div class="ln-top">' + lnCrumbs(s) + head(esc(l.title) + lnHid(l, s), all.length > 1 ? `<span class="ln-step"><span>Lesson ${i + 1} of ${all.length}</span>${lnStep(all[i - 1], 'Previous')}${lnStep(all[i + 1], 'Next')}</span>` : '', own ? `<button class="btn" data-act="ln-show" data-t="learn_lessons" data-id="${id}">${l.published ? 'Hide' : 'Show to staff'}</button><button class="btn" data-act="ln-edit" data-id="${id}">Edit</button>` : '') +
+    `</div><article class="card ln-body">${lnPlay(l) ? lnVideo(l.video) : l.pic ? `<div class="ln-vid">${lnPic(l)}</div>` : ''}${lnGhl(l.video) ? `<p><a class="btn ${lnNeeds(l) ? 'pri' : ''}" href="${esc(l.video)}" target="_blank" rel="noopener">${lnNeeds(l) ? 'Watch the video in GHL' : 'Open this lesson in GHL'}</a></p>` : lnNeeds(l) ? `<p class="muted">The video for this one isn't in the hub yet.${own ? ' Tap Edit to add its link.' : ''}</p>` : ''}${lnText(l.body)}</article>
     <div class="row between" style="margin-top:14px">${step(all[i - 1], '‹ Previous')}${step(all[i + 1], 'Next ›')}</div>`;
 }
 Object.assign(ACT, {
