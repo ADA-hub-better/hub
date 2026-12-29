@@ -33,6 +33,7 @@ const ICON = {
   events: '<path d="M12 3v12.5a3 3 0 1 1-2-2.8V6l8-2v9.5a3 3 0 1 1-2-2.8V5"/>', incidents: '<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M12 9v7M8.5 12.5h7M9 5V3h6v2"/>', dashboard: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   care: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   learn: '<path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zM12 6.5v14"/>',
+  pen: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
   chev: '<path d="m9 6 6 6-6 6"/>',
   phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', text: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8"/>', plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M5 12l5 5 9-10"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>', sign: '<path d="M4 20h16M6 16l9-9 3 3-9 9H6z"/>',
   roster: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><circle cx="12" cy="15" r="3"/><path d="M12 13.5V15l1 1"/>', parties: '<path d="M4 20l4-12 8 8z"/><path d="M13 3c1 2-1 3 0 5M18 6c-2 1-1 3-3 3M20 12c-2 0-2 2-4 1"/>', shop: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>', tv: '<rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/>',
@@ -84,7 +85,7 @@ const PERMS = [
   ['today', 'My Day', [
     ['tasks', 'To-dos', 'rw', 'www'], ['checklist', 'Opening and closing checklists', 'rw', 'www']]],
   ['inbox', 'Inbox', [
-    ['chats', 'Conversations: read, take, mark done, add notes', 'rw', 'ww-'], ['send', 'Send texts and emails to a family', 'w', 'ww-'], ['gmail', 'The info@ email inbox', 'rw', 'ww-']]],
+    ['chats', 'Conversations: read, take, mark done, add notes', 'rw', 'ww-'], ['send', 'Send texts and emails to a family', 'w', 'ww-']]],
   ['care', 'Keep in touch', [
     ['missing', 'Missing classes list', 'rw', 'ww-'], ['fresh', 'New family check-ins', 'rw', 'ww-'], ['overdue', 'Overdue payments list', 'rw', 'ww-']]],
   ['families', 'Families', [
@@ -137,7 +138,7 @@ const SETTINGS_TABS = [['studio', 'Studio', 'settings.studio:read|settings.closu
   ['scripts', 'Call scripts', 'settings.scripts:read'], ['checks', 'Checklists', 'settings.checklists:read'], ['efc', 'EFC', 'settings.efc:read'], ['ghl', 'GHL', 'settings.ghl:read'], ['privacy', 'Privacy', 'settings.privacy:read|mail.optouts:read']];
 const APPROVALS = 'memberships.holds_approve|memberships.cancels_approve|events.approve|events.cards_approve|prints.approve|progress.moves_approve';
 const SCREEN_NEED = {
-  approvals: APPROVALS, inbox: 'inbox.chats:read|inbox.gmail:read', care: 'care.missing:read|care.fresh:read|care.overdue:read', families: 'families.list:read', family: 'families.list:read',
+  approvals: APPROVALS, inbox: 'inbox.chats:read', care: 'care.missing:read|care.fresh:read|care.overdue:read', families: 'families.list:read', family: 'families.list:read',
   timetable: 'timetable.view:read', class: 'timetable.roll:read|timetable.waitlist:read', kiosk: 'timetable.kiosk', tv: 'timetable.tv:read', trial: 'passes.list', passes: 'passes.list:read|passes.joining:read|passes.web:read|passes.referrals:read',
   memberships: 'memberships.holds:read|memberships.cancels:read|memberships.changes:read|memberships.holds_approve|memberships.cancels_approve', reenrol: 'reenrol.links:read', progress: 'progress.stars:read|progress.levels:read|progress.ready:read|progress.moves_approve',
   learn: 'learn.lessons:read', events: 'events.list:read', build: 'events.build', eventpack: 'events.list:read|events.approve', automations: 'automations.wording:read|automations.approve|automations.sending', messages: 'automations.queue:read', workflows: 'workflows.list:read',
@@ -149,7 +150,6 @@ const canOpen = name => !SCREEN_NEED[name] || may(SCREEN_NEED[name]);
 const NEED = {
   'task-new': 'today.tasks', 'task-done': 'today.tasks', 'ck-tick': 'today.checklist',
   'in-take': 'inbox.chats', 'in-done': 'inbox.chats', 'in-unread': 'inbox.chats', 'in-send': 'inbox.send', 'text-family': 'inbox.send', 'email-family': 'inbox.send', 'portal-text': 'inbox.send', 're-text': 'inbox.send',
-  'gm-box': 'inbox.gmail:read', 'gm-open': 'inbox.gmail:read', 'gm-more': 'inbox.gmail:read', 'gm-att': 'inbox.gmail:read', 'gm-mod': 'inbox.gmail', 'gm-draft': 'inbox.gmail', 'gm-send': 'inbox.gmail', 'gm-new': 'inbox.gmail',
   'care-log@k=missing': 'care.missing', 'care-log@k=new': 'care.fresh', 'care-log@k=overdue': 'care.overdue',
   'family-new': 'families.list', 'family-edit': 'families.list', 'student-new': 'families.children', 'student-edit': 'families.children', 'photo-pick@k=students': 'families.photos', 'photo-del@k=students': 'families.photos',
   'enrol-add': 'families.classes', 'enrol-end': 'families.classes', 'portal-copy': 'families.app:read', 'portal-new': 'families.app', 'efc-import-all': 'families.list+families.children',
@@ -182,7 +182,7 @@ const NEED = {
   'pr-open': 'settings.privacy:read', 'priv-new': 'settings.privacy', 'pr-step': 'settings.privacy', 'pr-erase': 'settings.privacy', 'pr-done': 'settings.privacy', 'pr-no': 'settings.privacy'
 };
 const FORM_NEED = {
-  task: 'today.tasks', checks: 'settings.checklists', script: 'settings.scripts', 'text-family': 'inbox.send', 'email-family': 'inbox.send', 'in-note': 'inbox.chats', 'gm-new': 'inbox.gmail', 'care-log@k=missing': 'care.missing', 'care-log@k=new': 'care.fresh', 'care-log@k=overdue': 'care.overdue',
+  task: 'today.tasks', checks: 'settings.checklists', script: 'settings.scripts', 'text-family': 'inbox.send', 'email-family': 'inbox.send', 'in-note': 'inbox.chats', 'care-log@k=missing': 'care.missing', 'care-log@k=new': 'care.fresh', 'care-log@k=overdue': 'care.overdue',
   family: 'families.list', student: 'families.children', note: 'families.notes', enrol: 'families.classes', class: 'timetable.classes', 'wl-add': 'timetable.waitlist', pass: 'passes.list', trial: 'passes.list', 'pass-no': 'passes.outcome', join: NEED.join,
   hold: 'memberships.holds', cancel: 'memberships.cancels', change: 'memberships.changes', 'rec@k=hold': 'memberships.holds', 'rec@k=cancel': 'memberships.cancels', skill: 'progress.skills', level: 'progress.levels', levelskill: 'progress.levels', move: 'progress.ready', lesson: 'learn.lessons', lsection: 'learn.lessons', joinform: 'passes.joining',
   ev: 'events.list', 'ev-group': 'events.list', 'ws-guest': 'events.students', rc: 'events.cards|events.cards_approve', 'evp-edit': 'events.build', auto: 'automations.wording', wf: 'workflows.list', 'wf-step': 'workflows.list', 'ai-wf': 'claude.use+workflows.list',
@@ -325,11 +325,10 @@ function navStart() {
     chain.concat(here || '#/today').forEach((h, i) => { TRAIL.i = i; history[i ? 'pushState' : 'replaceState']({ i }, '', h); TRAIL.h[i] = h; });
   }
   Back.start({
-    depth: () => (route().name === 'build' && UI.evb ? UI.evb.step : 0) + (route().name === 'inbox' && IN.src === 'gm' && GM.sel ? 1 : 0) + ($('#modal') || $('#qs') ? 1 : 0),
+    depth: () => (route().name === 'build' && UI.evb ? UI.evb.step : 0) + ($('#modal') || $('#qs') ? 1 : 0),
     close: n => {
       if ($('#qs')) qsClose(); else if ($('#modal')) closeModal('kept');
       else if (route().name === 'build' && UI.evb) { UI.evb.step = n; window.scrollTo(0, 0); draw(); }
-      else { GM.sel = null; draw(); }
     },
     forward: n => { if (route().name === 'build' && UI.evb && n < EVB_STEPS.length) { UI.evb.step = n; draw(); } },
     unsaved: () => { const m = $('#modal'); return !!m && !!m._typed; }
@@ -598,21 +597,27 @@ function taskItem(x) {
   return `<div class="item"><input type="checkbox" style="width:auto" data-act="task-done" data-id="${x.id}" ${x.done ? 'checked' : ''} aria-label="Done"><div class="grow"><div class="t">${esc(x.title)}</div><div class="s">${x.due < today() ? chip('Overdue', 'err') + ' ' : ''}${fmtD(x.due)}${f ? ` · <a href="#/family/${f.id}">${esc(fname(f))}</a>` : ''}${x.assigned_to ? ' · ' + esc((S._staff[x.assigned_to] || {}).name) : ''}</div></div></div>`;
 }
 
-// ---------- Timetable ----------
+// ---------- Timetable: one real week at a time, each class on its date ----------
+const ttNow = () => dow(today()) === 6 ? addDays(today(), 1) : monday(today()); // on a Sunday, the week about to start
+function ttClass(c, d, shut) {
+  const reg = regularCount(c.id), n = shut ? 0 : roster(c.id, d).length, cap = c.capacity || 1;
+  const marks = shut || d > today() ? [] : S.attendance.filter(a => a.class_id === c.id && a.date === d), here = marks.filter(a => a.status !== 'absent').length;
+  const nums = shut ? 'Closed' : `${n}/${c.capacity} booked${n !== reg ? ` · ${reg} regular${reg === 1 ? '' : 's'}` : ''}${marks.length ? ` · ${here} here` : ''}`;
+  return `<button class="cls ${shut ? 'shut' : ''}" style="--c:${esc(progOf(c).colour)}" data-act="class-open" data-id="${c.id}" data-d="${d}"><div class="n">${esc(c.name)}</div><div class="m">${fmtT(c.start_time)}–${fmtT(c.end_time)} · ${esc((S._age[c.age_group] || {}).name)}</div><div class="m">${nums}${c.teacher_id ? ' · ' + esc((S._staff[c.teacher_id] || {}).name || '') : ''}</div>${shut ? '' : `<div class="fill ${n >= c.capacity ? 'full' : ''}"><i style="width:${Math.min(100, Math.round(100 * n / cap))}%"></i></div>`}</button>`;
+}
 SCREENS.timetable = () => {
   const ag = UI.ttAge || 'all-groups', ds = UI.ttDisc || 'all';
   const groups = [['all-groups', 'All'], ['tiny', 'Tiny Stars'], ['shooting', 'Shooting Stars'], ['shining', 'Shining Stars'], ['future', 'Future Stars'], ['all', 'All Stars']];
   const show = c => c.active && (ag === 'all-groups' || (groupsFor(ag === 'tiny' ? 'Pre' : ag === 'shooting' ? '1' : ag === 'shining' ? '4' : ag === 'future' ? '7' : '10') || []).includes(c.age_group) || (c.age_group === 'star' && ag !== 'tiny')) && (ds === 'all' || progOf(c).discipline === ds);
-  const td = dow(today()), pick = UI.ttDay ?? (td < 6 ? td : 0);
+  const now = ttNow(), wk = UI.ttWeek || now, days = [0, 1, 2, 3, 4, 5].map(i => addDays(wk, i)), td = dow(today()), pick = UI.ttDay ?? (td < 6 ? td : 0);
+  const nav = `<div class="row tt-nav"><button class="btn" data-act="tt-week" data-v="${addDays(wk, -7)}" aria-label="Week before">‹</button><span class="b">${fmtD(wk)} – ${fmtD(days[5])}</span><button class="btn" data-act="tt-week" data-v="${addDays(wk, 7)}" aria-label="Week after">›</button>${wk === now ? '' : `<button class="btn" data-act="tt-week" data-v="${now}">This week</button>`}</div>`;
   const tc = closedOn(today()) || closures().find(c => c.from > today() && c.from <= addDays(today(), 14));
-  return (tc ? `<div class="card" style="margin-bottom:12px"><b>${closedOn(today()) ? 'Closed now.' : 'Closing soon.'}</b> ${closedNote(tc)}.</div>` : '') + head('Timetable', `${S.classes.filter(c => c.active).length} classes a week. Tap a class to take the roll.`, '<button class="btn" data-act="class-new">Add class</button>') +
+  return (tc ? `<div class="card" style="margin-bottom:12px"><b>${closedOn(today()) ? 'Closed now.' : 'Closing soon.'}</b> ${closedNote(tc)}.</div>` : '') + head('Timetable', `${S.classes.filter(c => c.active).length} classes a week. Tap a class to open its roll for that day.`, nav + '<button class="btn" data-act="class-new">Add class</button>') +
     `<div class="row" style="margin-bottom:14px"><div class="seg">${groups.map(([k, t]) => `<button data-act="tt-age" data-v="${k}" class="${ag === k ? 'on' : ''}">${t}</button>`).join('')}</div>
      <div class="seg">${[['all', 'Everything'], ['dance', 'Dance'], ['acro', 'Acro'], ['circus', 'Circus'], ['mixed', 'Tiny & Star']].map(([k, t]) => `<button data-act="tt-disc" data-v="${k}" class="${ds === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
-    ${wlSummary()}<div class="seg tt-days">${DAYS.slice(0, 6).map((d, i) => `<button data-act="tt-day" data-v="${i}" class="${pick === i ? 'on' : ''}">${d.slice(0, 3)}${i === td ? ' •' : ''}</button>`).join('')}</div>
-    <div class="tt">${DAYS.slice(0, 6).map((d, i) => `<div class="day ${pick === i ? 'pick' : ''}"><h3 class="${i === td ? 'today' : ''}">${d}${i === td ? ' · today' : ''}</h3>${S.classes.filter(c => c.day === i && show(c)).map(c => {
-      const n = regularCount(c.id), pct = Math.min(100, Math.round(100 * n / (c.capacity || 1)));
-      return `<button class="cls" style="--c:${esc(progOf(c).colour)}" data-act="class-open" data-id="${c.id}"><div class="n">${esc(c.name)}</div><div class="m">${fmtT(c.start_time)}–${fmtT(c.end_time)} · ${esc((S._age[c.age_group] || {}).name)}</div><div class="m">${n}/${c.capacity}${c.teacher_id ? ' · ' + esc((S._staff[c.teacher_id] || {}).name || '') : ''}</div><div class="fill ${n >= c.capacity ? 'full' : ''}"><i style="width:${pct}%"></i></div></button>`;
-    }).join('') || '<p class="muted small">No classes</p>'}</div>`).join('')}</div>`;
+    ${wlSummary()}<div class="seg tt-days">${days.map((d, i) => `<button data-act="tt-day" data-v="${i}" class="${pick === i ? 'on' : ''}">${DAYS[i].slice(0, 3)}<br>${parse(d).getDate()}${d === today() ? ' •' : ''}</button>`).join('')}</div>
+    <div class="tt">${days.map((d, i) => { const shut = closedOn(d);
+      return `<div class="day ${pick === i ? 'pick' : ''}"><h3 class="${d === today() ? 'today' : ''}">${fmtD(d)}${d === today() ? ' · today' : ''}</h3>${shut ? `<p class="muted small">Closed: ${esc(shut.name || 'no classes')}</p>` : ''}${S.classes.filter(c => c.day === i && show(c)).map(c => ttClass(c, d, shut)).join('') || '<p class="muted small">No classes</p>'}</div>`; }).join('')}</div>`;
 };
 
 // ---------- Class roll ----------
@@ -1018,8 +1023,9 @@ const ACT = {
   'fam-tab': d => { UI.famTab = d.v; UI.famQ = ''; draw(); }, 'pass-tab': d => { UI.passTab = d.v; draw(); },
   'mem-tab': d => { UI.memTab = d.v; draw(); }, 'mem-hist': d => { UI.memHist = d.v; draw(); },
   'msg-tab': d => { UI.msgTab = d.v; draw(); }, 'set-tab': d => { UI.setTab = d.v; UI.useT = null; draw(); }, 'prog-tab': d => { UI.progTab = d.v; if (/^#\/progress\/./.test(location.hash)) swapTo('#/progress'); draw(); }, 'prog-disc': d => { UI.progDisc = d.v; draw(); },
+  'tt-week': d => { UI.ttWeek = d.v === ttNow() ? null : d.v; UI.keepScroll = true; draw(); },
   'tt-day': d => { UI.ttDay = +d.v; draw(); },
-  'class-open': d => { const c = cls(d.id); goTo(`#/class/${c.id}/${nextDate(c.day)}`); },
+  'class-open': d => { const c = cls(d.id); goTo(`#/class/${c.id}/${d.d || nextDate(c.day)}`); },
   roll: d => guard(async () => { await markAttendance(d.s, d.id, d.d, d.v, d.k); await refresh(['attendance', 'makeups']); }),
   'roll-all': d => guard(async () => { for (const { s, kind } of roster(d.id, d.d)) if (!S.attendance.find(a => a.student_id === s.id && a.class_id === d.id && a.date === d.d)) await markAttendance(s.id, d.id, d.d, 'present', kind); await refresh(['attendance', 'makeups']); }),
   'roll-add': d => {
@@ -1440,14 +1446,12 @@ function inSync(force) {
 }
 const inTyping = () => { const a = document.activeElement; return a && ['inMsg', 'inSubj', 'inNote', 'inQ'].includes(a.id); };
 SCREENS.inbox = (sel) => {
-  if ((IN.src === 'gm' && !sel) || !may('inbox.chats:read')) { IN.src = 'gm'; return DB.demo ? head('Inbox', '') + '<div class="card"><p class="muted">The info@ inbox works on the live hub only.</p></div>' : gmScreen(); }
   if (!DB.demo && !ghlOn()) return head('Inbox', '') + '<div class="card"><p class="muted">Connect GHL first: Settings → GHL.</p></div>';
   if (sel !== IN.sel) { IN.sel = sel || null; IN.thread = null; IN.msgs = []; IN.notes = []; if (sel) inThread(sel, false).then(() => { UI.keepScroll = true; draw(); }); }
   if (!IN.last && !IN.loading) { inLoad().then(() => { UI.keepScroll = true; draw(); }); inSync(); }
   const syncSt = ((S.settings || []).find(x => x.key === 'ghl_sync') || {}).value || {};
   const boxes = `<div class="inbox-boxes">${BOXES.map(([k, l]) => `<button class="${IN.box === k ? 'on' : ''}" data-act="in-box" data-v="${k}">${l}<span>${IN.counts[k] ?? ''}</span></button>`).join('')}
     <div class="sep"></div>${[['', 'All channels'], ['sms', 'Texts'], ['email', 'Email'], ['fb', 'Facebook'], ['ig', 'Instagram'], ['call', 'Calls']].map(([k, l]) => `<button class="${IN.chan === k ? 'on' : ''}" data-act="in-chan" data-v="${k}">${l}</button>`).join('')}
-    ${gmFolders()}
     <p class="muted tiny" style="margin-top:12px">${syncSt.last ? `Synced ${ago(syncSt.last)} ago${syncSt.left ? ` · ${syncSt.left} still importing` : ''}` : 'First import starts within 2 minutes.'} New messages every 2 minutes.</p></div>`;
   const rows = IN.list.map((t, i) => { const h = t.handler && S._staff[t.handler];
     return `<a class="inbox-row ${t.unread ? 'unread' : ''} ${IN.sel === t.id ? 'on' : ''}" href="#/inbox/${encodeURIComponent(t.id)}" data-i="${i}">
@@ -1506,8 +1510,8 @@ function openThings(f) {
   return out;
 }
 Object.assign(ACT, {
-  'in-box': d => { IN.src = 'ghl'; IN.box = d.v; IN.limit = 50; inLoad().then(draw); },
-  'in-chan': d => { IN.src = 'ghl'; IN.chan = d.v; IN.limit = 50; inLoad().then(draw); },
+  'in-box': d => { IN.box = d.v; IN.limit = 50; inLoad().then(draw); },
+  'in-chan': d => { IN.chan = d.v; IN.limit = 50; inLoad().then(draw); },
   'in-more': () => { IN.limit += 50; inLoad().then(() => { UI.keepScroll = true; draw(); }); },
   'in-ch': d => { IN.draftCh = d.v; UI.keepScroll = true; draw(); },
   'in-unread': () => guard(async () => { await DB.update('msg_threads', IN.sel, { seen_at: '1970-01-01T00:00:00Z' }); IN.sel = null; swapTo('#/inbox'); await inLoad(); draw(); }),
@@ -3642,100 +3646,6 @@ FORMS['wf-step'] = async (f, v) => {
   audit('workflow_step', { workflow: w.id, key }); closeModal(); await refresh(['automations', 'workflows']);
   toast('Added, switched off. An owner approves it and switches it on.');
 };
-
-
-// ---------- the info@ Gmail inbox (22 Dec 2026, Mark): owners, managers and front desk; ported from AMA OS ----------
-const GM = { box: 'inbox', list: [], next: '', st: null, sel: null, th: null, loading: false, q: '', reply: '', hint: '', busy: false, err: '' };
-const canMail = () => may('inbox.gmail:read') && !DB.demo;
-function gmFolders() {
-  if (!canMail()) return '';
-  return `<div class="sep"></div><div class="muted tiny" style="padding:2px 10px 4px;font-weight:600">info@ email</div>${[['inbox', 'Inbox'], ['unread', 'Unread'], ['starred', 'Starred'], ['sent', 'Sent'], ['all', 'All mail']].map(([k, l]) =>
-    `<button class="${IN.src === 'gm' && GM.box === k ? 'on' : ''}" data-act="gm-box" data-v="${k}">${l}<span>${k === 'inbox' && IN.src === 'gm' ? (GM.list.filter(x => x.unread).length || '') : ''}</span></button>`).join('')}`;
-}
-async function gmStatus() { try { GM.st = await DB.fn('gmail', { op: 'status' }); } catch (e) { GM.st = { ok: false, error: e.message }; } }
-async function gmLoad(more) {
-  GM.loading = true; GM.err = '';
-  try { const r = await DB.fn('gmail', { op: 'list', box: GM.box, q: GM.q, page: more ? GM.next : '' }); if (!r.ok) { GM.err = r.error; if (r.notConnected) GM.st = { ok: true, connected: false }; } else { GM.list = more ? GM.list.concat(r.items) : r.items; GM.next = r.next; } }
-  catch (e) { GM.err = e.message; }
-  GM.loading = false;
-}
-async function gmOpen(id) { GM.sel = id; GM.th = null; GM.reply = ''; draw(); const r = await DB.fn('gmail', { op: 'thread', id }); GM.th = r.ok ? r : { error: r.error }; const x = GM.list.find(t => t.id === id); if (x) x.unread = false; UI.keepScroll = true; draw(); }
-const gmName = f => (f || '').replace(/<[^>]+>/g, '').replace(/"/g, '').trim() || f || 'Unknown';
-const gmWhen = ms => { const d = new Date(ms), t = iso(d); return t === today() ? fmtT(p2(d.getHours()) + ':' + p2(d.getMinutes())) : fmtD(t); };
-function gmScreen() {
-  if (!GM.st) { gmStatus().then(() => { if (GM.st && GM.st.connected) gmLoad().then(draw); else draw(); }); }
-  const back = new URLSearchParams(location.search).get('gm'); if (back && !GM.shown) { GM.shown = 1; setTimeout(() => toast(back), 300); }
-  const folders = `<div class="inbox-boxes">${(may('inbox.chats:read') ? BOXES : []).map(([k, l]) => `<button data-act="in-box" data-v="${k}">${l}<span>${IN.counts[k] ?? ''}</span></button>`).join('')}${gmFolders()}</div>`;
-  let mid, right;
-  if (!GM.st) mid = '<p class="empty">Loading…</p>';
-  else if (!GM.st.connected) {
-    mid = `<div style="padding:18px"><h3 style="margin-top:0">Connect info@</h3><p class="small">The info@ inbox comes into the hub once an owner allows it, signed in to Google as info@ascendanceacademy.com.au.</p>
-      ${GM.st.owner ? (GM.st.setup ? '<button class="btn pri" data-act="gm-connect">Connect info@</button>' : '<p class="small muted">First, ADA\'s Google app needs its ID and secret saved in Supabase (GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET).</p>') : '<p class="small muted">Ask an owner to connect it.</p>'}${GM.st.why ? `<p class="small" style="color:var(--err)">${esc(GM.st.why)}</p>` : ''}</div>`;
-  } else {
-    const rows = GM.list.map(t => { const f = t.family_id && fam(t.family_id);
-      return `<a class="inbox-row ${t.unread ? 'unread' : ''} ${GM.sel === t.id ? 'on' : ''}" href="javascript:void 0" data-act="gm-open" data-id="${esc(t.id)}">
-        <span class="av" style="background:${avatarCol(gmName(t.who))}">${esc(ini(gmName(t.who)))}</span>
-        <span class="grow"><span class="row between"><b class="nm">${esc(f && f.id ? fname(f) : gmName(t.who))}${t.n > 1 ? ` <span class="muted tiny">${t.n}</span>` : ''}</b><span class="muted tiny">${gmWhen(t.at)}</span></span>
-        <span class="snip"><b style="font-weight:600">${esc(t.subject)}</b> · ${esc(t.snippet)}</span><span class="tags">${f && f.id ? chip('ADA family', 'brand') : ''}${t.starred ? chip('Starred') : ''}</span></span></a>`; }).join('');
-    mid = `<input class="search" placeholder="Search info@ (Gmail search works)" value="${esc(GM.q)}" data-gm-q><div class="rows">${rows || `<p class="empty">${GM.loading ? 'Loading…' : GM.err ? esc(GM.err) : 'Nothing here.'}</p>`}${GM.next ? '<button class="btn sm" style="margin:10px" data-act="gm-more">Show more</button>' : ''}</div>`;
-  }
-  right = GM.sel ? gmThreadView() : `<div class="inbox-thread empty-thread"><p class="muted">${GM.st && GM.st.connected ? 'Pick an email.' : ''}</p>${GM.st && GM.st.connected ? '<button class="btn sm" data-act="gm-new">New email</button>' : ''}</div>`;
-  return `<div class="inbox ${GM.sel ? 'has-sel' : ''}">${folders}<div class="inbox-list">${mid}</div>${right}</div>`;
-}
-function gmThreadView() {
-  const th = GM.th; if (!th) return '<div class="inbox-thread"><p class="muted" style="padding:20px">Loading…</p></div>';
-  if (th.error) return `<div class="inbox-thread"><p style="padding:20px;color:var(--err)">${esc(th.error)}</p></div>`;
-  const last = th.messages[th.messages.length - 1] || {}, f = th.family && th.family.id && fam(th.family.id);
-  const msgs = th.messages.map((m, i) => `<div class="card flat" style="margin:0 0 10px"><div class="row between"><div><b>${esc(gmName(m.from))}</b> <span class="muted tiny">${esc((m.from.match(/<([^>]+)>/) || [])[1] || '')}</span><div class="muted tiny">to ${esc(m.to)}${m.cc ? ' · cc ' + esc(m.cc) : ''}</div></div><span class="muted tiny">${new Date(m.at).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })}</span></div>
-    ${m.html ? `<iframe class="gm-html" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" data-i="${i}" style="width:100%;border:0;min-height:120px;margin-top:8px"></iframe>` : `<pre style="white-space:pre-wrap;font:inherit;margin:8px 0 0">${esc(m.text)}</pre>`}
-    ${m.files.length ? `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${m.files.map(x => `<button class="btn sm" data-act="gm-att" data-msg="${esc(m.id)}" data-att="${esc(x.id)}" data-name="${esc(x.name)}" data-type="${esc(x.type)}">${esc(x.name)}</button>`).join('')}</div>` : ''}</div>`).join('');
-  return `<div class="inbox-thread"><div class="row between" style="padding:12px 16px;border-bottom:1px solid var(--line);gap:8px;flex-wrap:wrap"><div style="min-width:0"><a href="javascript:void 0" data-act="gm-close" class="mob-only">‹ Back</a><h3 style="margin:0">${esc(th.messages[0] ? th.messages[0].subject || '(no subject)' : '')}</h3>
-      ${f && f.id ? `<a class="small" href="#/family/${f.id}">${esc(fname(f))}: open the family</a>` : th.email ? `<span class="muted small">${esc(th.email)} isn't linked to an ADA family</span>` : ''}</div>
-      <div class="row" style="gap:6px"><button class="btn sm" data-act="gm-mod" data-v="${th.starred ? 'unstar' : 'star'}">${th.starred ? 'Unstar' : 'Star'}</button><button class="btn sm" data-act="gm-mod" data-v="unread">Mark unread</button><button class="btn sm" data-act="gm-mod" data-v="archive">Archive</button></div></div>
-    <div style="padding:14px 16px;overflow:auto;flex:1">${msgs}
-      <div class="card flat"><h3 style="margin-top:0">Reply to ${esc(gmName(last.from && (last.from.toLowerCase().includes('info@ascendanceacademy') ? last.to : last.from)))}</h3>
-        <textarea id="gmReply" rows="7" style="width:100%" placeholder="Write your reply">${esc(GM.reply)}</textarea>
-        <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn pri" data-act="gm-send" ${GM.busy ? 'disabled' : ''}>Send from info@</button>
-        <input id="gmHint" placeholder="What should the reply say? (optional)" value="${esc(GM.hint)}" style="flex:1;min-width:180px"><button class="btn" data-act="gm-draft" ${GM.busy ? 'disabled' : ''}>Draft with Claude</button></div>
-        <p class="muted tiny" style="margin:6px 0 0">Claude drafts, you check: anything in [check: …] needs filling in before you send. Drafting sends the last 6 emails of this conversation to Claude, so write it yourself if they mention health or anything sensitive.</p></div></div></div>`;
-}
-function gmFillFrames() {
-  document.querySelectorAll('iframe.gm-html').forEach(fr => { const m = GM.th && GM.th.messages[+fr.dataset.i]; if (!m || fr.dataset.done) return; fr.dataset.done = 1;
-    fr.srcdoc = '<base target="_blank"><style>body{font:14px/1.5 -apple-system,Segoe UI,Arial,sans-serif;margin:0;color:#221d2b;word-wrap:break-word}img{max-width:100%;height:auto}</style>' + m.html.replace(/<script[\s\S]*?<\/script>/gi, '');
-    fr.onload = () => { try { fr.style.height = Math.min(2400, fr.contentDocument.body.scrollHeight + 20) + 'px'; } catch (e) { fr.style.height = '480px'; } }; });
-}
-new MutationObserver(() => { if (IN.src === 'gm') gmFillFrames(); }).observe(document.documentElement, { childList: true, subtree: true });
-document.addEventListener('input', e => { if (e.target.id === 'gmReply') GM.reply = e.target.value; if (e.target.id === 'gmHint') GM.hint = e.target.value; });
-document.addEventListener('keydown', e => { if (e.target.matches && e.target.matches('[data-gm-q]') && e.key === 'Enter') { GM.q = e.target.value.trim(); GM.sel = null; gmLoad().then(draw); } });
-Object.assign(ACT, {
-  'gm-box': d => { IN.src = 'gm'; GM.box = d.v; GM.sel = null; GM.list = []; if (location.hash !== '#/inbox') goTo('#/inbox'); draw(); if (GM.st && GM.st.connected) gmLoad().then(draw); },
-  'gm-open': d => gmOpen(d.id),
-  'gm-close': () => { GM.sel = null; draw(); },
-  'gm-more': () => gmLoad(true).then(draw),
-  'gm-connect': () => guard(async () => { const r = await DB.fn('gmail', { op: 'connect' }); if (!r.ok) { toast(r.error); return; } location.href = r.url; }),
-  'gm-mod': d => guard(async () => { const r = await DB.fn('gmail', { op: 'modify', id: GM.sel, action: d.v }); if (!r.ok) { toast(r.error); return; }
-    if (d.v === 'archive') { GM.list = GM.list.filter(t => t.id !== GM.sel); GM.sel = null; }
-    else if (d.v === 'unread') { const x = GM.list.find(t => t.id === GM.sel); if (x) x.unread = true; GM.sel = null; }
-    else { GM.th.starred = d.v === 'star'; const x = GM.list.find(t => t.id === GM.sel); if (x) x.starred = GM.th.starred; }
-    draw(); }, d.v === 'archive' ? 'Archived' : ''),
-  'gm-draft': () => guard(async () => { GM.busy = true; draw(); const r = await DB.fn('gmail', { op: 'draft', id: GM.sel, hint: GM.hint }); GM.busy = false; if (r.ok) GM.reply = r.text; else toast(r.error); UI.keepScroll = true; draw(); }),
-  'gm-send': () => guard(async () => {
-    const th = GM.th, ms = th.messages, last = ms[ms.length - 1], body = (GM.reply || '').trim();
-    if (!body) { toast('Write the reply first'); return; }
-    if (/\[check:/i.test(body)) { toast('Fill in the [check: …] parts first'); return; }
-    const other = [...ms].reverse().find(m => !/info@ascendanceacademy\.com\.au/i.test(m.from)), to = other ? other.from : last.to;
-    if (!confirm(`Send this reply from info@ to ${gmName(to)}?`)) return;
-    GM.busy = true; draw();
-    const subj = (ms[0].subject || '').replace(/^(re:\s*)*/i, ''), r = await DB.fn('gmail', { op: 'send', to, subject: 'Re: ' + subj, body, threadId: th.id, inReplyTo: last.msgId, refs: last.refs });
-    GM.busy = false; if (!r.ok) { toast(r.error); draw(); return; }
-    GM.reply = ''; GM.hint = ''; await gmOpen(th.id); toast('Sent from info@');
-  }),
-  'gm-new': () => modal('New email from info@', `<form class="form" data-form="gm-new">${field('To', inp('to', '', 'email', 'required'), 'full')}${field('Subject', inp('subject', '', 'text', 'required'), 'full')}${field('Message', '<textarea name="body" rows="9" required></textarea>', 'full')}<div class="full"><button class="btn pri">Send from info@</button></div></form>`, { wide: true }),
-  'gm-att': d => guard(async () => { const r = await DB.fn('gmail', { op: 'attachment', msg: d.msg, att: d.att }); if (!r.ok) { toast(r.error); return; }
-    const bin = atob(r.data.replace(/-/g, '+').replace(/_/g, '/')), u8 = Uint8Array.from(bin, c => c.charCodeAt(0)), a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([u8], { type: d.type || 'application/octet-stream' })); a.download = d.name || 'file'; a.click(); })
-});
-FORMS['gm-new'] = async (f, v) => { const r = await DB.fn('gmail', { op: 'send', to: v.to, subject: v.subject, body: v.body }); if (!r.ok) { toast(r.error); return; } closeModal(); toast('Sent from info@'); if (GM.box === 'sent') gmLoad().then(draw); };
 
 
 Object.assign(ACT, {
