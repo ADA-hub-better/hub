@@ -93,18 +93,6 @@ async function contactForEmail(email: string, name: string, phone?: string): Pro
   const [firstName, ...rest] = name.trim().split(/\s+/);
   return await createContact({ email: em, firstName: firstName || undefined, lastName: rest.join(" ") || undefined });
 }
-/** Staff see the GHL course (the lesson videos) when their contact has this tag. */
-const COURSE_TAG = "ada staff full access";
-/** Looks first, adds the tag only if it's missing, then looks again. */
-async function courseTag(contactId: string): Promise<{ had: boolean; tags: string[] }> {
-  const read = async () => { const c = (await get("/contacts/" + contactId, {}, "2021-07-28")).contact as Row | undefined; return Array.isArray(c?.tags) ? (c.tags as unknown[]).map(String) : []; };
-  const has = (t: string[]) => t.some((x) => x.trim().toLowerCase() === COURSE_TAG);
-  let tags = await read(); if (has(tags)) return { had: true, tags };
-  const r = await call("POST", `/contacts/${contactId}/tags`, { tags: [COURSE_TAG] }, "2021-07-28");
-  if (r.code >= 300) throw new Error(`GHL didn't add the tag (answer ${r.code}: ${r.text})`);
-  tags = await read(); if (!has(tags)) throw new Error("GHL took the tag but isn't showing it. Check them in GHL.");
-  return { had: false, tags };
-}
 /** GHL's answer when it didn't take a message. A 5xx may still have gone out, so that one still counts towards the daily limit. */
 class NotSent extends Error { maybe: boolean; constructor(r: { code: number; text: string }) { super(`GHL didn't send it (answer ${r.code}: ${r.text})`); this.maybe = r.code >= 500; } }
 // ---------- daily limits (0042_limits.sql): every text and single email is claimed before it goes ----------
@@ -543,18 +531,6 @@ Deno.serve(async (req) => {
       if (r.code !== 200) return json({ ok: false, connected: false, error: `GHL did not accept the token for this location (answer ${r.code}: ${r.text}).` });
       const c = await call("GET", "/conversations/search" + qs({ locationId: LOC, limit: 1 }));
       return json({ ok: true, connected: true, contacts: Number(r.body.total ?? 0), inbox: c.code === 200, inboxError: c.code === 200 ? "" : `Inbox: GHL answered ${c.code}. Add the conversation scopes to the private integration.` });
-    }
-
-    // course access for a staff member: the name and email come from the staff list, never from the browser
-    if (act === "staff-course") {
-      if (!(await may("settings.staff", "write"))) return noAccess();
-      const { data: p } = await db.from("staff").select("name, email, mobile, active").eq("id", s(body.id)).maybeSingle();
-      if (!p) return json({ ok: false, error: "Staff member not found." }, 404);
-      if (!p.active) return json({ ok: false, error: "They are turned off. Turn them on first." });
-      const id = await contactForEmail(s(p.email), s(p.name), s(p.mobile)), r = await courseTag(id);
-      await db.from("ghl_contacts").upsert({ id, name: s(p.name), email: s(p.email), tags: r.tags }, { onConflict: "id", ignoreDuplicates: true }); // new to the hub's copy
-      await db.from("ghl_contacts").update({ tags: r.tags }).eq("id", id);
-      return json({ ok: true, had: r.had });
     }
 
     if (act === "pull") {

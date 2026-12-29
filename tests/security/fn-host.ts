@@ -22,7 +22,7 @@ globalThis.fetch = async (i: string | URL | Request, o?: RequestInit) => {
   // pretend GoHighLevel and pretend Claude: nothing is sent, everything asked of them is kept to look at (/__sent)
   if (u.host === "services.leadconnectorhq.com") {
     const b = r.method === "GET" ? null : await r.json(); if (String(b?.message).includes("GHL-SAYS-NO")) return Response.json({ message: "no" }, { status: 422 }); if (String(b?.message).includes("GHL-FALLS-OVER")) return Response.json({}, { status: 502 }); if (u.pathname === "/conversations/messages") sent.push(b);
-    if (name === "ghl") { // a small pretend address book, for tags
+    if (name === "staff") { // a small pretend address book, for tags
       if (u.pathname === "/contacts/search/duplicate") return Response.json({ contact: [...people.values()].find((c) => u.searchParams.get("email") ? c.email === u.searchParams.get("email") : c.phone === u.searchParams.get("number")) ?? null });
       const m = u.pathname.match(/^\/contacts\/([\w@.+-]+)(\/tags)?$/), c = m && people.get(m[1]);
       if (c && m![2] && r.method === "POST") { sent.push({ tagged: c.id, ...b }); if (!c.email.includes("stuck")) c.tags.push(...b.tags); return Response.json({ tags: c.tags }); }
