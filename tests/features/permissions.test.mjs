@@ -14,16 +14,17 @@ const names = kind => { const out = new Set(); let on = false;
   for (const l of src.split('\n')) {
     if (new RegExp(`^(const ${kind} = \\{|Object\\.assign\\(${kind}, \\{)`).test(l)) on = !/\};$/.test(l); else if (/^\}\)?;/.test(l)) on = false;
     const one = l.match(new RegExp(`^${kind}(?:\\['([\\w-]+)'\\]|\\.([\\w]+)) = `)); if (one) out.add(one[1] || one[2]);
-    if (on) { const m = l.match(/^  (?:async )?'?([a-z][\w-]*)'?(?:\(|: ?(?:async )?(?:\(|[a-z_]+ ?=>|function))/); if (m) out.add(m[1]); } }
+    if (on && /^  \S/.test(l)) { const m = l.match(/^  (?:async )?'?([a-z][\w-]*)'?\(/); if (m) out.add(m[1]); for (const x of l.matchAll(/(?:^  |, )'?([a-z][\w-]*)'?: ?(?:async )?(?:\([\w, ]*\)|[a-z_]+) ?=>/g)) out.add(x[1]); } }
   return out; };
 // These only open, close, filter, copy or print, or are for the owner and check that themselves
-const FREE_ACT = readFileSync(new URL('./free-actions.txt', import.meta.url), 'utf8').split(/\s+/).filter(Boolean), FREE_FORM = [];
+const FREE_ACT = readFileSync(new URL('./free-actions.txt', import.meta.url), 'utf8').split(/\s+/).filter(Boolean), FREE_FORM = ['jterms'];
 test('every button and form has a permission, or is on the list of harmless ones', () => {
   const need = m => new Set(Object.keys(m).map(k => k.split('@')[0])), A = need(L.NEED), F = need(L.FORM_NEED);
   assert.deepEqual([...names('ACT')].filter(k => !A.has(k) && !FREE_ACT.includes(k)), [], 'buttons with no permission');
   assert.deepEqual([...names('FORMS')].filter(k => !F.has(k) && !FREE_FORM.includes(k)), [], 'forms with no permission');
   assert.ok(names('ACT').size > 200 && names('FORMS').size > 35);
 });
+test('none of the old checks are left', () => assert.deepEqual([...src.matchAll(/(?<![\w.])(?:can|isAdmin|levelOf|accessMap)\(.{0,40}/g)].map(m => m[0]), []));
 test('every permission named in the app exists, and has a switch for the level asked', () => {
   const all = [...Object.values(L.NEED), ...Object.values(L.FORM_NEED), ...Object.values(L.SCREEN_NEED), ...L.SETTINGS_TABS.map(x => x[2]), ...[...src.matchAll(/\bmay\('([^']+)'\)/g)].map(m => m[1])];
   for (const x of all.flatMap(x => x.split(/[|+]/))) { const [k, lv] = x.split(':'); assert.ok(BOX.has(k), 'unknown: ' + k); if (lv !== 'read') assert.ok(BOX.get(k).includes('w'), k + ' has no Write switch'); }

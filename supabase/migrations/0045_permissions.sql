@@ -11,10 +11,10 @@ create or replace function public.perm_defaults() returns jsonb language sql imm
     "care.missing":"ww-", "care.fresh":"ww-", "care.overdue":"ww-",
     "families.list":"wwr", "families.children":"wwr", "families.photos":"wwr", "families.notes":"wwr", "families.membership":"wwr", "families.classes":"wwr", "families.app":"wwr", "families.efc":"rrr",
     "timetable.view":"rrr", "timetable.roll":"www", "timetable.waitlist":"www", "timetable.classes":"w--", "timetable.kiosk":"www", "timetable.tv":"rr-",
-    "passes.list":"ww-", "passes.outcome":"ww-", "passes.web":"ww-", "passes.referrals":"ww-",
+    "passes.list":"ww-", "passes.outcome":"ww-", "passes.joining":"ww-", "passes.web":"ww-", "passes.referrals":"ww-",
     "memberships.holds":"ww-", "memberships.holds_approve":"---", "memberships.cancels":"ww-", "memberships.inperson":"w--", "memberships.lastpay":"w--", "memberships.cancels_approve":"---", "memberships.changes":"ww-",
     "reenrol.links":"ww-",
-    "progress.stars":"wrw", "progress.skills":"w--",
+    "progress.stars":"wrw", "progress.levels":"wrr", "progress.ready":"www", "progress.moves_approve":"---", "progress.skills":"w--",
     "events.list":"www", "events.students":"www", "events.fees":"www", "events.bookings":"rrr", "events.build":"www", "events.approve":"---", "events.cards":"www", "events.cards_approve":"---", "events.delete":"w--",
     "automations.wording":"wr-", "automations.approve":"---", "automations.sending":"---", "automations.queue":"ww-",
     "workflows.list":"wr-",
@@ -80,7 +80,10 @@ begin
     ('cancellations', 'read', 'memberships.cancels memberships.cancels_approve dashboard.numbers', null), ('cancellations', 'write', 'memberships.cancels memberships.cancels_approve', null),
     ('changes', 'read', 'memberships.changes', null), ('changes', 'write', 'memberships.changes', null),
     ('reenrol', 'read', 'reenrol.links', null), ('reenrol', 'write', 'reenrol.links', null),
-    ('skills', 'read', 'staff', null), ('skills', 'write', 'progress.skills', null),
+    ('skills', 'read', 'staff', null), -- a level's own skills belong to its page; the rest are the star chart's list (the policies are below)
+    ('level_pages', 'read', 'staff', null), ('level_pages', 'write', 'progress.levels', null),
+    ('level_moves', 'read', 'progress.ready progress.moves_approve', null), ('level_moves', 'insert', 'progress.ready', null), ('level_moves', 'update', 'progress.ready progress.moves_approve', null),
+    ('joins', 'read', 'passes.joining', null), ('joins', 'insert', 'passes.joining', null), ('joins', 'update', 'passes.joining', null), ('join_forms', 'read', 'passes.joining', null),
     ('student_skills', 'read', 'staff', null), ('student_skills', 'write', 'progress.stars', null),
     ('events', 'read', 'staff', null), ('events', 'insert', 'events.list events.build', null), ('events', 'update', 'events.list events.build events.approve', null), ('events', 'delete', 'events.delete', null),
     ('event_groups', 'read', 'staff', null), ('event_groups', 'insert', 'events.list events.students events.build', null), ('event_groups', 'update', 'events.list events.build', null), ('event_groups', 'delete', 'events.list events.delete', null),
@@ -128,6 +131,12 @@ begin
 end $$;
 
 -- the ones with a rule of their own
+create policy perm_delete on public.level_moves for delete to authenticated using (status = 'ready' and (select can_do('progress.ready', 'write')) and (by = (select my_staff_id()) or (select can_do('progress.levels', 'write'))));
+do $$ declare c text := $c$((page_id is null and (select can_do('progress.skills', 'write'))) or (page_id is not null and (select can_do('progress.levels', 'write'))))$c$; begin
+  execute 'create policy perm_insert on public.skills for insert to authenticated with check ' || c;
+  execute 'create policy perm_update on public.skills for update to authenticated using ' || c || ' with check ' || c;
+  execute 'create policy perm_delete on public.skills for delete to authenticated using ' || c;
+end $$;
 create policy perm_insert on public.outbox for insert to authenticated with check ((select is_staff()) and created_by = (select my_staff_id()));
 create policy perm_insert on public.msg_notes for insert to authenticated with check ((select can_do('inbox.chats', 'write')) and by = (select my_staff_id()));
 create policy perm_delete on public.msg_notes for delete to authenticated using ((select is_staff()) and by = (select my_staff_id()));
@@ -194,7 +203,7 @@ begin
   if auth.uid() is null or public.can_do('settings.privacy', 'write') and coalesce(current_setting('hub.erasing', true), '') = 'on' then return new; end if;
   if tg_table_name = 'families' then
     if new.portal_token is distinct from old.portal_token and not can_do('families.app', 'write') then raise exception 'Your permissions don''t include changing the parent app link.'; end if;
-    if (new.parent_first, new.parent_last, new.mobile, new.mobile2, new.email, new.suburb, new.notes) is distinct from (old.parent_first, old.parent_last, old.mobile, old.mobile2, old.email, old.suburb, old.notes)
+    if (new.parent_first, new.parent_last, new.mobile, new.mobile2, new.email, new.suburb, new.notes, new.emergency_name, new.emergency_phone) is distinct from (old.parent_first, old.parent_last, old.mobile, old.mobile2, old.email, old.suburb, old.notes, old.emergency_name, old.emergency_phone)
       and not can_any('families.list:write', 'memberships.holds:write', 'memberships.cancels:write') then raise exception 'Your permissions don''t include changing family details.'; end if;
   elsif tg_table_name = 'students' then
     if new.photo is distinct from old.photo and not can_do('families.photos', 'write') then raise exception 'Your permissions don''t include profile photos.'; end if;
@@ -237,6 +246,8 @@ end', '-- closing bookings, or opening them again, is the same decision
   return new;
 end');
 select pg_temp.swap('public.report_cards_guard()', 'public.can_approve(''events'')', 'public.can_do(''events.cards_approve'', ''write'')');
+select pg_temp.swap('public.level_moves_guard()', 'can_approve(''progress'')', 'can_do(''progress.moves_approve'', ''write'')',
+  'and not (old.status = ''approved'' and new.status = ''given'')', 'and not (old.status = ''approved'' and new.status = ''given'' and can_do(''progress.ready'', ''write''))');
 select pg_temp.swap('public.prints_guard()', 'public.can_approve(''prints'')', 'public.can_do(''prints.approve'', ''write'')',
   '  return new;
 end', '  if new.status in (''ordered'', ''received'') and new.status <> old.status and not public.can_do(''prints.order'', ''write'') then raise exception ''Your permissions don''''t include ordering prints.''; end if;

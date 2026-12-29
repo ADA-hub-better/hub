@@ -25,7 +25,7 @@ body{background:var(--bg)}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .err-t{color:var(--err)}
 .foot{color:var(--ink-3);font-size:13px;text-align:center;margin-top:18px}
-.stars{color:var(--star);display:inline-flex;align-items:center;gap:4px;font-weight:600}.stars svg{width:16px;height:16px}
+.stars{color:var(--star-ink);display:inline-flex;align-items:center;gap:4px;font-weight:600}.stars svg{width:16px;height:16px;color:var(--star)}
 .consent{align-items:flex-start;gap:10px;font-size:14px;line-height:1.45;background:var(--panel-2);border-radius:10px;padding:12px}
 .consent input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--brand)}
 .yn{display:inline-flex;gap:8px;flex:none}.yn label{position:relative;cursor:pointer}
@@ -37,3 +37,4 @@ body{background:var(--bg)}
 .faq details{border-top:1px solid var(--line)}.faq details:first-of-type{border-top:0}.faq summary{cursor:pointer;font-weight:600;padding:13px 0;min-height:44px;display:flex;justify-content:space-between;align-items:center;gap:12px;list-style:none}.faq summary::-webkit-details-marker{display:none}
 .faq summary::after{content:"";flex:none;width:9px;height:9px;margin:-4px 5px 0 0;border:solid var(--brand);border-width:0 2px 2px 0;transform:rotate(45deg)}.faq details[open] summary::after{transform:rotate(225deg);margin-top:4px}
 .faq summary:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:6px}.faq details p{margin:0 0 14px;color:var(--ink-2)}
+.lvs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}.lvc{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px}.pfeed .todo svg{color:var(--panel);stroke:var(--ink-3);stroke-width:1.6}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
