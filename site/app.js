@@ -32,6 +32,7 @@ const ICON = {
   events: '<path d="M12 3v12.5a3 3 0 1 1-2-2.8V6l8-2v9.5a3 3 0 1 1-2-2.8V5"/>', incidents: '<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M12 9v7M8.5 12.5h7M9 5V3h6v2"/>', dashboard: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   care: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   learn: '<path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zM12 6.5v14"/>',
+  pen: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
   chev: '<path d="m9 6 6 6-6 6"/>',
   phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', text: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8"/>', plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M5 12l5 5 9-10"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>', sign: '<path d="M4 20h16M6 16l9-9 3 3-9 9H6z"/>',
   roster: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><circle cx="12" cy="15" r="3"/><path d="M12 13.5V15l1 1"/>', parties: '<path d="M4 20l4-12 8 8z"/><path d="M13 3c1 2-1 3 0 5M18 6c-2 1-1 3-3 3M20 12c-2 0-2 2-4 1"/>', shop: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>', tv: '<rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/>',
@@ -1289,7 +1290,6 @@ document.addEventListener('change', e => {
   }
   if (k === 'progClass') swapTo('#/progress/' + el.value);
   if (k === 'pr-fam') { if (!may('settings.privacy')) return toast(NO_PERM); guard(async () => { await DB.update('privacy_requests', el.dataset.id, { family_id: el.value || null }); await refresh(['privacy_requests']); prOpen(el.dataset.id); }); }
-  if (k === 'perm-id') { UI.permId = el.value; UI.keepScroll = true; draw(); }
   if (k === 'staff-role') { if (!isOwner()) { toast('Only an owner can change roles'); draw(); return; } guard(async () => { await DB.update('staff', el.dataset.id, { role: el.value }); await refresh(['staff']); }, 'Role changed'); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal('kept'); });
@@ -3696,34 +3696,50 @@ Object.assign(ACT, {
       <p class="m">${t ? esc(t.split(' ')[0]) + ', ' : ''}Ascendance Academy</p></div><script>setTimeout(()=>print(),300)<\/script>`); w.document.close(); }
 });
 
-// ---------- Settings → Permissions: Read and Write for every action, for one person or a whole role (owners only) ----------
+// ---------- Settings → Permissions: a card for each person (or role), with an on/off switch and an Edit button for every action (owners only) ----------
 const ROLE_MANY = { admin: 'Managers', desk: 'Front desk', teacher: 'Teachers' };
-const permPeople = () => S.staff.filter(p => p.active && p.role !== 'owner').sort((a, b) => a.name.localeCompare(b.name));
-/** Who the page is showing: a person, or a role. */
-const permWho = () => { const all = permPeople(); return UI.permBy === 'role' ? UI.permRole || 'admin' : all.find(p => p.id === UI.permId) || all[0]; };
+const permPeople = () => S.staff.filter(p => p.role !== 'owner').sort((a, b) => !!b.active - !!a.active || a.name.localeCompare(b.name));
+/** Whose card is open: a person, a role, or nobody. */
+const permWho = () => UI.permBy === 'role' ? UI.permRole : permPeople().find(p => p.id === UI.permId);
 /** What it would be without their own change: a person goes back to their role, a role to the default. */
 const permBase = (k, who) => who.id ? permLevel(k, who.role) : PERM_WORD[PERM[k].d[who]];
 const permChanged = who => Object.keys(PERM).filter(k => permLevel(k, who) !== permBase(k, who)).length;
+const permArea = a => Object.keys(PERM).filter(k => k.startsWith(a + '.'));
+/** On, and can edit. Things you can only do (no Read) are just on or off, so they don't count as edit. */
+const permCount = (ks, who) => ({ on: ks.filter(k => permLevel(k, who) !== 'none').length, edit: ks.filter(k => PERM[k].boxes === 'rw' && permLevel(k, who) === 'write').length });
+/** What each group button would set an action to. */
+const PERM_ALL = {
+  on: (k, lv) => lv !== 'none' ? lv : PERM[k].boxes === 'w' ? 'write' : 'read', off: () => 'none',
+  edit: k => PERM[k].boxes === 'r' ? 'read' : 'write', view: (k, lv) => lv !== 'write' ? lv : PERM[k].boxes === 'w' ? 'none' : 'read' };
+const permOpen = a => (UI.permAreas || {})[a] ?? innerWidth > 900;
+const permSwitch = (on, id, label, data) => `<button type="button" class="pm-sw ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" id="${id}" ${data}><i></i></button>`;
+function permBody(who) {
+  const one = !!who.id, first = one ? who.name.split(' ')[0] : '', n = permChanged(who), why = one ? 'Different from their role' : 'Changed from the default';
+  const dot = k => permLevel(k, who) !== permBase(k, who) ? `<span class="pm-dot" title="${why}"><span class="sr">${why}</span></span>` : '';
+  const cell = k => { const p = PERM[k], lv = permLevel(k, who), [l, more] = p.l.split(': '), rd = p.boxes.includes('r');
+    return `<div class="pm-c">${permSwitch(lv !== 'none', `pm-${k}-${rd ? 'r' : 'w'}`, p.l, `data-act="perm-sw" data-k="${k}" data-b="${rd ? 'r' : 'w'}"`)}<div class="pm-t">${esc(l)}${dot(k)}${more ? `<small>${esc(more[0].toUpperCase() + more.slice(1))}</small>` : ''}</div>
+      ${p.boxes === 'rw' ? `<button type="button" class="pm-e ${lv === 'write' ? 'on' : ''}" role="checkbox" aria-checked="${lv === 'write'}" aria-label="Edit: ${esc(p.l)}" id="pm-${k}-w" data-act="perm-sw" data-k="${k}" data-b="w">${icon('pen')} Edit</button>` : ''}</div>`; };
+  const area = ([a, title]) => { const ks = permArea(a), c = permCount(ks, who), open = permOpen(a);
+    const all = [['on', 'All on'], ['off', 'All off'], ['edit', 'Edit all'], ['view', 'View only']].filter(([v]) => v === 'on' || v === 'off' || ks.some(k => PERM[k].boxes === 'rw'));
+    return `<section class="pm-g ${open ? 'open' : ''}"><div class="pm-h"><button type="button" class="pm-a" id="pm-area-${a}" aria-expanded="${open}" data-act="perm-area" data-v="${a}">${icon('chev')}<b>${esc(title)}</b></button><span class="pm-s">${c.on} of ${ks.length} on · ${c.edit} edit</span>
+      <div class="pm-all">${all.map(([v, l]) => `<button type="button" id="pm-all-${a}-${v}" aria-label="${esc(title)}: ${l}" data-act="perm-all" data-a="${a}" data-v="${v}" ${ks.some(k => PERM_ALL[v](k, permLevel(k, who)) !== permLevel(k, who)) ? '' : 'disabled'}>${l}</button>`).join('')}</div></div>
+      ${open ? `<div class="pm-cs" role="group" aria-label="${esc(title)}">${ks.map(cell).join('')}</div>` : ''}</section>`; };
+  const say = one ? (n ? `${n} thing${n === 1 ? '' : 's'} set just for ${first}. The rest follows ${ROLE_MANY[who.role]}.` : `${first} has the same as ${ROLE_MANY[who.role]}. Any switch you change here is just for ${first}.`)
+    : 'Everyone with this role gets these. Anything set for one person stays as it is.';
+  return `<div class="pm-body">${one ? `<div class="pm-cs pm-who"><div class="pm-c">${permSwitch(!!who.active, 'pm-active', 'Can sign in to the Hub', `data-act="staff-active" data-id="${who.id}"`)}<div class="pm-t">Can sign in to the Hub<small>${who.user_id ? 'Signs in' : 'Not signed in yet. They sign in'} with ${esc(who.email)}</small></div></div>
+      <div class="pm-c"><div class="pm-t">Role<small>What they start with</small></div><select data-input="staff-role" data-id="${who.id}" id="pm-role" aria-label="Role">${['owner', 'admin', 'desk', 'teacher'].map(r => opt(r, ROLE_NAMES[r] || 'Owner', who.role)).join('')}</select></div></div>` : ''}
+    <div class="pm-say"><span class="muted small" id="pmSay">${esc(say)}</span>${n ? `<button class="btn sm" data-act="perm-reset">${one ? 'Same as their role' : `Reset ${n} change${n === 1 ? '' : 's'}`}</button>` : ''}</div>
+    ${PERMS.map(area).join('')}</div>`;
+}
 function permsCard() {
-  const role = permWho(), by = `<div class="seg" role="group" aria-label="Set permissions for">${[['person', 'Each person'], ['role', 'Whole role']].map(([k, l]) => `<button data-act="perm-by" data-v="${k}" id="pm-by-${k}" class="${(UI.permBy || 'person') === k ? 'on' : ''}" aria-pressed="${(UI.permBy || 'person') === k}">${l}</button>`).join('')}</div>`;
-  if (!role) return `<div class="pm-top">${by}</div><div class="card" style="max-width:920px"><h2>Everyone here is an owner</h2><p class="muted">Owners can do everything. Add your staff, or change someone's role to Admin, Desk or Teacher, and you can choose what each person can do here.</p><button class="btn pri" data-act="set-tab" data-v="staff">Go to Staff</button></div>`;
-  const one = !!role.id, first = one ? esc(role.name.split(' ')[0]) : '', n = permChanged(role), who = one ? [] : S.staff.filter(p => p.active && p.role === role).map(p => p.name.split(' ')[0]), open = UI.permArea ?? PERMS[0][0];
-  const why = one ? 'Different from their role' : 'Changed from the default', dot = `<span class="pm-dot" title="${why}"><span class="sr">${why}</span></span>`, changed = k => permLevel(k, role) !== permBase(k, role);
-  const box = (k, b) => { const p = PERM[k], lv = permLevel(k, role), on = b === 'r' ? lv !== 'none' : lv === 'write';
-    return p.boxes.includes(b) ? `<button type="button" class="pm-box ${on ? 'on' : ''}" role="checkbox" aria-checked="${on}" aria-label="${b === 'r' ? 'Read' : 'Write'}: ${esc(p.l)}" id="pm-${k}-${b}" data-act="perm-sw" data-k="${k}" data-b="${b}"><i>${icon('check')}</i></button>` : '<span></span>'; };
-  const sum = ks => { const ls = ks.map(k => permLevel(k, role)); return ls.every(l => l === 'none') ? 'Nothing' : ks.every((k, i) => ls[i] === (PERM[k].boxes.includes('w') ? 'write' : 'read')) ? 'Everything' : ls.includes('write') ? 'Some' : 'Read only'; };
-  const area = ([a, title, xs]) => { const ks = xs.map(x => a + '.' + x[0]), on = a === open;
-    return `<button type="button" class="pm-a ${on ? 'on' : ''}" id="pm-area-${a}" aria-expanded="${on}" data-act="perm-area" data-v="${a}"><span class="pm-n">${esc(title)}${ks.some(changed) ? dot : ''}</span><span class="pm-s">${sum(ks)}</span>${icon('chev')}</button>
-      ${on ? `<div class="pm-p" role="group" aria-label="${esc(title)}"><div class="pm-in"><div class="pm-h"><h2>${esc(title)}</h2><span>Read</span><span>Write</span></div>
-      ${ks.map(k => { const [l, more] = PERM[k].l.split(': '); return `<div class="pm-row"><div class="pm-t">${esc(l)}${changed(k) ? dot : ''}${more ? `<div class="muted small">${esc(more[0].toUpperCase() + more.slice(1))}</div>` : ''}</div>${box(k, 'r')}${box(k, 'w')}</div>`; }).join('')}</div></div>` : ''}`; };
-  const reset = n ? `<button class="btn sm" data-act="perm-reset">${one ? 'Same as their role' : `Reset ${n} change${n === 1 ? '' : 's'}`}</button>` : '';
-  const pick = one ? `<select data-input="perm-id" id="permId" aria-label="Person">${permPeople().map(p => { const c = permChanged(p); return opt(p.id, `${p.name} · ${ROLE_NAMES[p.role]}${c ? ` · ${c} of their own` : ''}`, role.id); }).join('')}</select>`
-    : `<div class="seg" role="group" aria-label="Role">${Object.entries(ROLE_MANY).map(([r, l]) => `<button data-act="perm-role" data-v="${r}" class="${role === r ? 'on' : ''}" aria-pressed="${role === r}">${l}</button>`).join('')}</div>`;
-  const say = one ? (n ? `${n} thing${n === 1 ? '' : 's'} set just for ${first}. The rest follows ${ROLE_MANY[role.role]}.` : `${first} has the same as ${ROLE_MANY[role.role]}. Tick or untick to change it just for ${first}.`)
-    : `${who.length ? esc(listNames(who)) : 'Nobody has this role yet'}. Anything set for one person stays as it is.`;
-  return `<div class="pm-top">${by}${pick}<span class="muted small grow" id="pmSay">${say}</span>${reset}</div>
-    <div class="card pm" style="--n:${PERMS.length}">${PERMS.map(area).join('')}</div>
-    <div class="pm-foot muted small"><p><b>Read</b> lets them see it, <b>Write</b> lets them change or do it. Changes save straight away.</p>
+  const byRole = UI.permBy === 'role', list = byRole ? Object.keys(ROLE_MANY) : permPeople(), cur = permWho(), every = Object.keys(PERM);
+  const by = `<div class="seg" role="group" aria-label="Set permissions for">${[['person', 'Each person'], ['role', 'Whole role']].map(([k, l]) => `<button data-act="perm-by" data-v="${k}" id="pm-by-${k}" class="${byRole === (k === 'role') ? 'on' : ''}" aria-pressed="${byRole === (k === 'role')}">${l}</button>`).join('')}</div>`;
+  if (!list.length) return `<div class="pm-top">${by}</div><div class="card" style="max-width:920px"><h2>Everyone here is an owner</h2><p class="muted">Owners can do everything. Add your staff, or change someone's role to Admin, Desk or Teacher, and you can choose what each person can do here.</p><button class="btn pri" data-act="set-tab" data-v="staff">Go to Staff</button></div>`;
+  const card = w => { const id = w.id || w, open = cur === w, c = permCount(every, w), names = w.id ? '' : S.staff.filter(p => p.active && p.role === w).map(p => p.name.split(' ')[0]);
+    return `<section class="pm-p ${open ? 'open' : ''}"><button type="button" class="pm-ph" id="pm-who-${id}" aria-expanded="${open}" data-act="perm-open" data-v="${id}">${w.id ? avS({ photo: w.photo, first: w.name.split(' ')[0], last: w.name.split(' ').slice(1).join(' ') }) : ''}
+      <span class="pm-n"><b>${esc(w.id ? w.name : ROLE_MANY[w])}</b><small>${w.id ? ROLE_NAMES[w.role] + (w.active ? '' : ' · Turned off') : names.length ? esc(listNames(names)) : 'Nobody has this role yet'}</small></span><span class="pm-s">${w.id && !w.active ? 'Can\'t sign in' : `${c.on} on · ${c.edit} edit`}</span>${icon('chev')}</button>${open ? permBody(w) : ''}</section>`; };
+  return `<div class="pm-top">${by}</div><div class="pm">${list.map(card).join('')}</div>
+    <div class="pm-foot muted small"><p><b>On</b> lets them see it, or do it. <b>Edit</b> lets them change it too. Changes save straight away.</p>
       <p>Only owners can change permissions, staff roles, card payments, daily limits and the joining terms.</p>
       <p>Rolls and My Day always show names, classes, medical notes and holds, even with Families or Holds off. The "No marketing texts" warning always shows too.</p></div>`;
 }
@@ -3739,20 +3755,26 @@ function permSave(change, detail) {
   }).catch(async e => { toast('Not saved: ' + e.message); await refresh(['settings']).catch(() => {}); });
   return permSaving;
 }
+/** Sets actions for whoever's card is open, e.g. { 'families.notes': 'read' }. Only what differs from their role (or the default) is saved. */
+function permSet(to) {
+  if (!isOwner()) return toast('Only an owner can change permissions.');
+  const who = permWho(), key = who.id || who, ks = Object.keys(to).filter(k => to[k] !== permLevel(k, who)); if (!ks.length) return;
+  const base = Object.fromEntries(ks.map(k => [k, permBase(k, who)]));
+  return permSave(v => ks.forEach(k => { const x = Object.assign({}, v[k]); if (to[k] === base[k]) delete x[key]; else x[key] = to[k]; if (Object.keys(x).length) v[k] = x; else delete v[k]; }),
+    Object.assign(ks.length === 1 ? { action: ks[0], level: to[ks[0]] } : { actions: Object.fromEntries(ks.map(k => [k, to[k]])) }, who.id ? { person: who.id } : { role: who }));
+}
 Object.assign(ACT, {
-  // on a phone the list opens and closes in place; on a bigger screen one area always shows beside it
-  'perm-area': d => { UI.permArea = (UI.permArea ?? PERMS[0][0]) === d.v && innerWidth <= 900 ? '' : d.v; UI.keepScroll = true; draw(); },
-  'perm-role': d => { UI.permRole = d.v; UI.keepScroll = true; draw(); },
+  'perm-open': d => { const k = UI.permBy === 'role' ? 'permRole' : 'permId'; UI[k] = UI[k] === d.v ? '' : d.v; UI.keepScroll = true; draw(); const el = document.getElementById('pm-who-' + d.v); if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView(); },
+  'perm-area': d => { UI.permAreas = Object.assign({}, UI.permAreas, { [d.v]: !permOpen(d.v) }); UI.keepScroll = true; draw(); },
   'perm-by': d => { UI.permBy = d.v; UI.keepScroll = true; draw(); },
-  'perm-person': d => { UI.setTab = 'access'; UI.permBy = 'person'; UI.permId = d.id; draw(); },
+  'perm-person': d => { UI.setTab = 'access'; UI.permBy = 'person'; UI.permId = d.id; draw(); const el = document.getElementById('pm-who-' + d.id); if (el) el.scrollIntoView(); },
   'perm-sw': d => {
-    if (!isOwner()) return toast('Only an owner can change permissions.');
-    const role = permWho(), key = role.id || role, p = PERM[d.k], lv = permLevel(d.k, role), rw = p.boxes.includes('r');
-    // Write needs Read, so switching Write on switches Read on, and switching Read off switches Write off
-    const to = d.b === 'r' ? (lv === 'none' ? 'read' : 'none') : lv === 'write' ? (rw ? 'read' : 'none') : 'write';
-    permSave(v => { const x = Object.assign({}, v[d.k]); if (to === permBase(d.k, role)) delete x[key]; else x[key] = to; if (Object.keys(x).length) v[d.k] = x; else delete v[d.k]; }, role.id ? { action: d.k, person: role.id, level: to } : { action: d.k, role, level: to });
+    const who = permWho(); if (!who) return; const p = PERM[d.k], lv = permLevel(d.k, who), rw = p.boxes.includes('r');
+    // Edit needs On, so switching Edit on switches it on, and switching it off switches Edit off
+    permSet({ [d.k]: d.b === 'r' ? (lv === 'none' ? 'read' : 'none') : lv === 'write' ? (rw ? 'read' : 'none') : 'write' });
   },
-  'perm-reset': () => { const role = permWho(), key = role.id || role; if (!isOwner() || !confirm(role.id ? `Give ${role.name.split(' ')[0]} the same permissions as ${ROLE_MANY[role.role]}?` : `Put every ${ROLE_NAMES[role]} permission back to the defaults?`)) return;
+  'perm-all': d => { const who = permWho(); if (who) permSet(Object.fromEntries(permArea(d.a).map(k => [k, PERM_ALL[d.v](k, permLevel(k, who))]))); },
+  'perm-reset': () => { const role = permWho(); if (!role) return; const key = role.id || role; if (!isOwner() || !confirm(role.id ? `Give ${role.name.split(' ')[0]} the same permissions as ${ROLE_MANY[role.role]}?` : `Put every ${ROLE_NAMES[role]} permission back to the defaults?`)) return;
     permSave(v => { Object.keys(v).forEach(k => { delete v[k][key]; if (!Object.keys(v[k]).length) delete v[k]; }); }, role.id ? { action: 'reset', person: role.id } : { action: 'reset', role }); }
 });
 
