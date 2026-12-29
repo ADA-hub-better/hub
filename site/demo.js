@@ -277,6 +277,16 @@
       if (n === 'portal_reports') { const f = (D.families || []).find(x => x.portal_token === a.p_token); if (!f) return []; const ids = D.students.filter(x => x.family_id === f.id).map(x => x.id);
         return (D.report_cards || []).filter(r => r.status === 'shared' && ids.includes(r.student_id)).map(r => { const e = (D.events || []).find(x => x.id === r.event_id) || {}; return { id: r.id, student: r.student_id, event: e.name, date: e.date, level: r.level, result: r.result, strengths: r.strengths, working_on: r.working_on, comment: r.comment, teacher: 'Demo', shared: r.shared_at }; }); }
       if (n === 'public_classes') return { studio: studioPub(), classes: D.classes.filter(c => c.active && c.age_group !== 'star').sort((a, b) => a.day - b.day || a.start_time.localeCompare(b.start_time)).map(c => { const g = D.age_groups.find(x => x.id === c.age_group) || {}, p = D.programs.find(x => x.id === c.program_id) || {}; return { id: c.id, name: c.name, day: c.day, start: hm(c.start_time), end: hm(c.end_time), age_group: c.age_group, group: g.name, label: g.label, style: p.discipline, full: regulars(c.id) >= c.capacity }; }) };
+      const trialDays = () => { const cl = ((D.settings.find(s => s.key === 'closures') || {}).value || []), out = [], ymd = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); for (let i = 0; i <= 62 && out.length < 28; i++) { const x = new Date(); x.setDate(x.getDate() + i); const d = ymd(x); if (!cl.some(c => d >= c.from && d <= c.to)) out.push(d); } return out; };
+      const trialFull = (c, d) => c.capacity - regulars(c.id) - D.trials.filter(t => t.first_class_id === c.id && t.pass_start === d && t.status !== 'not_joining').length - D.pass_requests.filter(r => r.kind === 'one' && r.status === 'new' && r.class_id === c.id && r.start_date === d).length < 1;
+      if (n === 'trial_times') { const days = trialDays(), soon = Date.now() + 72e5; return { studio: studioPub(), back: days[0] === today() ? null : days[0], classes: D.classes.filter(c => c.active && c.age_group !== 'star').map(c => ({ id: c.id, name: c.name, start: hm(c.start_time), end: hm(c.end_time), age_group: c.age_group, days: days.filter(d => (new Date(d + 'T12:00:00').getDay() + 6) % 7 === c.day && new Date(d + 'T' + hm(c.start_time)).getTime() > soon).map(d => ({ d, full: trialFull(c, d) })) })) }; }
+      if (n === 'trial_request') {
+        const p = a.p || {}; if (p.website) return { ok: true };
+        const ref = p.ref ? D.families.find(f => f.referral_code === String(p.ref).toUpperCase()) : null;
+        p.kids.forEach(k => { const c = D.classes.find(x => x.id === k.class_id); if (!c || trialFull(c, k.date)) throw new Error((c ? c.name : 'That class') + ' has just filled up. Please choose another time.'); });
+        p.kids.forEach(k => D.pass_requests.push({ id: uid(), kind: 'one', parent_first: p.parent_first.trim(), parent_last: p.parent_last.trim(), mobile: p.mobile.trim(), email: p.email || null, child_first: k.first.trim(), child_last: (k.last || '').trim() || null, school_year: k.year, consent_at: now(), consent_v: p.consent_v || null, medical: k.medical || null, class_id: k.class_id, start_date: k.date, source: p.source || null, utm: p.utm ? ['source', 'medium', 'campaign', 'content'].map(x => p.utm[x]).filter(Boolean).join(' / ') : null, ref_code: p.ref || null, referrer_family_id: ref ? ref.id : null, note: p.note || null, status: 'new', family_id: null, created_at: now() }));
+        save(); return { ok: true };
+      }
       if (n === 'pass_request') {
         const p = a.p || {}; if (p.website) return { ok: true };
         if (!String(p.parent_first || '').trim() || String(p.mobile || '').replace(/\D/g, '').length < 9 || !String(p.child_first || '').trim()) throw new Error('Please fill in your name, mobile and your child\'s name.');
@@ -418,7 +428,7 @@
     const unreadT = t => t.seen_at === '1970-01-01T00:00:00Z' || (t.last_in && (t.seen_at ? t.seen_at < t.last_at : t.unread > 0));
     const DEF = { events: { status: 'upcoming', kind: 'concert' }, event_groups: { fee: 0, sort: 0 }, event_entries: { costume_status: 'to_order', paid: false }, incidents: { status: 'open', severity: 'minor', kind: 'injury', parent_told: false }, families: { status: 'lead' }, students: { status: 'trial' }, memberships: { status: 'active' }, trials: { status: 'booked' },
       holds: { status: 'sent', cert_needed: false }, cancellations: { status: 'sent' }, changes: { status: 'sent' }, makeups: { status: 'owed' }, tasks: { done: false },
-      staff: { active: true, role: 'teacher' }, mail_jobs: { status: 'draft', design: {}, audience: {}, links: [], total: 0, html: '' }, classes: { active: true, capacity: 12 }, plans: { active: true, sort: 0 }, automations: { mode: 'record', marketing: true }, reenrol: { status: 'sent', round: '2027' }, waitlist: { status: 'waiting' }, pass_requests: { status: 'new' }, referrals: { status: 'pending' }, parties: { status: 'enquiry', deposit_paid: false, paid: false }, products: { stock: 0, low_at: 2, active: true, category: 'Uniform' } };
+      staff: { active: true, role: 'teacher' }, mail_jobs: { status: 'draft', design: {}, audience: {}, links: [], total: 0, html: '' }, classes: { active: true, capacity: 12 }, plans: { active: true, sort: 0 }, automations: { mode: 'record', marketing: true }, reenrol: { status: 'sent', round: '2027' }, waitlist: { status: 'waiting' }, pass_requests: { status: 'new', kind: 'pass' }, referrals: { status: 'pending' }, parties: { status: 'enquiry', deposit_paid: false, paid: false }, products: { stock: 0, low_at: 2, active: true, category: 'Uniform' } };
     function defaults(t, r) {
       r = Object.assign({}, DEF[t] || {}, r);
       if (!keys[t] && !r.id) r.id = uid();
@@ -461,7 +471,7 @@
       async rpc(n, a) {
         await ready();
         demoExtra(); demoParents(); demoEfc();
-        const key = a && (a.p_key || (n === 'pass_request' && a.p && a.p.key)); if (key) { D.sent_keys = D.sent_keys || []; if (D.sent_keys.includes(n + key)) return { ok: true, again: true }; }
+        const key = a && (a.p_key || (['pass_request', 'trial_request'].includes(n) && a.p && a.p.key)); if (key) { D.sent_keys = D.sent_keys || []; if (D.sent_keys.includes(n + key)) return { ok: true, again: true }; }
         const pr = parentRpc(n, a || {}); if (key && pr !== undefined) { D.sent_keys.push(n + key); save(); }
         if (pr !== undefined) return pr;
         if (n === 'link_me') return D.staff[0];

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Book a free trial class · Ascendance Academy</title>
+<meta name="description" content="Book a free trial class in dance, acro or circus for your child at Ascendance Academy, Caringbah. Pick the class, day and time.">
+<link rel="icon" href="../img/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fsnholfgynnksapwqpyx.supabase.co" crossorigin>
+<script>try{const t=localStorage.getItem('ada-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<script src="/a/config.b3028428.js" defer></script>
+<script src="/a/ui.ec4710b5.js" defer></script>
+<script src="/a/pub.7dba512a.js" defer></script>
+<script src="/a/parent.1f17456f.js" defer></script>
+<link rel="stylesheet" href="/a/app.97b03656.css">
+<link rel="stylesheet" href="/a/parent.559de28e.css">
+</head>
+<body>
+<div class="wrap" id="root"><p class="muted">Loading…</p></div>
+<script type="module">
+(async () => {
+  const { esc, qs, time, date, longDate, year, YEARS, groupsFor, busy, show, done, contact } = P;
+  P.utm(); let r; const get = async () => { try { r = await DB.rpc('trial_times', {}); } catch (e) { r = r || null; } }; await get();
+  if (!r) { show('<div class="card"><h1>Booking is not available right now</h1><p>Please call us on 0432 997 949 and we will book you in.</p></div>'); return; }
+  const studio = r.studio || {}, where = studio.address || '9A Resolution Drive, Caringbah NSW', map = 'https://maps.google.com/?q=' + encodeURIComponent(where);
+  const ref = (qs.get('ref') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12), want = (qs.get('style') || '').toLowerCase();
+  const kid = () => ({ first: '', last: '', year: '', medical: '', style: '', day: '', cls: '', date: '' }), kept = (P.draft.load('trial') || {}).extra;
+  let kids = Array.isArray(kept) && kept.length ? kept : [kid()];
+  show(`<div class="card"><h1>Book a free trial class</h1><p class="muted">Come and try one class for free. Pick the class, day and time that suit you, and we'll text you to confirm. <a href="#faq">Common questions</a></p>
+    ${r.back ? `<p class="hf-warn" id="back" style="margin:0 0 16px">We're on a break right now. Classes start again on ${longDate(r.back)}, and you can book now for then.</p>` : ''}
+    ${ref ? `<p class="small">${P.STAR.replace('<svg', '<svg style="width:16px;height:16px;color:var(--star);vertical-align:-3px"')} A friend sent you here (code <b>${esc(ref)}</b>).</p>` : ''}
+    <form id="f" class="stack" novalidate>
+      <div id="kids"></div>
+      <button type="button" class="btn" id="more">Add another child</button>
+      <h2 style="margin-top:14px">You</h2>
+      <div class="grid two" style="gap:10px"><label class="f">First name<input name="parent_first" required autocomplete="given-name"></label><label class="f">Last name<input name="parent_last" required autocomplete="family-name"></label></div>
+      <div class="grid two" style="gap:10px"><label class="f">Mobile<input name="mobile" type="tel" required autocomplete="tel" inputmode="tel" placeholder="04xx xxx xxx"></label><label class="f">Email (optional)<input name="email" type="email" autocomplete="email"></label></div>
+      <label class="f">How did you hear about us?<select name="source">${['', 'Google', 'Instagram', 'Facebook', 'Friend or family', 'A current member', 'Drove past', 'School flyer', 'Birthday party', 'Other'].map(x => `<option value="${x}" ${ref && x === 'Friend or family' ? 'selected' : ''}>${x || 'Choose…'}</option>`).join('')}</select></label>
+      <label class="f">Anything else we should know? (optional)<textarea name="note" rows="2"></textarea></label>
+      <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
+      ${P.consent()}
+      <button class="btn pri big">Book the free trial</button><p id="msg" class="small" role="status"></p>
+    </form></div>
+    <div class="card faq" id="faq"><h2>Common questions</h2><details><summary>Is the trial really free?</summary><p>Yes. Your child joins one class for free, and you don't have to sign up to anything.</p></details><details><summary>What should my child wear and bring?</summary><p>Comfy sports clothes they can move in, hair tied up, and a water bottle. We supply all the equipment.</p></details><details><summary>What happens after I book?</summary><p>We'll text you to confirm. If you can't make it, just reply and we'll find another time.</p></details><details><summary>My child has never done this before. Is that OK?</summary><p>Yes. Pick any class for their school year.</p></details><details><summary>Can we try more than one class?</summary><p>Yes, with a <a href="../book/?${ref ? 'ref=' + ref : ''}${P.demoQ}">7-day class pass</a>: every class for your child's age for a week.</p></details><details><summary>Where are you?</summary><p>${esc(where)}. <a target="_blank" rel="noopener" href="${map}">Get directions</a></p></details>
+      <p class="muted small">Something else? ${contact(studio)}.</p></div>
+    <p class="foot">${esc(studio.name || 'Ascendance Academy')} · ${esc(studio.address || '')}</p>`);
+  const f = document.getElementById('f'), box = document.getElementById('kids'), msg = document.getElementById('msg'), short = d => date(d).split(' ');
+  const fits = k => { const g = groupsFor(k.year); return g ? r.classes.filter(c => g.includes(c.age_group) && c.days.length) : []; };
+  // the days this child can come for the class they picked, with the times on each
+  const daysOf = k => { const by = {}; fits(k).filter(c => c.name === k.style).forEach(c => c.days.forEach(x => (by[x.d] = by[x.d] || []).push({ c, full: x.full }))); return Object.keys(by).sort().map(d => ({ d, cs: by[d].sort((a, b) => a.c.start.localeCompare(b.c.start)) })); };
+  const times = (k, i) => {
+    if (!k.year) return '<p class="small muted" style="margin:0">Choose their school year to see the classes for their age.</p>';
+    const styles = [...new Set(fits(k).map(c => c.name))].sort(), days = k.style ? daysOf(k) : [], on = days.find(x => x.d === (k.day || k.date)) || days.find(x => x.cs.some(y => !y.full)) || days[0], c = k.cls && r.classes.find(x => x.id === k.cls);
+    if (!styles.length) return `<p class="small muted" id="t${i}" style="margin:0">There are no classes to book online for this age right now. Please ${contact(studio)}.</p>`;
+    return `<div class="tl" id="ls${i}">Class</div><div class="chips" role="group" aria-labelledby="ls${i}" ${k.style ? '' : `id="t${i}"`}>${styles.map(s => `<button type="button" class="tg" id="s${i}-${esc(s.replace(/\W/g, ''))}" data-s="${esc(s)}" data-i="${i}" aria-pressed="${k.style === s}">${esc(s)}</button>`).join('')}</div>
+      ${on ? `<div class="tl" id="ld${i}">Day</div><div class="bk-days" role="group" aria-labelledby="ld${i}">${days.map(x => `<button type="button" class="bk-day" id="d${i}-${x.d}" data-d="${x.d}" data-i="${i}" aria-pressed="${x.d === on.d}"><span>${short(x.d)[0].replace(',', '')}</span><b>${short(x.d).slice(1).join(' ')}</b><small>${x.cs.every(y => y.full) ? 'Full' : x.cs.length + (x.cs.length === 1 ? ' class' : ' classes')}</small></button>`).join('')}</div>
+      <div class="tl" id="lt${i}">Time</div><div class="hf-pick bk-times" role="group" aria-labelledby="lt${i}" id="t${i}">${on.cs.map(({ c, full }) => `<button type="button" id="c${i}-${c.id}" data-c="${c.id}" data-d="${on.d}" data-i="${i}" aria-pressed="${k.cls === c.id && k.date === on.d}" ${full ? 'disabled' : ''}>${time(c.start)}<small>${full ? 'Full' : 'until ' + time(c.end)}</small></button>`).join('')}</div>` : ''}
+      ${c ? `<p class="bk-pick"><b>${esc(c.name)}, ${date(k.date)} at ${time(c.start)}</b></p>` : ''}`;
+  };
+  const draw = () => {
+    const at = [...box.querySelectorAll('.bk-days')].map(x => x.scrollLeft), foc = document.activeElement && document.activeElement.id, n = kids.length;
+    box.innerHTML = kids.map((k, i) => `<section class="tk"><div class="row between"><h2 style="margin:0">${n > 1 ? 'Child ' + (i + 1) : 'Your child'}</h2>${n > 1 ? `<button type="button" class="btn sm" data-x="${i}" aria-label="Remove child ${i + 1}">Remove</button>` : ''}</div>
+      <div class="grid two" style="gap:10px"><label class="f">First name<input id="first${i}" data-k="first" data-i="${i}" value="${esc(k.first)}" autocomplete="off"></label><label class="f">Last name<input id="last${i}" data-k="last" data-i="${i}" value="${esc(k.last)}" autocomplete="off" placeholder="If different to yours"></label></div>
+      <label class="f">School year<select id="year${i}" data-k="year" data-i="${i}"><option value="">Choose…</option>${YEARS.map(y => `<option value="${y}" ${k.year === y ? 'selected' : ''}>${year(y)}</option>`).join('')}</select></label>
+      ${times(k, i)}
+      <label class="f">Anything their teacher should know? (optional)<input id="med${i}" data-k="medical" data-i="${i}" value="${esc(k.medical)}" placeholder="allergies, shy, learning needs"></label></section>`).join('');
+    document.getElementById('more').hidden = n >= 3;
+    box.querySelectorAll('.bk-days').forEach((x, i) => { x.scrollLeft = at[i] || 0; const on = x.querySelector('[aria-pressed=true]'); if (!on) return; const p = on.getBoundingClientRect(), q = x.getBoundingClientRect(); if (p.left < q.left || p.right > q.right) x.scrollLeft += p.left - q.left - 8; });
+    if (foc) { const el = document.getElementById(foc); if (el && el !== document.activeElement) el.focus({ preventScroll: true }); }
+  };
+  const save = () => P.draft.save('trial', you, kids);
+  // the draft keeps the parent's answers as boxes and the children as they are
+  const you = { querySelectorAll: q => [...f.querySelectorAll(q)].filter(x => !box.contains(x)) };
+  // a spot kept from an earlier visit may be gone
+  const check = () => kids.forEach(k => { const c = k.cls && fits(k).find(x => x.id === k.cls), x = c && c.days.find(y => y.d === k.date); if (k.cls && (!x || x.full)) { k.cls = ''; k.date = ''; } });
+  P.draft.fill('trial', you); check(); draw();
+  box.addEventListener('input', e => { const d = e.target.dataset; if (!d.k) return; const k = kids[d.i]; k[d.k] = e.target.value;
+    if (d.k === 'year') { const s = [...new Set(fits(k).map(c => c.name))]; if (!s.includes(k.style)) k.style = s.length === 1 ? s[0] : s.find(x => x.toLowerCase() === want) || ''; if (!fits(k).some(c => c.id === k.cls)) k.cls = k.date = k.day = ''; draw(); } });
+  box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset, k = kids[d.i]; msg.textContent = '';
+    if (d.x) { kids.splice(d.x, 1); draw(); document.getElementById('more').focus(); }
+    else if (d.s) { if (k.style !== d.s) Object.assign(k, { style: d.s, day: '', cls: '', date: '' }); draw(); }
+    else if (d.c) { Object.assign(k, { cls: d.c, date: d.d, day: d.d }); draw(); }
+    else if (d.d) { if (k.date !== d.d) k.cls = k.date = ''; k.day = d.d; draw(); }
+    save(); });
+  document.getElementById('more').addEventListener('click', () => { const a = kids[0]; kids.push(Object.assign(kid(), { last: a.last })); draw(); save(); document.getElementById('first' + (kids.length - 1)).focus(); });
+  ['input', 'change'].forEach(t => f.addEventListener(t, () => setTimeout(save)));
+  f.addEventListener('submit', e => {
+    e.preventDefault(); const el = id => document.getElementById(id), bad = [];
+    kids.forEach((k, i) => { bad.push(k.first.trim() ? null : [el('first' + i), 'Please add your child\'s first name.'], k.year ? (k.cls ? null : [el('t' + i), k.style ? 'Please choose a time.' : 'Please choose a class.']) : [el('year' + i), 'Please choose their school year.']); });
+    if (UX.bad(f, [...bad, P.blank(f.parent_first, 'Please add your first name.'), P.blank(f.parent_last, 'Please add your last name.'), P.noMobile(f.mobile), P.noEmail(f.email), P.agree(f)], msg)) return;
+    const v = Object.fromEntries(new FormData(f)); Object.assign(v, { ref, consent: true, consent_v: P.CONSENT_V, utm: P.utm(), kids: kids.map(k => ({ first: k.first, last: k.last, year: k.year, medical: k.medical, class_id: k.cls, date: k.date })) });
+    busy(f.querySelector('button.pri'), msg, async () => {
+      v.key = P.once('trial', v);
+      try { await DB.rpc('trial_request', { p: v }); } catch (err) { if (/choose another/.test(err.message)) { await get(); check(); draw(); } throw err; }
+      P.draft.drop('trial');
+      done('Thanks, ' + esc(v.parent_first.trim()) + '!', `We've saved your free trial and we'll text you to confirm.</p><ul class="lines tk-done">${kids.map(k => { const c = r.classes.find(x => x.id === k.cls); return `<li><b>${esc(k.first.trim())}</b><span>${esc(c.name)}, ${date(k.date)} at ${time(c.start)}</span></li>`; }).join('')}</ul><p>Wear comfy sports clothes, hair tied up, and bring a water bottle. We supply all the equipment.</p><p>${esc(where)}<br><a target="_blank" rel="noopener" href="${map}">Get directions</a>`);
+    });
+  });
+})();
+</script>
+</body>
+</html>

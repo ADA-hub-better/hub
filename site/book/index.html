@@ -8,12 +8,12 @@
 <link rel="icon" href="../img/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fsnholfgynnksapwqpyx.supabase.co" crossorigin>
 <script>try{const t=localStorage.getItem('ada-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
-<script src="/a/config.e3236f85.js" defer></script>
+<script src="/a/config.b3028428.js" defer></script>
 <script src="/a/ui.ec4710b5.js" defer></script>
 <script src="/a/pub.7dba512a.js" defer></script>
 <script src="/a/parent.1f17456f.js" defer></script>
 <link rel="stylesheet" href="/a/app.97b03656.css">
-<link rel="stylesheet" href="/a/parent.6d95fff0.css">
+<link rel="stylesheet" href="/a/parent.559de28e.css">
 </head>
 <body>
 <div class="wrap" id="root"><p class="muted">Loading…</p></div>
@@ -30,6 +30,7 @@
   const t0 = iso(today), max = iso(new Date(Date.now() + 120 * 864e5));
   const nextOn = (day, from) => { const d = new Date(from + 'T12:00:00'); while (((d.getDay() + 6) % 7) !== day) d.setDate(d.getDate() + 1); return iso(d); };
   show(`<div class="card"><h1>Book a 7-day class pass</h1><p class="muted">Try every class for your child's age for a whole week: dance, acro and circus. Pick a first class and we will text you to confirm. <a href="#faq">Common questions</a></p>
+    <p class="small" style="margin-top:-4px">Just want to try one class? <a href="../trial/?${ref ? 'ref=' + ref : ''}${P.demoQ}">Book a free trial</a>.</p>
     ${ref ? `<p class="small">${P.STAR.replace('<svg', '<svg style="width:16px;height:16px;color:var(--star);vertical-align:-3px"')} A friend sent you here (code <b>${esc(ref)}</b>).</p>` : ''}
     <form id="f" class="stack" novalidate>
       <h2 style="margin-top:6px">Your child</h2>

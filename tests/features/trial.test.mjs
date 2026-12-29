@@ -44,8 +44,10 @@ run('a full class cannot be picked, and one that fills up while booking is not o
   await p.evaluate(id => DB.update('classes', id, { capacity: 0 }), id); await book(p); await p.waitForFunction(() => /filled up/.test(document.querySelector('#bkMsg').textContent)); assert.equal((await demo(p)).trials.length, n); assert.equal(await p.inputValue('#bk-name0'), 'Ava');
   const x = p.locator(`#bk-t0 [data-c="${id}"]`); assert.ok(await x.isDisabled()); assert.match(await x.innerText(), /Full/);
 });
-run('closed days are left out', async p => {
-  await edit(p, 'const d = new Date(); const z = n => { const x = new Date(d); x.setDate(x.getDate() + n); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); }; D.settings = D.settings.filter(s => s.key !== "closures").concat({ key: "closures", value: [{ name: "Break", from: z(0), to: z(40) }] })'); await open(p); await p.selectOption('#bk-year0', '3'); assert.match(await p.innerText('.bk-kid'), /No classes/);
+run('closed days are left out, and it looks past a break', async p => {
+  const shut = n => `const z = n => { const x = new Date(); x.setDate(x.getDate() + n); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); }; D.settings = D.settings.filter(s => s.key !== "closures").concat({ key: "closures", value: [{ name: "Break", from: z(0), to: z(${n}) }] })`;
+  await edit(p, shut(40)); await open(p); await p.selectOption('#bk-year0', '3'); await style(p); const end = (await demo(p)).settings.find(s => s.key === 'closures').value[0].to; assert.ok((await p.locator('.bk-day').first().getAttribute('data-v')) > end);
+  await edit(p, shut(70)); await open(p); await p.selectOption('#bk-year0', '3'); assert.match(await p.innerText('.bk-kid'), /No classes/);
 });
 run('a free trial is one class: on that roll only, its own text, no 7 days, and it stays one class when moved', async p => {
   await open(p); assert.equal(await p.inputValue('#bkKind'), 'one', 'free trial is the usual choice'); await parent(p); await p.fill('#bk-name0', 'Ava'); await p.selectOption('#bk-year0', '3'); await style(p); await day(p, 0, 2); await time(p, 0); assert.match(await p.innerText('.bk-pick'), /this class only/); await p.shot('free'); await book(p); await p.waitForSelector('#bkDone');
