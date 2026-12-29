@@ -2386,7 +2386,7 @@ const myOpen = () => (S.time_entries || []).filter(x => x.staff_id === S.me.id &
 function shiftCard() {
   const t = today(), mine = (S.shifts || []).filter(x => x.staff_id === S.me.id && x.date === t).sort((a, b) => a.start_time.localeCompare(b.start_time)), open = myOpen();
   if (!mine.length && !open) return '';
-  return `<section class="card row between" style="margin-bottom:14px"><div class="row">${icon('clock')}<div><b>${mine.length ? 'Your shift today: ' + mine.map(x => fmtT(x.start_time) + '–' + fmtT(x.end_time)).join(', ') : 'You are clocked in'}</b><div class="muted small">${open ? 'Clocked in at ' + tOf(open.clock_in) : 'Not clocked in yet'}</div></div></div>
+  return `<section class="card row between" style="margin-bottom:14px"><div class="row" style="flex-wrap:nowrap"><span class="av">${icon('clock')}</span><div><b>${mine.length ? 'Your shift today: ' + mine.map(x => fmtT(x.start_time) + '–' + fmtT(x.end_time)).join(', ') : 'You are clocked in'}</b><div class="muted small">${open ? 'Clocked in at ' + tOf(open.clock_in) : 'Not clocked in yet'}</div></div></div>
     ${open ? `<button class="btn" data-act="clock-out" data-id="${open.id}">Clock out</button>` : '<button class="btn pri" data-act="clock-in">Clock in</button>'}</section>`;
 }
 SCREENS.roster = () => {

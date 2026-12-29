@@ -96,6 +96,7 @@ input:focus,select:focus,textarea:focus,.btn:focus-visible{outline:2px solid var
 /* roll */
 .roll .item{gap:12px}
 .av{width:34px;height:34px;border-radius:50%;background:var(--brand-soft);color:var(--brand-2);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.av svg{width:18px;height:18px}
 .mark{display:flex;gap:6px}
 .mark button{border:1px solid var(--line-2);background:var(--panel);border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:600;font-size:13px}
 .mark button.p.on{background:var(--ok);border-color:var(--ok);color:var(--brand-ink)}
