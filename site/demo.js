@@ -519,6 +519,7 @@
           D.msg_messages.push({ id: uid(), conv_id: t.id, dir: 'out', channel: body.channel, subject: body.channel === 'email' ? (body.subject || 'Re: your email') : null, body: body.text, at: now(), auto: false, by_name: D.staff[0].name, status: 'demo' });
           Object.assign(t, { n: t.n + 1, last_at: now(), last_in: false, last_body: body.text, last_auto: false, handler: t.handler || D.staff[0].id }); save(); return { ok: true };
         }
+        if (name === 'staff') { const p = D.staff.find(x => x.id === body.id); D.ghl_contacts = D.ghl_contacts || []; let c = D.ghl_contacts.find(x => x.email === p.email); const had = !!c && c.tags.includes('ada staff full access'); if (!c) D.ghl_contacts.push(c = { id: uid(), name: p.name, email: p.email, tags: [] }); if (!had) c.tags = c.tags.concat('ada staff full access'); save(); return { ok: true, had }; }
         throw new Error('EFC and GHL are only available in the live hub, not the demo.');
       },
       reset() { localStorage.removeItem(KEY); D = null; },
