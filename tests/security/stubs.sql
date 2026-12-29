@@ -26,3 +26,9 @@ grant usage on schema public to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+-- the pretend sign-in service in fn-host.ts looks logins up and makes them here
+create function public.test_login(p_email text default null, p_id uuid default null, p_make boolean default false) returns jsonb language plpgsql security definer set search_path = auth, public as $$
+declare u auth.users; had boolean;
+begin select * into u from auth.users where id = p_id or lower(email) = lower(p_email) limit 1; had := found;
+  if not had and p_make then insert into auth.users (email) values (p_email) returning * into u; end if;
+  return jsonb_build_object('had', had, 'user', case when u.id is null then null else to_jsonb(u) || '{"aud":"authenticated","app_metadata":{},"user_metadata":{},"created_at":"2026-01-01"}' end); end $$;

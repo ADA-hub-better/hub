@@ -48,6 +48,8 @@
       auth: {
         async session() { return (await sb.auth.getSession()).data.session; },
         async password(email, password) { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw new Error(error.message); },
+        // mobile and PIN: the staff-pin function checks it and hands back a normal session
+        async pin(mobile, pin) { const { data: r, error } = await sb.functions.invoke('staff-pin', { body: { mobile, pin } }); if (error || !r) throw new Error('Couldn\'t reach the sign-in service. Try again.'); if (!r.ok) throw new Error(r.error); const x = await sb.auth.setSession(r.session); if (x.error) throw new Error('Sign-in is having trouble. Try again.'); },
         async link(email) { const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } }); if (error) throw new Error(error.message); },
         async out() { await sb.auth.signOut(); },
         async code(email, token) { const { error } = await sb.auth.verifyOtp({ email, token, type: 'email' }); if (error) throw new Error(error.message); },

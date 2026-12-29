@@ -464,6 +464,10 @@
         const pr = parentRpc(n, a || {}); if (key && pr !== undefined) { D.sent_keys.push(n + key); save(); }
         if (pr !== undefined) return pr;
         if (n === 'link_me') return D.staff[0];
+        if (n === 'staff_access') { const P = D.pins || {}; return Object.fromEntries(D.staff.map(x => [x.id, Object.assign({ pin: false, link: null, mine: true }, P[x.id])])); } // the demo keeps that there is a PIN, never the PIN
+        if (n === 'pin_set') { D.pins = Object.assign({}, D.pins, { [a.p_staff]: { pin: true, set_at: now() } }); save(); return null; }
+        if (n === 'pin_link') { D.pins = Object.assign({}, D.pins, { [a.p_staff]: Object.assign({}, (D.pins || {})[a.p_staff], { link: new Date(Date.now() + 3 * 864e5).toISOString() }) }); save(); return 'demo'.repeat(12); }
+        if (n === 'pin_choose') return { ok: true, name: 'Sam' };
         if (n === 'family_erase') { // the real one keeps signed records with names only; the demo clears the rest the same way
           const q = D.privacy_requests.find(x => x.id === a.p_request), fid = q.family_id, f = D.families.find(x => x.id === fid), ks = D.students.filter(x => x.family_id === fid).map(x => x.id);
           if (D.memberships.some(m => ks.includes(m.student_id) && m.status !== 'ended')) throw new Error('They still have a membership in the hub. Finish that first.');
@@ -509,6 +513,7 @@
       },
       async fn(name, body) {
         await ready();
+        if (name === 'staff-pin') return { ok: false, error: 'The demo never sends texts.' };
         if (name === 'ghl' && body && body.act === 'reply') { // the demo never sends: it only adds the reply to this browser's sample
           const t = D.msg_threads.find(x => x.id === body.conv); if (!t) return { ok: false, error: 'Conversation not found.' };
           D.msg_messages.push({ id: uid(), conv_id: t.id, dir: 'out', channel: body.channel, subject: body.channel === 'email' ? (body.subject || 'Re: your email') : null, body: body.text, at: now(), auto: false, by_name: D.staff[0].name, status: 'demo' });

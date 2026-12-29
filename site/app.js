@@ -75,7 +75,7 @@ function index() {
   S.skills.sort((a, b) => a.sort - b.sort);
   S.automations.sort((a, b) => a.sort - b.sort);
 }
-// ---------- Permissions (29 Dec 2026): every action has its own Read and Write for each role. Owners change them in Settings → Permissions ----------
+// ---------- Permissions (29 Dec 2026): every action has its own Read and Write for each role. Owners change them in Settings → Staff access ----------
 // One line per action: key, what it's called, which switches it has (rw, r or w), then what Managers, Front desk and Teachers start with
 // (w = read and write, r = read only, - = neither). Write always includes Read. Owners always have everything.
 // The database enforces the same list (perm_defaults and can_do); a test checks the two match.
@@ -132,7 +132,7 @@ function permLevel(k, who) {
 /** may('families.notes') = can write. ':read' asks for read. '|' = either is enough, '+' = needs both. */
 const may = need => !!S.me && need.split('|').some(x => x.split('+').every(y => { const [k, lv] = y.split(':'), l = permLevel(k, S.me); return lv === 'read' ? l !== 'none' : l === 'write'; }));
 // what opens each screen, and each tab in Settings
-const SETTINGS_TABS = [['studio', 'Studio', 'settings.studio:read|settings.closures:read'], ['staff', 'Staff', 'settings.staff:read'], ['plans', 'Membership plans', 'settings.plans:read'], ['classes', 'Classes', 'timetable.classes'], ['skills', 'Skills', 'progress.skills:read'],
+const SETTINGS_TABS = [['studio', 'Studio', 'settings.studio:read|settings.closures:read'], ['staff', 'Staff access', 'settings.staff:read'], ['plans', 'Membership plans', 'settings.plans:read'], ['classes', 'Classes', 'timetable.classes'], ['skills', 'Skills', 'progress.skills:read'],
   ['scripts', 'Call scripts', 'settings.scripts:read'], ['checks', 'Checklists', 'settings.checklists:read'], ['efc', 'EFC', 'settings.efc:read'], ['ghl', 'GHL', 'settings.ghl:read'], ['privacy', 'Privacy', 'settings.privacy:read|mail.optouts:read']];
 const APPROVALS = 'memberships.holds_approve|memberships.cancels_approve|events.approve|events.cards_approve|prints.approve|progress.moves_approve';
 const SCREEN_NEED = {
@@ -176,7 +176,7 @@ const NEED = {
   'clock-in': 'roster.clock', 'clock-out': 'roster.clock', 'shift-new': 'roster.shifts', 'shift-edit': 'roster.shifts', 'shift-del': 'roster.shifts', 'r-copy': 'roster.shifts', 'te-edit': 'roster.hours',
   'party-new': 'parties.list', 'party-edit': 'parties.list', 'party-st': 'parties.list', 'party-del': 'parties.list', 'prod-new': 'shop.products', 'prod-edit': 'shop.products', 'prod-del': 'shop.products', stock: 'shop.stock',
   'pr-new': 'prints.requests', 'pr-cancel': 'prints.requests|prints.approve', 'pr-decide': 'prints.approve', 'pr-ordered': 'prints.order', 'pr-recv': 'prints.order',
-  'daily-test': 'settings.studio', 'daily-preview': 'settings.studio', 'cl-new': 'settings.closures', 'cl-del': 'settings.closures', 'staff-active': 'settings.staff', 'photo-pick@k=staff': 'settings.staff', 'photo-del@k=staff': 'settings.staff',
+  'daily-test': 'settings.studio', 'daily-preview': 'settings.studio', 'cl-new': 'settings.closures', 'cl-del': 'settings.closures', 'staff-active': 'settings.staff', 'staff-add': 'settings.staff', 'staff-edit': 'settings.staff', 'pin-new': 'settings.staff', 'pin-text': 'settings.staff', 'photo-pick@k=staff': 'settings.staff', 'photo-del@k=staff': 'settings.staff',
   'efc-check': 'settings.efc:read', 'efc-pull': 'settings.efc', 'efc-levels': 'settings.efc', 'efc-sync': 'settings.efc', 'efc-writecheck': 'settings.efc', 'efc-push': 'settings.efc', 'ghl-check': 'settings.ghl:read', 'ghl-pull': 'settings.ghl',
   'pr-open': 'settings.privacy:read', 'priv-new': 'settings.privacy', 'pr-step': 'settings.privacy', 'pr-erase': 'settings.privacy', 'pr-done': 'settings.privacy', 'pr-no': 'settings.privacy'
 };
@@ -186,12 +186,12 @@ const FORM_NEED = {
   hold: 'memberships.holds', cancel: 'memberships.cancels', change: 'memberships.changes', 'rec@k=hold': 'memberships.holds', 'rec@k=cancel': 'memberships.cancels', skill: 'progress.skills', level: 'progress.levels', levelskill: 'progress.levels', move: 'progress.ready', lesson: 'learn.lessons', lsection: 'learn.lessons', joinform: 'passes.joining',
   ev: 'events.list', 'ev-group': 'events.list', 'ws-guest': 'events.students', rc: 'events.cards|events.cards_approve', 'evp-edit': 'events.build', auto: 'automations.wording', wf: 'workflows.list', 'wf-step': 'workflows.list', 'ai-wf': 'claude.use+workflows.list',
   'opt-add': 'mail.optouts', 'sup-add': 'mail.optouts', inc: 'incidents.reports', shift: 'roster.shifts', te: 'roster.hours', party: 'parties.list', product: 'shop.products', stock: 'shop.stock', 'pr-new': 'prints.requests', 'pr-ordered': 'prints.order',
-  studio: 'settings.studio', staff: 'settings.staff', plan: 'settings.plans', 'ghl-loc': 'settings.ghl', 'cl-new': 'settings.closures'
+  studio: 'settings.studio', staff: 'settings.staff', staffedit: 'settings.staff', plan: 'settings.plans', 'ghl-loc': 'settings.ghl', 'cl-new': 'settings.closures'
 };
 /** The permission a button or form needs, given its data attributes. */
 const needOf = (map, k, d) => { const s = Object.keys(map).find(x => { const [n, c] = x.split('@'); return c && n === k && d[c.split('=')[0]] === c.split('=')[1]; }); return map[s || k]; };
 const allowed = (map, k, d) => { const n = needOf(map, k, d || {}); return !n || may(n); };
-const NO_PERM = 'Your permissions don\'t include this. An owner can change them in Settings, Permissions.';
+const NO_PERM = 'Your permissions don\'t include this. An owner can change them in Settings, Staff access.';
 /** Hides the buttons, links and Save buttons this person can't use. Read only forms stay readable. */
 function permCss() {
   const sel = (attr, k) => { const [n, c] = k.split('@'); return `[${attr}="${n}"]` + (c ? `[data-${c.split('=')[0]}="${c.split('=')[1]}"]` : ''); }, no = m => Object.keys(m).filter(k => !may(m[k])), out = [];
@@ -480,7 +480,7 @@ function shell(inner) {
   ${navList().map(([k, t, sh]) => k === 'hd' ? `<div class="nav-hd">${t}</div>` :
     `<a href="#/${k}" class="${navOn(r, k) ? 'on' : ''} ${mobNav().includes(k) ? '' : 'mob-hide'}">${icon(k)}<span class="l">${t}</span><span class="sh">${sh}</span>${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join('')}
   <a href="javascript:void 0" class="more ${mobNav().includes(r.name) || ['family', 'class'].includes(r.name) ? '' : 'on'}" data-act="more-open">${icon('more')}<span class="sh">More</span>${navList().filter(x => x[0] !== 'hd' && !mobNav().includes(x[0])).some(x => n[x[0]]) ? '<span class="count">•</span>' : ''}</a>
-  </nav><div class="me"><div class="b">${esc(S.me.name)}</div><div class="muted tiny">${esc(S.me.role)}</div><button class="btn sm" style="margin-top:8px" data-act="push-open">Phone alerts</button>${DB.demo || !window.PublicKeyCredential ? '' : '<button class="btn sm" style="margin-top:8px" data-act="pk-open">Passkeys</button>'}${DB.demo ? '' : '<button class="btn sm" style="margin-top:8px" data-act="signout">Sign out</button>'}${installBtn()}${UX.look()}</div></aside>
+  </nav><div class="me"><div class="b">${esc(S.me.name)}</div><div class="muted tiny">${esc(S.me.role)}</div><button class="btn sm" style="margin-top:8px" data-act="push-open">Phone alerts</button>${DB.demo || !window.PublicKeyCredential ? '' : '<button class="btn sm" style="margin-top:8px" data-act="pk-open">Passkeys</button>'}<button class="btn sm" style="margin-top:8px" data-act="pin-mine">My PIN</button>${DB.demo ? '' : '<button class="btn sm" style="margin-top:8px" data-act="signout">Sign out</button>'}${installBtn()}${UX.look()}</div></aside>
   <main class="main" id="main">${inner}</main></div>`;
 }
 const navOn = (r, k) => r.name === k || (k === 'families' && r.name === 'family') || (k === 'timetable' && r.name === 'class') || (k === 'events' && ['build', 'eventpack'].includes(r.name));
@@ -803,7 +803,7 @@ SCREENS.messages = () => {
 
 // ---------- Settings ----------
 SCREENS.settings = () => {
-  const mine = SETTINGS_TABS.filter(x => may(x[2])).map(x => x.slice(0, 2)).concat(isOwner() ? [['access', 'Permissions'], ['payments', 'Payments'], ['limits', 'Daily limits'], ['jterms', 'Joining terms']] : []);
+  const mine = SETTINGS_TABS.filter(x => may(x[2])).map(x => x.slice(0, 2)).concat(isOwner() ? [['payments', 'Payments'], ['limits', 'Daily limits'], ['jterms', 'Joining terms']] : []);
   const tab = mine.some(x => x[0] === UI.setTab) ? UI.setTab : (mine[0] || [''])[0];
   const tabs = `<div class="tabs">${mine.map(([k, l]) => `<button data-act="set-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}${k === 'privacy' && openPriv().length ? ` (${openPriv().length})` : ''}</button>`).join('')}</div>`;
   let body = '';
@@ -823,14 +823,8 @@ SCREENS.settings = () => {
     body = paymentsCard();
   } else if (tab === 'limits' && isOwner()) {
     body = limitsCard();
-  } else if (tab === 'access' && isOwner()) {
-    body = permsCard();
   } else if (tab === 'staff') {
-    body = `<div class="card"><p class="muted small">Add each staff member with the email they will sign in with. Roles: Owner, Admin (manager), Desk (front desk) and Teacher. Each person starts with what their role can do${isOwner() ? '. Tap Permissions to change it for one person' : ''}. Only owners change roles.</p><div class="list">${S.staff.map(p => `<div class="item staff-it">${avS({ photo: p.photo, first: (p.name || '?').split(' ')[0], last: (p.name || '').split(' ').slice(1).join(' ') })}<div class="grow"><div class="t">${esc(p.name)} ${p.user_id ? '' : chip('Not signed in yet')}</div><div class="s">${esc(p.email)}${p.mobile ? ' · ' + esc(p.mobile) : ''}</div></div>
-      <div class="row staff-b"><select data-input="staff-role" data-id="${p.id}" style="width:auto" aria-label="Role" ${p.id === S.me.id || !isOwner() ? 'disabled' : ''}>${['owner', 'admin', 'desk', 'teacher'].map(r => opt(r, r[0].toUpperCase() + r.slice(1), p.role)).join('')}</select>
-      ${isOwner() && p.active && p.role !== 'owner' ? `<button class="btn sm" data-act="perm-person" data-id="${p.id}">Permissions</button>` : ''}<button class="btn sm" data-act="photo-pick" data-k="staff" data-id="${p.id}">${p.photo ? 'Photo' : 'Add photo'}</button>
-      <button class="btn sm" data-act="staff-active" data-id="${p.id}" ${p.id === S.me.id ? 'disabled' : ''}>${p.active ? 'Turn off' : 'Turn on'}</button></div></div>`).join('')}</div>
-      <form class="form" data-form="staff" style="margin-top:14px">${field('Name', inp('name', '', 'text', 'required'))}${field('Email', inp('email', '', 'email', 'required'))}${field('Mobile', inp('mobile'))}${field('Role', `<select name="role">${['teacher', 'desk', 'admin', 'owner'].map(r => opt(r, r[0].toUpperCase() + r.slice(1))).join('')}</select>`)}<div class="full"><button class="btn pri">Add staff member</button></div></form></div>`;
+    body = accessPage();
   } else if (tab === 'plans') {
     body = `<div class="card"><p class="muted small">All-inclusive weekly memberships. Changing a price here does not change what families already pay.</p><div class="list">${S.plans.map(p => `<form class="item" data-form="plan" data-id="${p.id}"><input name="name" value="${esc(p.name)}" aria-label="Plan name" class="grow"><input name="classes_per_week" type="number" min="1" value="${esc(p.classes_per_week ?? '')}" placeholder="Unlimited" style="width:110px" aria-label="Classes a week"><input name="weekly_price" type="number" step="0.01" value="${esc(p.weekly_price)}" style="width:100px" aria-label="Price a week"><label class="check"><input type="checkbox" name="active" ${p.active ? 'checked' : ''}> On sale</label><button class="btn sm">Save</button></form>`).join('')}</div>
       <form class="form" data-form="plan" style="margin-top:14px">${field('New plan name', inp('name', '', 'text', 'required placeholder="2 classes a week"'))}${field('Classes a week (blank = unlimited)', inp('classes_per_week', '', 'number', 'min="1"'))}${field('Price a week ($)', inp('weekly_price', '', 'number', 'step="0.01" required'))}<div class="full"><button class="btn pri">Add plan</button></div></form></div>`;
@@ -1007,7 +1001,6 @@ const ACT = {
     if (!ex) await levelDone(d.s, d.k);
   }),
   'skill-del': d => { if (confirm('Remove this skill? Stars already given for it are removed too.')) guard(async () => { await DB.del('skills', d.id); closeModal(); await refresh(['skills', 'student_skills']); }); },
-  'staff-active': d => guard(async () => { const p = S._staff[d.id]; await DB.update('staff', d.id, { active: !p.active }); await refresh(['staff']); }),
   'class-new': () => classForm({ day: 0, start_time: '16:00', end_time: '16:40', capacity: 14, active: true }),
   'class-edit': d => classForm(cls(d.id)),
   'msg-copy': d => { const o = S.outbox.find(x => x.id === d.id); navigator.clipboard.writeText((o.subject ? o.subject + "\n\n" : "") + withOptOut(o)).then(() => toast('Copied')); },
@@ -1143,7 +1136,6 @@ FORMS['text-family'] = async (f, v) => { if (/\p{Extended_Pictographic}/u.test(v
 FORMS['email-family'] = async (f, v) => { const r = await DB.fn('ghl', { act: 'email', family_id: f.dataset.id, subject: v.subject, text: v.text }); await refresh(['outbox']); if (!r.ok) throw new Error(r.error); closeModal(); toast('Email sent'); };
 FORMS['ghl-loc'] = async (f, v) => { await DB.upsert('settings', { key: 'ghl', value: Object.assign({}, S.ghl, { location_id: v.location_id.trim() }) }, 'key'); await refresh(['settings']); toast('Saved'); };
 FORMS.studio = async (f, v) => { await DB.upsert('settings', { key: 'studio', value: Object.assign({}, S.studio, v, { makeup_weeks: Number(v.makeup_weeks) || 8, notice_days: Number(v.notice_days) || 30, notice: (Number(v.notice_days) || 30) + ' days', hold_max_weeks: Number(v.hold_max_weeks) || 6, daily_email: !!v.daily_email, daily_to: (v.daily_to || '').trim() }) }, 'key'); await refresh(['settings']); toast('Saved'); };
-FORMS.staff = async (f, v) => { await DB.insert('staff', { name: v.name.trim(), email: v.email.trim().toLowerCase(), mobile: blank(v.mobile), role: v.role }); f.reset(); await refresh(['staff']); toast('Added. They can sign in with that email.'); };
 FORMS.plan = async (f, v) => { const row = { name: v.name, classes_per_week: v.classes_per_week ? Number(v.classes_per_week) : null, weekly_price: Number(v.weekly_price) }; if (f.dataset.id) await DB.update('plans', f.dataset.id, Object.assign(row, { active: !!v.active })); else await DB.insert('plans', Object.assign(row, { sort: S.plans.length + 1 })); await refresh(['plans']); toast('Saved'); };
 FORMS.skill = async (f, v) => { await DB.insert('skills', { discipline: v.discipline, level: v.level, name: v.name, sort: S.skills.length + 1 }); await refresh(['skills']); toast('Added'); };
 FORMS.task = async (f, v) => { await DB.insert('tasks', { title: v.title, due: v.due || today(), assigned_to: blank(v.assigned_to), family_id: blank(f.dataset.f), created_by: S.me.id }); closeModal(); await refresh(['tasks']); };
@@ -1279,7 +1271,6 @@ document.addEventListener('change', e => {
   }
   if (k === 'progClass') swapTo('#/progress/' + el.value);
   if (k === 'pr-fam') { if (!may('settings.privacy')) return toast(NO_PERM); guard(async () => { await DB.update('privacy_requests', el.dataset.id, { family_id: el.value || null }); await refresh(['privacy_requests']); prOpen(el.dataset.id); }); }
-  if (k === 'perm-id') { UI.permId = el.value; UI.keepScroll = true; draw(); }
   if (k === 'staff-role') { if (!isOwner()) { toast('Only an owner can change roles'); draw(); return; } guard(async () => { await DB.update('staff', el.dataset.id, { role: el.value }); await refresh(['staff']); }, 'Role changed'); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal('kept'); });
@@ -2082,15 +2073,32 @@ document.addEventListener('mouseover', e => { const w = e.target.closest && e.ta
 document.addEventListener('focusin', e => { const w = e.target.closest && e.target.closest('[data-tip]'); if (w) w.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
 
 // ---------- sign-in & start ----------
-function authScreen(msg = '') {
+const authBy = () => { try { return localStorage.getItem('hub-sign-in') === 'email' ? 'email' : 'pin'; } catch (e) { return 'pin'; } };
+function authScreen(msg = '', by = authBy()) {
+  const pin = by === 'pin';
   $('#app').innerHTML = `<div class="auth"><div class="card"><img src="img/logo.png" alt="Ascendance Academy"><h1>Staff sign in</h1><p class="muted">Ascendance Hub: classes, families, class passes and memberships.</p>
-    <form id="authForm" class="stack" style="margin-top:14px">${field('Email', '<input name="email" type="email" autocomplete="email" required>')}${UX.password('password', 'Password (leave blank to get an email link)')}
-    <button class="btn pri" style="width:100%">Sign in</button></form>${window.PublicKeyCredential ? '<button class="btn" id="pkBtn" style="width:100%;margin-top:8px">Sign in with a passkey</button>' : ''}<p id="authMsg" class="small" style="margin-top:12px">${msg}</p>
-    <p class="muted tiny">Only people on the staff list can get in. The owner adds staff in Settings. <a href="?demo=1">Try the demo</a></p></div></div>`;
+    <form id="authForm" class="stack" style="margin-top:14px" ${pin ? 'novalidate' : ''}>${pin ? field('Mobile', '<input name="mobile" type="tel" inputmode="tel" autocomplete="username" placeholder="0412 345 678" required>') + UX.password('pin', 'PIN')
+      : field('Email', '<input name="email" type="email" autocomplete="email" required>') + UX.password('password', 'Password (leave blank to get an email link)')}
+    <button class="btn pri" style="width:100%">Sign in</button></form><p id="authMsg" class="small" role="status" style="margin:12px 0">${msg}</p>
+    <div class="auth-or">${window.PublicKeyCredential ? '<button class="btn" id="pkBtn">Use a passkey</button>' : ''}<button class="btn" id="authSwap">${pin ? 'Use my email' : 'Use mobile and PIN'}</button></div>
+    <p class="muted tiny" style="margin-bottom:0">${pin ? 'No PIN yet, or forgot it? Ask an owner for a link to choose one, or use your email.' : 'Only people on the staff list can get in. An owner adds staff in Settings.'} <a href="?demo=1">Try the demo</a></p></div></div>`;
+  $('#authSwap').onclick = () => { const to = pin ? 'email' : 'pin'; try { localStorage.setItem('hub-sign-in', to); } catch (e) {} authScreen('', to); $('#authForm input').focus(); };
   if ($('#pkBtn')) $('#pkBtn').onclick = async () => { const m = $('#authMsg'); m.textContent = 'Waiting for your passkey…';
-    try { await DB.auth.passkey(); start(); } catch (err) { m.textContent = /disabled/i.test(err.message) ? 'Passkeys aren\'t switched on for the hub yet. Use your email for now.' : /not.?found|no credential|cancel|abort|not allowed/i.test(err.message) ? 'No passkey for the hub on this device yet. Sign in with your email, then add one from the menu (Passkeys).' : err.message; } };
+    try { await DB.auth.passkey(); start(); } catch (err) { m.textContent = /disabled/i.test(err.message) ? 'Passkeys aren\'t switched on for the hub yet. Use your PIN or email for now.' : /not.?found|no credential|cancel|abort|not allowed/i.test(err.message) ? 'No passkey for the hub on this device yet. Sign in with your PIN or email, then add one from the menu (Passkeys).' : err.message; } };
+  const b = $('#authForm button.pri');
+  if (pin) {
+    const i = $('#authForm').pin; i.inputMode = 'numeric'; i.maxLength = 6; const eye = i.nextElementSibling; eye.setAttribute('aria-label', 'Show PIN');
+    $('#authForm').onsubmit = async e => {
+      e.preventDefault(); const f = e.target, v = data(f), m = $('#authMsg'); if (b.disabled) return; m.className = 'small'; m.textContent = '';
+      if (UX.bad(f, [[m9(v.mobile).length !== 9 && f.mobile, 'Enter your mobile, like 0412 345 678.'], [!/^(\d{4}|\d{6})$/.test(v.pin.trim()) && f.pin, 'Your PIN is 4 or 6 numbers.']])) return;
+      UX.hidePw(f); b.disabled = true; m.textContent = 'Signing in…';
+      try { await DB.auth.pin(v.mobile, v.pin.trim()); start(); }
+      catch (err) { m.textContent = ''; f.pin.value = ''; UX.bad(f, [[f.pin, navigator.onLine ? err.message : 'You\'re offline. The hub needs the internet to sign you in.']]); f.pin.focus(); }
+      b.disabled = false; };
+    return;
+  }
   $('#authForm').onsubmit = async e => {
-    e.preventDefault(); const v = data(e.target), m = $('#authMsg'), b = e.target.querySelector('button.pri'), pw = e.target.password;
+    e.preventDefault(); const v = data(e.target), m = $('#authMsg'), pw = e.target.password;
     if (b.disabled) return; UX.bad(e.target, []); UX.hidePw(e.target); b.disabled = true; m.className = 'small'; m.textContent = v.password ? 'Signing in…' : 'Sending…';
     try { if (v.password) { await DB.auth.password(v.email, v.password); start(); } else { await DB.auth.link(v.email); codeBox(v.email); setTimeout(() => { b.disabled = false; }, 60000); return; } }
     catch (err) { if (/invalid login/i.test(err.message)) UX.bad(e.target, [[pw, 'That email and password don\'t match. Try again, or leave the password blank to get an email link.']]), m.textContent = ''; else m.textContent = /rate limit|over_email/i.test(err.message) ? 'The hub has sent too many sign-in emails in the last hour, so this one wasn\'t sent. Please wait an hour and try once more.' : /saving new user/i.test(err.message) ? 'A sign-in email is already on its way. Check your inbox (and junk folder).' : err.message; }
@@ -2114,7 +2122,8 @@ async function start() {
   try {
     const sess = await DB.auth.session(); if (!sess) return authScreen();
     S.me = await DB.rpc('link_me', { p_name: null });
-    if (!S.me || !S.me.id) return authScreen(`${esc(sess.user.email)} is not on the staff list yet. Ask the owner to add you in Settings → Staff. <button class="btn sm" onclick="DB.auth.out().then(()=>location.reload())">Sign out</button>`);
+    if (!S.me || !S.me.id) return authScreen(`${esc(sess.user.email)} is not on the staff list yet. Ask the owner to add you in Settings → Staff access. <button class="btn sm" onclick="DB.auth.out().then(()=>location.reload())">Sign out</button>`);
+    if (S.me.active === false) { S.me = null; return authScreen('Your sign-in is switched off. Ask an owner to turn it back on. <button class="btn sm" onclick="DB.auth.out().then(()=>location.reload())">Sign out</button>'); }
     await load(); navStart(); draw(); window.scrollTo(0, TRAIL.y[TRAIL.i] || 0); sweep().then(() => { UI.keepScroll = true; draw(); });
     setInterval(() => sweep().then(() => { if (!$('#modal') && !(UI.hf && !UI.hf.done) && !UI.hlOpen && !location.hash.startsWith('#/kiosk')) { UI.keepScroll = true; draw(); } }), 5 * 60 * 1000);
   } catch (e) { console.error(e); authScreen(!navigator.onLine || /failed to fetch|network/i.test(e.message) ? 'You\'re offline. The hub needs the internet to load classes and families. <button class="btn sm" onclick="location.reload()">Try again</button>' : 'Could not load: ' + esc(e.message)); }
@@ -3782,37 +3791,48 @@ Object.assign(ACT, {
       <p class="m">${t ? esc(t.split(' ')[0]) + ', ' : ''}Ascendance Academy</p></div><script>setTimeout(()=>print(),300)<\/script>`); w.document.close(); }
 });
 
-// ---------- Settings → Permissions: Read and Write for every action, for one person or a whole role (owners only) ----------
-const ROLE_MANY = { admin: 'Managers', desk: 'Front desk', teacher: 'Teachers' };
-const permPeople = () => S.staff.filter(p => p.active && p.role !== 'owner').sort((a, b) => a.name.localeCompare(b.name));
-/** Who the page is showing: a person, or a role. */
-const permWho = () => { const all = permPeople(); return UI.permBy === 'role' ? UI.permRole || 'admin' : all.find(p => p.id === UI.permId) || all[0]; };
-/** What it would be without their own change: a person goes back to their role, a role to the default. */
-const permBase = (k, who) => who.id ? permLevel(k, who.role) : PERM_WORD[PERM[k].d[who]];
-const permChanged = who => Object.keys(PERM).filter(k => permLevel(k, who) !== permBase(k, who)).length;
-function permsCard() {
-  const role = permWho(), by = `<div class="seg" role="group" aria-label="Set permissions for">${[['person', 'Each person'], ['role', 'Whole role']].map(([k, l]) => `<button data-act="perm-by" data-v="${k}" id="pm-by-${k}" class="${(UI.permBy || 'person') === k ? 'on' : ''}" aria-pressed="${(UI.permBy || 'person') === k}">${l}</button>`).join('')}</div>`;
-  if (!role) return `<div class="pm-top">${by}</div><div class="card" style="max-width:920px"><h2>Everyone here is an owner</h2><p class="muted">Owners can do everything. Add your staff, or change someone's role to Admin, Desk or Teacher, and you can choose what each person can do here.</p><button class="btn pri" data-act="set-tab" data-v="staff">Go to Staff</button></div>`;
-  const one = !!role.id, first = one ? esc(role.name.split(' ')[0]) : '', n = permChanged(role), who = one ? [] : S.staff.filter(p => p.active && p.role === role).map(p => p.name.split(' ')[0]), open = UI.permArea ?? PERMS[0][0];
-  const why = one ? 'Different from their role' : 'Changed from the default', dot = `<span class="pm-dot" title="${why}"><span class="sr">${why}</span></span>`, changed = k => permLevel(k, role) !== permBase(k, role);
-  const box = (k, b) => { const p = PERM[k], lv = permLevel(k, role), on = b === 'r' ? lv !== 'none' : lv === 'write';
-    return p.boxes.includes(b) ? `<button type="button" class="pm-box ${on ? 'on' : ''}" role="checkbox" aria-checked="${on}" aria-label="${b === 'r' ? 'Read' : 'Write'}: ${esc(p.l)}" id="pm-${k}-${b}" data-act="perm-sw" data-k="${k}" data-b="${b}"><i>${icon('check')}</i></button>` : '<span></span>'; };
-  const sum = ks => { const ls = ks.map(k => permLevel(k, role)); return ls.every(l => l === 'none') ? 'Nothing' : ks.every((k, i) => ls[i] === (PERM[k].boxes.includes('w') ? 'write' : 'read')) ? 'Everything' : ls.includes('write') ? 'Some' : 'Read only'; };
-  const area = ([a, title, xs]) => { const ks = xs.map(x => a + '.' + x[0]), on = a === open;
-    return `<button type="button" class="pm-a ${on ? 'on' : ''}" id="pm-area-${a}" aria-expanded="${on}" data-act="perm-area" data-v="${a}"><span class="pm-n">${esc(title)}${ks.some(changed) ? dot : ''}</span><span class="pm-s">${sum(ks)}</span>${icon('chev')}</button>
-      ${on ? `<div class="pm-p" role="group" aria-label="${esc(title)}"><div class="pm-in"><div class="pm-h"><h2>${esc(title)}</h2><span>Read</span><span>Write</span></div>
-      ${ks.map(k => { const [l, more] = PERM[k].l.split(': '); return `<div class="pm-row"><div class="pm-t">${esc(l)}${changed(k) ? dot : ''}${more ? `<div class="muted small">${esc(more[0].toUpperCase() + more.slice(1))}</div>` : ''}</div>${box(k, 'r')}${box(k, 'w')}</div>`; }).join('')}</div></div>` : ''}`; };
-  const reset = n ? `<button class="btn sm" data-act="perm-reset">${one ? 'Same as their role' : `Reset ${n} change${n === 1 ? '' : 's'}`}</button>` : '';
-  const pick = one ? `<select data-input="perm-id" id="permId" aria-label="Person">${permPeople().map(p => { const c = permChanged(p); return opt(p.id, `${p.name} · ${ROLE_NAMES[p.role]}${c ? ` · ${c} of their own` : ''}`, role.id); }).join('')}</select>`
-    : `<div class="seg" role="group" aria-label="Role">${Object.entries(ROLE_MANY).map(([r, l]) => `<button data-act="perm-role" data-v="${r}" class="${role === r ? 'on' : ''}" aria-pressed="${role === r}">${l}</button>`).join('')}</div>`;
-  const say = one ? (n ? `${n} thing${n === 1 ? '' : 's'} set just for ${first}. The rest follows ${ROLE_MANY[role.role]}.` : `${first} has the same as ${ROLE_MANY[role.role]}. Tick or untick to change it just for ${first}.`)
-    : `${who.length ? esc(listNames(who)) : 'Nobody has this role yet'}. Anything set for one person stays as it is.`;
-  return `<div class="pm-top">${by}${pick}<span class="muted small grow" id="pmSay">${say}</span>${reset}</div>
-    <div class="card pm" style="--n:${PERMS.length}">${PERMS.map(area).join('')}</div>
-    <div class="pm-foot muted small"><p><b>Read</b> lets them see it, <b>Write</b> lets them change or do it. Changes save straight away.</p>
-      <p>Only owners can change permissions, staff roles, card payments, daily limits and the joining terms.</p>
-      <p>Rolls and My Day always show names, classes, medical notes and holds, even with Families or Holds off. The "No marketing texts" warning always shows too.</p></div>`;
+// ---------- Settings → Staff access (done the way AMA OS does it, 29 Dec 2026): one card for each person, with their sign-in, PIN and a switch for everything ----------
+const ROLE_MANY = { owner: 'Owners', admin: 'Managers', desk: 'Front desk', teacher: 'Teachers' }, ROLE_ONE = Object.assign({ owner: 'Owner' }, ROLE_NAMES);
+const ACC = { info: null, at: 0 }; // who has a PIN, from the database
+const accInfo = () => { ACC.at = Date.now(); return DB.rpc('staff_access', {}).then(x => { ACC.info = x || {}; if (route().name === 'settings' && !$('#modal')) { UI.keepScroll = true; draw(); } }).catch(() => {}); };
+/** What it would be without a change of their own: whatever their role starts with. */
+const permBase = (k, p) => permLevel(k, p.role);
+const permChanged = p => Object.keys(PERM).filter(k => permLevel(k, p) !== permBase(k, p)).length;
+const accBit = (id, on, act, more, title, sub, dis) => `<button type="button" class="acc-t" role="switch" aria-checked="${!!on}" id="${id}" data-act="${act}" ${more} ${dis ? 'disabled' : ''}><i class="acc-sw"></i><span><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
+const accCount = ks => p => [ks.filter(k => permLevel(k, p) !== 'none').length, ks.filter(k => PERM[k].boxes.includes('w') && permLevel(k, p) === 'write').length];
+function accGroups(p) {
+  const n = permChanged(p), first = esc(p.name.split(' ')[0]);
+  return `<p class="muted small acc-say" id="pmSay">${n ? `${n} thing${n === 1 ? '' : 's'} set just for ${first}. The rest is what ${ROLE_MANY[p.role].toLowerCase()} start with.` : `${first} has what ${ROLE_MANY[p.role].toLowerCase()} start with. Change any switch to set their own.`}${n ? ` <button class="btn sm" data-act="perm-reset">Undo ${n === 1 ? 'it' : 'them all'}</button>` : ''}</p>` +
+    PERMS.map(([a, title, xs]) => { const ks = xs.map(x => a + '.' + x[0]), [see, edit] = accCount(ks)(p), open = UI.accGrp === a, canE = ks.filter(k => PERM[k].boxes.includes('w')).length, canV = ks.some(k => PERM[k].boxes.includes('r')) && canE;
+      const bulk = (to, l, off) => `<button type="button" class="btn sm" id="pm-all-${a}-${to}" data-act="perm-bulk" data-v="${a}" data-to="${to}" ${off ? 'disabled' : ''}>${l}</button>`;
+      return `<div class="acc-grp"><button type="button" class="acc-gh" id="pm-area-${a}" aria-expanded="${open}" data-act="perm-area" data-v="${a}">${icon('chev')}<b>${esc(title)}</b><span>${!see ? 'No access' : see === ks.length && edit === canE ? 'Everything' : `${see} of ${ks.length}${canV ? edit ? ` · ${edit} edit` : ' · view only' : ''}`}</span></button>
+        ${open ? `<div class="acc-gb"><div class="row">${bulk('all', 'All on', see === ks.length && edit === canE)}${canV ? bulk('view', 'View only', !edit && ks.every(k => PERM[k].boxes === 'w' || permLevel(k, p) === 'read')) : ''}${bulk('none', 'All off', !see)}</div>
+        <div class="acc-g">${ks.map(k => { const [l, more] = PERM[k].l.split(': '), bx = PERM[k].boxes, lv = permLevel(k, p), w = lv === 'write';
+          return `<div class="acc-v">${accBit(`pm-${k}-${bx.includes('r') ? 'r' : 'w'}`, lv !== 'none', 'perm-sw', `data-k="${k}" data-b="${bx.includes('r') ? 'r' : 'w'}"`, l, more && more[0].toUpperCase() + more.slice(1))}${bx === 'rw' ? `<button type="button" class="acc-e" role="checkbox" aria-checked="${w}" aria-label="Edit: ${esc(l)}" id="pm-${k}-w" data-act="perm-sw" data-k="${k}" data-b="w">${w ? icon('check') : ''}Edit</button>` : ''}</div>`; }).join('')}</div></div>` : ''}</div>`; }).join('');
 }
+function accCard(p) {
+  const own = isOwner(), me = p.id === S.me.id, i = (ACC.info || {})[p.id] || {}, open = UI.accOpen === p.id, boss = p.role === 'owner', first = p.name.split(' ')[0], mine = own || i.mine, ks = Object.keys(PERM), [see, edit] = accCount(ks)(p);
+  const sub = [ROLE_ONE[p.role], !p.active ? '' : i.pin ? 'has a PIN' : ACC.info ? 'no PIN yet' : '', p.active && !p.user_id ? 'not signed in yet' : ''].filter(Boolean).join(' · ');
+  return `<div class="acc-p ${open ? 'on' : ''}" data-name="${esc(p.name.toLowerCase())}"><button type="button" class="acc-h" id="acc-${p.id}" aria-expanded="${open}" data-act="acc-open" data-id="${p.id}">${avS({ photo: p.photo, first, last: p.name.split(' ').slice(1).join(' ') })}
+    <span class="acc-n"><b>${esc(p.name)}${me ? ' (you)' : ''}</b><small>${esc(sub)}</small></span><span class="acc-c">${!p.active ? chip('Can\'t sign in') : boss ? chip('Everything', 'brand') : `${see} on · ${edit} edit`}</span>${icon('chev')}</button>
+    ${!open ? '' : `<div class="acc-b"><div class="acc-g">${accBit('acc-on', p.active, 'staff-active', `data-id="${p.id}"`, 'Can sign in to the hub', me ? 'This is you' : 'Off: they can\'t open the hub. Nothing is deleted.', me || (!own && boss))}
+      ${own ? accBit('acc-boss', boss, 'staff-boss', `data-id="${p.id}"`, 'Owner', me ? 'Another owner can change this' : 'Sees and changes everything, including this page', me) : ''}</div>
+      <h3>Signing in</h3><dl class="acc-d"><dt>Mobile</dt><dd>${p.mobile ? esc(p.mobile) : '<span class="muted">None yet. They need one to use a PIN.</span>'}</dd><dt>Email</dt><dd>${p.email ? esc(p.email) : '<span class="muted">None</span>'}</dd><dt>PIN</dt><dd>${i.pin ? 'Set ' + fmtTS(i.set_at) : 'None yet'}${i.link ? ' · link waiting, runs out ' + fmtTS(i.link) : ''}</dd></dl>
+      <div class="row">${mine || me ? `<button class="btn sm" data-act="staff-edit" data-id="${p.id}">Change details</button>` : ''}${p.active && p.mobile && (mine || me) ? `<button class="btn sm" data-act="pin-new" data-id="${p.id}">${me ? 'Set my PIN' : 'Set their PIN'}</button>` : ''}${p.active && p.mobile && mine && !me ? `<button class="btn sm" data-act="pin-share" data-id="${p.id}">Link to choose their own</button><button class="btn sm" data-act="pin-text" data-id="${p.id}">Text them the link</button>` : ''}
+        <button class="btn sm" data-act="photo-pick" data-k="staff" data-id="${p.id}">${p.photo ? 'Change photo' : 'Add photo'}</button></div>
+      ${!own ? '' : `<h3>What ${esc(first)} can use</h3>${boss ? `<p class="muted small">Owners can use everything. Turn Owner off to choose screens one by one.</p>` : `<label class="acc-r">Starts with what <select data-input="staff-role" data-id="${p.id}" id="accRole">${['admin', 'desk', 'teacher'].map(r => opt(r, ROLE_MANY[r], p.role)).join('')}</select> have</label>${accGroups(p)}`}`}</div>`}</div>`;
+}
+function accessPage() {
+  if (!ACC.at || Date.now() - ACC.at > 60000) accInfo();
+  const list = S.staff.slice().sort((a, b) => (b.active - a.active) || a.name.localeCompare(b.name));
+  return `<div class="acc"><p class="muted small">Who can sign in, and what each person can use. Tap a name to open it. A change saves straight away.</p>
+    <div class="acc-top">${list.length > 5 ? `<input type="search" id="accQ" placeholder="Search a name" aria-label="Search a name" value="${esc(UI.accQ || '')}">` : ''}<button class="btn pri" data-act="staff-add">Add staff</button></div>
+    <div class="acc-list">${list.map(accCard).join('')}</div><p class="empty" id="accNone" hidden>No one matches that name.</p>
+    ${isOwner() ? `<div class="pm-foot muted small"><p><b>The switch</b> lets them see it. <b>Edit</b> lets them change it too.</p><p>Only owners can change this page, card payments, daily limits and the joining terms.</p>
+      <p>Rolls and My Day always show names, classes, medical notes and holds, even with Families or Holds off. The "No marketing texts" warning always shows too.</p></div>` : ''}</div>`;
+}
+const accFind = () => { const q = (UI.accQ || '').trim().toLowerCase(), all = [...document.querySelectorAll('.acc-p')]; all.forEach(x => { x.hidden = !!q && !x.dataset.name.includes(q); }); if ($('#accNone')) $('#accNone').hidden = !all.length || all.some(x => !x.hidden); };
+document.addEventListener('input', e => { if (e.target.id === 'accQ') { UI.accQ = e.target.value; accFind(); } });
 let permSaving = Promise.resolve();
 /** Changes the saved permissions: on screen now, then in the database one at a time, on top of whatever is saved there. */
 function permSave(change, detail) {
@@ -3825,22 +3845,44 @@ function permSave(change, detail) {
   }).catch(async e => { toast('Not saved: ' + e.message); await refresh(['settings']).catch(() => {}); });
   return permSaving;
 }
+const accWho = () => S.staff.find(p => p.id === UI.accOpen && p.role !== 'owner');
+/** Sets some actions for the open person. What matches their role isn't saved, so it follows the role. */
+const permPut = (p, to, detail) => permSave(v => { Object.entries(to).forEach(([k, lv]) => { const x = Object.assign({}, v[k]); if (lv === permBase(k, p)) delete x[p.id]; else x[p.id] = lv; if (Object.keys(x).length) v[k] = x; else delete v[k]; }); }, Object.assign({ person: p.id }, detail));
+const pinBox = p => modal(p.id === S.me.id ? 'My PIN' : `New PIN for ${p.name.split(' ')[0]}`, `<form class="stack" data-form="pinset" data-id="${p.id}" autocomplete="off"><p class="muted small" style="margin:0">${p.id === S.me.id ? `You sign in with ${esc(p.mobile || '')} and this PIN.` : 'Tell them in person. Their old PIN stops working.'}</p>
+  ${field('New PIN (4 or 6 numbers)', '<input name="pin" inputmode="numeric" pattern="\\d{4}|\\d{6}" maxlength="6" autocomplete="off" required>')}<button class="btn pri">Save PIN</button></form>`);
 Object.assign(ACT, {
-  // on a phone the list opens and closes in place; on a bigger screen one area always shows beside it
-  'perm-area': d => { UI.permArea = (UI.permArea ?? PERMS[0][0]) === d.v && innerWidth <= 900 ? '' : d.v; UI.keepScroll = true; draw(); },
-  'perm-role': d => { UI.permRole = d.v; UI.keepScroll = true; draw(); },
-  'perm-by': d => { UI.permBy = d.v; UI.keepScroll = true; draw(); },
-  'perm-person': d => { UI.setTab = 'access'; UI.permBy = 'person'; UI.permId = d.id; draw(); },
+  'acc-open': d => { UI.accOpen = UI.accOpen === d.id ? '' : d.id; UI.accGrp = ''; UI.keepScroll = true; draw(); accFind(); },
+  'perm-area': d => { UI.accGrp = UI.accGrp === d.v ? '' : d.v; UI.keepScroll = true; draw(); accFind(); },
   'perm-sw': d => {
-    if (!isOwner()) return toast('Only an owner can change permissions.');
-    const role = permWho(), key = role.id || role, p = PERM[d.k], lv = permLevel(d.k, role), rw = p.boxes.includes('r');
-    // Write needs Read, so switching Write on switches Read on, and switching Read off switches Write off
+    const p = accWho(); if (!isOwner() || !p) return toast('Only an owner can change this.');
+    const lv = permLevel(d.k, p), rw = PERM[d.k].boxes.includes('r');
+    // Edit needs View, so switching Edit on switches View on, and switching View off switches Edit off
     const to = d.b === 'r' ? (lv === 'none' ? 'read' : 'none') : lv === 'write' ? (rw ? 'read' : 'none') : 'write';
-    permSave(v => { const x = Object.assign({}, v[d.k]); if (to === permBase(d.k, role)) delete x[key]; else x[key] = to; if (Object.keys(x).length) v[d.k] = x; else delete v[d.k]; }, role.id ? { action: d.k, person: role.id, level: to } : { action: d.k, role, level: to });
+    permPut(p, { [d.k]: to }, { action: d.k, level: to }); accFind();
   },
-  'perm-reset': () => { const role = permWho(), key = role.id || role; if (!isOwner() || !confirm(role.id ? `Give ${role.name.split(' ')[0]} the same permissions as ${ROLE_MANY[role.role]}?` : `Put every ${ROLE_NAMES[role]} permission back to the defaults?`)) return;
-    permSave(v => { Object.keys(v).forEach(k => { delete v[k][key]; if (!Object.keys(v[k]).length) delete v[k]; }); }, role.id ? { action: 'reset', person: role.id } : { action: 'reset', role }); }
+  'perm-bulk': d => { const p = accWho(); if (!isOwner() || !p) return toast('Only an owner can change this.');
+    permPut(p, Object.fromEntries(PERMS.find(x => x[0] === d.v)[2].map(x => { const k = d.v + '.' + x[0], bx = PERM[k].boxes; return [k, d.to === 'none' ? 'none' : d.to === 'view' ? (bx.includes('r') ? 'read' : 'none') : bx.includes('w') ? 'write' : 'read']; })), { action: d.v, level: d.to }); accFind(); },
+  'perm-reset': () => { const p = accWho(); if (!isOwner() || !p || !confirm(`Put ${p.name.split(' ')[0]} back to what ${ROLE_MANY[p.role].toLowerCase()} start with?`)) return;
+    permSave(v => { Object.keys(v).forEach(k => { delete v[k][p.id]; if (!Object.keys(v[k]).length) delete v[k]; }); }, { action: 'reset', person: p.id }); accFind(); },
+  'staff-active': d => { const p = S._staff[d.id]; if (p.active && !confirm(`Switch ${p.name} off? They can't open the hub until you switch them back on. Nothing is deleted.`)) return;
+    guard(async () => { await DB.update('staff', d.id, { active: !p.active }); await refresh(['staff']); }, p.active ? `${p.name} can't sign in now` : `${p.name} can sign in again`); },
+  'staff-boss': d => { const p = S._staff[d.id], on = p.role !== 'owner'; if (!isOwner() || !confirm(on ? `Make ${p.name} an owner? They'll see and change everything, including payments and this page.` : `Take owner away from ${p.name}? They'll have what managers start with, and you can change that here.`)) return;
+    guard(async () => { await DB.update('staff', d.id, { role: on ? 'owner' : 'admin' }); audit('role_change', { staff: d.id, role: on ? 'owner' : 'admin' }); await refresh(['staff']); }, 'Saved'); },
+  'staff-add': () => modal('Add staff', `<form class="form" data-form="staff">${field('Name', inp('name', '', 'text', 'required autocomplete="off"'))}${field('Mobile', inp('mobile', '', 'tel', 'autocomplete="off" placeholder="0412 345 678"'))}${field('Email (optional if they have a mobile)', inp('email', '', 'email', 'autocomplete="off"'))}
+    ${field('Starts with what', `<select name="role">${['teacher', 'desk'].concat(isOwner() ? ['admin'] : []).map(r => opt(r, ROLE_MANY[r] + ' have')).join('')}</select>`)}<div class="full"><button class="btn pri">Add</button></div></form>`),
+  'staff-edit': d => { const p = S._staff[d.id]; modal(p.name, `<form class="form" data-form="staffedit" data-id="${p.id}">${field('Name', inp('name', p.name, 'text', 'required autocomplete="off"'))}${field('Mobile (they sign in with it)', inp('mobile', p.mobile || '', 'tel', 'autocomplete="off" placeholder="0412 345 678"'))}${field('Email', inp('email', p.email || '', 'email', 'autocomplete="off"'), 'full')}<div class="full"><button class="btn pri">Save</button></div></form>`); },
+  'pin-new': d => pinBox(S._staff[d.id]),
+  'pin-mine': () => { const p = S._staff[S.me.id] || S.me; if (m9(p.mobile).length !== 9) return toast('Your mobile isn\'t on your staff record yet. Ask an owner to add it in Settings, Staff access.'); pinBox(p); },
+  'pin-share': d => guard(async () => { const p = S._staff[d.id], nm = esc(p.name.split(' ')[0]), link = `${DB.demo ? location.origin : 'https://hub.ascendance-online.com'}/pin/${DB.demo ? '?demo=1' : ''}#${await DB.rpc('pin_link', { p_staff: d.id })}`;
+    modal('Link for ' + p.name.split(' ')[0], `<p class="small" style="margin-top:0">Send this to ${nm}. They choose their own PIN with it. It works once, for 3 days, and any earlier link has stopped working.</p><input readonly id="pinLink" value="${esc(link)}" aria-label="Link" onclick="this.select()"><div class="row" style="margin-top:12px"><button class="btn pri" data-act="copy-text" data-v="${esc(link)}">Copy link</button>${navigator.share ? '<button class="btn" data-act="pin-send">Share</button>' : ''}</div>`); accInfo(); }),
+  'pin-send': () => { navigator.share({ text: 'Choose your Ascendance Hub PIN: ' + $('#pinLink').value }).catch(() => {}); },
+  'pin-text': d => { const p = S._staff[d.id], nm = p.name.split(' ')[0]; if (!confirm(`Text ${p.name} on ${p.mobile}?\n\n"Ascendance: Hi ${nm}, choose your staff PIN for the hub here: (link) The link works once and runs out in 3 days."`)) return;
+    guard(async () => { const r = await DB.fn('staff-pin', { act: 'text', staff: d.id }); if (!r.ok) throw new Error(r.error); await accInfo(); }, 'Texted to ' + nm); }
 });
+const staffBits = (f, v) => { const mobile = blank(v.mobile), email = blank(v.email); if (UX.bad(f, [[!mobile && !email && f.mobile, 'Add a mobile or an email, so they can sign in.'], [mobile && !/^(61|0)?4\d{8}$/.test(mobile.replace(/\D/g, '')) && f.mobile, 'Check the mobile. It should look like 0412 345 678.']])) return null; return { name: v.name.trim(), mobile, email: email && email.toLowerCase() }; };
+FORMS.staff = async (f, v) => { const x = staffBits(f, v); if (!x) return; const r = [].concat(await DB.insert('staff', Object.assign(x, { role: v.role })))[0]; closeModal(); UI.accOpen = r.id; UI.accGrp = ''; UI.accQ = ''; await refresh(['staff']); accInfo(); toast(x.mobile ? 'Added. Now set their PIN, or send them a link to choose one.' : 'Added. They can sign in with that email.'); const c = document.getElementById('acc-' + r.id); if (c) c.scrollIntoView({ block: 'start' }); };
+FORMS.staffedit = async (f, v) => { const x = staffBits(f, v); if (!x) return; await DB.update('staff', f.dataset.id, x); closeModal(); await refresh(['staff']); toast('Saved'); };
+FORMS.pinset = async (f, v) => { if (!/^(\d{4}|\d{6})$/.test(v.pin.trim())) return UX.bad(f, [[f.pin, 'Use 4 or 6 numbers.']]); try { await DB.rpc('pin_set', { p_staff: f.dataset.id, p_pin: v.pin.trim() }); } catch (e) { return UX.bad(f, [[f.pin, e.message]]); } closeModal(); toast('PIN saved. It works now.'); accInfo(); };
 
 function closuresCard() {
   const t = today(), list = closures();
