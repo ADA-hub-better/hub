@@ -36,6 +36,8 @@
       async artDel(url) { const m = String(url || '').match(/\/(?:event-art|functions\/v1\/art)\/(.+)$/); if (m) await sb.storage.from('event-art').remove([decodeURIComponent(m[1])]); },
       async photoUp(path, blob) { const { error } = await sb.storage.from('photos').upload(path, blob, { upsert: true, contentType: 'image/jpeg', cacheControl: '86400' }); if (error) throw new Error(error.message); },
       async photoUrls(paths) { if (!paths.length) return {}; const { data, error } = await sb.storage.from('photos').createSignedUrls(paths, 6 * 3600); if (error) throw new Error(error.message); const o = {}; (data || []).forEach(x => { if (x.signedUrl) o[x.path] = x.signedUrl; }); return o; },
+      // the Instructor hub's lesson pictures
+      async lessonPics(paths) { const { data, error } = await sb.storage.from('lessons').createSignedUrls(paths, 6 * 3600); if (error) throw new Error(error.message); return Object.fromEntries((data || []).filter(x => x.signedUrl).map(x => [x.path, x.signedUrl])); },
       async photoDel(path) { await sb.storage.from('photos').remove([path]); },
       async rpc(n, a) { return ok(await sb.rpc(n, a)); },
       async fn(name, body) {

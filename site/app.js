@@ -31,6 +31,7 @@ const ICON = {
   messages: '<path d="M4 5h16v11H8l-4 4z"/>', inbox: '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>', automations: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
   events: '<path d="M12 3v12.5a3 3 0 1 1-2-2.8V6l8-2v9.5a3 3 0 1 1-2-2.8V5"/>', incidents: '<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M12 9v7M8.5 12.5h7M9 5V3h6v2"/>', dashboard: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   care: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  learn: '<path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zM12 6.5v14"/>',
   chev: '<path d="m9 6 6 6-6 6"/>',
   phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', text: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8"/>', plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M5 12l5 5 9-10"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>', sign: '<path d="M4 20h16M6 16l9-9 3 3-9 9H6z"/>',
   roster: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><circle cx="12" cy="15" r="3"/><path d="M12 13.5V15l1 1"/>', parties: '<path d="M4 20l4-12 8 8z"/><path d="M13 3c1 2-1 3 0 5M18 6c-2 1-1 3-3 3M20 12c-2 0-2 2-4 1"/>', shop: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>', tv: '<rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/>',
@@ -77,7 +78,7 @@ function index() {
 // ---------- Permissions (29 Dec 2026): every action has its own Read and Write for each role. Owners change them in Settings → Permissions ----------
 // One line per action: key, what it's called, which switches it has (rw, r or w), then what Managers, Front desk and Teachers start with
 // (w = read and write, r = read only, - = neither). Write always includes Read. Owners always have everything.
-// The database enforces the same list (perm_defaults and can_do, 0044_permissions.sql); a test checks the two match.
+// The database enforces the same list (perm_defaults and can_do); a test checks the two match.
 const PERMS = [
   ['today', 'My Day', [
     ['tasks', 'To-dos', 'rw', 'www'], ['checklist', 'Opening and closing checklists', 'rw', 'www']]],
@@ -98,6 +99,7 @@ const PERMS = [
     ['lastpay', 'Change a last payment date', 'w', 'w--'], ['cancels_approve', 'Approve an early stop', 'w', '---'], ['changes', 'Plan changes', 'rw', 'ww-']]],
   ['reenrol', 'Re-enrolment', [['links', 'Re-enrolment links and answers', 'rw', 'ww-']]],
   ['progress', 'Progress', [['stars', 'Skill stars', 'rw', 'wrw'], ['levels', 'Level pages and their skills', 'rw', 'wrr'], ['ready', 'Ready to move up a level', 'rw', 'www'], ['moves_approve', 'Approve moving up', 'w', '---'], ['skills', 'The star chart\'s list of skills', 'rw', 'w--']]],
+  ['learn', 'Instructor hub', [['lessons', 'Lessons, routines and documents', 'rw', 'wrr'], ['delete', 'Delete a lesson or section', 'w', 'w--']]],
   ['events', 'Shows and exams', [
     ['list', 'Events, routines and levels', 'rw', 'www'], ['students', 'Who is in, and costumes', 'rw', 'www'], ['fees', 'Mark fees paid', 'w', 'www'], ['bookings', 'Online bookings', 'r', 'rrr'],
     ['build', 'Build an event pack', 'w', 'www'], ['approve', 'Put an event live, or close bookings', 'w', '---'], ['cards', 'Report cards', 'rw', 'www'], ['cards_approve', 'Approve and share report cards', 'w', '---'], ['delete', 'Delete an event', 'w', 'w--']]],
@@ -137,7 +139,7 @@ const SCREEN_NEED = {
   approvals: APPROVALS, inbox: 'inbox.chats:read|inbox.gmail:read', care: 'care.missing:read|care.fresh:read|care.overdue:read', families: 'families.list:read', family: 'families.list:read',
   timetable: 'timetable.view:read', class: 'timetable.roll:read|timetable.waitlist:read', kiosk: 'timetable.kiosk', tv: 'timetable.tv:read', passes: 'passes.list:read|passes.joining:read|passes.web:read|passes.referrals:read',
   memberships: 'memberships.holds:read|memberships.cancels:read|memberships.changes:read|memberships.holds_approve|memberships.cancels_approve', reenrol: 'reenrol.links:read', progress: 'progress.stars:read|progress.levels:read|progress.ready:read|progress.moves_approve',
-  events: 'events.list:read', build: 'events.build', eventpack: 'events.list:read|events.approve', automations: 'automations.wording:read|automations.approve|automations.sending', messages: 'automations.queue:read', workflows: 'workflows.list:read',
+  learn: 'learn.lessons:read', events: 'events.list:read', build: 'events.build', eventpack: 'events.list:read|events.approve', automations: 'automations.wording:read|automations.approve|automations.sending', messages: 'automations.queue:read', workflows: 'workflows.list:read',
   mail: 'mail.drafts:read|mail.send', dashboard: 'dashboard.numbers:read', incidents: 'incidents.reports:read', roster: 'roster.shifts:read|roster.hours:read|roster.clock', parties: 'parties.list:read', shop: 'shop.stock:read|shop.products',
   prints: 'prints.requests:read|prints.approve|prints.order', settings: SETTINGS_TABS.map(x => x[2]).join('|') };
 const canOpen = name => !SCREEN_NEED[name] || may(SCREEN_NEED[name]);
@@ -162,6 +164,7 @@ const NEED = {
   'paper-signed@k=hold': 'memberships.holds', 'paper-signed@k=cancel': 'memberships.cancels', 'paper-signed@k=change': 'memberships.changes', 'withdraw@k=hold': 'memberships.holds', 'withdraw@k=cancel': 'memberships.cancels', 'withdraw@k=change': 'memberships.changes',
   're-make': 'reenrol.links', 're-one': 'reenrol.links', 're-set': 'reenrol.links', skill: 'progress.stars', 'skill-del': 'progress.skills|progress.levels', 'lv-order': 'progress.levels', 'lv-move': 'progress.levels', 'lv-add': 'progress.levels', 'lv-edit': 'progress.levels', 'lv-pub': 'progress.levels', 'lk-edit': 'progress.levels',
   'mv-new': 'progress.ready', 'mv-set': 'progress.moves_approve', 'mv-set@v=given': 'progress.ready', 'mv-all': 'progress.moves_approve', 'mv-del': 'progress.ready',
+  'ln-edit': 'learn.lessons', 'ln-sec': 'learn.lessons', 'ln-show': 'learn.lessons', 'ln-move': 'learn.lessons', 'ln-todo': 'learn.lessons', 'ln-del': 'learn.lessons+learn.delete',
   'ev-new': 'events.list', 'ev-edit': 'events.list', 'ev-status': 'events.list', 'ev-group-new': 'events.list', 'ev-group-edit': 'events.list', 'ev-group-del': 'events.list', 'ev-move': 'events.list', 'ev-del': 'events.delete',
   'ev-fill': 'events.students', 'ev-add-kid': 'events.students', 'ev-kid-pick': 'events.students', 'ev-entry-del': 'events.students', 'ev-enter-exam': 'events.students', 'ev-enter-go': 'events.students', 'ws-guest': 'events.students', 'ev-paid': 'events.fees',
   'evb-open': 'events.build', 'evb-build': 'events.build', 'evp-edit': 'events.build', 'art-add': 'events.build', 'art-cover': 'events.build', 'art-del': 'events.build', 'evp-approve': 'events.approve', 'evp-close': 'events.approve', 'evp-print-req': 'prints.requests|events.build',
@@ -180,7 +183,7 @@ const NEED = {
 const FORM_NEED = {
   task: 'today.tasks', checks: 'settings.checklists', script: 'settings.scripts', 'text-family': 'inbox.send', 'email-family': 'inbox.send', 'in-note': 'inbox.chats', 'gm-new': 'inbox.gmail', 'care-log@k=missing': 'care.missing', 'care-log@k=new': 'care.fresh', 'care-log@k=overdue': 'care.overdue',
   family: 'families.list', student: 'families.children', note: 'families.notes', enrol: 'families.classes', class: 'timetable.classes', 'wl-add': 'timetable.waitlist', pass: 'passes.list', 'pass-no': 'passes.outcome', join: NEED.join,
-  hold: 'memberships.holds', cancel: 'memberships.cancels', change: 'memberships.changes', 'rec@k=hold': 'memberships.holds', 'rec@k=cancel': 'memberships.cancels', skill: 'progress.skills', level: 'progress.levels', levelskill: 'progress.levels', move: 'progress.ready', joinform: 'passes.joining',
+  hold: 'memberships.holds', cancel: 'memberships.cancels', change: 'memberships.changes', 'rec@k=hold': 'memberships.holds', 'rec@k=cancel': 'memberships.cancels', skill: 'progress.skills', level: 'progress.levels', levelskill: 'progress.levels', move: 'progress.ready', lesson: 'learn.lessons', lsection: 'learn.lessons', joinform: 'passes.joining',
   ev: 'events.list', 'ev-group': 'events.list', 'ws-guest': 'events.students', rc: 'events.cards|events.cards_approve', 'evp-edit': 'events.build', auto: 'automations.wording', wf: 'workflows.list', 'wf-step': 'workflows.list', 'ai-wf': 'claude.use+workflows.list',
   'opt-add': 'mail.optouts', 'sup-add': 'mail.optouts', inc: 'incidents.reports', shift: 'roster.shifts', te: 'roster.hours', party: 'parties.list', product: 'shop.products', stock: 'shop.stock', 'pr-new': 'prints.requests', 'pr-ordered': 'prints.order',
   studio: 'settings.studio', staff: 'settings.staff', plan: 'settings.plans', 'ghl-loc': 'settings.ghl', 'cl-new': 'settings.closures'
@@ -448,7 +451,7 @@ async function sweep() {
 
 // ---------- shell & router ----------
 const NAV = [['today', 'My Day', 'Today'], ['approvals', 'Approvals', 'Approvals'], ['inbox', 'Inbox', 'Inbox'], ['care', 'Keep in touch', 'Keep in touch'],
-  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['reenrol', 'Re-enrolment', 'Re-enrol'], ['progress', 'Progress', 'Progress'], ['events', 'Shows & exams', 'Shows'],
+  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['reenrol', 'Re-enrolment', 'Re-enrol'], ['progress', 'Progress', 'Progress'], ['learn', 'Instructor hub', 'Lessons'], ['events', 'Shows & exams', 'Shows'],
   ['hd', 'Sending'], ['automations', 'Texts & emails', 'Texts & emails'], ['workflows', 'Workflows', 'Workflows'], ['mail', 'Family emails', 'Emails'], ['messages', 'Automatic messages', 'Auto texts'],
   ['hd', 'Studio'], ['dashboard', 'Dashboard', 'Dashboard'], ['incidents', 'Incidents', 'Incidents'], ['roster', 'Roster & hours', 'Roster'], ['parties', 'Birthday parties', 'Parties'], ['shop', 'Shop & stock', 'Shop'], ['prints', 'Print requests', 'Prints'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV']];
 const MOBILE_NAV = ['today', 'timetable', 'families', 'inbox'];
@@ -1261,6 +1264,7 @@ document.addEventListener('input', e => {
   if (el.hasAttribute('data-notice')) { const f = el.form; f.last_payment.value = addDays(addMonths(el.value, 1), -1); f.last_class.value = f.last_payment.value; }
   if (!k) return;
   if (k === 'famQ') { UI.famQ = el.value; draw(); }
+  if (k === 'lnQ') { UI.lnQ = el.value; draw(); }
   if (k === 'kq') { UI.kq = el.value; draw(); }
   if (k === 'rollq') $('#rollres').innerHTML = pickList(el.value, 'roll-pick');
   if (k === 'pickq') $('#pickres').innerHTML = pickList(el.value, 'pick-go');
@@ -2298,7 +2302,7 @@ function teacherDay() {
       ${mineAll.length ? '' : '<p class="muted small">No classes are set to you yet, so this shows them all. The owner can set the teacher on each class in Settings, Classes.</p>'}</section>
     <div class="stack">${week.length ? `<section class="card"><h2>Your week</h2><div class="list">${week.map(([dn, cs]) => `<div class="item"><div class="grow"><div class="t">${dn}</div><div class="s">${cs.map(c => `<a href="#/class/${c.id}">${fmtT(c.start_time)} ${esc(c.name)}</a>`).join(' · ')}</div></div></div>`).join('')}</div></section>` : ''}
       ${bdays.length ? `<section class="card"><h2>Birthdays this week</h2><div class="list">${bdays.map(s => `<div class="item">${avS(s)}<div class="grow"><div class="t">${esc(sname(s))}</div><div class="s">${fmtD(today().slice(0, 4) + s.dob.slice(4))}</div></div></div>`).join('')}</div></section>` : ''}
-      <section class="card"><h2>Quick links</h2><div class="row"><a class="btn" href="#/progress">${icon('progress')} Tick off skills</a><a class="btn" href="#/events">${icon('events')} Shows & exams</a></div></section></div></div>`;
+      <section class="card"><h2>Quick links</h2><div class="row"><a class="btn" href="#/learn">${icon('learn')} Instructor hub</a><a class="btn" href="#/progress">${icon('progress')} Tick off skills</a><a class="btn" href="#/events">${icon('events')} Shows & exams</a></div></section></div></div>`;
 }
 
 // ---------- opening and closing checklists ----------
@@ -3615,6 +3619,7 @@ FORMS.rec = async (f, v) => {
 const PH = { url: {}, want: new Set(), busy: false };
 const avS = (s, size) => s && s.photo && may('families.photos:read') ? `<span class="av ph ${size || ''}" data-ph="${esc(s.photo)}" style="${PH.url[s.photo] ? `background-image:url('${PH.url[s.photo]}')` : ''}">${PH.url[s.photo] ? '' : esc(s.first ? initials(s) : '?')}</span>` : `<span class="av">${esc(s && s.first ? initials(s) : '?')}</span>`;
 async function photoHydrate() {
+  learnPics();
   const els = [...document.querySelectorAll('[data-ph]')]; if (!els.length) return;
   const need = [...new Set(els.map(e => e.dataset.ph).filter(p => !PH.url[p]))];
   if (need.length && !PH.busy) { PH.busy = true; try { Object.assign(PH.url, await DB.photoUrls(need)); } catch (e) { console.error('photos', e); } PH.busy = false; }
@@ -4313,6 +4318,99 @@ async function jtSave(live) {
   await DB.upsert('settings', { key: 'join_terms', value: live ? { live: { v: today() + (had ? '.' + (had + 1) : ''), at: new Date().toISOString(), by: S.me.id, list } } : { ...t, draft: list } }, 'key'); await refresh(['settings']);
 }
 FORMS.jterms = async () => { if (!confirm('Publish these terms? New joining forms will use them.')) return; await jtSave(true); toast('Published. You can send joining forms now.'); };
+// ---------- Instructor hub (29 Dec 2026): the studio's curriculum, for staff. Loaded when it's first opened, not with the hub ----------
+// Lessons are kept as plain text with a few marks (# heading, - list, 1. list, **bold**, | table |, [words](https://link)), never as HTML.
+const LN = { pics: {}, busy: false, err: '' };
+const lnLoad = async () => { if (LN.busy) return; LN.busy = true; LN.err = ''; try { await load(['learn_sections', 'learn_lessons']); } catch (e) { LN.err = e.message; } LN.busy = false; if (route().name === 'learn') draw(); };
+const lnBy = (a, b) => a.sort - b.sort || a.title.localeCompare(b.title);
+const lnSec = id => S.learn_sections.find(x => x.id === id), lnSubs = id => S.learn_sections.filter(x => (x.parent_id || null) === id).sort(lnBy), lnIn = id => S.learn_lessons.filter(x => x.section_id === id).sort(lnBy);
+const lnAll = id => [...lnIn(id), ...lnSubs(id).flatMap(x => lnAll(x.id))];
+const lnOpen = s => !s || (s.published && lnOpen(lnSec(s.parent_id)));
+const lnPath = s => s ? [...lnPath(lnSec(s.parent_id)), s] : [];
+const lnN = n => `${n} lesson${n === 1 ? '' : 's'}`;
+const lnEmpty = l => !l.video && !/https:\/\/\S*(youtu|vimeo)/.test(l.body || '') && !(l.body || '').trim();
+// routines and tutorials are videos, even the ones with timing notes
+const lnNeeds = l => lnEmpty(l) || (!l.video && /\b(routine|tutorial)\b/i.test(l.title) && !/https:\/\/\S*(youtu|vimeo)/.test(l.body || ''));
+const lnHid = (x, up) => x.published && lnOpen(up) ? '' : ' ' + chip(x.published ? 'Section hidden' : 'Hidden', 'warn');
+function lnVideo(u) {
+  const y = u.match(/^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:\S*&)?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,20})/), v = u.match(/^https:\/\/(?:www\.|player\.)?vimeo\.com\/(?:video\/)?(\d+)(?:\/(\w+))?/);
+  const src = y ? 'https://www.youtube-nocookie.com/embed/' + y[1] : v ? `https://player.vimeo.com/video/${v[1]}${v[2] ? '?h=' + v[2] : ''}` : '';
+  if (src) return `<div class="ln-vid"><iframe src="${esc(src)}" title="Lesson video" loading="lazy" allow="fullscreen; picture-in-picture" allowfullscreen></iframe></div>`;
+  if (/\.(mp4|m4v|mov|webm)(\?|$)/i.test(u)) return `<div class="ln-vid"><video src="${esc(u)}" controls playsinline preload="metadata"></video></div>`;
+  return `<p><a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Watch the video</a></p>`;
+}
+function lnText(t) {
+  const L = String(t || '').split('\n'), out = [], a = (u, w) => `<a href="${u}" target="_blank" rel="noopener">${w}</a>`;
+  const inl = x => esc(x).replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)|(https:\/\/[^\s<]+)/g, (m, w, u, b) => b ? a(b, b.replace(/^https:\/\/(www\.)?/, '').slice(0, 48)) : a(u, w)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  const LI = /^(\s*)(-|\d+\.) (.*)$/;
+  for (let i = 0; i < L.length; i++) {
+    const x = L[i]; let m; if (!x.trim()) continue;
+    if ((m = x.match(/^(#{1,2}) (.*)$/))) out.push(m[1] === '#' ? `<h2>${inl(m[2])}</h2>` : `<h3>${inl(m[2])}</h3>`);
+    else if (/^https:\/\/\S+$/.test(x.trim()) && /youtu|vimeo/.test(x)) out.push(lnVideo(x.trim()));
+    else if (/^\|.*\|$/.test(x.trim())) {
+      const rows = []; for (; i < L.length && /^\|.*\|$/.test(L[i].trim()); i++) rows.push(L[i].trim().slice(1, -1).split('|').map(c => c.trim())); i--;
+      const w = Math.max(...rows.map(r => r.length));
+      out.push(`<div class="ln-tab" tabindex="0" role="region" aria-label="Table"><table>${rows.map(r => { const c = []; r.forEach(v => { if (v === '<' && c.length) c[c.length - 1].n++; else c.push({ v, n: 1 }); }); if (c.length === 1) c[0].n = w; return `<tr>${c.map(q => `<td${q.n > 1 ? ` colspan="${q.n}"` : ''}>${inl(q.v)}</td>`).join('')}</tr>`; }).join('')}</table></div>`);
+    } else if (LI.test(x)) {
+      const st = []; let h = '';
+      for (; i < L.length && LI.test(L[i]); i++) { const [, sp, k, v] = L[i].match(LI), d = Math.min(Math.floor(sp.length / 2), st.length), tag = k === '-' ? 'ul' : 'ol';
+        while (st.length > d + 1) h += `</li></${st.pop()}>`;
+        if (st.length === d + 1) { if (st[d] !== tag) { h += `</li></${st.pop()}>`; h += `<${tag}>`; st.push(tag); } else h += '</li>'; } else { h += `<${tag}>`; st.push(tag); }
+        h += `<li${tag === 'ol' ? ` value="${parseInt(k, 10)}"` : ''}>${inl(v)}`; } i--;
+      while (st.length) h += `</li></${st.pop()}>`; out.push(h);
+    } else { const p = [x]; while (i + 1 < L.length && L[i + 1].trim() && !/^(#{1,2} |\||https:\/\/\S+$)/.test(L[i + 1]) && !LI.test(L[i + 1])) p.push(L[++i]); out.push(`<p>${p.map(inl).join('<br>')}</p>`); }
+  }
+  return out.join('');
+}
+async function learnPics() { // private pictures, through links that last a few hours
+  const els = [...document.querySelectorAll('[data-lp]')], need = [...new Set(els.map(e => e.dataset.lp).filter(p => !(p in LN.pics)))];
+  if (need.length) { need.forEach(p => { LN.pics[p] = ''; }); try { Object.assign(LN.pics, await DB.lessonPics(need)); } catch (e) { console.error('lesson pictures', e); need.forEach(p => { delete LN.pics[p]; }); } }
+  document.querySelectorAll('[data-lp]').forEach(e => { const u = LN.pics[e.dataset.lp]; if (u && !e.style.backgroundImage) e.style.backgroundImage = `url('${u}')`; });
+}
+const lnPic = l => l.pic ? `<span class="ln-pic" data-lp="${esc(l.pic)}"${LN.pics[l.pic] ? ` style="background-image:url('${esc(LN.pics[l.pic])}')"` : ''}></span>` : `<span class="ln-pic none">${icon('learn')}</span>`;
+const lnCard = (l, where) => `<a class="ln-card" href="#/learn/l/${l.id}">${lnPic(l)}<span class="ln-t">${esc(l.title)}</span>${where || !l.published ? `<span class="s">${where ? esc(where) : ''}${l.published ? '' : ' ' + chip('Hidden', 'warn')}</span>` : ''}</a>`;
+const lnRow = s => { const n = lnAll(s.id).length, k = lnSubs(s.id).length; return `<a class="item ln-row" href="#/learn/${s.id}"><span class="grow"><span class="t">${esc(s.title)}</span>${lnHid(s)}<span class="s">${k ? `${k} section${k === 1 ? '' : 's'} · ` : ''}${lnN(n)}</span></span>${icon('chev')}</a>`; };
+const lnCrumbs = s => `<nav class="ln-crumbs" aria-label="Where you are"><a href="#/learn">Instructor hub</a>${lnPath(s).map(x => ` › <a href="#/learn/${x.id}">${esc(x.title)}</a>`).join('')}</nav>`;
+SCREENS.learn = (a, b) => {
+  if (!S.learn_sections || !S.learn_lessons) { if (LN.err) return head('Instructor hub', '') + `<div class="card"><p>The lessons didn't load. Check your connection and try again.</p><button class="btn" data-act="ln-retry">Try again</button></div>`; lnLoad(); return head('Instructor hub', '') + '<div class="card"><p class="muted" style="margin:0">Opening the lessons…</p></div>'; }
+  return a === 'l' ? lnLesson(b) : a ? lnSection(a) : lnHome();
+};
+function lnHome() {
+  const q = (UI.lnQ || '').toLowerCase().trim(), w = q.split(/\s+/), own = may('learn.lessons'), todo = own && UI.lnTodo, need = own ? S.learn_lessons.filter(lnNeeds) : [];
+  const name = l => lnPath(lnSec(l.section_id)).map(x => x.title).join(' › '), hit = l => { const t = (l.title + ' ' + name(l)).toLowerCase(); return w.every(x => t.includes(x)); }, inside = l => w.every(x => (l.title + ' ' + (l.body || '')).toLowerCase().includes(x));
+  const pool = todo ? need : S.learn_lessons, first = q ? pool.filter(hit) : pool, found = q ? [...first, ...pool.filter(l => !hit(l) && inside(l))] : first;
+  return head('Instructor hub', 'Lesson plans, skills, routines and documents. Staff only.', own ? `<button class="btn" data-act="ln-sec">${icon('plus')} Add section</button>` : '') +
+    `<div class="row" style="margin-bottom:14px"><input id="lnQ" class="search" placeholder="Search lessons, skills and songs" value="${esc(UI.lnQ || '')}" data-input="lnQ" aria-label="Search lessons">${need.length ? `<button class="btn ${todo ? 'pri' : ''}" data-act="ln-todo" aria-pressed="${!!todo}">Needs its video (${need.length})</button>` : ''}</div>` +
+    (q || todo ? (found.length ? `<p class="muted small" role="status">${lnN(found.length)}${found.length > 60 ? ', showing the first 60' : ''}</p><div class="ln-grid">${found.slice(0, 60).map(l => lnCard(l, name(l))).join('')}</div>` : `<div class="card"><p class="empty" role="status">${q ? `Nothing found for "${esc(UI.lnQ)}".` : 'Every lesson has its video.'}</p></div>`)
+      : lnSubs(null).length ? `<div class="card"><div class="list">${lnSubs(null).map(lnRow).join('')}</div></div>` : `<div class="card">${emptyCard('learn', 'No lessons yet', own ? 'Add a section to start.' : 'Lessons show here once they are added.')}</div>`);
+}
+function lnSection(id) {
+  const s = lnSec(id); if (!s) return gone('Section', '#/learn', 'Instructor hub');
+  const subs = lnSubs(id), ls = lnIn(id), own = may('learn.lessons');
+  return lnCrumbs(lnSec(s.parent_id)) + head(esc(s.title) + lnHid(s, lnSec(s.parent_id)), s.about ? esc(s.about) : lnN(lnAll(id).length),
+    own ? `<button class="btn" data-act="ln-show" data-t="learn_sections" data-id="${id}">${s.published ? 'Hide' : 'Show to staff'}</button><button class="btn" data-act="ln-sec" data-id="${id}">Edit</button>${s.parent_id ? '' : `<button class="btn" data-act="ln-sec" data-p="${id}">Add section</button>`}<button class="btn" data-act="ln-edit" data-s="${id}">${icon('plus')} Add lesson</button>` : '') +
+    (subs.length ? `<div class="card" style="margin-bottom:14px"><div class="list">${subs.map(lnRow).join('')}</div></div>` : '') + (ls.length ? `<div class="ln-grid">${ls.map(l => lnCard(l)).join('')}</div>` : subs.length ? '' : '<div class="card"><p class="empty">No lessons in here yet.</p></div>');
+}
+function lnLesson(id) {
+  const l = S.learn_lessons.find(x => x.id === id); if (!l) return gone('Lesson', '#/learn', 'Instructor hub');
+  const s = lnSec(l.section_id), all = lnIn(l.section_id), i = all.indexOf(l), own = may('learn.lessons'), step = (x, t) => x ? `<a class="btn" data-swap href="#/learn/l/${x.id}">${t}</a>` : '<span></span>';
+  return lnCrumbs(s) + head(esc(l.title) + lnHid(l, s), `${i + 1} of ${all.length}`, own ? `<button class="btn" data-act="ln-show" data-t="learn_lessons" data-id="${id}">${l.published ? 'Hide' : 'Show to staff'}</button><button class="btn" data-act="ln-edit" data-id="${id}">Edit</button>` : '') +
+    `<article class="card ln-body">${l.video ? lnVideo(l.video) : l.pic ? `<div class="ln-vid">${lnPic(l)}</div>` : ''}${lnNeeds(l) ? `<p class="muted">The video for this one isn't in the hub yet.${own ? ' Tap Edit to add its link.' : ''}</p>` : ''}${lnText(l.body)}</article>
+    <div class="row between" style="margin-top:14px">${step(all[i - 1], '‹ Previous')}${step(all[i + 1], 'Next ›')}</div>`;
+}
+Object.assign(ACT, {
+  'ln-retry': () => lnLoad(), 'ln-todo': () => { UI.lnTodo = !UI.lnTodo; draw(); },
+  'ln-show': d => guard(async () => { const x = S[d.t].find(y => y.id === d.id), on = !x.published; await DB.update(d.t, d.id, { published: on }); await refresh([d.t]); toast(on ? 'Staff can see it now' : 'Hidden from staff'); }),
+  'ln-sec': d => { const s = d.id ? lnSec(d.id) : { parent_id: d.p || null }; modal(d.id ? 'Edit section' : 'Add section', `<form class="form" data-form="lsection" data-id="${d.id || ''}" data-p="${s.parent_id || ''}">${field('Name', inp('title', s.title, 'text', 'required maxlength="160"'), 'full')}${field('A line about it (if you like)', inp('about', s.about, 'text', 'maxlength="300"'), 'full')}<div class="full row between"><button class="btn pri">Save</button>${d.id ? `<span class="row"><button type="button" class="btn sm" data-act="ln-move" data-t="learn_sections" data-id="${d.id}" data-d="-1">Move up</button><button type="button" class="btn sm" data-act="ln-move" data-t="learn_sections" data-id="${d.id}" data-d="1">Move down</button><button type="button" class="btn sm danger" data-act="ln-del" data-t="learn_sections" data-id="${d.id}">Delete</button></span>` : ''}</div></form>`); },
+  'ln-edit': d => { const l = d.id ? S.learn_lessons.find(x => x.id === d.id) : { section_id: d.s }; modal(d.id ? 'Edit lesson' : 'Add lesson', `<form class="form" data-form="lesson" data-id="${d.id || ''}" data-s="${l.section_id}">${field('Name', inp('title', l.title, 'text', 'required maxlength="160"'), 'full')}${field('Video link (YouTube, Vimeo or similar)', inp('video', l.video, 'url', 'placeholder="https://" maxlength="600"'), 'full')}${field('Text', `<textarea name="body" rows="12" maxlength="60000">${esc(l.body || '')}</textarea>`, 'full')}<p class="muted small full" style="margin:0"># starts a heading, - starts a list, **two stars** make bold.</p><div class="full row between"><button class="btn pri">Save</button>${d.id ? `<span class="row"><button type="button" class="btn sm" data-act="ln-move" data-t="learn_lessons" data-id="${d.id}" data-d="-1">Move up</button><button type="button" class="btn sm" data-act="ln-move" data-t="learn_lessons" data-id="${d.id}" data-d="1">Move down</button><button type="button" class="btn sm danger" data-act="ln-del" data-t="learn_lessons" data-id="${d.id}">Delete</button></span>` : ''}</div></form>`); },
+  'ln-move': d => guard(async () => { const x = S[d.t].find(y => y.id === d.id), l = d.t === 'learn_sections' ? lnSubs(x.parent_id || null) : lnIn(x.section_id), i = l.indexOf(x), j = i + Number(d.d); if (!l[j]) return toast(Number(d.d) < 0 ? 'Already first' : 'Already last');
+    l.splice(i, 1); l.splice(j, 0, x); for (const [n, y] of l.entries()) if (y.sort !== n) await DB.update(d.t, y.id, { sort: n }); await refresh([d.t]); toast(`Now ${j + 1} of ${l.length}`); }),
+  'ln-del': d => { const sec = d.t === 'learn_sections', x = S[d.t].find(y => y.id === d.id); if (sec && (lnSubs(x.id).length || lnIn(x.id).length)) return toast('Move or delete what is inside it first, or hide it instead');
+    if (!confirm(`Delete "${x.title}"? This can't be undone. Hide keeps it.`)) return; guard(async () => { await DB.del(d.t, d.id); closeModal(); const up = sec ? x.parent_id : x.section_id; await load([d.t]); swapTo('#/learn' + (up ? '/' + up : '')); draw(); toast('Deleted'); }); },
+});
+const lnEnd = l => l.length ? Math.max(...l.map(x => x.sort)) + 1 : 0;
+FORMS.lsection = async (f, v) => { const row = { title: v.title.trim(), about: blank(v.about.trim()) }, p = f.dataset.p || null; if (f.dataset.id) await DB.update('learn_sections', f.dataset.id, row); else await DB.insert('learn_sections', Object.assign(row, { parent_id: p, sort: lnEnd(lnSubs(p)), published: true })); closeModal(); await refresh(['learn_sections']); toast('Saved'); };
+FORMS.lesson = async (f, v) => { const row = { title: v.title.trim(), video: https(v.video, 'video link'), body: blank(v.body.replace(/\r/g, '').trim()), updated_at: new Date().toISOString() }, s = f.dataset.s; if (f.dataset.id) await DB.update('learn_lessons', f.dataset.id, row); else await DB.insert('learn_lessons', Object.assign(row, { section_id: s, sort: lnEnd(lnIn(s)), published: true })); closeModal(); await refresh(['learn_lessons']); toast('Saved'); };
 window.HUB = { S, load, sweep, draw };
 start();
 })();

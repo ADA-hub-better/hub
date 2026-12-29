@@ -103,6 +103,14 @@
       D.settings = D.settings || []; if (!D.settings.some(x => x.key === 'efc')) D.settings.push({ key: 'efc', value: { location: 'Demo studio', members: 3, last_pull: new Date().toISOString() } });
       save();
     }
+    function demoLearn() { // a small sample curriculum
+      if (D.learn_sections) return;
+      const sec = (title, parent_id = null, sort = 0, published = true) => { const x = { id: uid(), parent_id, title, about: null, sort, published }; D.learn_sections.push(x); return x.id; }, add = (section_id, rows) => rows.forEach(([title, body, video], sort) => D.learn_lessons.push({ id: uid(), section_id, title, body: body || null, video: video || null, pic: null, sort, published: true }));
+      D.learn_sections = []; D.learn_lessons = [];
+      add(sec('Documents'), [['Getting started', '# Welcome\n\nA sample page.\n\n- Arrive **10 minutes early**\n- Check the roll for medical notes\n  - Ask the front desk if unsure\n\n[Studio website](https://example.com)']]);
+      const ac = sec('Acrobatics', null, 1); add(sec('Lesson plans', ac), [['Lesson plan 1', '## Skills\n\n| **Strength** | < | **Flexibility** |\n| Bridge | Sit-ups | Splits |\n\n1. Warm up\n2. Skills\n3. Cool down']]); add(sec('Pink skills', ac, 1), [['Cartwheel', '', 'https://www.youtube.com/watch?v=sample'], ['Bridge']]);
+      add(sec('Next term', null, 2, false), [['Routine idea', 'Still being planned.']]); save();
+    }
     function demoParents() {
       const about = 'pass_welcome hold_sign hold_remind hold_signed hold_start hold_mid hold_back cancel_sign cancel_signed cancel_earlystop cancel_sendoff change_sign makeup_owed spot_offer portal_invite level_complete'.split(' ');
       (D.automations || []).forEach(x => { if (x.marketing == null) x.marketing = x.audience !== 'staff' && !about.includes(x.key); });
@@ -433,7 +441,7 @@
     const matches = (x, m) => typeof m === 'string' ? x.id === m : Object.entries(m).every(([k, v]) => x[k] === v);
     return {
       demo: true,
-      async all(t, o) { await ready(); demoExtra(); demoParents(); demoEfc(); return applyOpts(D[t] || [], o); },
+      async all(t, o) { await ready(); demoExtra(); demoParents(); demoEfc(); if (t.startsWith('learn_')) demoLearn(); return applyOpts(D[t] || [], o); },
       async insert(t, row) { await ready(); D[t] = D[t] || []; const rows = (Array.isArray(row) ? row : [row]).map(r => defaults(t, r)); D[t].push(...rows); save(); return Array.isArray(row) ? rows : rows[0]; },
       async update(t, m, patch) { await ready(); const out = []; (D[t] || []).forEach(x => { if (matches(x, m)) { Object.assign(x, patch); out.push(x); } }); save(); return out; },
       async upsert(t, row, onConflict) {
@@ -447,6 +455,7 @@
       async artDel() {},
       async photoUp(path, blob) { const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); }); const ph = JSON.parse(localStorage.getItem('demo-photos') || '{}'); ph[path] = url; localStorage.setItem('demo-photos', JSON.stringify(ph)); },
       async photoUrls(paths) { const ph = JSON.parse(localStorage.getItem('demo-photos') || '{}'); const o = {}; paths.forEach(p => { if (ph[p]) o[p] = ph[p]; }); return o; },
+      async lessonPics() { return {}; },
       async photoDel(path) { const ph = JSON.parse(localStorage.getItem('demo-photos') || '{}'); delete ph[path]; localStorage.setItem('demo-photos', JSON.stringify(ph)); },
       async rpc(n, a) {
         await ready();
