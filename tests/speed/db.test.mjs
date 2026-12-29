@@ -16,7 +16,7 @@ for (const w of Object.keys(WHO)) test(`opening the hub in one request gives a $
   assert.equal(out.n, TABLES.length); delete out.n; assert.deepEqual(Object.entries(out).filter(([, v]) => !v).map(([k]) => k), []);
 });
 test('a stranger gets no families, and someone signed out is refused', async () => { assert.equal(await as('stranger', `select json_array_length(hub_load(current_date) -> 'families')`), '0'); await assert.rejects(psql(`begin; set local role anon; select hub_load(current_date); rollback;`), /permission denied/); });
-test('no list works out who you are once per row', async () => assert.equal(await psql(`select count(*) from pg_policies where schemaname = 'public' and (coalesce(qual,'') || coalesce(with_check,'')) ~ '(?<!SELECT )\\m(is_staff|is_admin|my_staff_id|can_area)\\('`), '0'));
+test('no list works out who you are once per row', async () => assert.equal(await psql(`select count(*) from pg_policies where schemaname = 'public' and (coalesce(qual,'') || coalesce(with_check,'')) ~ '(?<!SELECT )\\m(is_staff|is_admin|my_staff_id|can_area|can_do|can_any|is_owner)\\('`), '0'));
 test('inbox numbers are the same as the list', async () => {
   const rows = [['epoch', true, 0], [null, true, 2], [null, true, 0], [null, false, 3], ['2026-01-01', true, 0], ['2026-03-01', true, 5]].map(([s, i, u], n) => `('zz${n}', 'T', 1, '2026-02-01', ${i}, ${s ? `'${s}'` : 'null'}, ${u}, 'sms', '${n % 2 ? 'open' : 'done'}')`);
   const out = await psql(`begin; insert into msg_threads (id, name, n, last_at, last_in, seen_at, unread, channels, status) values ${rows}; set local role authenticated; set local request.jwt.claims = '{"role":"authenticated","sub":"${WHO.owner}"}';

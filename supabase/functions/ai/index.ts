@@ -1,5 +1,5 @@
 // Ascendance Hub: Claude suggestions for Texts & emails and Workflows (22 Dec 2026, Mark).
-//  - act "wording": three better versions of one message, keeping its fill-ins. Owners and admins.
+//  - act "wording": three better versions of one message, keeping its fill-ins.
 //  - act "event_pack": every word for one event from the event builder's answers (no family details).
 //  - act "report": a report card after a grading (level, result and stars only; the child's name is taken out first and put back after).
 //  - act "workflows": new workflows worth adding, from the studio's own numbers (counts only) and the messages already set up.
@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const url = Deno.env.get("SUPABASE_URL")!, anon = Deno.env.get("SUPABASE_ANON_KEY")!, svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const user = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
-  if (!(await user.rpc("is_admin")).data) return json({ ok: false, error: "Owners and admins only." }, 403);
+  if (!(await user.rpc("can_do", { p_do: "claude.use", p_level: "write" })).data) return json({ ok: false, error: "Your permissions don't include asking Claude. An owner can change them in Settings, Permissions." }, 403);
   const raw = await req.text(); if (raw.length > 20000) return json({ ok: false, error: "That's too long for Claude. Shorten it and try again." }, 400);
   let body: Record<string, unknown> = {}; try { body = JSON.parse(raw) ?? {}; } catch { /* unknown request below */ }
   const db = createClient(url, svc);

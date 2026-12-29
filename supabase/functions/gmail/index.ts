@@ -1,5 +1,5 @@
 // Ascendance Hub: the info@ Gmail inbox, inside the hub's Inbox (22 Dec 2026, Mark). Ported from AMA OS.
-// Owners, admins (managers) and front desk; not teachers. An owner connects info@ once through Google's own sign-in (ADA's own
+// Whoever has the info@ permission (owners always). An owner connects info@ once through Google's own sign-in (ADA's own
 // Google app, Gmail access only). The access is kept in private.connections and never shown.
 // Reading, replying, new emails, archive, read/unread, star, which ADA family an email is from, and Claude reply drafts
 // (staff read and edit every draft; nothing is sent without someone pressing Send).
@@ -113,10 +113,12 @@ Deno.serve(async (req) => {
   const url = new URL(req.url);
   if (req.method === "GET" && url.searchParams.get("cb")) return await callback(url);
   const user = createClient(URL0, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
-  if (!(await user.rpc("is_inbox_staff")).data) return json({ ok: false, error: "The info@ inbox is for owners, managers and front desk." }, 403);
+  if (!(await user.rpc("is_inbox_staff")).data) return json({ ok: false, error: "Your permissions don't include the info@ inbox. An owner can change them in Settings, Permissions." }, 403);
+  const writes = !!(await user.rpc("can_do", { p_do: "inbox.gmail", p_level: "write" })).data; // read only: no sending, drafting, starring or archiving
   const owner = !!(await user.rpc("is_owner")).data, meId = s((await user.rpc("my_staff_id")).data);
   const { data: meRow } = await db.from("staff").select("name").eq("id", meId).maybeSingle(); const me = s(meRow?.name) || "Staff";
   const b = await req.json().catch(() => ({})) as Row, op = s(b.op);
+  if (!writes && ["modify", "send", "draft"].includes(op)) return json({ ok: false, error: "Your permissions only let you read this inbox." }, 403);
   try {
     if (op === "status") { try { const p = await g("/profile"); return json({ ok: true, connected: true, box: s(p.emailAddress), owner }); } catch (e) { return json({ ok: true, connected: false, owner, setup: !!(CID() && CSEC()), why: s((e as Error).message) === "NOTCONNECTED" ? "" : s((e as Error).message) }); } }
     if (op === "connect") { if (!owner) return json({ ok: false, error: "Only an owner connects the inbox." }); return json(await connectUrl(me)); }
@@ -139,7 +141,7 @@ Deno.serve(async (req) => {
       const th = await g("/threads/" + encodeURIComponent(s(b.id)) + "?format=full"), ms = (th.messages ?? []) as Row[];
       const out = ms.map((m) => { const o = { text: "", html: "", files: [] as Row[] }; parts(m.payload as Row, o);
         return { id: s(m.id), from: hdr(m, "From"), to: hdr(m, "To"), cc: hdr(m, "Cc"), subject: hdr(m, "Subject"), at: Number(m.internalDate) || 0, msgId: hdr(m, "Message-ID"), refs: hdr(m, "References"), text: o.text, html: o.html, files: o.files }; });
-      if (!b.peek && ms.some((m) => ((m.labelIds ?? []) as string[]).includes("UNREAD"))) await g("/threads/" + encodeURIComponent(s(b.id)) + "/modify", { method: "POST", body: JSON.stringify({ removeLabelIds: ["UNREAD"] }) });
+      if (writes && !b.peek && ms.some((m) => ((m.labelIds ?? []) as string[]).includes("UNREAD"))) await g("/threads/" + encodeURIComponent(s(b.id)) + "/modify", { method: "POST", body: JSON.stringify({ removeLabelIds: ["UNREAD"] }) });
       const other = out.find((m) => addrOf(m.from) !== BOX), em = other ? addrOf(other.from) : addrOf(out[0]?.to ?? "");
       return json({ ok: true, id: s(b.id), messages: out, email: em, family: await familyByEmail(em), starred: ms.some((m) => ((m.labelIds ?? []) as string[]).includes("STARRED")) });
     }

@@ -1,0 +1,67 @@
+// Settings → Permissions: every button and form has its permission, each role only gets what it may use, and the switches work. Run: npm run test:features
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { serve } from '../serve.mjs';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const src = readFileSync(new URL('../../site/app.js', import.meta.url), 'utf8');
+// ---- the lists in app.js
+const cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b, src.indexOf(a)));
+const L = new Function(cut('const PERMS = [', '// PERMS end') + cut('const APPROVALS = ', 'const SCREEN_NEED') + cut('const SETTINGS_TABS = ', 'const APPROVALS') + cut('const SCREEN_NEED = {', 'const canOpen') + cut('const NEED = {', '/** The permission a button') + ';return { PERMS, SCREEN_NEED, NEED, FORM_NEED, SETTINGS_TABS }')();
+const BOX = new Map(L.PERMS.flatMap(([a, , xs]) => xs.map(([k, , b]) => [a + '.' + k, b])));
+const names = kind => { const out = new Set(); let on = false;
+  for (const l of src.split('\n')) {
+    if (new RegExp(`^(const ${kind} = \\{|Object\\.assign\\(${kind}, \\{)`).test(l)) on = !/\};$/.test(l); else if (/^\}\)?;/.test(l)) on = false;
+    const one = l.match(new RegExp(`^${kind}(?:\\['([\\w-]+)'\\]|\\.([\\w]+)) = `)); if (one) out.add(one[1] || one[2]);
+    if (on) { const m = l.match(/^  (?:async )?'?([a-z][\w-]*)'?(?:\(|: ?(?:async )?(?:\(|[a-z_]+ ?=>|function))/); if (m) out.add(m[1]); } }
+  return out; };
+// These only open, close, filter, copy or print, or are for the owner and check that themselves
+const FREE_ACT = readFileSync(new URL('./free-actions.txt', import.meta.url), 'utf8').split(/\s+/).filter(Boolean), FREE_FORM = [];
+test('every button and form has a permission, or is on the list of harmless ones', () => {
+  const need = m => new Set(Object.keys(m).map(k => k.split('@')[0])), A = need(L.NEED), F = need(L.FORM_NEED);
+  assert.deepEqual([...names('ACT')].filter(k => !A.has(k) && !FREE_ACT.includes(k)), [], 'buttons with no permission');
+  assert.deepEqual([...names('FORMS')].filter(k => !F.has(k) && !FREE_FORM.includes(k)), [], 'forms with no permission');
+  assert.ok(names('ACT').size > 200 && names('FORMS').size > 35);
+});
+test('every permission named in the app exists, and has a switch for the level asked', () => {
+  const all = [...Object.values(L.NEED), ...Object.values(L.FORM_NEED), ...Object.values(L.SCREEN_NEED), ...L.SETTINGS_TABS.map(x => x[2]), ...[...src.matchAll(/\bmay\('([^']+)'\)/g)].map(m => m[1])];
+  for (const x of all.flatMap(x => x.split(/[|+]/))) { const [k, lv] = x.split(':'); assert.ok(BOX.has(k), 'unknown: ' + k); if (lv !== 'read') assert.ok(BOX.get(k).includes('w'), k + ' has no Write switch'); }
+  for (const k of BOX.keys()) assert.ok(all.some(x => x.includes(k)), k + ' does nothing in the app');
+});
+// ---- the real screens, on the demo hub
+let b, web; before(async () => { web = await serve(); b = await chromium.launch(); }); after(async () => { await b?.close(); web?.close(); });
+const open = async (role, access, hash = '#/today', size = { width: 1280, height: 900 }) => {
+  const p = await (await b.newContext({ viewport: size })).newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
+  await p.goto(web.url + '/?demo=1'); await p.waitForSelector('nav');
+  await p.evaluate(({ role, access }) => { const k = Object.keys(localStorage).find(x => x.startsWith('ascendance-hub-demo')), D = JSON.parse(localStorage.getItem(k)), me = D.staff.find(x => x.role === 'owner'); D.staff.push({ ...me, id: 'other', role: 'owner', name: 'Other Owner', email: 'o@example.com' }); me.role = role; D.settings = D.settings.filter(x => x.key !== 'access').concat(access ? { key: 'access', value: access } : []); localStorage.setItem(k, JSON.stringify(D)); }, { role, access });
+  await p.goto(web.url + '/?demo=1' + hash); await p.reload(); await p.waitForSelector('nav'); return p; };
+const go = async (p, h) => { await p.evaluate(h => { location.hash = h; }, h); await p.waitForTimeout(120); };
+const saved = p => p.evaluate(() => (JSON.parse(localStorage.getItem(Object.keys(localStorage).find(x => x.startsWith('ascendance-hub-demo')))).settings.find(x => x.key === 'access') || {}).value);
+const SCREENS = Object.keys(L.SCREEN_NEED).filter(x => !['kiosk', 'tv', 'class', 'family'].includes(x));
+test('every screen opens without an error for each role, and with everything off', async () => {
+  const off = Object.fromEntries([...BOX.keys()].map(k => [k, { admin: 'none' }]));
+  for (const [r, a] of [['owner'], ['admin'], ['desk'], ['teacher'], ['admin', off]]) { const p = await open(r, a), fam = await p.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(x => x.startsWith('ascendance-hub-demo')))).families[0].id);
+    for (const s of [...SCREENS, 'family/' + fam]) { await go(p, '#/' + s); const t = await p.locator('#app').innerText(); assert.ok(!/Something went wrong|undefined|\[object/.test(t), `${r} ${s}: ${t.slice(0, 200)}`); if (a && s !== 'today') assert.match(t, /permissions don't include/, s); if (r === 'owner') assert.ok(!/permissions don't include/.test(t), s); }
+    if (a) { await go(p, '#/today'); assert.equal(await p.locator('nav a:visible').count(), 1, 'only My Day is left in the menu'); }
+    assert.deepEqual(p.errs, [], r); await p.context().close(); }
+});
+test('read only: they see it, with no way to change it', async () => {
+  const p = await open('desk', { 'families.notes': { desk: 'read' }, 'families.list': { desk: 'read' }, 'families.children': { desk: 'read' } }), fam = await p.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(x => x.startsWith('ascendance-hub-demo')))).families[0].id);
+  await go(p, '#/family/' + fam); assert.match(await p.locator('#app').innerText(), /Notes/); assert.equal(await p.locator('[data-form=note]').count(), 0);
+  for (const a of ['family-edit', 'student-edit', 'student-new']) assert.equal(await p.locator(`[data-act=${a}]:visible`).count(), 0, a);
+  await p.evaluate(f => { const x = document.createElement('button'); x.dataset.act = 'family-edit'; x.dataset.id = f; document.querySelector('#app').append(x); x.click(); }, fam);
+  await p.waitForTimeout(100); assert.equal(await p.locator('[data-form=family]').count(), 0, 'a hidden button still does nothing'); await p.context().close();
+});
+test('an owner switches permissions, one action at a time, and only changes are saved', async () => {
+  const p = await open('owner', null, '#/settings'); await p.click('[data-act=set-tab][data-v=access]');
+  const on = (k, x) => p.locator(`[id="pm-${k}-${x}"]`), is = async (k, r, w) => { assert.equal(await on(k, 'r').getAttribute('aria-checked'), String(r)); assert.equal(await on(k, 'w').getAttribute('aria-checked'), String(w)); };
+  assert.equal(await p.locator('.pm-row').count(), BOX.size); await p.click('[data-act=perm-role][data-v=teacher]');
+  await is('families.notes', true, false); await on('families.notes', 'w').click(); await is('families.notes', true, true); await p.waitForTimeout(200); assert.deepEqual(await saved(p), { 'families.notes': { teacher: 'write' } });
+  await on('families.notes', 'r').click(); await is('families.notes', false, false); await p.waitForTimeout(200); assert.deepEqual(await saved(p), { 'families.notes': { teacher: 'none' } });
+  await on('families.notes', 'r').click(); await p.waitForTimeout(200); assert.deepEqual(await saved(p), {}, 'back to the default leaves nothing saved');
+  await on('mail.drafts', 'w').click(); await on('mail.send', 'w').click(); await p.waitForTimeout(300); assert.deepEqual(await saved(p), { 'mail.drafts': { teacher: 'write' }, 'mail.send': { teacher: 'write' } }, 'two quick changes are both kept');
+  p.on('dialog', d => d.accept()); await p.click('[data-act=perm-reset]'); await p.waitForTimeout(200); assert.deepEqual(await saved(p), {}); assert.deepEqual(p.errs, []); await p.context().close();
+});
+test('only owners see the Permissions tab', async () => { const p = await open('admin', null, '#/settings'); assert.equal(await p.locator('[data-act=set-tab][data-v=access]').count(), 0); assert.ok(await p.locator('[data-act=set-tab]').count() > 3); await p.context().close(); });
+test('the switches fit a phone and are big enough to tap', async () => { const p = await open('owner', null, '#/settings', { width: 360, height: 740 }); await p.click('[data-act=set-tab][data-v=access]'); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); const s = await p.locator('.pm-sw').first().boundingBox(); assert.ok(s.width >= 44 && s.height >= 44); await p.context().close(); });

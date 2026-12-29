@@ -1,4 +1,4 @@
-// The real messaging function: who may text, reply and read, by access level. Run: npm run test:security
+// The real messaging function: who may text, reply and read, by permission. Run: npm run test:security
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
@@ -21,4 +21,12 @@ const acts = [{ act: 'text', family_id: FAM, text: 'hi' }, { act: 'email', famil
 test('a teacher cannot text, email or read the inbox through the server', async () => { for (const a of acts) assert.equal((await call(TEACHER, a)).code, 403, a.act); });
 test('strangers cannot use it at all', async () => { for (const w of [null, STRANGER]) for (const a of acts) assert.equal((await call(w, a)).code, 403, a.act); });
 test('front desk still can', async () => { for (const a of acts.slice(0, 5)) { const r = await call(DESK, a); assert.notEqual(r.code, 403, a.act + JSON.stringify(r)); } });
+test('each server action asks for its own permission', async () => {
+  const sql = q => execFileSync('psql', ['-qAt', '-v', 'ON_ERROR_STOP=1', '-c', q], { env }), set = o => sql(`insert into settings values ('access','${JSON.stringify(o)}') on conflict (key) do update set value = excluded.value`);
+  try {
+    set({ 'inbox.send': { desk: 'read' }, 'automations.queue': { desk: 'read' } }); // reading the inbox, but not sending
+    for (const a of acts.filter(a => ['text', 'email', 'reply', 'send-one'].includes(a.act))) assert.equal((await call(DESK, a)).code, 403, a.act); assert.notEqual((await call(DESK, { act: 'sync' })).code, 403);
+    for (const act of ['daily-test', 'daily-preview', 'pull', 'mail-start', 'mail-stop', 'mail-resend']) assert.equal((await call(DESK, { act, job: FAM, id: FAM })).code, 403, act);
+    set({ 'settings.studio': { desk: 'write' } }); assert.notEqual((await call(DESK, { act: 'daily-preview' })).code, 403);
+  } finally { sql(`delete from settings where key = 'access'`); } });
 test('a made-up timer key is refused', async () => assert.equal((await call(null, { cron: 'guess' })).code, 403));
