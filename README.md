@@ -15,6 +15,7 @@ a 7-day Unlimited Class Pass instead of a single trial, free make-ups, 1 month's
 | Timetable | The 2027 timetable (84 classes, Mon–Sat), filter by Stars group or style; tap a class for the roll |
 | Class roll | Here / Away per student. Away gives a free make-up (8 weeks by default); make-ups and pass visitors can be added |
 | Families | Search, family card, children, membership, regular classes, make-ups owed, notes, to-dos, message history |
+| Book a trial | Like AMA OS: find the family or add them, up to four children, then class, day and time from the timetable (right age only, spots left, closed days left out) and an optional fact find saved as a family note. It books the 7-day class pass from the first class picked, so the child is on that roll. Warns if they already have one. **Rebook** on a pass nobody has used yet moves it to a new class |
 | Class passes | Book a 7-day Unlimited Class Pass, track visits, mark Joined (plan + classes) or Not joining (with reason). **From the website**: bookings from the public booking page, one tap to book the pass or put them on a class waitlist. **Referrals**: rewards earned when a friend joins |
 | Waitlists | On each class page: add a student or a new family, Offer spot (they get a link to say yes or no within 48 hours), then Enrol. My Day shows open spots and accepted offers |
 | Re-enrolment | Create a link for every current family; they confirm, ask for changes or say they're leaving. Changes and leavers become to-dos |
