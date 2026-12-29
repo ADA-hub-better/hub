@@ -480,21 +480,27 @@ function taskItem(x) {
   return `<div class="item"><input type="checkbox" style="width:auto" data-act="task-done" data-id="${x.id}" ${x.done ? 'checked' : ''} aria-label="Done"><div class="grow"><div class="t">${esc(x.title)}</div><div class="s">${x.due < today() ? chip('Overdue', 'err') + ' ' : ''}${fmtD(x.due)}${f ? ` · <a href="#/family/${f.id}">${esc(fname(f))}</a>` : ''}${x.assigned_to ? ' · ' + esc((S._staff[x.assigned_to] || {}).name) : ''}</div></div></div>`;
 }
 
-// ---------- Timetable ----------
+// ---------- Timetable: one real week at a time, each class on its date ----------
+const ttNow = () => dow(today()) === 6 ? addDays(today(), 1) : monday(today()); // on a Sunday, the week about to start
+function ttClass(c, d, shut) {
+  const reg = regularCount(c.id), n = shut ? 0 : roster(c.id, d).length, cap = c.capacity || 1;
+  const marks = shut || d > today() ? [] : S.attendance.filter(a => a.class_id === c.id && a.date === d), here = marks.filter(a => a.status !== 'absent').length;
+  const nums = shut ? 'Closed' : `${n}/${c.capacity} booked${n !== reg ? ` · ${reg} regular${reg === 1 ? '' : 's'}` : ''}${marks.length ? ` · ${here} here` : ''}`;
+  return `<button class="cls ${shut ? 'shut' : ''}" style="--c:${esc(progOf(c).colour)}" data-act="class-open" data-id="${c.id}" data-d="${d}"><div class="n">${esc(c.name)}</div><div class="m">${fmtT(c.start_time)}–${fmtT(c.end_time)} · ${esc((S._age[c.age_group] || {}).name)}</div><div class="m">${nums}${c.teacher_id ? ' · ' + esc((S._staff[c.teacher_id] || {}).name || '') : ''}</div>${shut ? '' : `<div class="fill ${n >= c.capacity ? 'full' : ''}"><i style="width:${Math.min(100, Math.round(100 * n / cap))}%"></i></div>`}</button>`;
+}
 SCREENS.timetable = () => {
   const ag = UI.ttAge || 'all-groups', ds = UI.ttDisc || 'all';
   const groups = [['all-groups', 'All'], ['tiny', 'Tiny Stars'], ['shooting', 'Shooting Stars'], ['shining', 'Shining Stars'], ['future', 'Future Stars'], ['all', 'All Stars']];
   const show = c => c.active && (ag === 'all-groups' || (groupsFor(ag === 'tiny' ? 'Pre' : ag === 'shooting' ? '1' : ag === 'shining' ? '4' : ag === 'future' ? '7' : '10') || []).includes(c.age_group) || (c.age_group === 'star' && ag !== 'tiny')) && (ds === 'all' || progOf(c).discipline === ds);
-  const td = dow(today()), pick = UI.ttDay ?? (td < 6 ? td : 0);
+  const now = ttNow(), wk = UI.ttWeek || now, days = [0, 1, 2, 3, 4, 5].map(i => addDays(wk, i)), td = dow(today()), pick = UI.ttDay ?? (td < 6 ? td : 0);
+  const nav = `<div class="row tt-nav"><button class="btn" data-act="tt-week" data-v="${addDays(wk, -7)}" aria-label="Week before">‹</button><span class="b">${fmtD(wk)} – ${fmtD(days[5])}</span><button class="btn" data-act="tt-week" data-v="${addDays(wk, 7)}" aria-label="Week after">›</button>${wk === now ? '' : `<button class="btn" data-act="tt-week" data-v="${now}">This week</button>`}</div>`;
   const tc = closedOn(today()) || closures().find(c => c.from > today() && c.from <= addDays(today(), 14));
-  return (tc ? `<div class="card" style="margin-bottom:12px"><b>${closedOn(today()) ? 'Closed now.' : 'Closing soon.'}</b> ${closedNote(tc)}.</div>` : '') + head('Timetable', `${S.classes.filter(c => c.active).length} classes a week. Tap a class to take the roll.`, isAdmin() ? '<button class="btn" data-act="class-new">Add class</button>' : '') +
+  return (tc ? `<div class="card" style="margin-bottom:12px"><b>${closedOn(today()) ? 'Closed now.' : 'Closing soon.'}</b> ${closedNote(tc)}.</div>` : '') + head('Timetable', `${S.classes.filter(c => c.active).length} classes a week. Tap a class to open its roll for that day.`, nav + (isAdmin() ? '<button class="btn" data-act="class-new">Add class</button>' : '')) +
     `<div class="row" style="margin-bottom:14px"><div class="seg">${groups.map(([k, t]) => `<button data-act="tt-age" data-v="${k}" class="${ag === k ? 'on' : ''}">${t}</button>`).join('')}</div>
      <div class="seg">${[['all', 'Everything'], ['dance', 'Dance'], ['acro', 'Acro'], ['circus', 'Circus'], ['mixed', 'Tiny & Star']].map(([k, t]) => `<button data-act="tt-disc" data-v="${k}" class="${ds === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
-    ${wlSummary()}<div class="seg tt-days">${DAYS.slice(0, 6).map((d, i) => `<button data-act="tt-day" data-v="${i}" class="${pick === i ? 'on' : ''}">${d.slice(0, 3)}${i === td ? ' •' : ''}</button>`).join('')}</div>
-    <div class="tt">${DAYS.slice(0, 6).map((d, i) => `<div class="day ${pick === i ? 'pick' : ''}"><h3 class="${i === td ? 'today' : ''}">${d}${i === td ? ' · today' : ''}</h3>${S.classes.filter(c => c.day === i && show(c)).map(c => {
-      const n = regularCount(c.id), pct = Math.min(100, Math.round(100 * n / (c.capacity || 1)));
-      return `<button class="cls" style="--c:${esc(progOf(c).colour)}" data-act="class-open" data-id="${c.id}"><div class="n">${esc(c.name)}</div><div class="m">${fmtT(c.start_time)}–${fmtT(c.end_time)} · ${esc((S._age[c.age_group] || {}).name)}</div><div class="m">${n}/${c.capacity}${c.teacher_id ? ' · ' + esc((S._staff[c.teacher_id] || {}).name || '') : ''}</div><div class="fill ${n >= c.capacity ? 'full' : ''}"><i style="width:${pct}%"></i></div></button>`;
-    }).join('') || '<p class="muted small">No classes</p>'}</div>`).join('')}</div>`;
+    ${wlSummary()}<div class="seg tt-days">${days.map((d, i) => `<button data-act="tt-day" data-v="${i}" class="${pick === i ? 'on' : ''}">${DAYS[i].slice(0, 3)}<br>${parse(d).getDate()}${d === today() ? ' •' : ''}</button>`).join('')}</div>
+    <div class="tt">${days.map((d, i) => { const shut = closedOn(d);
+      return `<div class="day ${pick === i ? 'pick' : ''}"><h3 class="${d === today() ? 'today' : ''}">${fmtD(d)}${d === today() ? ' · today' : ''}</h3>${shut ? `<p class="muted small">Closed: ${esc(shut.name || 'no classes')}</p>` : ''}${S.classes.filter(c => c.day === i && show(c)).map(c => ttClass(c, d, shut)).join('') || '<p class="muted small">No classes</p>'}</div>`; }).join('')}</div>`;
 };
 
 // ---------- Class roll ----------
@@ -823,8 +829,9 @@ const ACT = {
   'fam-tab': d => { UI.famTab = d.v; UI.famQ = ''; draw(); }, 'pass-tab': d => { UI.passTab = d.v; draw(); },
   'mem-tab': d => { UI.memTab = d.v; draw(); }, 'mem-hist': d => { UI.memHist = d.v; draw(); },
   'msg-tab': d => { UI.msgTab = d.v; draw(); }, 'set-tab': d => { UI.setTab = d.v; UI.useT = null; draw(); }, 'prog-disc': d => { UI.progDisc = d.v; draw(); },
+  'tt-week': d => { UI.ttWeek = d.v === ttNow() ? null : d.v; UI.keepScroll = true; draw(); },
   'tt-day': d => { UI.ttDay = +d.v; draw(); },
-  'class-open': d => { const c = cls(d.id); goTo(`#/class/${c.id}/${nextDate(c.day)}`); },
+  'class-open': d => { const c = cls(d.id); goTo(`#/class/${c.id}/${d.d || nextDate(c.day)}`); },
   roll: d => guard(async () => { await markAttendance(d.s, d.id, d.d, d.v, d.k); await refresh(['attendance', 'makeups']); }),
   'roll-all': d => guard(async () => { for (const { s, kind } of roster(d.id, d.d)) if (!S.attendance.find(a => a.student_id === s.id && a.class_id === d.id && a.date === d.d)) await markAttendance(s.id, d.id, d.d, 'present', kind); await refresh(['attendance', 'makeups']); }),
   'roll-add': d => {
