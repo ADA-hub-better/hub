@@ -10,7 +10,7 @@ To see a test fail without the fix: `UPTO=0037 node --test tests/security/db.tes
 
 `npm run test:privacy` checks consent, photo answers, opting out, deleting a family and clearing old copies, with a pretend GHL and Claude. Same needs as security.
 
-`npm run test:limits` checks the daily limits on texts, emails, Claude and event photos, and the off switches, with a pretend GHL, Gmail and Claude, so it costs nothing. Same needs as security.
+`npm run test:limits` checks the daily limits on texts, emails, Claude and event photos, and the off switches, with a pretend GHL and Claude, so it costs nothing. Same needs as security.
 
 `npm run test:features` checks the Instructor hub (who may read, change and delete lessons), and the skip link, light and dark (including readable text), show password, marked boxes, common questions and ad links, on a phone and by keyboard. It also checks the colour levels and the joining form: who may do what, and every step on the screen. Same needs as security, without deno and postgrest.
 
