@@ -12,7 +12,7 @@ const js = readFileSync('site/app.js', 'utf8'), TABLES = [...js.match(/const TAB
 before(() => execFileSync(fileURLToPath(new URL('../security/db.sh', import.meta.url)), { env, stdio: 'inherit' }));
 for (const w of Object.keys(WHO)) test(`opening the hub in one request gives a ${w} the same as asking table by table`, async () => {
   const same = TABLES.map(t => `'${t}', (select coalesce(jsonb_agg(to_jsonb(x) order by to_jsonb(x)::text), '[]') = coalesce((select jsonb_agg(j order by j::text) from jsonb_array_elements(h.d -> '${t}') j), '[]') from ${t} x)`);
-  const out = JSON.parse(await as(w, `with h as materialized (select hub_load(current_date)::jsonb d) select json_build_object(${same.join(',')}, 'n', (select count(*) from jsonb_object_keys(h.d))) from h`));
+  const out = JSON.parse(await as(w, `with h as materialized (select hub_load(current_date)::jsonb d) select jsonb_build_object(${same.slice(0, 30).join(',')}) || jsonb_build_object(${same.slice(30).join(',')}, 'n', (select count(*) from jsonb_object_keys(h.d))) from h`));
   assert.equal(out.n, TABLES.length); delete out.n; assert.deepEqual(Object.entries(out).filter(([, v]) => !v).map(([k]) => k), []);
 });
 test('a stranger gets no families, and someone signed out is refused', async () => { assert.equal(await as('stranger', `select json_array_length(hub_load(current_date) -> 'families')`), '0'); await assert.rejects(psql(`begin; set local role anon; select hub_load(current_date); rollback;`), /permission denied/); });

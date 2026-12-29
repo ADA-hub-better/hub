@@ -53,5 +53,9 @@ window.UX = (function () {
     const b = e.target.closest('[data-pw]'); if (!b) return;
     const i = b.previousElementSibling, on = i.type === 'password'; i.type = on ? 'text' : 'password'; b.textContent = on ? 'Hide' : 'Show'; b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? 'Hide password' : 'Show password');
   });
-  return { look, setTheme, toMain, bad, clear, password, hidePw, still: () => matchMedia('(prefers-reduced-motion:reduce)').matches };
+  // a colour level ("belt"): its colour beside its name. Levels without a colour are just the name.
+  const LV = { pink: '#ff5fa8', purple: '#8a4fd0', rainbow: 'linear-gradient(90deg,#f0433a,#ff9f1c,#ffd93b,#37b24d,#2f80ed,#8a4fd0)', yellow: '#ffd21f', green: '#2fa84f', blue: '#2f80ed', orange: '#ff8a1f', navy: '#1d2f6f', red: '#e0322b' };
+  const levelName = g => String(g || '').replace(/\s*\(stage \d+\)\s*$/i, '').replace(/\s+/g, ' ').trim();
+  const level = (g, p) => { const n = levelName(g), c = n.toLowerCase().split(' ').filter(w => LV[w]).map(w => LV[w]), h = x => String(x).replace(/[&<>"']/g, m => `&#${m.charCodeAt(0)};`); return `<span class="chip lv">${c.length ? `<i style="background:${c.length > 1 ? `linear-gradient(90deg,${c[0]} 50%,${c[1]} 50%)` : c[0]}"></i>` : ''}${p ? h(p) + ': ' : ''}${h(n)}</span>`; };
+  return { level, levelName, look, setTheme, toMain, bad, clear, password, hidePw, still: () => matchMedia('(prefers-reduced-motion:reduce)').matches };
 })();
