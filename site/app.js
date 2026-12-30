@@ -109,6 +109,7 @@ const PERMS = [
   ['recommend', 'Recommendations', [['plans', 'Recommend a membership', 'rw', 'ww-']]],
   ['progress', 'Progress', [['stars', 'Skill stars', 'rw', 'wrw'], ['levels', 'Level pages and their skills', 'rw', 'wrr'], ['ready', 'Ready to move up a level', 'rw', 'www'], ['moves_approve', 'Approve moving up', 'w', '---'], ['skills', 'The star chart\'s list of skills', 'rw', 'w--']]],
   ['learn', 'Instructor hub', [['lessons', 'Lessons, routines and documents', 'rw', 'wrr'], ['delete', 'Delete a lesson or section', 'w', 'w--']]],
+  ['grading', 'Gradings', [['prep', 'To-do list for each grading', 'rw', 'www'], ['videos', 'Grading videos: watch them and send them in', 'rw', 'w-w'], ['mark', 'Mark and delete grading videos', 'w', 'w-w']]],
   ['events', 'Events, shows and exams', [
     ['list', 'Events, routines and levels', 'rw', 'www'], ['students', 'Who is in, and costumes', 'rw', 'www'], ['fees', 'Mark fees paid', 'w', 'www'], ['bookings', 'Online bookings', 'r', 'rrr'],
     ['build', 'Plan and change events', 'w', 'www'], ['approve', 'Open and close an event\'s bookings, and put it on the public calendar', 'w', '---'], ['cards', 'Report cards', 'rw', 'www'], ['cards_approve', 'Approve and share report cards', 'w', '---'], ['delete', 'Delete an event', 'w', 'w--']]],
@@ -153,7 +154,7 @@ const SCREEN_NEED = {
   approvals: APPROVALS, inbox: 'inbox.chats:read', care: 'care.missing:read|care.fresh:read|care.overdue:read', families: 'families.list:read', family: 'families.list:read',
   timetable: 'timetable.view:read', calendar: 'calendar.dates:read', class: 'timetable.roll:read|timetable.waitlist:read', kiosk: 'timetable.kiosk', tv: 'timetable.tv:read', trial: 'passes.list', passes: 'passes.list:read|passes.joining:read|passes.web:read|passes.referrals:read',
   memberships: 'memberships.holds:read|memberships.cancels:read|memberships.changes:read|memberships.holds_approve|memberships.cancels_approve', recommend: 'recommend.plans:read', progress: 'progress.stars:read|progress.levels:read|progress.ready:read|progress.moves_approve',
-  learn: 'learn.lessons:read', events: 'events.list:read', ideas: 'ideas.ask|ideas.approve', build: 'events.build', eventpack: 'events.list:read+money.prices:read|events.approve+money.prices:read', automations: 'automations.wording:read|automations.approve|automations.sending', messages: 'automations.queue:read', workflows: 'workflows.list:read',
+  learn: 'learn.lessons:read', grading: 'grading.prep:read|grading.videos:read|grading.mark', events: 'events.list:read', ideas: 'ideas.ask|ideas.approve', build: 'events.build', eventpack: 'events.list:read+money.prices:read|events.approve+money.prices:read', automations: 'automations.wording:read|automations.approve|automations.sending', messages: 'automations.queue:read', workflows: 'workflows.list:read',
   member: 'families.app:read', mail: 'mail.drafts:read|mail.send', dashboard: 'dashboard.numbers:read', incidents: 'incidents.reports:read', roster: 'roster.shifts:read|roster.hours:read|roster.clock|roster.submit|roster.review|roster.money:read', parties: 'parties.list:read', shop: 'shop.stock:read|shop.products',
   prints: 'prints.requests:read|prints.approve|prints.order', settings: SETTINGS_TABS.map(x => x[2]).join('|') };
 /** Money: say it only to people allowed to see it. */
@@ -183,6 +184,7 @@ const NEED = {
   'rm-new': 'recommend.plans', 'rm-blank': 'recommend.plans', 'rm-change': 'recommend.plans', 'rp-fold': 'recommend.plans', 'rp-all': 'recommend.plans', 'rp-plan': 'recommend.plans', 'rp-kid': 'recommend.plans', 'rp-show': 'recommend.plans', 'rp-send': 'recommend.plans', 'pick-family@then=rm-new': 'recommend.plans', skill: 'progress.stars', 'skill-del': 'progress.skills|progress.levels', 'lv-order': 'progress.levels', 'lv-move': 'progress.levels', 'lv-add': 'progress.levels', 'lv-edit': 'progress.levels', 'lv-pub': 'progress.levels', 'lv-paste': 'progress.levels', 'lk-edit': 'progress.levels',
   'mv-new': 'progress.ready', 'mv-set': 'progress.moves_approve', 'mv-set@v=given': 'progress.ready', 'mv-all': 'progress.moves_approve', 'mv-del': 'progress.ready',
   'ln-edit': 'learn.lessons', 'ln-sec': 'learn.lessons', 'ln-show': 'learn.lessons', 'ln-move': 'learn.lessons', 'ln-todo': 'learn.lessons', 'ln-del': 'learn.lessons+learn.delete',
+  'gt-tick': 'grading.prep', 'gt-del': 'grading.prep', 'gt-copy': 'grading.prep', 'gd-ready': 'events.students', 'gv-new': 'grading.videos', 'gv-ai': 'grading.mark', 'gv-del': 'grading.videos|grading.mark',
   'ev-new': 'events.build', 'ev-edit': 'events.build', 'ev-again': 'events.build', 'ev-day-edit': 'events.list', 'evt-done': 'events.list', 'evt-del': 'events.list', 'ev-public': 'events.approve', 'ev-in': 'events.students', 'ev-out': 'events.students', 'ev-undo': 'events.students', 'ev-kid': 'events.students:read', 'ev-roll': 'events.students:read', 'ev-pend-off': 'events.students', 'ev-status': 'events.list', 'ev-group-new': 'events.list', 'ev-group-edit': 'events.list', 'ev-group-del': 'events.list', 'ev-move': 'events.list', 'ev-del': 'events.delete',
   'ev-fill': 'events.students', 'ev-add-kid': 'events.students', 'ev-kid-pick': 'events.students', 'ev-entry-del': 'events.students', 'ev-enter-exam': 'events.students', 'ev-enter-go': 'events.students', 'ws-guest': 'events.students', 'ev-paid': 'events.fees',
   'evb-open': 'events.build', 'evb-build': 'events.build', 'evb-write': 'claude.use+events.build', 'evb-ask': 'claude.use+events.build', 'evb-ideas': 'claude.use+events.build', 'evp-send': 'events.build', 'evp-edit': 'events.build', 'art-add': 'events.build', 'art-cover': 'events.build', 'art-del': 'events.build', 'evp-approve': 'events.approve+money.prices:read', 'evp-close': 'events.approve', 'evp-print-req': 'prints.requests|events.build',
@@ -204,6 +206,7 @@ const FORM_NEED = {
   task: 'today.tasks', checks: 'settings.checklists', script: 'settings.scripts', 'text-family': 'inbox.send', 'email-family': 'inbox.send', 'in-note': 'inbox.chats', 'care-log@k=missing': 'care.missing', 'care-log@k=new': 'care.fresh', 'care-log@k=overdue': 'care.overdue',
   family: 'families.list', student: 'families.children', note: 'families.notes', enrol: 'families.classes', class: 'timetable.classes', 'wl-add': 'timetable.waitlist', pass: 'passes.list', trial: 'passes.list', 'pass-no': 'passes.outcome', join: NEED.join,
   calitem: 'calendar.dates', caltheme: 'calendar.dates+calendar.public', hold: 'memberships.holds', cancel: 'memberships.cancels', change: 'memberships.changes', 'rec@k=hold': 'memberships.holds', 'rec@k=cancel': 'memberships.cancels', skill: 'progress.skills', level: 'progress.levels', levelskill: 'progress.levels', lvpaste: 'progress.levels', move: 'progress.ready', lesson: 'learn.lessons', lsection: 'learn.lessons', joinform: 'passes.joining',
+  gtodo: 'grading.prep', gvideo: 'grading.videos', gmark: 'grading.mark',
   idea: 'ideas.ask', 'idea-answer': 'ideas.ask', 'idea-say': 'ideas.approve', evt: 'events.list', 'ev-out': 'events.students', 'ev-move': 'events.students', 'ev-day': 'events.list', 'ev-group': 'events.list', 'ws-guest': 'events.students', rc: 'events.cards|events.cards_approve', 'evp-edit': 'events.build', 'evp-ask': 'claude.use+events.build', 'evp-keep': 'events.build', auto: 'automations.wording', wf: 'workflows.list', 'wf-step': 'workflows.list', 'ai-wf': 'claude.use+workflows.list',
   'opt-add': 'mail.optouts', 'sup-add': 'mail.optouts', inc: 'incidents.reports', shift: 'roster.shifts|roster.review', 'ro-add': 'roster.shifts|roster.review', 'ro-put': 'roster.shifts|roster.review', 'ro-all': 'roster.shifts|roster.review', 'ro-submit': 'roster.submit', 'ro-back': 'roster.review', 'ro-set': 'roster.review', 'ro-pay': 'roster.money', te: 'roster.hours', party: 'parties.list', product: 'shop.products', stock: 'shop.stock', 'pr-new': 'prints.requests', 'pr-ordered': 'prints.order',
   studio: 'settings.studio', staff: 'settings.staff', staffedit: 'settings.staff', plan: 'settings.plans', 'ghl-loc': 'settings.ghl', 'ghl-cals': 'settings.ghl', 'cl-new': 'settings.closures'
@@ -319,7 +322,7 @@ const TRAIL = { i: 0, y: {}, h: {} };
 const goTo = h => Back.go(h);
 /** Change screen without adding a step: the next conversation, another date, after deleting what was on screen. */
 function swapTo(h) { if (Back.at()) return Back.clear(() => swapTo(h)); if (TRAIL.i > 0 && TRAIL.h[TRAIL.i - 1] === h) return history.back(); history.replaceState({ i: TRAIL.i }, '', h); onScreen(); }
-const PARENT = { family: 'families', class: 'timetable', eventpack: 'events', build: 'events' };
+const PARENT = { family: 'families', class: 'timetable', eventpack: 'events', build: 'events', grading: 'learn' };
 const parentOf = r => '#/' + (PARENT[r.name] || (r.args.length ? r.name : 'today'));
 const backBtn = () => `<button class="btn" data-act="nav-back" aria-label="Back">‹ Back</button>`;
 const gone = (what, hash, label) => head(what + ' not found', '') + `<div class="card"><p style="margin:0 0 12px">It may have been deleted, or the link is old.</p><a class="btn pri" href="${hash}">${label}</a></div>`;
@@ -517,7 +520,7 @@ function shell(inner) {
   </nav><div class="me"><div class="b">${esc(S.me.name)}</div><div class="muted tiny">${esc(S.me.role)}</div><div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" data-act="push-open">Phone alerts</button>${DB.demo || !window.PublicKeyCredential ? '' : '<button class="btn sm" data-act="pk-open">Passkeys</button>'}<button class="btn sm" data-act="pin-mine">My PIN</button>${DB.demo ? '' : '<button class="btn sm" data-act="signout">Sign out</button>'}</div>${installBtn()}${UX.look()}</div></aside>
   <main class="main" id="main">${inner}</main></div>`;
 }
-const navOn = (r, k) => r.name === k || (k === 'families' && r.name === 'family') || (k === 'timetable' && r.name === 'class') || (k === 'events' && ['build', 'eventpack'].includes(r.name));
+const navOn = (r, k) => r.name === k || (k === 'families' && r.name === 'family') || (k === 'timetable' && r.name === 'class') || (k === 'events' && ['build', 'eventpack'].includes(r.name)) || (k === 'learn' && r.name === 'grading');
 function head(title, sub, right = '') { return `<div class="head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div class="row">${right}</div></div>`; }
 const UI = { tab: {} };
 // the side menu stays where it was scrolled to; it only moves when the page you're on can't be seen in it
@@ -1346,7 +1349,7 @@ Object.assign(ACT, {
   'pr-open': d => prOpen(d.id),
   'pr-step': d => guard(async () => { const r = S.privacy_requests.find(x => x.id === d.id), s = Object.assign({}, r.steps); if (s[d.k]) delete s[d.k]; else s[d.k] = new Date().toISOString(); await DB.update('privacy_requests', r.id, { steps: s }); await refresh(['privacy_requests']); prOpen(r.id); }),
   'pr-erase': d => { const r = S.privacy_requests.find(x => x.id === d.id); if (!confirm(`Delete ${r.name}'s details from the hub for good? This can't be undone.`)) return;
-    guard(async () => { const out = await DB.rpc('family_erase', { p_request: r.id }); let left = 0; for (const p of out.photos || []) await DB.photoDel(p).catch(() => left++); await refresh(); prOpen(r.id); toast(left ? 'Deleted, but ' + left + ' photo(s) could not be removed. Tell whoever looks after the hub.' : out.shared ? 'Deleted. Messages on a mobile that another family also uses were left for that family.' : 'Deleted from the hub'); }); },
+    guard(async () => { const out = await DB.rpc('family_erase', { p_request: r.id }); let left = 0; for (const p of out.photos || []) await DB.photoDel(p).catch(() => left++); for (const p of out.videos || []) await DB.gradeDel(p).catch(() => left++); await refresh(); prOpen(r.id); toast(left ? 'Deleted, but ' + left + ' photo(s) could not be removed. Tell whoever looks after the hub.' : out.shared ? 'Deleted. Messages on a mobile that another family also uses were left for that family.' : 'Deleted from the hub'); }); },
   'pr-done': d => guard(async () => { await DB.rpc('privacy_finish', { p_request: d.id }); closeModal(); await refresh(['privacy_requests', 'tasks']); }, 'Finished'),
   'pr-no': d => { if (!confirm('Close this request without deleting anything?')) return; guard(async () => { await DB.update('privacy_requests', d.id, { status: 'refused', done_at: new Date().toISOString(), note: 'They changed their mind' }); closeModal(); await refresh(['privacy_requests']); }, 'Closed'); },
   'opt-del': d => { if (!confirm('Only do this if they asked to hear from us again. Remove?')) return; guard(async () => { if (d.k === 'text') await DB.del('text_suppress', { mobile9: d.v }); else await DB.del('mail_suppress', { email: d.v }); await refresh(['text_suppress', 'mail_suppress']); }, 'Removed'); }
@@ -2324,7 +2327,7 @@ function eventView(id, openTab) {
   clearInterval(evTick); if (tab === 'days' && ses.some(g => g.date === today()) && !DB.demo) evTick = setInterval(() => { if (route().args[0] !== id) return clearInterval(evTick); if (document.visibilityState === 'visible' && !$('#modal') && !$('#qs')) load(['event_entries']).then(() => { if (!$('#modal') && route().args[0] === id) { UI.keepScroll = true; draw(); } }).catch(() => {}); }, 30000);
   const unpaid = x.unpaid.filter(en => gs.some(g => g.id === en.group_id)), sel = evDay(e, ses);
   return `<div class="ev-hd">${stub(e.date, 'big')}<div class="grow"><h1>${esc(e.name)} ${s ? chip(s[0], s[1]) : ''}</h1><p>${[EV_KIND[e.kind], evDates(e), show && (e.details || {}).times, e.venue].filter(Boolean).map(esc).join(' · ')}</p>${facts.length ? `<div class="ev-facts">${facts.join('')}</div>` : ''}</div>
-      <div class="row ev-acts"><a class="btn" data-swap href="#/events">‹ All events</a>${!live || appr ? `<button class="btn" data-act="ev-edit" data-id="${id}">Edit</button>` : ''}${main}</div></div>
+      <div class="row ev-acts"><a class="btn" data-swap href="#/events">‹ All events</a>${exam && canOpen('grading') ? `<a class="btn" href="#/grading/${id}">Get ready</a>` : ''}${!live || appr ? `<button class="btn" data-act="ev-edit" data-id="${id}">Edit</button>` : ''}${main}</div></div>
     ${noPrice ? `<div class="ev-note">This event has no price yet. ${see && may('events.build') ? 'Tap Edit to set it before bookings open.' : 'Someone who can see prices needs to set it before bookings open.'}</div>` : e.pack === 'review' && !appr ? '<div class="ev-note">An owner has this to look at. Bookings open once they approve it.</div>' : ''}
     ${e.notes ? `<p class="ev-notes">${esc(e.notes)}</p>` : ''}${exam && cards ? rcSummary(id) : ''}
     <div class="tabs">${TABS.map(([k, l]) => `<button data-act="ev-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
@@ -2731,7 +2734,7 @@ document.addEventListener('input', e => { if (e.target.dataset && e.target.datas
 // ---------- The hubs (30 Dec 2026): staff choose admin, instructor or member when they open the hub, and can switch any time ----------
 // There is no separate setting: which hubs someone gets comes from what Settings → Staff access already lets them open.
 // A new screen for teachers must be named in INSTRUCTOR. Every other screen is in the admin hub only.
-const INSTRUCTOR = ['today', 'timetable', 'class', 'progress', 'learn', 'families', 'family', 'events', 'build', 'eventpack', 'ideas', 'calendar', 'incidents', 'roster', 'kiosk', 'tv'];
+const INSTRUCTOR = ['today', 'timetable', 'class', 'progress', 'learn', 'grading', 'families', 'family', 'events', 'build', 'eventpack', 'ideas', 'calendar', 'incidents', 'roster', 'kiosk', 'tv'];
 const HUBS = { admin: ['Admin hub', 'Families, bookings, memberships, messages and settings', 'dashboard'], instructor: ['Instructor hub', 'Your classes, rolls, skills and lessons', 'learn'], member: ['Member hub', 'What families see in their own app', 'families'] };
 const inHub = (k, h) => h === 'admin' || !NAV.some(x => x[0] === k) || INSTRUCTOR.includes(k);
 function hubsFor() {
@@ -2812,10 +2815,10 @@ function teacherDay() {
   return head(`${greet}, ${esc(S.me.name.split(' ')[0])}`, fmtLong(t), `<a class="btn" href="#/kiosk">${icon('kiosk')} Check-in kiosk</a><button class="btn pri" data-act="inc-new">${icon('incidents')} Report an incident</button>`) +
     shiftCard() + askCard() +
     `<div class="grid two" style="align-items:start"><div class="stack"><section class="card"><h2>${my.by ? 'Your classes today' : 'Today\'s classes'}</h2>${todays.length ? `<div class="list">${todays.map(clsCard).join('')}</div>` : `<p class="empty">${d < 6 ? 'No classes for you today.' : 'No classes today. The studio runs Monday to Saturday.'}</p>`}
-      ${my.by ? '' : `<p class="muted small">${my.rostered ? 'You aren\'t rostered on a class this week, so this shows them all.' : 'The roster for this week isn\'t out yet, so this shows every class.'}</p>`}</section>${checkCard()}</div>
+      ${my.by ? '' : `<p class="muted small">${my.rostered ? 'You aren\'t rostered on a class this week, so this shows them all.' : 'The roster for this week isn\'t out yet, so this shows every class.'}</p>`}</section>${checkCard()}${gdCard()}</div>
     <div class="stack">${week.length ? `<section class="card"><h2>${d === 6 ? 'Your week ahead' : 'Your week'}</h2><div class="list">${week.map(([x, cs]) => `<div class="td-day${x === t ? ' on' : ''}"><b>${DAYS[dow(x)]}</b><div>${cs.map(c => `<a href="#/class/${c.id}/${x}"><span>${fmtT(c.start_time)}</span> ${esc(c.name)}</a>`).join('')}</div></div>`).join('')}</div></section>` : ''}
       ${bdays.length ? `<section class="card"><h2>Birthdays this week</h2><div class="list">${bdays.map(s => `<div class="item">${avS(s)}<div class="grow"><div class="t">${esc(sname(s))}</div><div class="s">${fmtD(today().slice(0, 4) + s.dob.slice(4))}</div></div></div>`).join('')}</div></section>` : ''}
-      <section class="card"><h2>Quick links</h2><div class="row">${[['learn', 'Lessons'], ['progress', 'Tick off skills'], ['events', 'Events'], ['ideas', 'Ideas']].filter(x => canOpen(x[0])).map(([k, n]) => `<a class="btn" href="#/${k}">${icon(k)} ${n}</a>`).join('')}</div></section></div></div>`;
+      <section class="card"><h2>Quick links</h2><div class="row">${[['learn', 'Lessons'], ['progress', 'Tick off skills'], ['grading', 'Gradings', 'check'], ['events', 'Events'], ['ideas', 'Ideas']].filter(x => canOpen(x[0])).map(([k, n, i]) => `<a class="btn" href="#/${k}">${icon(i || k)} ${n}</a>`).join('')}</div></section></div></div>`;
 }
 
 // ---------- opening and closing checklists ----------
@@ -4328,7 +4331,7 @@ FORMS.rec = async (f, v) => {
 const PH = { url: {}, want: new Set(), busy: false };
 const avS = (s, size) => s && s.photo && may('families.photos:read') ? `<span class="av ph ${size || ''}" data-ph="${esc(s.photo)}" style="${PH.url[s.photo] ? `background-image:url('${PH.url[s.photo]}')` : ''}">${PH.url[s.photo] ? '' : esc(s.first ? initials(s) : '?')}</span>` : `<span class="av">${esc(s && s.first ? initials(s) : '?')}</span>`;
 async function photoHydrate() {
-  learnPics(); obsLoad();
+  learnPics(); obsLoad(); gvPlay();
   const els = [...document.querySelectorAll('[data-ph]')]; if (!els.length) return;
   const need = [...new Set(els.map(e => e.dataset.ph).filter(p => !PH.url[p]))];
   if (need.length && !PH.busy) { PH.busy = true; try { Object.assign(PH.url, await DB.photoUrls(need)); } catch (e) { console.error('photos', e); } PH.busy = false; }
@@ -5720,7 +5723,7 @@ function lnHome() {
   const name = l => lnPath(lnSec(l.section_id)).map(x => lnName(x.title)).join(' › '), hit = l => { const t = (l.title + ' ' + name(l)).toLowerCase(); return w.every(x => t.includes(x)); }, inside = l => w.every(x => (l.title + ' ' + (l.body || '')).toLowerCase().includes(x));
   const pool = todo ? need : S.learn_lessons, first = q ? pool.filter(hit) : pool, found = q ? [...first, ...pool.filter(l => !hit(l) && inside(l))] : first;
   return head('Lessons', 'Lesson plans, skills, routines and documents. Staff only.', own ? `<button class="btn" data-act="ln-sec">${icon('plus')} Add section</button>` : '') +
-    `<div class="row" style="margin-bottom:14px"><input id="lnQ" class="search" placeholder="Search lessons, skills and songs" value="${esc(UI.lnQ || '')}" data-input="lnQ" aria-label="Search lessons">${need.length ? `<button class="btn ${todo ? 'pri' : ''}" data-act="ln-todo" aria-pressed="${!!todo}">Needs its video (${need.length})</button>` : ''}</div>` +
+    `<div class="row" style="margin-bottom:14px"><input id="lnQ" class="search" placeholder="Search lessons, skills and songs" value="${esc(UI.lnQ || '')}" data-input="lnQ" aria-label="Search lessons">${need.length ? `<button class="btn ${todo ? 'pri' : ''}" data-act="ln-todo" aria-pressed="${!!todo}">Needs its video (${need.length})</button>` : ''}</div>` + (q || todo ? '' : gdCard()) +
     (q || todo ? (found.length ? `<p class="muted small" role="status">${lnN(found.length)}${found.length > 60 ? ', showing the first 60' : ''}</p>${lnShow(found.slice(0, 60), name)}` : `<div class="card"><p class="empty" role="status">${q ? `Nothing found for "${esc(UI.lnQ)}".` : 'Every lesson has its video.'}</p></div>`)
       : lnSubs(null).length ? lnToday() + lnRecent(name) + lnStyles() : `<div class="card">${emptyCard('learn', 'No lessons yet', own ? 'Add a section to start.' : 'Lessons show here once they are added.')}</div>`);
 }
@@ -5794,6 +5797,131 @@ FORMS.obs = async (f, v) => {
 const lnEnd = l => l.length ? Math.max(...l.map(x => x.sort)) + 1 : 0;
 FORMS.lsection = async (f, v) => { const row = { title: v.title.trim(), about: blank(v.about.trim()) }, p = f.dataset.p || null; if (f.dataset.id) await DB.update('learn_sections', f.dataset.id, row); else await DB.insert('learn_sections', Object.assign(row, { parent_id: p, sort: lnEnd(lnSubs(p)), published: true })); closeModal(); await refresh(['learn_sections']); toast('Saved'); };
 FORMS.lesson = async (f, v) => { const row = { title: v.title.trim(), video: https(v.video, 'video link'), body: blank(v.body.replace(/\r/g, '').trim()), updated_at: new Date().toISOString() }, s = f.dataset.s; if (f.dataset.id) await DB.update('learn_lessons', f.dataset.id, row); else await DB.insert('learn_lessons', Object.assign(row, { section_id: s, sort: lnEnd(lnIn(s)), published: true })); closeModal(); await refresh(['learn_lessons']); toast('Saved'); };
+// ---------- Gradings (30 Dec 2026, Tate): before a grading, what to get done, each child's skills and who is ready ----------
+// A teacher or the family sends in a video and a person marks it. Claude can suggest a mark once an owner switches that on.
+// Loaded when it's first needed, like the lessons. The videos are private: links last an hour, and nothing is kept on the device.
+const GD = { busy: false, err: '', el: {}, tried: {} }, GV_MAX = 50 * 1048576, GV_SAY = { ready: ['Ready', 'ok'], not_yet: ['Not yet', 'warn'] };
+const gdLoad = async () => { if (GD.busy) return; GD.busy = true; GD.err = ''; try { await load(['grading_todos', 'grading_videos']); } catch (e) { GD.err = e.message; } GD.busy = false; if (['today', 'learn', 'grading'].includes(route().name)) { UI.keepScroll = true; draw(); } };
+const gdHere = () => !!(S.grading_todos && S.grading_videos);
+const gdEvents = () => (S.events || []).filter(e => e.kind === 'exam' && e.status !== 'done').sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
+const gdSkills = g => S.skills.filter(k => k.discipline === g.discipline && k.level === g.level);
+const gdTodos = id => S.grading_todos.filter(x => x.event_id === id).sort((a, b) => a.sort - b.sort || a.created_at.localeCompare(b.created_at));
+const gvOld = (a, b) => a.created_at.localeCompare(b.created_at), gvWait = () => S.grading_videos.filter(v => !v.result && S._students[v.student_id]).sort(gvOld);
+const gvFrom = v => v.source === 'family' ? 'the family' : staffNm2(v.sent_by), gvSkill = v => S.skills.find(k => k.id === v.skill_id), gvWhat = v => { const k = gvSkill(v); return k ? k.name : 'The whole level'; };
+const gvLevel = v => `${v.discipline ? v.discipline[0].toUpperCase() + v.discipline.slice(1) + ' ' : ''}${v.level}`, gdAi = () => (setting('grading') || {}).ai === true;
+const gvSee = () => may('grading.videos:read|grading.mark');
+const gvRow = v => { const s = S._students[v.student_id] || {}; return `<a class="item ln-row" href="#/grading/v/${v.id}"><span class="grow"><span class="t">${esc(sname(s))}: ${esc(gvWhat(v))}</span> ${v.result ? chip(...GV_SAY[v.result]) : chip('To mark', 'warn')}<span class="s">${esc(gvLevel(v))} · from ${esc(gvFrom(v))}, ${fmtD(iso(new Date(v.created_at)))}${v.result ? ` · marked by ${esc(staffNm2(v.marked_by))}` : ''}</span></span>${icon('chev')}</a>`; };
+const gdRow = e => { const es = evEntries(e.id), n = es.filter(x => x.ready_at).length; return `<a class="item ln-row" href="#/grading/${e.id}"><span class="grow"><span class="t">${esc(e.name)}</span><span class="s">${e.date ? fmtLong(e.date) : 'No date yet'}${may('events.students:read') ? ` · ${n} of ${es.length} ready` : ''}</span></span>${icon('chev')}</a>`; };
+/** On a teacher's My Day and at the top of Lessons: videos waiting, then the gradings coming up. */
+function gdCard() {
+  if (!canOpen('grading')) return ''; if (!gdHere()) { if (!GD.err) gdLoad(); return ''; }
+  const w = gvSee() ? gvWait() : [], ev = gdEvents(); if (!w.length && !ev.length) return '';
+  return `<section class="card" style="margin-bottom:14px"><div class="row between"><h2 style="margin:0">Gradings</h2><a class="see-all" href="#/grading">See all ›</a></div><div class="list">${w.length ? `<a class="item ln-row" href="#/grading/videos"><span class="grow"><span class="t">Videos to mark</span></span>${chip(String(w.length), 'warn')}${icon('chev')}</a>` : ''}${ev.slice(0, 3).map(gdRow).join('')}</div></section>`;
+}
+SCREENS.grading = (a, b) => {
+  if (!gdHere()) { if (GD.err) return head('Gradings', '') + '<div class="card"><p>The gradings didn\'t load. Check your connection and try again.</p><button class="btn" data-act="gd-retry">Try again</button></div>'; gdLoad(); return head('Gradings', '') + '<div class="card"><p class="muted" style="margin:0">Opening the gradings…</p></div>'; }
+  if (a === 'videos' || a === 'v') { if (!gvSee()) return head('No access', '') + `<div class="card"><p class="muted" style="margin:0">${NO_PERM}</p></div>`; return a === 'v' ? gvPage(b) : gvList(); }
+  return a ? gdSheet(a) : gdHome();
+};
+function gdHome() {
+  const ev = gdEvents(), w = gvSee() ? gvWait().length : 0;
+  return head('Gradings', 'What to get done, and who is ready.', gvSee() ? `<a class="btn ${w ? 'pri' : ''}" href="#/grading/videos">Videos${w ? ` to mark (${w})` : ''}</a>` : '') +
+    `<div class="card">${ev.length ? `<div class="list">${ev.map(gdRow).join('')}</div>` : emptyCard('check', 'No gradings coming up', canOpen('events') ? 'Add one in <a href="#/events">Shows &amp; exams</a>: choose Exam, then add its levels and students.' : 'They show here once they are added.')}</div>`;
+}
+function gdSheet(id) {
+  const e = (S.events || []).find(x => x.id === id && x.kind === 'exam'); if (!e) return gone('Grading', '#/grading', 'All gradings');
+  const has = starSet(), es = may('events.students:read') ? evEntries(id) : [], prep = may('grading.prep:read'), td = prep ? gdTodos(id) : [], edit = may('grading.prep'), last = edit && !td.length && gdLast(id);
+  const todo = x => `<div class="item"><input type="checkbox" class="gd-c" id="gt-${x.id}" data-act="gt-tick" data-id="${x.id}" ${x.done_at ? 'checked' : ''} ${edit ? '' : 'disabled'}><label class="grow" for="gt-${x.id}"><span class="t">${esc(x.title)}</span>${x.done_at ? `<span class="s">${esc(staffNm2(x.done_by))}, ${fmtD(iso(new Date(x.done_at)))}</span>` : ''}</label>${edit ? `<button class="btn sm" data-act="gt-del" data-id="${x.id}" aria-label="Remove ${esc(x.title)}">Remove</button>` : ''}</div>`;
+  const child = (en, g, ks) => { const s = S._students[en.student_id]; if (!s) return ''; const vs = gvSee() ? S.grading_videos.filter(v => v.student_id === s.id && v.event_id === id).sort((a, b) => gvOld(b, a)) : [], wait = vs.filter(v => !v.result).length;
+    return tickFold('gd-' + en.id, esc(sname(s)), `<span class="tkf-s">${en.ready_at ? chip('Ready', 'ok') : chip('Not ready yet')}${wait ? ' ' + chip(wait === 1 ? 'Video to mark' : `${wait} videos to mark`, 'warn') : ''}</span>`, doneOf(s.id, ks, has), ks.length, () =>
+      `<label class="check gd-r"><input type="checkbox" class="gd-c" id="gr-${en.id}" data-act="gd-ready" data-id="${en.id}" ${en.ready_at ? 'checked' : ''} ${may('events.students') ? '' : 'disabled'}><span><b>Ready for the grading</b>${en.ready_at ? `<span class="s muted small"> ${esc(staffNm2(en.ready_by))}, ${fmtD(iso(new Date(en.ready_at)))}</span>` : ''}</span></label>${ks.length ? tickList(s, ks, has) : `<p class="muted small">This level has no skills list yet.${may('progress.levels') ? ' Add it in <a href="#/progress">Progress</a>.' : ''}</p>`}
+      ${vs.length ? `<h3 class="tk-h">Videos</h3><div class="list">${vs.map(gvRow).join('')}</div>` : ''}${may('grading.videos') ? `<div class="row tkf-end">${s.media_ok === false ? `<span class="muted small">${chip('No photos', 'warn')} The parent said no to photos, so ${esc(s.first)} can't be filmed.</span>` : `<button class="btn sm" data-act="gv-new" data-id="${en.id}">${icon('plus')} Send in a video</button>`}</div>` : ''}`); };
+  const groups = evGroups(id).map(g => { const ks = gdSkills(g), l = es.filter(x => x.group_id === g.id).sort((a, b) => sname(S._students[a.student_id]).localeCompare(sname(S._students[b.student_id])));
+    return `<section class="card tkc"><div class="row between"><h2 style="margin:0">${esc(g.name)}</h2><span class="muted small">${l.filter(x => x.ready_at).length} of ${l.length} ready</span></div>${l.map(en => child(en, g, ks)).join('') || '<p class="empty">No students in this level yet.</p>'}</section>`; }).join('');
+  return head(esc(e.name), e.date ? fmtLong(e.date) : 'No date yet', `<a class="btn" href="#/grading">All gradings</a>${canOpen('events') ? `<a class="btn" href="#/events/${id}">Students and results</a>` : ''}`) +
+    `<div class="grid two">${prep ? `<section class="card"><div class="row between"><h2 style="margin:0">To get done</h2>${td.length ? `<span class="muted small">${td.filter(x => x.done_at).length} of ${td.length} done</span>` : ''}</div>${td.length ? `<div class="list">${td.map(todo).join('')}</div>` : `<p class="muted small">Nothing on the list yet.</p>${last ? `<button class="btn sm" data-act="gt-copy" data-id="${id}">Copy the list from ${esc(last.name)}</button>` : ''}`}
+      ${edit ? `<form class="row gd-add" data-form="gtodo" data-id="${id}"><input name="title" id="gtNew" required maxlength="200" placeholder="Add something to do" aria-label="Add something to do" autocomplete="off"><button class="btn">Add</button></form>` : ''}</section>` : ''}
+    ${may('events.students:read') ? `<div class="stack">${groups || `<section class="card">${emptyCard('events', 'No levels yet', 'Add the levels and students in Shows &amp; exams.')}</section>`}</div>` : ''}</div>`;
+}
+const gdLast = id => (S.events || []).filter(e => e.id !== id && gdTodos(e.id).length).sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
+function gvList() {
+  const w = gvWait(), done = S.grading_videos.filter(v => v.result && S._students[v.student_id]).sort((a, b) => (b.marked_at || '').localeCompare(a.marked_at || '')).slice(0, 40), on = gdAi();
+  return head('Videos to mark', 'Watch it, then say if they are ready.', '<a class="btn" href="#/grading">All gradings</a>') +
+    `<section class="card">${w.length ? `<div class="list">${w.map(gvRow).join('')}</div>` : emptyCard('check', 'Nothing to mark')}</section>
+    ${done.length ? `<section class="card" style="margin-top:14px"><h2>Marked</h2><div class="list">${done.map(gvRow).join('')}</div></section>` : ''}
+    ${isOwner() ? `<section class="card" style="margin-top:14px"><h2>Suggestions from Claude</h2><p class="small" style="margin-top:0">When a teacher asks, up to 12 still pictures from the video go to Anthropic, the company that makes Claude, with the level and its skills. The child's name isn't sent, but they can be seen in the pictures. Claude suggests a mark and a teacher decides.</p><div class="row">${chip(on ? 'Switched on' : 'Switched off', on ? 'ok' : '')}<button class="btn sm" data-act="gv-aion">${on ? 'Switch off' : 'Switch on'}</button></div></section>` : ''}`;
+}
+const GV_SEEN = { yes: ['Yes', 'ok'], partly: ['Partly', 'warn'], no: ['Not yet', 'warn'], cant_tell: ["Can't tell", ''] };
+function gvPage(id) {
+  const v = S.grading_videos.find(x => x.id === id); if (!v) return gone('Video', '#/grading/videos', 'Videos to mark');
+  const s = S._students[v.student_id] || {}, mark = may('grading.mark'), ks = v.skill_id ? [gvSkill(v)].filter(Boolean) : gdSkills(v), has = starSet(), a = v.ai, en = gvEntry(v), fams = v.source === 'family', next = gvWait().find(x => x.id !== id);
+  // what's typed or picked stays when a skill is ticked beside it
+  const cur = $(`[data-form=gmark][data-id="${id}"]`), pick = cur && cur.result.value || v.result, words = cur ? cur.feedback.value : v.feedback || '';
+  const claude = !mark || (!a && (DB.demo || !gdAi() || s.media_ok === false)) ? '' : `<section class="card"><h2>Claude's suggestion</h2>${a ? `<p style="margin:0 0 8px"><b>${a.looks === 'unsure' ? 'Not sure' : GV_SAY[a.looks][0]}.</b> ${esc(a.feedback)}</p>${(a.skills || []).length ? `<div class="list">${a.skills.map(k => `<div class="item"><div class="grow"><div class="t">${esc(k.name)}</div>${k.note ? `<div class="s">${esc(k.note)}</div>` : ''}</div>${chip(...(GV_SEEN[k.seen] || GV_SEEN.cant_tell))}</div>`).join('')}</div>` : ''}<p class="muted small">From ${a.shots || 12} still pictures. It can't see the movement or hear the music.</p><button class="btn sm" data-act="gv-use" data-id="${id}">Use these words</button>`
+    : `<p class="muted small" style="margin-top:0">Sends still pictures from this video to Claude, without ${esc(s.first)}'s name.</p><button class="btn sm" data-act="gv-ai" data-id="${id}">Ask Claude</button>`}</section>`;
+  const mine = v.sent_by === S.me.id && !v.result && may('grading.videos');
+  return head(`${esc(sname(s))}: ${esc(gvWhat(v))}`, `${esc(gvLevel(v))} · from ${esc(gvFrom(v))}, ${fmtD(iso(new Date(v.created_at)))}`, `<a class="btn" href="#/grading/videos">All videos</a>${v.event_id ? `<a class="btn" href="#/grading/${v.event_id}">The grading</a>` : ''}`) +
+    `<div class="grid two gv"><div class="stack"><section class="card"><div class="ln-vid gv-box" data-gv="${esc(v.path)}"><p class="muted small">Opening the video…</p></div>${v.note ? `<p style="margin:0;white-space:pre-wrap"><b>Note:</b> ${esc(v.note)}</p>` : ''}${mark || mine ? `<div class="row tkf-end"><button class="btn sm danger" data-act="gv-del" data-id="${id}">Delete video</button></div>` : ''}</section>${claude}</div>
+    <div class="stack"><section class="card">${mark ? `<h2>${v.result ? 'Marked' : 'Mark it'}</h2>${v.result ? `<p class="small muted" style="margin-top:0">By ${esc(staffNm2(v.marked_by))}, ${fmtD(iso(new Date(v.marked_at)))}. You can change it.</p>` : ''}<form class="form" data-form="gmark" data-id="${id}">
+      <fieldset class="full gv-res"><legend>Are they ready?</legend>${Object.entries(GV_SAY).map(([k, [l]]) => `<label class="check"><input type="radio" name="result" value="${k}" required ${pick === k ? 'checked' : ''}> ${l}</label>`).join('')}</fieldset>
+      ${field(fams ? 'Feedback (the family sees this)' : 'Feedback (staff only)', `<textarea name="feedback" id="gvFb" rows="4" maxlength="2000">${esc(words)}</textarea>`, 'full')}
+      ${v.skill_id && ks.length && may('progress.stars') && !has.has(s.id + ':' + v.skill_id) ? `<label class="check full"><input type="checkbox" name="star" checked> If ready, tick off this skill for ${esc(s.first)}</label>` : ''}${!v.skill_id && en && !en.ready_at && may('events.students') ? `<label class="check full"><input type="checkbox" name="ready" checked> If ready, tick ${esc(s.first)} as ready for the grading</label>` : ''}
+      <div class="full row"><button class="btn pri">Save</button>${v.result && next ? `<a class="btn" href="#/grading/v/${next.id}">Next video</a>` : ''}</div></form>`
+      : `<h2>${v.result ? 'Marked' : 'Waiting to be marked'}</h2>${v.result ? `<p>${chip(...GV_SAY[v.result])} by ${esc(staffNm2(v.marked_by))}</p>${v.feedback ? `<p style="white-space:pre-wrap;margin:0">${esc(v.feedback)}</p>` : ''}` : ''}`}</section>
+    ${ks.length ? `<section class="card tkc"><h2>Skills</h2>${tickList(s, ks, has)}</section>` : ''}</div></div>`;
+}
+const gvEntry = v => v.event_id && evEntries(v.event_id).find(x => x.student_id === v.student_id && ((S.event_groups || []).find(g => g.id === x.group_id) || {}).level === v.level);
+/** Puts the player in its box. The same player is kept while the page redraws, so ticking a skill doesn't start the video again. */
+async function gvPlay() {
+  const box = document.querySelector('[data-gv]'), p = box && box.dataset.gv;
+  for (const k in GD.el) if (k !== p) { GD.el[k].pause(); GD.el[k].removeAttribute('src'); delete GD.el[k]; }
+  if (!box || box.dataset.on) return; box.dataset.on = 1;
+  try {
+    let v = GD.el[p]; if (!v) { const src = await DB.gradeUrl(p); v = GD.el[p] || document.createElement('video'); if (!GD.el[p]) { Object.assign(v, { controls: true, playsInline: true, preload: 'metadata', crossOrigin: 'anonymous', src }); GD.el[p] = v; } }
+    v.onerror = () => { delete GD.el[p]; box.innerHTML = '<p>This device can\'t play it. Phone videos sometimes only open on an iPhone, iPad or Mac.</p>'; }; if (box.isConnected) box.replaceChildren(v);
+  } catch (e) { console.error('grading video', e); box.innerHTML = '<p>The video didn\'t open. It may have been deleted, or the connection dropped.</p>'; }
+}
+/** Up to 12 small pictures, evenly spaced, taken on this device. */
+async function gvShots(src) {
+  const v = Object.assign(document.createElement('video'), { muted: true, playsInline: true, preload: 'auto', crossOrigin: 'anonymous' }), wait = (ev, go) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('this video took too long to open')), 20000), off = f => x => { clearTimeout(t); f(x); }; v.addEventListener(ev, off(res), { once: true }); v.addEventListener('error', off(() => rej(new Error('this device can\'t read the video'))), { once: true }); go(); });
+  await wait('loadeddata', () => { v.src = src; v.load(); }); let len = v.duration;
+  if (!isFinite(len)) { await wait('seeked', () => { v.currentTime = 1e6; }); len = v.currentTime; } // some recordings don't say how long they are
+  const n = Math.max(1, Math.min(12, Math.round(len * 2))), k = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas'), out = []; c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+  for (let i = 0; i < n; i++) { await wait('seeked', () => { v.currentTime = Math.max(0.01, len * (i + 0.5) / n); }); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); out.push(c.toDataURL('image/jpeg', 0.7).split(',')[1]); }
+  v.removeAttribute('src'); return out;
+}
+const gvLen = file => new Promise(res => { const v = document.createElement('video'), u = URL.createObjectURL(file), end = n => { clearTimeout(t); URL.revokeObjectURL(u); res(n); }, t = setTimeout(() => end(null), 4000); v.preload = 'metadata'; v.onloadedmetadata = () => end(isFinite(v.duration) ? Math.min(7200, Math.round(v.duration)) : null); v.onerror = () => end(null); v.src = u; });
+Object.assign(ACT, {
+  'gd-retry': () => gdLoad(),
+  'gt-tick': (d, el) => guard(async () => { try { await DB.update('grading_todos', d.id, { done_at: el.checked ? new Date().toISOString() : null, done_by: el.checked ? S.me.id : null }); } finally { await refresh(['grading_todos']); } }),
+  'gt-del': d => { if (!confirm('Remove this from the list?')) return; guard(async () => { await DB.del('grading_todos', d.id); await refresh(['grading_todos']); }); },
+  'gt-copy': d => guard(async () => { const l = gdLast(d.id); if (!l) return; await DB.insert('grading_todos', gdTodos(l.id).map((x, i) => ({ event_id: d.id, title: x.title, sort: i }))); await refresh(['grading_todos']); }, 'Copied, with nothing ticked'),
+  'gd-ready': (d, el) => guard(async () => { try { await DB.update('event_entries', d.id, { ready_at: el.checked ? new Date().toISOString() : null, ready_by: el.checked ? S.me.id : null }); } finally { await refresh(['event_entries']); } }),
+  'gv-new': d => { const en = S.event_entries.find(x => x.id === d.id), g = S.event_groups.find(x => x.id === en.group_id), s = S._students[en.student_id]; modal(`Video of ${s.first}`, `<form class="form" data-form="gvideo" data-id="${d.id}">${field('Video (up to 50 MB, about a minute)', '<input type="file" name="video" accept="video/*" required>', 'full')}${field('What it shows', `<select name="skill"><option value="">The whole level</option>${gdSkills(g).map(k => opt(k.id, k.name)).join('')}</select>`, 'full')}${field('Anything the person marking should know?', inp('note', '', 'text', 'maxlength="500"'), 'full')}<p class="muted small full" style="margin:0">Only staff who can see grading videos can open it. Try to keep other children out of the shot.</p><div class="full"><button class="btn pri">Send it in</button></div></form>`); },
+  'gv-use': d => { const v = S.grading_videos.find(x => x.id === d.id), t = $('#gvFb'); if (!v || !v.ai || !t) return; t.value = v.ai.feedback; t.focus(); },
+  'gv-ai': (d, b) => guard(async () => { const v = S.grading_videos.find(x => x.id === d.id); if (GD.asking) return; GD.asking = true; b.disabled = true; b.textContent = 'Claude is looking…';
+    try { const r = await DB.fn('ai', { act: 'grading', id: v.id, shots: await gvShots(await DB.gradeUrl(v.path)) }); if (!r.ok) throw new Error(r.error); audit('grading_ai', { video: v.id }); v.ai = r.ai; UI.keepScroll = true; draw(); }
+    finally { GD.asking = false; if (b.isConnected) { b.disabled = false; b.textContent = 'Ask Claude'; } } }),
+  'gv-aion': () => { if (!isOwner()) return toast(NO_PERM); const on = !gdAi(); if (on && !confirm('Still pictures of children will go to Anthropic when a teacher asks Claude about a video. Switch it on?')) return;
+    guard(async () => { await DB.upsert('settings', { key: 'grading', value: Object.assign({}, setting('grading'), { ai: on }) }, 'key'); audit('grading_ai_switch', { on }); await refresh(['settings']); }, on ? 'Switched on' : 'Switched off'); },
+  'gv-del': d => { const v = S.grading_videos.find(x => x.id === d.id); if (!v || !confirm('Delete this video? This can\'t be undone.')) return; guard(async () => { await DB.gradeDel(v.path); await DB.del('grading_videos', v.id); audit('grading_video_deleted', { video: v.id }); await load(['grading_videos']); swapTo('#/grading/videos'); draw(); }, 'Deleted'); },
+});
+FORMS.gtodo = async (f, v) => { const t = v.title.trim(); if (!t) return; await DB.insert('grading_todos', { event_id: f.dataset.id, title: t, sort: gdTodos(f.dataset.id).reduce((n, x) => Math.max(n, x.sort + 1), 0) }); await refresh(['grading_todos']); const i = $('#gtNew'); if (i) i.focus(); };
+FORMS.gvideo = async (f, v) => {
+  const en = S.event_entries.find(x => x.id === f.dataset.id), g = S.event_groups.find(x => x.id === en.group_id), file = f.video.files[0], kind = UX.video(file);
+  if (!kind) throw new Error('that file isn\'t a video the hub can play. Use an MP4 or a phone video.'); if (file.size > GV_MAX) throw new Error('that video is over 50 MB. Trim it, or film it in a lower quality.');
+  const id = crypto.randomUUID(), path = `${en.student_id}/${id}.${kind.ext}`, seconds = await gvLen(file), b = f.querySelector('.btn.pri'); b.textContent = 'Sending… keep the hub open';
+  try { await Back.uploading(DB.gradeUp(path, new Blob([file], { type: kind.type }))); } finally { b.textContent = 'Send it in'; }
+  try { await DB.insert('grading_videos', { id, student_id: en.student_id, event_id: en.event_id, skill_id: blank(v.skill), discipline: g.discipline || '', level: g.level || g.name, path, seconds, note: blank(v.note.trim()), sent_by: S.me.id, source: 'staff', uploaded: true }); } catch (e) { DB.gradeDel(path).catch(() => {}); throw e; }
+  closeModal(); await refresh(['grading_videos']); toast('Sent in to be marked');
+};
+FORMS.gmark = async (f, d) => {
+  const v = S.grading_videos.find(x => x.id === f.dataset.id), ready = d.result === 'ready', en = gvEntry(v), k = v.skill_id, has = x => x.student_id === v.student_id && x.skill_id === k;
+  await DB.update('grading_videos', v.id, { result: d.result, feedback: blank(d.feedback.trim()), marked_by: S.me.id, marked_at: new Date().toISOString() });
+  if (ready && d.ready && en && !en.ready_at) await DB.update('event_entries', en.id, { ready_at: new Date().toISOString(), ready_by: S.me.id });
+  if (ready && d.star && k && !S.student_skills.some(has)) { await DB.insert('student_skills', { student_id: v.student_id, skill_id: k, by: S.me.id, achieved_on: today() }); await load(['student_skills']); await levelDone(v.student_id, k); }
+  audit('grading_marked', { video: v.id, result: d.result }); await refresh(['grading_videos', 'event_entries']); toast('Saved');
+};
 window.HUB = { S, load, sweep, draw };
 start();
 })();
