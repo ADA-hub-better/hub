@@ -1,8 +1,8 @@
 // Ascendance Hub: the roster's bridge to Deputy.
-//  - status: is it connected, and as whom.   - sync: staff names, areas, approved leave and times people can't work; and shifts published over there.
+//  - status: is it connected, and as whom.   - sync: staff names, areas, hourly rates, approved leave and times people can't work; and shifts published over there.
 //  - push: a week's approved shifts into Deputy, not published.   - publish: publish them in Deputy, then in the hub.
 // Secrets (Supabase, Edge Functions, Secrets): DEPUTY_HOST, such as yourstudio.au.deputy.com, and DEPUTY_TOKEN. Never in the site or this repository.
-// Only someone who may review the roster can call it. It never asks Deputy for pay, and nothing about pay is stored or sent back.
+// Only someone who may review the roster can call it. Hourly rates go straight into staff_pay, which only people with roster.money can read, and are never sent back or logged.
 import { createClient, SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -63,7 +63,25 @@ async function sync(db: SupabaseClient, user: SupabaseClient) {
   const areas = units.filter((u) => u.Active !== false).map((u) => ({ id: u.Id, name: s(u.OperationalUnitName) })), had = ((await must(db.from("settings").select("value").eq("key", "roster").maybeSingle())) as Row | null)?.value ?? {};
   const one = areas.length === 1 ? areas[0].id : null, keep = (id: unknown) => areas.some((a) => a.id === id) ? id : one;
   await must(db.from("settings").upsert({ key: "roster", value: { ...had, areas, area_class: keep(had.area_class), area_other: keep(had.area_other), synced_at: now } }));
-  return { ok: true, people: rows.filter((r) => r.active).length, areas: areas.length, away: away.length };
+  // last, so that a key that may not see pay still brings in everything else
+  let rates = 0, pay_error = false; try { rates = await pay(db, link); } catch (e) { pay_error = true; console.log("deputy pay " + s((e as Error).message).slice(0, 120)); }
+  return { ok: true, people: rows.filter((r) => r.active).length, areas: areas.length, away: away.length, rates, pay_error };
+}
+
+/** Each linked person's ordinary hourly rate, from Deputy into staff_pay. Their agreement's own rate if it has one, otherwise the base rate of the pay rate it uses. */
+async function pay(db: SupabaseClient, link: Map<number, string>) {
+  const now = Date.now(), at = (a: Row) => Date.parse(s(a.StartDate)) || 0, cur = new Map<number, Row>();
+  for (const a of await all("EmployeeAgreement", { s1: { field: "Active", type: "eq", data: true } })) { // the newest one that has started
+    if (a.Active === false || at(a) > now || (a.EndDate && Date.parse(s(a.EndDate)) < now)) continue;
+    const k = Number(a.EmployeeId), b = cur.get(k); if (!b || at(a) > at(b) || (at(a) === at(b) && Number(a.Id) > Number(b.Id))) cur.set(k, a);
+  }
+  const ref = (v: unknown) => Number(v && typeof v === "object" ? (v as Row).Id : v) || 0;
+  const base = [...cur.values()].some((a) => !(Number(a.BaseRate) > 0)) ? new Map((await all("EmploymentContract")).map((c) => [Number(c.Id), ref(c.BasePayRule)])) : new Map<number, number>();
+  const ids = [...new Set(base.values())].filter(Boolean), rule = new Map((ids.length ? await all("PayRules", { s1: { field: "Id", type: "in", data: ids } }) : []).map((r) => [Number(r.Id), Number(r.HourlyRate) || 0]));
+  const rows: Row[] = [], none: string[] = [], stamp = new Date().toISOString();
+  for (const [emp, staff_id] of link) { const a = cur.get(emp), n = Math.round((Number(a?.BaseRate) || rule.get(base.get(ref(a?.Contract)) ?? 0) || 0) * 100) / 100; if (n > 0 && n <= 1000) rows.push({ staff_id, hourly: n, updated_at: stamp }); else none.push(staff_id); }
+  if (rows.length) await must(db.from("staff_pay").upsert(rows)); if (none.length) await must(db.from("staff_pay").delete().in("staff_id", none));
+  return rows.length;
 }
 
 /** One shift into Deputy. Gives back its id there. */
