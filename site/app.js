@@ -4514,7 +4514,7 @@ function ideaCard(i) {
 }
 SCREENS.ideas = () => {
   const all = (S.ideas || []).slice().sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')), boss = idBoss(), to = idTo();
-  const need = i => boss ? idOpen(i) || i.status === 'yes' && !i.event_id && i.kind === 'event' : idOpen(i) || i.status !== 'withdrawn' && (i.decided_at || '').slice(0, 10) >= addDays(today(), -30), on = all.filter(need), old = all.filter(i => !need(i));
+  const need = i => boss ? idOpen(i) || i.status === 'yes' && !i.event_id && (i.kind === 'event' || (S.events || []).some(e => e.id === (i.data || {}).show)) : idOpen(i) || i.status !== 'withdrawn' && (i.decided_at || '').slice(0, 10) >= addDays(today(), -30), on = all.filter(need), old = all.filter(i => !need(i));
   if (boss) on.sort((a, b) => (b.status === 'sent') - (a.status === 'sent')); // the ones waiting on you first
   const pick = isOwner() ? `<div class="idea-to">${field('Phone alert goes to', `<select id="ideaTo">${opt('', 'Everyone who can approve', (setting('ideas') || {}).to || '')}${S.staff.filter(p => p.active && permSet('ideas.approve', p) === 'write').map(p => opt(p.id, p.name, (setting('ideas') || {}).to)).join('')}</select>`)}</div>` : '';
   return head('Ideas', boss ? 'What teachers have asked to run or teach. Nothing goes to families from here.' : `Want to run an event or teach a new routine? Send it to ${esc(to || 'the owners')} here.`, may('ideas.ask') ? `<button class="btn ${boss ? '' : 'pri'}" data-act="idea-new" data-k="event">Run an event</button><button class="btn ${boss ? '' : 'pri'}" data-act="idea-new" data-k="routine">Teach a new routine</button>` : '') +
@@ -4535,7 +4535,7 @@ function ideaBuild(i) {
   const d = i.data || {}, k = EVB_KINDS[d.type] || EVB_KINDS.other, t = today(), days = []; let from = d.from && d.from >= t ? d.from : '';
   if (from) for (let x = from; x <= (k.multi && d.to || from) && days.length < 31; x = addDays(x, 1)) days.push(x);
   const wk = days.filter(x => dow(x) < 5), a = { kind: EVB_KINDS[d.type] ? d.type : 'other', name: i.title, days: days.length > 5 ? wk : days, themes: {}, month: from.slice(0, 7), about: i.about, notes: [i.about, i.needs && 'Needs: ' + i.needs].filter(Boolean).join('\n') };
-  ['start', 'end', 'ages', 'cap'].forEach(x => { if (d[x]) a[x] = d[x]; }); UI.evb = { a, idea: i.id, picked: true }; goTo('#/build');
+  ['start', 'end', 'ages', 'cap'].forEach(x => { if (d[x]) a[x] = d[x]; }); UI.evb = { a, idea: i.id }; goTo('#/build');
 }
 const ideaOf = d => (S.ideas || []).find(x => x.id === d.id);
 Object.assign(ACT, {
