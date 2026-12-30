@@ -154,7 +154,7 @@ const NEED = {
   'care-log@k=missing': 'care.missing', 'care-log@k=new': 'care.fresh', 'care-log@k=overdue': 'care.overdue',
   'family-new': 'families.list', 'family-edit': 'families.list', 'student-new': 'families.children', 'student-edit': 'families.children', 'photo-pick@k=students': 'families.photos', 'photo-del@k=students': 'families.photos',
   'obs-add': 'families.observations', 'obs-pic': 'families.observations', 'enrol-add': 'families.classes', 'enrol-end': 'families.classes', 'portal-copy': 'families.app:read', 'portal-new': 'families.app', 'efc-import-all': 'families.list+families.children',
-  roll: 'timetable.roll', 'roll-all': 'timetable.roll', 'roll-add': 'timetable.roll', 'roll-pick': 'timetable.roll', checkin: 'timetable.kiosk', 'class-new': 'timetable.classes', 'class-edit': 'timetable.classes',
+  roll: 'timetable.roll', 'roll-all': 'timetable.roll', 'roll-add': 'timetable.roll', 'roll-pick': 'timetable.roll', 'class-new': 'timetable.classes', 'class-edit': 'timetable.classes',
   'wl-add': 'timetable.waitlist', 'wl-offer': 'timetable.waitlist', 'wl-enrol': 'timetable.waitlist', 'wl-del': 'timetable.waitlist',
   'pass-new': 'passes.list', 'bk-again': 'passes.list', 'bk-fam': 'passes.list', 'bk-kid': 'passes.list', 'bk-prog': 'passes.list', 'bk-day': 'passes.list', 'bk-time': 'passes.list', 'bk-same': 'passes.list', 'bk-move': 'passes.list', 'ghl-pass': 'passes.list', 'web-book': 'passes.list+passes.web', 'pass-week': 'passes.list:read', 'pass-week-set': 'passes.list', join: 'passes.outcome|families.membership+families.classes+families.children+families.list', 'pass-no': 'passes.outcome', 'web-wait': 'passes.web', 'web-no': 'passes.web', 'ref-given': 'passes.referrals',
   'jf-new': 'passes.joining', 'jf-void': 'passes.joining|recommend.plans', 'jf-done': 'passes.joining|recommend.plans', 'jf-text': 'passes.joining+inbox.send|recommend.plans+inbox.send', 'jf-copy': 'passes.joining:read|recommend.plans:read', 'jf-view': 'passes.joining:read',
@@ -310,7 +310,7 @@ const locked = () => sessionStorage.getItem('kiosk-lock') === '1' ? 'kiosk' : se
 function onScreen() {
   if (!S.me || !S.me.id) return; // not signed in yet
   if (locked() && route().name !== locked()) history.replaceState({ i: TRAIL.i }, '', '#/' + locked());
-  TRAIL.h[TRAIL.i] = location.hash; closeModal('kept'); if ($('#qs')) qsClose(); UI.kq = ''; ckReset(true);
+  TRAIL.h[TRAIL.i] = location.hash; closeModal('kept'); if ($('#qs')) qsClose(); ckReset(true);
   draw();
 }
 window.addEventListener('hashchange', () => {
@@ -508,7 +508,7 @@ function tabsKeep(was) {
 function draw() {
   const r = route();
   permCss();
-  if (r.name === 'kiosk' && canOpen('kiosk')) { sessionStorage.setItem('kiosk-lock', '1'); try { localStorage.setItem('kiosk-lock', '1'); } catch (e) {} qsClose(); $('#app').innerHTML = kiosk(r.args); return; }
+  if (r.name === 'kiosk' && canOpen('kiosk')) { sessionStorage.setItem('kiosk-lock', '1'); try { localStorage.setItem('kiosk-lock', '1'); } catch (e) {} qsClose(); $('#app').innerHTML = kiosk(); return; }
   if (r.name === 'tv' && canOpen('tv')) { sessionStorage.setItem('tv-lock', '1'); qsClose(); tvStart(); return; }
   tvStop();
   const known = SCREENS[r.name] || ['kiosk', 'tv'].includes(r.name);
@@ -1020,13 +1020,13 @@ SCREENS.settings = () => {
 };
 
 // ---------- Check-in tablet ----------
-// Like AMA OS: type your name, then check in to your class, or (staff) clock in and out with your own PIN. Little ones can tap their class.
+// Like AMA OS: type your name, then check in to your class, or (staff) clock in and out with your own PIN.
 // The database checks every PIN and does the clocking (clock_board and clock_tablet in 0071).
 const K = { view: 'idle', typed: '', board: null, at: 0 };
 const ckClean = () => ({ view: 'idle', typed: '', kid: null, all: false, staff: null, pin: '', err: '', busy: false, boss: false, mgr: null, pick: '', cover: null, why: '', how: '', step: '', start: '', until: '', msg: '', sub: '' });
 Object.assign(K, ckClean());
 let ckTimer = 0, ckLoading = null;
-const ckWait = sec => { clearTimeout(ckTimer); ckTimer = setTimeout(() => { if (route().name !== 'kiosk') return; if (route().args.length) swapTo('#/kiosk'); else ckReset(); }, sec * 1000); };
+const ckWait = sec => { clearTimeout(ckTimer); ckTimer = setTimeout(() => { if (route().name === 'kiosk') ckReset(); }, sec * 1000); };
 function ckReset(quiet) { clearTimeout(ckTimer); Object.assign(K, ckClean()); if (!quiet && route().name === 'kiosk') draw(); }
 const ckGo = o => { Object.assign(K, o); ckWait(K.view === 'done' ? 8 : K.view === 'staff' ? 120 : K.view === 'thanks' ? 15 : 60); draw(); };
 /** Staff, their shifts today and who can clock others in. Asked for again when it's a minute old. */
@@ -1038,28 +1038,23 @@ const ckWords = (name, q) => { const n = String(name).toLowerCase().split(/[\s-]
 const ckMe = () => ((K.board || {}).people || []).find(p => p.id === K.staff);
 const ckFirst = n => String(n || '').trim().split(' ')[0];
 const ckSpan = c => c.a ? tOf(c.a) + ' to ' + tOf(c.b) : '';
-const ckNow = () => { const t = today(), now = nowHM(), cs = dow(t) < 6 && !closedOn(t) ? S.classes.filter(c => c.active && c.day === dow(t)) : [], soon = cs.filter(c => c.end_time.slice(0, 5) >= now && c.start_time.slice(0, 5) <= addMin(now, 90)); return { all: cs, soon: soon.length ? soon : cs }; };
+const ckNow = () => { const t = today(); return dow(t) < 6 && !closedOn(t) ? S.classes.filter(c => c.active && c.day === dow(t)) : []; };
 const ckHere = (sid, cid) => S.attendance.some(a => a.student_id === sid && a.class_id === cid && a.date === today() && a.status !== 'absent');
 /** The classes a child is in today that haven't finished, or (all) any for their age. */
-const ckClasses = s => ckNow().all.filter(c => c.end_time.slice(0, 5) >= nowHM() && (roster(c.id, today()).some(r => r.s.id === s.id) || (K.all && eligible(s, c))));
+const ckClasses = s => ckNow().filter(c => c.end_time.slice(0, 5) >= nowHM() && (roster(c.id, today()).some(r => r.s.id === s.id) || (K.all && eligible(s, c))));
 const ckName = s => `${esc(s.first)} ${esc((s.last || '')[0] || '')}.`;
 
-function kiosk([cid]) {
-  ckBoard(); const c = cid && cls(cid), keys = !c && ['idle', 'people'].includes(K.view);
+function kiosk() {
+  ckBoard(); const keys = ['idle', 'people'].includes(K.view);
   return `<div class="kio"><header><img src="img/logo.png" alt="Ascendance Academy"><span>${fmtLong(today())}</span><button class="btn" data-act="ck-staff">Staff</button></header>
-    <main>${keys ? `<input id="kname" data-input="kname" inputmode="none" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="40" placeholder="Type your name" aria-label="Type your name" value="${esc(K.typed)}">` : ''}${c ? `<div class="row between"><h1>${esc(c.name)}, ${fmtT(c.start_time)}</h1><a class="btn" href="#/kiosk">Back</a></div><input id="kq" data-input="kq" autocomplete="off" placeholder="Coming to a make-up? Search your name" value="${esc(UI.kq || '')}" aria-label="Search your name">` : ''}<div id="ckc">${ckBody(c)}</div></main>
+    <main>${keys ? `<input id="kname" data-input="kname" inputmode="none" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="40" placeholder="Type your name" aria-label="Type your name" value="${esc(K.typed)}">` : ''}<div id="ckc">${ckBody()}</div></main>
     ${keys ? `<div class="ck-kb">${['qwertyuiop', 'asdfghjkl', 'zxcvbnm'].map((r, i) => `<div>${[...r].map(k => `<button data-act="ck-key" data-k="${k}">${k.toUpperCase()}</button>`).join('')}${i === 2 ? '<button class="w" data-act="ck-key" data-k="del" aria-label="Delete">⌫</button>' : ''}</div>`).join('')}<div><button class="sp" data-act="ck-key" data-k=" ">Space</button><button class="w" data-act="ck-key" data-k="clear">Clear</button></div></div>` : ''}</div>`;
 }
 /** Only the part under the name box, so typing never loses its place. */
-function ckPaint() { const el = $('#ckc'); if (el) el.innerHTML = ckBody(route().args[0] && cls(route().args[0])); }
+function ckPaint() { const el = $('#ckc'); if (el) el.innerHTML = ckBody(); }
 function ckTyped() { const v = K.typed.replace(/\s/g, '').length > 1 ? 'people' : 'idle'; K.view = v; if (v === 'people') ckBoard(); ckPaint(); ckWait(45); }
-function ckBody(c) {
-  const t = today();
-  if (c) {
-    const q = (UI.kq || '').trim(), rs = roster(c.id, t).map(r => r.s), list = q ? rs.concat(q.length > 1 ? S.students.filter(s => s.status !== 'past' && !rs.includes(s)) : []).filter(s => ckWords(sname(s), q)) : rs;
-    return `<div class="ck-tiles">${list.map(s => `<button class="${ckHere(s.id, c.id) ? 'on' : ''}" data-act="checkin" data-s="${s.id}" data-c="${c.id}">${s.photo ? avS(s, 'big') : ''}<b>${ckName(s)}</b><small>${ckHere(s.id, c.id) ? 'Checked in. Have fun!' : esc(yearLabel(s.school_year))}</small></button>`).join('') || '<p class="ck-none">No names match. Check the spelling, or ask a teacher.</p>'}</div>`;
-  }
-  if (K.view === 'idle') { const cs = ckNow().soon; return cs.length ? `<h2>Or tap your class</h2><div class="ck-tiles">${cs.map(x => `<a href="#/kiosk/${x.id}"><b>${esc(x.name)}</b><small>${fmtT(x.start_time)}, ${esc((S._age[x.age_group] || {}).name || '')}</small></a>`).join('')}</div>` : `<p class="ck-none">${closedOn(t) ? 'The studio is closed today.' : 'No classes today.'}</p>`; }
+function ckBody() {
+  if (K.view === 'idle') return `<p class="ck-none">${closedOn(today()) ? 'The studio is closed today.' : 'Students check in to class. Staff clock in and out.'}</p>`;
   if (K.view === 'people') {
     const staff = ckFirst(K.typed).length > 2 ? ((K.board || {}).people || []).filter(p => ckWords(p.name, K.typed)).slice(0, 4) : [], ks = S.students.filter(s => s.status !== 'past' && ckWords(sname(s), K.typed)).sort((a, b) => sname(a).localeCompare(sname(b))).slice(0, 12);
     return staff.map(p => `<button class="ck-row" data-act="ck-clock" data-id="${p.id}"><span class="av">${icon('clock')}</span><span class="grow"><b>${esc(p.name)} <em>Staff</em></b><small>${esc(p.can === 'out' ? 'Clocked in' + (p.since ? ' since ' + tOf(p.since) : '') + (p.asked ? ', waiting for a manager' : '') : p.rostered ? 'Your shift: ' + ckSpan(p) : 'No shift now')}</small></span><span class="btn ${p.can === 'out' ? '' : 'pri'}">Clock ${p.can}</span></button>`).join('') +
@@ -1182,12 +1177,6 @@ const ACT = {
     modal('Add a student to this class', `<input id="rollq" data-input="rollq" placeholder="Type a name" aria-label="Student name"><div id="rollres" class="list" style="margin-top:8px"></div>`);
   },
   'roll-pick': d => guard(async () => { const s = S._students[d.s]; await markAttendance(d.s, UI.rollAdd.cid, UI.rollAdd.date, 'present', s.status === 'trial' ? 'pass' : 'makeup'); closeModal(); await refresh(['attendance', 'makeups']); }, 'Added'),
-  checkin: d => guard(async () => {
-    const s = S._students[d.s]; const reg = roster(d.c, today()).find(r => r.s.id === s.id);
-    const ex = S.attendance.find(a => a.student_id === s.id && a.class_id === d.c && a.date === today() && a.status !== 'absent');
-    if (!ex) await markAttendance(s.id, d.c, today(), 'present', reg ? reg.kind : (s.status === 'trial' ? 'pass' : 'makeup'));
-    UI.kq = ''; await load(['attendance', 'makeups']); draw(); toast(`Welcome, ${s.first}!`); ckWait(8);
-  }),
   'copy-link': d => { navigator.clipboard.writeText(signUrl(d.token)).then(() => toast('Link copied'), () => prompt('Copy this link', signUrl(d.token))); },
   'task-new': d => modal('Add a to-do', `<form class="form" data-form="task" data-f="${d.f || ''}">${field('What needs doing', inp('title', '', 'text', 'required'), 'full')}${field('Due', inp('due', today(), 'date'))}${field('For', `<select name="assigned_to">${opt('', 'Anyone')}${S.staff.filter(s => s.active).map(s => opt(s.id, s.name)).join('')}</select>`)}<div class="full"><button class="btn pri">Add</button></div></form>`),
   'task-done': (d, el) => guard(async () => { await DB.update('tasks', d.id, { done: el.checked, done_at: el.checked ? new Date().toISOString() : null }); await refresh(['tasks']); }),
@@ -1561,7 +1550,6 @@ document.addEventListener('input', e => {
   if (!k) return;
   if (k === 'famQ') { UI.famQ = el.value; draw(); }
   if (k === 'lnQ') { UI.lnQ = el.value; draw(); }
-  if (k === 'kq') { UI.kq = el.value; ckPaint(); }
   if (k === 'kname') { K.typed = el.value; ckTyped(); }
   if (k === 'rollq') $('#rollres').innerHTML = pickList(el.value, 'roll-pick');
   if (k === 'pickq') $('#pickres').innerHTML = pickList(el.value, 'pick-go');
@@ -2152,7 +2140,7 @@ Object.assign(ACT, {
   'ck-set': d => ckGo({ [d.k]: d.v, pin: '', err: '' }),
   'ck-pad': d => ckDigit(d.k),
   'ck-send': () => ckSend(),
-  'ck-staff': () => { if (route().args.length) swapTo('#/kiosk'); const set = String(S.studio.kiosk_pin || '').trim(); if (!set) ckBoard(true); ckGo({ ...ckClean(), view: set ? 'gate' : 'staff' }); }
+  'ck-staff': () => { const set = String(S.studio.kiosk_pin || '').trim(); if (!set) ckBoard(true); ckGo({ ...ckClean(), view: set ? 'gate' : 'staff' }); }
 });
 
 // ---------- kiosk lock: children can't leave the check-in screen ----------

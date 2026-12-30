@@ -143,9 +143,6 @@ input:focus,select:focus,textarea:focus,.btn:focus-visible{outline:2px solid var
 .kio .btn{min-height:46px}.ck-none{color:var(--ink-2);text-align:center;padding:24px 10px;font-size:17px}
 .ck-row{display:flex;align-items:center;gap:14px;width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line-2);border-radius:12px;padding:13px 16px;margin:0 0 10px}
 button.ck-row{cursor:pointer}.ck-row b{display:block;font-size:18px}.ck-row small{font-size:14px;color:var(--ink-2)}.ck-row em{font-style:normal;font-size:12px;font-weight:700;background:var(--brand-soft);color:var(--brand-2);border-radius:6px;padding:2px 7px;margin-left:6px}
-.ck-tiles{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(185px,1fr))}
-.ck-tiles>:is(a,button){background:var(--panel);border:1px solid var(--line-2);color:var(--ink);border-radius:12px;padding:15px;font:inherit;text-align:left;text-decoration:none;cursor:pointer}
-.ck-tiles b{display:block;font-size:17px}.ck-tiles small{font-size:14px;color:var(--ink-2)}.ck-tiles .on{background:var(--ok-soft);border-color:var(--ok)}.ck-tiles .av.big{width:64px;height:64px;margin:0 0 8px;display:block;border-radius:50%}
 .ck-big{text-align:center;padding:36px 16px}.ck-big p{font-size:19px;color:var(--ink-2);margin:0 0 20px}.ck-big.done h1{color:var(--ok)}.ck-big.stop h1{color:var(--err)}
 .ck-foot{justify-content:center;margin-top:14px}
 .ck-pad{max-width:440px;margin:0 auto;text-align:center}.ck-pad>p{font-size:17px;color:var(--ink-2);margin:0 0 14px}.ck-pad>.btn{display:block;width:100%;margin:10px 0 0}.ck-pad .f{text-align:left;margin:0 0 12px}.ck-pad select{font-size:18px;padding:12px}.ck-pad>p.err-t{color:var(--err);min-height:24px;margin:0 0 8px}
