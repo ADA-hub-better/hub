@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Puts the committed work live in two steps: the new files in site/a and site/fonts first, then the pages that ask for them.
+# Runs every test, then puts the committed work live in two steps: the new files in site/a and site/fonts first, then the pages that ask for them.
 set -euo pipefail
 cd "$(dirname "$0")/.."; url=https://hub.ascendance-online.com; [ -z "$(git status --porcelain)" ] || { echo "Commit first."; exit 1; }
-node tools/build.mjs check; git fetch -q origin main; git merge-base --is-ancestor origin/main HEAD || { echo "main has work this branch lacks."; exit 1; }
+latest() { git fetch -q origin main; git merge-base --is-ancestor origin/main HEAD || { echo "main has work this branch lacks."; exit 1; }; }
+node tools/build.mjs check; latest; head=$(git rev-parse HEAD)
+node tools/test.mjs || { echo "Tests failed. Nothing was released."; exit 1; }
+[ "$(git rev-parse HEAD)" = "$head" ] && [ -z "$(git status --porcelain)" ] || { echo "The code changed while the tests ran. Nothing was released."; exit 1; }; latest
 sum() { sha256sum | cut -c1-16; }
 waitfor() { for _ in $(seq 60); do [ "$(curl -s "$url/$1" | sum)" = "$(sum < "site/$2")" ] && return; sleep 3; done; echo "$1 is not live yet; stopped."; exit 1; }
 if ! git diff --quiet origin/main HEAD -- site/a site/fonts site/_headers; then
