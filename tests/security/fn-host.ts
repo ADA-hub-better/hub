@@ -32,6 +32,8 @@ globalThis.fetch = async (i: string | URL | Request, o?: RequestInit) => {
   }
   if (u.host === "services.leadconnectorhq.com" && (u.pathname.startsWith("/calendars/") || u.pathname.endsWith("/appointments"))) { // a small pretend GHL calendar
     const b = r.method === "GET" || r.method === "DELETE" ? {} : await r.json(), id = u.pathname.split("/").pop()!; if (r.method !== "GET") sent.push({ cal: r.method, id: r.method === "POST" ? undefined : id, ...b });
+    if (r.method === "GET" && /^\/calendars\/cal-/.test(u.pathname)) return Response.json({ calendar: { id, teamMembers: id === "cal-c" ? [{ userId: "u-only" }] : [{ userId: "u-other" }, { userId: "u-" + id, isPrimary: true }] } });
+    if (b.ignoreFreeSlotValidation && (r.method === "POST" || b.calendarId) && !b.assignedUserId) return Response.json({ message: "assignedUserId is required on a team calendar when ignoreFreeSlotValidation is true." }, { status: 422 });
     if (r.method === "GET") return Response.json(u.pathname === "/calendars/" ? { calendars: [{ id: "cal-b", name: "Passes" }, { id: "cal-a", name: "Free trials" }, { id: "cal-x", name: "Old", isActive: false }] } : { events: [...events].filter(([, e]) => u.pathname.includes(e.contactId)).map(([id, e]) => ({ id, ...e })) });
     if (r.method === "POST") { if (b.title.startsWith("Nope")) return Response.json({ message: "no" }, { status: 422 }); const n = "ev-" + (events.size + 1); events.set(n, b); if (b.title.startsWith("Lost")) return Response.json({}, { status: 502 }); return Response.json({ id: n }); }
     if (!events.has(id)) return Response.json({ message: "not found" }, { status: 404 }); if (r.method === "DELETE") events.delete(id); else Object.assign(events.get(id)!, b); return Response.json({ id });

@@ -309,6 +309,11 @@ async function calendarList() {
   const r = await call("GET", "/calendars/" + qs({ locationId: LOC }));
   return { code: r.code, list: ((r.body.calendars ?? []) as Row[]).filter((c) => c.isActive !== false).map((c) => ({ id: s(c.id), name: s(c.name) })).sort((a, b) => a.name.localeCompare(b.name)) };
 }
+/** Who a calendar's bookings belong to: its main team member. GHL refuses a booking on a team calendar without one. */
+async function calendarMember(cal: string): Promise<string | undefined> {
+  const team = (((await get("/calendars/" + encodeURIComponent(cal))).calendar as Row | undefined)?.teamMembers ?? []) as Row[];
+  return s((team.find((m) => m.isPrimary) ?? team[0])?.userId) || undefined;
+}
 async function calendarTick(db: SupabaseClient) {
   const kept = await setting(db, "ghl_cals"); // a copy of the names, twice a day, to check each program's calendar is still there
   if (Date.now() - Number(kept.at ?? 0) > 12 * 3600e3) { const c = await calendarList(); await putSetting(db, "ghl_cals", { at: Date.now(), code: c.code, list: c.code === 200 ? c.list : kept.list ?? [] }); }
@@ -326,13 +331,13 @@ async function calendarTick(db: SupabaseClient) {
         let id = "";
         if (d.tries) { const had = await get(`/contacts/${cid}/appointments`, {}, "2021-07-28"); id = s(((had.events ?? []) as Row[]).find((x) => s(x.calendarId) === d.cal && s(x.title) === title && !x.deleted && !/cancel/i.test(s(x.appointmentStatus)))?.id); }
         if (!id) { // the hub has already checked the class has room, so GHL's own opening hours don't decide. toNotify false: GHL sends the family nothing
-          const r = await call("POST", EV, { calendarId: d.cal, locationId: LOC, contactId: cid, startTime: sydIso(new Date(d.start_at)), endTime: sydIso(new Date(s(d.end_at))), title, appointmentStatus: "confirmed", ignoreDateRange: true, ignoreFreeSlotValidation: true, toNotify: false });
+          const r = await call("POST", EV, { calendarId: d.cal, assignedUserId: await calendarMember(s(d.cal)), locationId: LOC, contactId: cid, startTime: sydIso(new Date(d.start_at)), endTime: sydIso(new Date(s(d.end_at))), title, appointmentStatus: "confirmed", ignoreDateRange: true, ignoreFreeSlotValidation: true, toNotify: false });
           id = s(r.body.id ?? (r.body.appointment as Row | undefined)?.id); if (r.code >= 300 || !id) throw new Error(`GHL ${r.code}: ${r.text}`);
         }
         await done("on", id, cid); out.booked++;
       } else {
         const id = encodeURIComponent(s(d.event_id)), r = d.act === "remove" ? await call("DELETE", "/calendars/events/" + id)
-          : await call("PUT", `${EV}/${id}`, d.act === "cancel" ? { appointmentStatus: "cancelled", toNotify: false } : { calendarId: d.cal ?? undefined, startTime: sydIso(new Date(d.start_at)), endTime: sydIso(new Date(s(d.end_at))), title, appointmentStatus: "confirmed", ignoreDateRange: true, ignoreFreeSlotValidation: true, toNotify: false });
+          : await call("PUT", `${EV}/${id}`, d.act === "cancel" ? { appointmentStatus: "cancelled", toNotify: false } : { ...(d.act === "move" && d.cal ? { calendarId: d.cal, assignedUserId: await calendarMember(d.cal) } : {}), startTime: sydIso(new Date(d.start_at)), endTime: sydIso(new Date(s(d.end_at))), title, appointmentStatus: "confirmed", ignoreDateRange: true, ignoreFreeSlotValidation: true, toNotify: false });
         if (r.code === 404) await done(d.act === "move" ? "new" : "off", d.act === "move" ? null : d.event_id, d.contact_id); // someone deleted it in GHL: a changed booking goes in again
         else if (r.code >= 300) throw new Error(`GHL ${r.code}: ${r.text}`);
         else await done(d.act === "move" ? "on" : "off", d.event_id, d.contact_id);

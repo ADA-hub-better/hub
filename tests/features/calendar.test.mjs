@@ -21,7 +21,7 @@ after(() => p?.kill());
 test('nothing goes in until a calendar is chosen', async () => { set({}); add('Early', { date: '2020-01-06' }); add('Kit'); assert.equal((await tick()).length, 0); });
 test('a free trial goes in once, at the class time in Sydney, and GHL texts nobody', async () => {
   set({ cals: { shining: 'cal-a', future: 'cal-b' }, cal_one: 'old', cal_pass: 'old' }); const [x, ...more] = await tick(); assert.equal(more.length, 0, 'one booking, and none from the past');
-  assert.equal(x.cal, 'POST'); assert.equal(x.calendarId, 'cal-a'); assert.equal(x.title, `Kit - ${T[0]} (free trial)`); assert.ok(x.startTime.startsWith(`${D}T${T[1]}:00+1`), x.startTime); assert.ok(x.endTime.startsWith(`${D}T${T[2]}:00+1`)); assert.equal(x.toNotify, false); assert.equal(x.appointmentStatus, 'confirmed'); assert.ok(x.contactId);
+  assert.equal(x.cal, 'POST'); assert.equal(x.calendarId, 'cal-a'); assert.equal(x.title, `Kit - ${T[0]} (free trial)`); assert.ok(x.startTime.startsWith(`${D}T${T[1]}:00+1`), x.startTime); assert.ok(x.endTime.startsWith(`${D}T${T[2]}:00+1`)); assert.equal(x.toNotify, false); assert.equal(x.appointmentStatus, 'confirmed'); assert.ok(x.contactId); assert.equal(x.assignedUserId, 'u-cal-a', 'the calendar\'s main team member');
   assert.equal((await tick()).length, 0, 'not twice'); });
 test('a class pass goes in once it is paid, or straight away when it is paid at the studio', async () => {
   const id = add('Payer', { kind: 'pass', pay: 'pending' }); add('Studio', { kind: 'pass', pay: 'studio' }); add('Waiter', { kind: 'pass', wait: true }); add('Unsure', { kind: 'pass', cls: null });
@@ -50,6 +50,6 @@ test('each program has its own calendar; in a class for several, the school year
   const mixed = sql("select id from classes where active and age_group='futureall' order by id limit 1"), d = sql(`select d::date from classes c, generate_series(syd_today()+7, syd_today()+13, '1 day') d where c.id='${mixed}' and extract(isodow from d)-1 = c.day`);
   const go = (n, y) => { const id = add(n); sql(`update pass_requests set class_id='${mixed}', start_date='${d}', school_year='${y}' where id='${id}'`); return id; };
   go('Seven', '7'); const id = go('Ten', '10'); let r = await tick(); assert.deepEqual(r.map(x => [x.title.split(' ')[0], x.calendarId]), [['Seven', 'cal-b']], 'All Stars has no calendar chosen, so Ten waits');
-  set({ cals: { shining: 'cal-a', future: 'cal-b', all: 'cal-c' } }); [r] = await tick(); assert.equal(r.calendarId, 'cal-c');
-  sql(`update pass_requests set class_id='${C}', start_date='${D}' where id='${id}'`); [r] = await tick(); assert.deepEqual([r.cal, r.calendarId], ['PUT', 'cal-a'], 'changed to a Shining Stars class, so it changes calendar too'); });
+  set({ cals: { shining: 'cal-a', future: 'cal-b', all: 'cal-c' } }); [r] = await tick(); assert.deepEqual([r.calendarId, r.assignedUserId], ['cal-c', 'u-only']);
+  sql(`update pass_requests set class_id='${C}', start_date='${D}' where id='${id}'`); [r] = await tick(); assert.deepEqual([r.cal, r.calendarId, r.assignedUserId], ['PUT', 'cal-a', 'u-cal-a'], 'changed to a Shining Stars class, so it changes calendar too'); });
 test('the timer keeps a copy of the calendar names', () => assert.equal(sql("select value->'list' from settings where key='ghl_cals'"), '[{"id": "cal-a", "name": "Free trials"}, {"id": "cal-b", "name": "Passes"}]'));
