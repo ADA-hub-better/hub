@@ -9,4 +9,4 @@ ln-retry perm-sw perm-area perm-bulk perm-reset acc-open staff-boss pin-mine pin
 tt-disc pass-tab mem-hist set-tab prog-tab prog-disc r-week h-from jf-terms jt-add jt-del jt-save
  obs-all obs-retry obs-picdel fam-sec fam-kid
 tk-open tk-by
-ro-view ro-day ro-checks ro-fix
+ro-view ro-day ro-checks ro-fix ro-who
