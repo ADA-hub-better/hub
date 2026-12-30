@@ -793,7 +793,7 @@ const bkNames = k => { if (k.web && k.name === k.web.name) return { first: k.web
 /** The days this child can come in the next four weeks the studio is open, with the classes on each: right age, right style, studio open, not started yet. */
 function bkDays(k) {
   const g = groupsFor(k.year) || [], t = today(), now = nowHM(), out = [];
-  for (let i = 0, open = 0; i <= 62 && open < 28; i++) { const d = addDays(t, i); if (closedOn(d)) continue; open++;
+  for (let i = 0, open = 0; i <= 126; i++) { const d = addDays(t, i); if ((i > 62 || open >= 28) && !(k.far && d <= k.far)) break; if (closedOn(d)) continue; open++; // further ahead when they asked for a later day on the website
     const cs = S.classes.filter(c => c.active && c.day === dow(d) && g.includes(c.age_group) && (!k.prog || c.program_id === k.prog) && (i || c.start_time.slice(0, 5) > now)).sort((a, b) => a.start_time.localeCompare(b.start_time));
     if (cs.length) out.push({ d, cs }); }
   return out;
@@ -850,16 +850,16 @@ SCREENS.trial = () => {
     <div class="hf-foot"><button class="btn pri" id="bkGo">${BK.ask ? 'Book anyway' : 'Book the trial'}</button><p id="bkMsg" class="small ${BK.ask ? 'hf-warn' : ''}" style="margin:8px 0 0" role="status">${esc(BK.ask || '')}</p></div></form>`;
 };
 function bkDraw() { const at = [...document.querySelectorAll('.bk-days')].map(x => x.scrollLeft); UI.keepScroll = true; draw(); document.querySelectorAll('.bk-days').forEach((x, i) => { x.scrollLeft = at[i] || 0; const on = x.querySelector('[aria-pressed=true]'); if (!on) return; const p = on.getBoundingClientRect(), q = x.getBoundingClientRect(); if (p.left < q.left || p.right > q.right) x.scrollLeft += p.left - q.left - 8; }); }
-/** A free trial booked on the website: the same screen, filled in. Children sent by the same parent come together. */
+/** A free trial or class pass booked on the website: the same screen, filled in. Children sent by the same parent come together. */
 function bkWeb(id) {
-  const one = S.pass_requests.find(x => x.id === id), rs = webNew().filter(r => r.kind === 'one' && m9(r.mobile) === m9(one.mobile)).sort((a, b) => a.created_at.localeCompare(b.created_at)).slice(0, 4), r = rs[0], f = famBy9(m9(r.mobile));
-  bkReset(); BK.fid = f ? f.id : ''; BK.web = r; BK.v = { parent_first: r.parent_first, parent_last: r.parent_last || '', mobile: r.mobile, email: r.email || '', consent: !!r.consent_at, source: r.referrer_family_id ? 'Friend or family' : r.source || 'Website' };
+  const one = S.pass_requests.find(x => x.id === id), rs = webNew().filter(r => (r.kind === 'one') === (one.kind === 'one') && m9(r.mobile) === m9(one.mobile)).sort((a, b) => a.created_at.localeCompare(b.created_at)).slice(0, 4), r = rs[0], f = famBy9(m9(r.mobile));
+  bkReset(); BK.fid = f ? f.id : ''; BK.web = r; BK.kind = one.kind === 'one' ? 'one' : 'pass'; BK.v = { parent_first: r.parent_first, parent_last: r.parent_last || '', mobile: r.mobile, email: r.email || '', consent: !!r.consent_at, source: r.referrer_family_id ? 'Friend or family' : r.source || 'Website' };
   BK.kids = rs.map(r => { const last = r.child_last || (f ? f.parent_last : r.parent_last) || '', name = (r.child_first + ' ' + last).trim(), s = f && kids(f.id).find(x => sname(x).toLowerCase() === name.toLowerCase()), k = bkKid(s), c = cls(r.class_id);
-    Object.assign(k, { req: r.id, photo: r.photo_ok, web: { first: r.child_first, last, name }, year: r.school_year || k.year, medical: r.medical || '', prog: c ? c.program_id : '', day: r.start_date || '' }); if (!s) k.name = name;
+    Object.assign(k, { req: r.id, photo: r.photo_ok, web: { first: r.child_first, last, name }, year: r.school_year || k.year, medical: r.medical || '', far: r.start_date || '', prog: c ? c.program_id : '', day: r.start_date || '' }); if (!s) k.name = name;
     if (c && bkDays(k).some(x => x.d === r.start_date && x.cs.some(y => y.id === c.id))) Object.assign(k, { cls: c.id, date: r.start_date }); return k; });
   goTo('#/trial');
 }
-const bkKeep = (was, k) => was && was.req ? Object.assign(k, { req: was.req, photo: was.photo, web: was.web, name: k.name || was.web.name, year: k.year || was.year, medical: was.medical, prog: was.prog, day: was.day, cls: was.cls, date: was.date }) : k;
+const bkKeep = (was, k) => was && was.req ? Object.assign(k, { req: was.req, photo: was.photo, far: was.far, web: was.web, name: k.name || was.web.name, year: k.year || was.year, medical: was.medical, prog: was.prog, day: was.day, cls: was.cls, date: was.date }) : k;
 function bkOpen(fid) {
   const f = fid && S._families[fid];
   if (f || BK.done || BK.move || BK.web) bkReset();
@@ -2418,7 +2418,7 @@ Object.assign(ACT, {
     <input readonly id="adOut" onclick="this.select()" aria-label="Link for this ad" style="margin-top:10px"><div class="row" style="margin-top:10px"><button class="btn" data-act="ad-copy">Copy ad link</button></div>`, { nofocus: true }); adLink(); },
   'ad-copy': () => { const x = $('#adLink [name=ad]'); if (!x.value.trim()) return UX.bad($('#adLink'), [[x, 'Give this ad a name first.']]); copyText($('#adOut').value, 'Ad link copied'); },
   'copy-url': d => copyText(d.u),
-  'web-book': d => { const r = S.pass_requests.find(x => x.id === d.id); if (r.kind === 'one') return bkWeb(r.id); passForm({ req: r.id, parent_first: r.parent_first, parent_last: r.parent_last || '', mobile: r.mobile, email: r.email || '', consent: r.consent_at, source: r.referrer_family_id ? 'Friend or family' : (r.source || 'Website'), first: r.child_first, last: r.child_last || '', school_year: r.school_year || '', medical: r.medical || '', pass_start: r.start_date, first_class_id: r.class_id }); },
+  'web-book': d => bkWeb(d.id),
   'web-wait': d => guard(async () => {
     const r = S.pass_requests.find(x => x.id === d.id), f = famBy9(m9(r.mobile));
     await DB.insert('waitlist', { class_id: r.class_id, family_id: f ? f.id : null, name: r.child_first + ' ' + (r.child_last || r.parent_last || ''), mobile: r.mobile, note: `Website booking. Parent ${r.parent_first}${r.school_year ? ', ' + yearLabel(r.school_year) : ''}` });

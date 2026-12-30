@@ -288,11 +288,12 @@
         save(); return { ok: true };
       }
       if (n === 'pass_request') {
-        const p = a.p || {}; if (p.website) return { ok: true };
-        if (!String(p.parent_first || '').trim() || String(p.mobile || '').replace(/\D/g, '').length < 9 || !String(p.child_first || '').trim()) throw new Error('Please fill in your name, mobile and your child\'s name.');
-        const ref = p.ref ? D.families.find(f => f.referral_code === String(p.ref).toUpperCase()) : null, c = D.classes.find(x => x.id === p.class_id);
-        D.pass_requests.push({ id: uid(), parent_first: p.parent_first.trim(), parent_last: (p.parent_last || '').trim() || null, mobile: p.mobile.trim(), email: p.email || null, child_first: p.child_first.trim(), child_last: (p.child_last || '').trim() || null, school_year: p.school_year || null, consent_at: p.consent ? now() : null, consent_v: p.consent_v || null, medical: p.medical || null, class_id: c ? c.id : null, start_date: p.start_date || null, source: p.source || null, utm: p.utm ? ['source', 'medium', 'campaign', 'content'].map(k => p.utm[k]).filter(Boolean).join(' / ') : null, ref_code: p.ref || null, referrer_family_id: ref ? ref.id : null, note: p.note || null, status: 'new', family_id: null, created_at: now() });
-        save(); return { ok: true, full: !!c && regulars(c.id) >= c.capacity };
+        const p = a.p || {}, ks = p.kids || [{ first: p.child_first, last: p.child_last, year: p.school_year, medical: p.medical, class_id: p.class_id, date: p.start_date }]; if (p.website) return { ok: true };
+        if (!String(p.parent_first || '').trim() || String(p.mobile || '').replace(/\D/g, '').length < 9 || ks.some(k => !String(k.first || '').trim())) throw new Error('Please fill in your name, mobile and your child\'s name.');
+        const ref = p.ref ? D.families.find(f => f.referral_code === String(p.ref).toUpperCase()) : null, yn = v => v === 'true' ? true : v === 'false' ? false : null; let full = false;
+        ks.forEach(k => { const c = D.classes.find(x => x.id === k.class_id); if (c && regulars(c.id) >= c.capacity) full = true;
+          D.pass_requests.push({ id: uid(), kind: 'pass', parent_first: p.parent_first.trim(), parent_last: (p.parent_last || '').trim() || null, mobile: p.mobile.trim(), email: p.email || null, child_first: k.first.trim(), child_last: (k.last || '').trim() || null, school_year: k.year || null, consent_at: p.consent ? now() : null, consent_v: p.consent_v || null, medical: k.medical || null, class_id: c ? c.id : null, start_date: k.date || null, source: p.source || null, utm: p.utm ? ['source', 'medium', 'campaign', 'content'].map(x => p.utm[x]).filter(Boolean).join(' / ') : null, ref_code: p.ref || null, referrer_family_id: ref ? ref.id : null, note: p.note || null, photo_ok: yn(p.photo_ok), marketing_ok: yn(p.marketing_ok), status: 'new', family_id: null, created_at: now() }); });
+        save(); return { ok: true, full };
       }
       if (n === 'portal_get') {
         const f = famByTok(a.p_token); if (!f) return null;

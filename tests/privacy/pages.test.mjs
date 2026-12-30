@@ -1,5 +1,5 @@
 // The privacy parts of the pages at phone size, in the demo with made-up people.
-import { describe, it, before, after } from 'node:test'; import assert from 'node:assert/strict'; import { createRequire } from 'node:module'; import { readFileSync } from 'node:fs'; import { serve } from '../serve.mjs';
+import { describe, it, before, after } from 'node:test'; import assert from 'node:assert/strict'; import { createRequire } from 'node:module'; import { readFileSync } from 'node:fs'; import { serve } from '../serve.mjs'; import { toDetails, fillDetails } from '../booking.mjs';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 let b, web; before(async () => { web = await serve(); b = await chromium.launch(); }); after(async () => { await b?.close(); web?.close(); });
 const demo = p => p.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('ascendance-hub-demo'))))), SHOT = process.env.SHOTS;
@@ -14,9 +14,9 @@ const text = (p, s = 'body') => p.locator(s).innerText();
 describe('privacy pages', { concurrency: 4 }, () => {
 it('every form links to the privacy page', () => { for (const f of ['book', 'e', 'enrol', 'spot']) assert.match(readFileSync(new URL(`../../site/${f}/index.html`, import.meta.url), 'utf8'), /\/a\/parent\.\w+\.js/); assert.match(readFileSync(new URL('../../site/parent.js', import.meta.url), 'utf8'), /show = html => .*privacy\(/); for (const f of ['sign', 'unsub']) assert.match(readFileSync(new URL(`../../site/${f}/index.html`, import.meta.url), 'utf8'), /href=\\?"\.\.\/privacy\//); });
 phone('the class pass form needs the parent tick, and has no birthday or suburb', async p => {
-  await p.goto(web.url + '/book/?demo=1'); await p.fill('[name=child_first]', 'Kit'); await p.selectOption('[name=school_year]', '2'); await p.fill('[name=parent_first]', 'Cat'); await p.fill('[name=mobile]', '0422000001');
+  await p.goto(web.url + '/book/?demo=1'); await toDetails(p); await fillDetails(p, { mobile: '0422000001', consent: false });
   assert.equal(await p.locator('[name=dob],[name=suburb]').count(), 0); assert.equal(await p.isChecked('[name=consent]'), false); await p.click('button.big'); assert.match(await text(p, '#msg'), /parent or guardian/); await p.locator('.consent').scrollIntoViewIfNeeded(); await p.shot('book');
-  await p.reload(); assert.equal(await p.inputValue('[name=child_first]'), 'Kit'); assert.equal(await p.isChecked('[name=consent]'), false, 'the tick is never filled in for them');
+  await p.reload(); await p.waitForSelector('#f'); assert.equal(await p.inputValue('#name0'), 'Kit'); assert.equal(await p.isChecked('[name=consent]'), false, 'the tick is never filled in for them');
   await p.check('[name=consent]'); await p.click('button.big'); await p.waitForSelector('.done'); const r = (await demo(p)).pass_requests.at(-1); assert.ok(r.consent_at); assert.equal(r.consent_v, '2026-12-29'); });
 phone('the event form asks yes or no to photos, with nothing chosen for them', async p => {
   let got; await p.route('**/rest/v1/rpc/**', async r => { const n = r.request().url().split('/').pop(); if (n === 'event_book') got = r.request().postDataJSON().p; await r.fulfill({ json: n === 'event_public' ? { name: 'Test Camp', live: true, pay: false, details: {}, sessions: [{ id: 's1', name: 'Day 1', date: '2027-01-10', fee: 80, left: 5 }], studio: {} } : { ok: true, ref: 'X1', total: 80 } }); });
