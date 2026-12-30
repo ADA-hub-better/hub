@@ -6,7 +6,9 @@ const psql = sql => new Promise(res => { const p = spawn('psql', ['-XqAt', '-v',
 const as = who => who === 'db' ? 'reset role; reset request.jwt.claims;' : who === 'anon' ? `set local role anon; set local request.jwt.claims = '{"role":"anon"}';` : `set local role authenticated; set local request.jwt.claims = '${JSON.stringify({ role: 'authenticated', sub: WHO[who] })}';`;
 const run = steps => psql('begin; ' + steps.map(([w, q]) => as(w) + ' ' + q + ';').join('\n') + ' rollback;');
 const last = async (...s) => { const r = await run(s); assert.ok(r.ok, r.err); return r.out.split('\n').pop(); }, refused = async (re, ...s) => { const r = await run(s); assert.equal(r.ok, false, 'it was allowed: ' + r.out); assert.match(r.err, re); };
-before(() => execFileSync(fileURLToPath(new URL('../security/db.sh', import.meta.url)), { env, stdio: 'inherit' }));
+before(() => { execFileSync(fileURLToPath(new URL('../security/db.sh', import.meta.url)), { env, stdio: 'inherit' });
+  // a joining form shows prices, so it needs See prices as well (tests/security/money.test.mjs checks what happens without)
+  execFileSync('psql', ['-Xq', '-c', `insert into settings values ('access', '{"money.prices":{"admin":"read","desk":"read","teacher":"read"}}')`], { env }); });
 const ANN = 'a'.repeat(64), BOB = 'b'.repeat(64), AVA = U('c1'), BEN = U('c2'), F1 = U('f1'), J = o => `'${JSON.stringify(o).replace(/'/g, "''")}'`;
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
