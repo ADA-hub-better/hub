@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What's on this year · Ascendance Academy</title>
+<meta name="description" content="Every date for the year at Ascendance Academy, Caringbah: shows, exams, holiday camps, workshops and the days the studio is closed.">
+<link rel="icon" href="../img/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fsnholfgynnksapwqpyx.supabase.co" crossorigin>
+<script>try{const t=localStorage.getItem('ada-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<script src="/a/config.c1ec9228.js" defer></script>
+<script src="/a/ui.966f10d7.js" defer></script>
+<script src="/a/pub.7dba512a.js" defer></script>
+<script src="/a/parent.1f17456f.js" defer></script>
+<script src="/a/calendar.843a8d76.js" defer></script>
+<link rel="stylesheet" href="/a/app.ad56723f.css">
+<link rel="stylesheet" href="/a/parent.ba6a5df8.css">
+<link rel="stylesheet" href="/a/calendar.3d0a9cf9.css">
+<link rel="preload" href="/fonts/fredoka-v17-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+.wrap{max-width:1120px;padding:20px 16px 64px}.wrap img.logo{height:52px;margin:0 0 16px;display:block}
+.top{display:grid;gap:16px;margin-bottom:20px}.top h1{font:500 32px/1.1 Fredoka,Inter,sans-serif;margin:0 0 8px}.top>div>p{margin:0;color:var(--ink-2);font-size:16px;max-width:46ch}
+.next{display:flex;border-radius:20px;overflow:hidden;background:var(--panel);border:1px solid var(--line)}.next img{width:34%;min-height:150px;object-fit:cover;flex:none}.next>div{padding:16px 20px;flex:1;align-self:center}
+.next small{font-size:14px;color:var(--ink-2)}.next h2{font:500 22px/1.2 Fredoka,Inter,sans-serif;margin:2px 0 4px}.next p{margin:0 0 12px}.next .btn{min-height:44px}
+.bar2{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.yr{display:flex;align-items:center;gap:4px}.yr b{font:500 24px/1 Fredoka,Inter,sans-serif;padding:0 8px;font-variant-numeric:tabular-nums}.yr button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line-2);background:var(--panel);color:var(--brand-2);cursor:pointer;display:grid;place-items:center}.yr button:disabled{opacity:.35;cursor:default}.yr svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bar2 .cal-k{flex-basis:100%}.bar2 .btn{min-height:44px}.jump{display:none}.early{margin:0 0 16px;min-height:44px}
+dialog{border:0;border-radius:20px;padding:24px;width:min(100% - 24px,480px);max-height:min(88vh,720px);background:var(--panel);color:var(--ink);box-shadow:0 20px 60px rgb(20 8 40/.35)}dialog::backdrop{background:rgb(20 8 40/.5)}
+dialog h2{font:500 25px/1.15 Fredoka,Inter,sans-serif;margin:2px 44px 12px 0}dialog .x{position:absolute;right:12px;top:12px;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--ink-2);font-size:26px;line-height:1;cursor:pointer}dialog .k{color:var(--ink-2);font-size:14px}
+dialog .txt{white-space:pre-line;margin:0 0 16px;font-size:16px}dialog .acts2{display:grid;gap:8px}dialog .btn{min-height:48px;font-size:16px}dialog .ln{border-top:1px solid var(--line);border-radius:0;min-height:48px}
+.live{color:var(--ink-3);font-size:14px;margin:20px 0 0;text-align:center}
+@media (min-width:860px){.wrap{padding-top:32px}.top{grid-template-columns:1fr 1.15fr;align-items:center;gap:32px;margin-bottom:28px}.top h1{font-size:44px}}
+@media (max-width:640px){[data-act=print]{display:none}.jump{display:flex;gap:2px;position:sticky;top:0;z-index:5;margin:0 -16px 16px;padding:6px 10px;background:var(--bg);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}.jump a{flex:1 0 auto;min-width:44px;min-height:44px;display:grid;place-items:center;border-radius:10px;font-weight:500;text-decoration:none;color:var(--brand-2)}.cal-k{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:2px 16px;scrollbar-width:none}.cal-k button{white-space:nowrap;flex:none}}
+@media print{.wrap{padding:0;max-width:none}.wrap img.logo{height:26px;margin:0 0 4px}.top{display:block;margin:0 0 4px}.top h1{font-size:16px;margin:0}.top p,.next,.foot{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap" id="root"><p class="muted">Loading…</p></div>
+<div id="said" class="hp" aria-live="polite"></div>
+<dialog id="dlg" aria-labelledby="dlg-t"></dialog>
+<script type="module">
+// The studio's year for families. Asks calendar_public() for changes every 15 seconds while it is on screen; the answer is a few bytes unless something
+// changed. It only ever gets dates staff have marked for families.
+const { esc, qs, STAR } = P, $ = s => document.querySelector(s), EVERY = 15000;
+let D = null, year = 0, off = [], early = false, flash = [], asking = false, failed = 0;
+const byId = id => D.items.find(i => i.id === id), upcoming = () => Cal.sort(D.items.filter(i => i.to >= D.today && !i.cancelled && !['school', 'holiday', 'closed'].includes(Cal.group(i)))).sort((a, b) => (a.from < D.today) - (b.from < D.today));
+const years = () => { const a = D.items.flatMap(i => [+i.from.slice(0, 4), +i.to.slice(0, 4)]).concat(+D.today.slice(0, 4)).filter(y => y >= +D.today.slice(0, 4)); return [Math.min(...a), Math.max(...a)]; };
+const PIC = { shows: 'contemporary', camps: 'circus', studio: 'studio' };
+const link = i => i.url && (i.url[0] === '/' ? '..' + i.url + (DB.demo ? '&demo=1' : '') : i.url);
+const go = i => i.cancelled ? '' : i.full ? '<p><b>This one is full.</b> Call us and we\'ll tell you if a place opens up.</p>' : i.url && i.to >= D.today ? `<a class="btn pri" href="${esc(link(i))}"${i.url[0] === '/' ? '' : ' target="_blank" rel="noopener"'}>${i.book ? 'Book a place' : 'More details'}</a>` : '';
+function draw() {
+  const now = D.today, [lo, hi] = years(), shown = D.items.filter(i => !off.includes(Cal.group(i))), n = upcoming()[0], cur = String(year) === now.slice(0, 4), hid = cur && !early && +now.slice(5, 7) > 1, y = scrollY;
+  const from = hid ? now.slice(0, 7) : '', left = document.querySelector('.cal-k')?.scrollLeft || 0, st = D.studio || {};
+  document.title = `What's on in ${year} · Ascendance Academy`;
+  $('#root').innerHTML = P.logo + `<div class="top"><div><h1>What's on in ${year}</h1><p>Shows, exams, camps and the days we're closed. Tap a date to see what's on.</p></div>
+    ${n ? `<section class="next"><img src="../img/trial/${PIC[Cal.group(n)] || 'studio'}.webp" alt=""><div><small>${n.from <= now ? 'On now' : 'Next up'}</small><h2>${esc(n.title)}</h2><p>${esc(Cal.when(n))}${Cal.times(n) ? '<br>' + esc(Cal.times(n)) : ''}</p><button class="btn" data-act="cal-open" data-id="${esc(n.id)}">See the details</button></div></section>` : ''}</div>
+    <div class="bar2 no-print"><div class="yr"><button data-act="yr" data-v="-1" ${year <= lo ? 'disabled' : ''} aria-label="${year - 1}"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button><b>${year}</b><button data-act="yr" data-v="1" ${year >= hi ? 'disabled' : ''} aria-label="${year + 1}"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button></div><button class="btn" data-act="print">Print the year</button>${Cal.key(D.items.filter(i => i.to.slice(0, 4) >= year && i.from.slice(0, 4) <= year), off)}</div>
+    <nav class="jump no-print" aria-label="Months">${Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`).filter(m => m >= from).map(m => `<a href="#m-${m}" data-m="${m}">${Cal.mon(m + '-01').slice(0, 3)}</a>`).join('')}</nav>
+    ${hid ? '<button class="btn early no-print" data-act="early">Show earlier months</button>' : ''}
+    <div class="cal">${Cal.year(year, shown, { today: now, flash, from })}</div>
+    ${D.items.length ? '' : '<p class="muted">No dates are up yet. Check back soon.</p>'}
+    <p class="live no-print" id="live">${failed > 1 ? 'We can\'t check for changes just now. These dates were right a few minutes ago.' : 'This page updates by itself when a date changes.'}</p>
+    <p class="foot">Questions? ${st.phone ? `Call <a href="tel:${esc(st.phone.replace(/\s/g, ''))}">${esc(st.phone)}</a>` : 'Call the studio'}</p>`;
+  document.querySelector('.cal-k')?.scrollTo(left, 0); scrollTo(0, y);
+}
+function pop(html) { const d = $('#dlg'); d.innerHTML = html + '<button class="x" data-act="shut" aria-label="Close">×</button>'; if (!d.open) d.showModal(); d.scrollTop = 0; }
+function openItem(id) {
+  const i = byId(id); if (!i) return; $('#dlg').dataset.id = id;
+  pop(`<div class="k">${esc(Cal.kindName(i))}</div><h2 id="dlg-t">${esc(i.title)}</h2>${i.cancelled ? '<p class="err-t"><b>This has been cancelled.</b></p>' : ''}<dl class="cal-f">${Cal.facts(i)}</dl>${i.blurb ? `<p class="txt">${esc(i.blurb)}</p>` : ''}
+    <div class="acts2">${go(i)}${i.cancelled || i.to < D.today ? '' : `<button class="btn" data-act="ics" data-id="${esc(id)}">Add to my calendar</button>`}<button class="btn" data-act="share" data-id="${esc(id)}">Share</button></div>`);
+  history.replaceState(null, '', location.pathname + location.search + '#' + encodeURIComponent(id));
+}
+const ACT = {
+  yr: d => { year += +d.v; early = false; draw(); }, early: () => { early = true; draw(); }, print: () => { const e = early; early = true; draw(); window.print(); early = e; draw(); },
+  'cal-layer': d => { off = off.includes(d.v) ? off.filter(x => x !== d.v) : off.concat(d.v); draw(); document.querySelector(`[data-act=cal-layer][data-v=${d.v}]`)?.focus(); },
+  'cal-open': d => openItem(d.id),
+  'cal-day': d => { const l = Cal.sort(D.items.filter(i => Cal.on(i, d.d) && !off.includes(Cal.group(i)))); if (l.length === 1) return openItem(l[0].id); delete $('#dlg').dataset.id; pop(`<h2 id="dlg-t">${esc(Cal.long(d.d))}</h2>${l.map(i => `<button class="ln g-${Cal.group(i)} ${i.cancelled ? 'off' : ''}" data-act="cal-open" data-id="${esc(i.id)}"><span class="nm">${esc(i.title)}</span><small>${esc(Cal.times(i))}</small></button>`).join('')}`); },
+  shut: () => $('#dlg').close(),
+  ics: d => { const i = byId(d.id), u = URL.createObjectURL(new Blob([Cal.ics(i)], { type: 'text/calendar' })), a = document.createElement('a'); a.href = u; a.download = i.title.replace(/[^\w ]/g, '').trim().replace(/ +/g, '-').toLowerCase() + '.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); },
+  share: async (d, b) => { const i = byId(d.id), url = location.href; try { if (navigator.share) return await navigator.share({ title: i.title, text: `${i.title}, ${Cal.when(i)}`, url }); await navigator.clipboard.writeText(url); b.textContent = 'Link copied'; } catch (e) { if (e.name !== 'AbortError') b.textContent = 'Copy the address at the top of the page'; } }
+};
+document.addEventListener('click', e => {
+  const m = e.target.closest('.jump a'); if (m) { e.preventDefault(); document.getElementById('m-' + m.dataset.m).scrollIntoView({ behavior: UX.still() ? 'auto' : 'smooth' }); return; }
+  if (e.target.id === 'dlg') return e.target.close(); // a tap outside
+  const b = e.target.closest('[data-act]'); if (b && ACT[b.dataset.act]) ACT[b.dataset.act](b.dataset, b);
+});
+$('#dlg').addEventListener('close', () => { delete $('#dlg').dataset.id; history.replaceState(null, '', location.pathname + location.search); });
+async function ask() {
+  if (asking || document.hidden) return; asking = true;
+  try {
+    const r = await DB.rpc('calendar_public', { p_rev: D ? D.rev : null }); const was = failed; failed = 0;
+    if (!r.items) { if (was > 1) draw(); return; }
+    const old = D, had = old && new Map(old.items.map(i => [i.id, JSON.stringify(i)])); D = r; flash = old ? r.items.filter(i => had.get(i.id) !== JSON.stringify(i)).map(i => i.id) : [];
+    if (!old) { const [lo, hi] = years(), n = upcoming()[0]; let first = decodeURIComponent(location.hash.slice(1)), i = byId(first); year = Math.min(hi, Math.max(lo, +(i || n || { from: D.today }).from.slice(0, 4), +D.today.slice(0, 4))); draw(); if (i) openItem(first); return; }
+    const [lo, hi] = years(); year = Math.min(hi, Math.max(lo, year)); draw(); flash = [];
+    const d = $('#dlg'), id = d.dataset.id; if (d.open && id) { if (byId(id)) openItem(id); else pop('<h2 id="dlg-t">This date has been taken off the calendar</h2><p>Call us if you were planning to come.</p>'); }
+    $('#said').textContent = 'The calendar was just updated.';
+  } catch (e) { failed++; if (!D) $('#root').innerHTML = P.logo + '<div class="card"><h1>The calendar didn\'t load</h1><p>Check your connection. We\'ll keep trying.</p></div>'; else if (failed === 2) draw(); }
+  finally { asking = false; }
+}
+ask(); setInterval(ask, EVERY); document.addEventListener('visibilitychange', ask); addEventListener('online', ask);
+</script>
+</body>
+</html>
