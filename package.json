@@ -3,6 +3,7 @@
   "private": true,
   "description": "Tests, and the build that makes site/a/ (committed, so Cloudflare Pages just serves site/).",
   "scripts": {
+    "test": "node tools/test.mjs",
     "test:security": "node --test --test-concurrency=1 tests/security/*.test.mjs",
     "test:back": "node --test --test-concurrency=1 tests/back/*.test.mjs",
     "test:speed": "node --test --test-concurrency=1 tests/speed/*.test.mjs",
