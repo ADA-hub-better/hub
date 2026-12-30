@@ -25,3 +25,42 @@ test('marking someone away gives a make-up until 31 December, and a closure neve
   await p.goto(web.url + '/?demo=1#/settings'); await p.locator('[data-act=cl-new]').click(); assert.equal(await p.locator('[name=mk]').count(), 0); assert.equal(await p.locator('[name=makeup_weeks]').count(), 0);
   await p.fill('[data-form=cl-new] [name=from]', c.d); await p.fill('[data-form=cl-new] [name=to]', c.d.slice(0, 4) + '-12-31'); await p.click('[data-form=cl-new] .btn.pri'); await p.locator('text=Summer break').first().waitFor();
   assert.equal((await made()).find(x => x[0] === m[0])[2], m[2]); assert.deepEqual(errs, []); await p.context().close(); });
+
+// ---------- the Sunday check ----------
+const F = '00000000-0000-0000-0000-0000000000f1', id = n => `00000000-0000-0000-0000-00000000${n}`;
+// a fixed Sunday evening in term, so the day the tests run never matters
+const check = (sun = '2027-03-14', clock = '18:17') => JSON.parse(q(`begin; create or replace function public.syd_today() returns date language sql stable as $f$ select '${sun}'::date $f$;
+  do $f$ declare d text := pg_get_functiondef('public.makeups_check()'::regprocedure); begin execute regexp_replace(d, 'clock time := [^;]*;', 'clock time := ''${clock}'';'); end $f$; select makeups_check(); commit`));
+const kid = (n, more = "'active'") => q(`insert into students (id, family_id, first, last, status) values ('${id(n)}', '${F}', 'K${n}', 'Test', ${more})`);
+const cl = (n, day, name) => q(`insert into classes (id, name, day, start_time, end_time, age_group) select '${id(n)}', '${name}', ${day}, '16:00', '17:00', id from age_groups limit 1`);
+const enrol = (s, c, from = '2027-01-01', to = null) => q(`insert into enrolments (student_id, class_id, start_date, end_date) values ('${id(s)}', '${id(c)}', '${from}', ${to ? `'${to}'` : 'null'})`);
+const came = (s, c, d, st = 'present', src = 'efc') => q(`insert into attendance (student_id, class_id, date, status, source) values ('${id(s)}', '${id(c)}', '${d}', '${st}', '${src}')`);
+const credits = s => q(`select coalesce(string_agg(missed_date || ' ' || status || ' ' || expires_on || ' ' || source, ', ' order by missed_date), '') from makeups where student_id = '${id(s)}'`);
+
+test('the Sunday check gives a make-up to children who missed class, once, and to nobody else', () => {
+  q("update settings set value = '[{\"from\":\"2027-03-05\",\"to\":\"2027-03-05\",\"name\":\"Shut\"}]' where key = 'closures'; insert into settings (key, value) select 'closures', '[{\"from\":\"2027-03-05\",\"to\":\"2027-03-05\",\"name\":\"Shut\"}]' where not exists (select 1 from settings where key = 'closures'); delete from enrolments");
+  cl('ca01', 0, 'Mon'); cl('ca02', 1, 'NoRoll'); cl('ca03', 4, 'Fri'); cl('ca04', 6, 'Sun');
+  for (const n of ['5001', '5002', '5003', '5004', '5005', '5006', '5007', '5008']) kid(n); // came, missed, on hold, left, class with no roll, started later, told us, closed day
+  for (const n of ['5001', '5002', '5003', '5007']) enrol(n, 'ca01'); enrol('5004', 'ca01', '2027-01-01', '2027-02-20'); enrol('5005', 'ca02'); enrol('5006', 'ca01', '2027-03-15'); enrol('5008', 'ca03'); enrol('5001', 'ca04'); enrol('5002', 'ca04');
+  q(`insert into holds (family_id, student_ids, reason, start_date, end_date, status) values ('${F}', '{${id('5003')}}', 'travel', '2027-03-01', '2027-03-20', 'active')`);
+  came('5001', 'ca01', '2027-03-08'); came('5001', 'ca01', '2027-03-01'); came('5002', 'ca01', '2027-03-01'); came('5007', 'ca01', '2027-03-01'); came('5001', 'ca03', '2027-03-05', 'makeup'); came('5001', 'ca03', '2027-03-12', 'makeup'); came('5008', 'ca03', '2027-03-12'); came('5001', 'ca04', '2027-03-14'); came('5001', 'ca04', '2027-03-07'); came('5002', 'ca04', '2027-03-07');
+  came('5007', 'ca01', '2027-03-08', 'absent', 'parent'); q(`insert into makeups (student_id, missed_class_id, missed_date, expires_on) values ('${id('5007')}', '${id('ca01')}', '2027-03-08', '2027-12-31')`);
+  assert.equal(check('2027-03-14', '16:30').given, 1); assert.equal(credits('5002'), '2027-03-08 owed 2027-12-31 sunday'); // Sunday's class isn't over yet
+  assert.equal(check().given, 1); assert.equal(credits('5002'), '2027-03-08 owed 2027-12-31 sunday, 2027-03-14 owed 2027-12-31 sunday');
+  assert.equal(check().given, 0); assert.equal(credits('5007'), '2027-03-08 owed 2027-12-31 hub');
+  for (const n of ['5001', '5003', '5004', '5005', '5006', '5008']) assert.equal(credits(n), '', n);
+  assert.equal(q("select count(*) || ' ' || min(title) from tasks where title like 'Make-ups: nobody%'"), '1 Make-ups: nobody was marked in for NoRoll Tue 9 Mar 4:00pm. Mark the roll and the next Sunday check gives any make-ups.');
+  assert.equal(JSON.parse(q(`set role anon; select portal_get(repeat('a',64))`)).kids.find(s => s.first === 'K5002').makeups.length, 2); });
+
+test('a late check-in takes the make-up back, and coming to another class uses one', () => {
+  came('5002', 'ca01', '2027-03-08'); const r = check(); assert.equal(r.taken_back, 1); assert.equal(credits('5002'), '2027-03-14 owed 2027-12-31 sunday');
+  came('5002', 'ca03', '2027-03-12', 'makeup'); assert.equal(check().used, 1); assert.equal(credits('5002'), '2027-03-14 used 2027-12-31 sunday'); // swapped earlier in the same week
+  assert.equal(check().used, 0);
+  q(`update makeups set status = 'booked', booked_class_id = '${id('ca02')}', booked_date = '2027-03-09' where student_id = '${id('5007')}'`); came('5007', 'ca02', '2027-03-09', 'makeup'); assert.equal(check().used, 1); assert.match(credits('5007'), /used/); });
+
+test('a make-up that would already have run out is not given', () => {
+  came('5001', 'ca01', '2027-12-27'); check('2028-01-02'); assert.equal(credits('5002').includes('2027-12-27'), false); });
+
+test('only the timer can run the Sunday check', () => {
+  assert.equal(q("select has_function_privilege('anon', 'makeups_check()', 'execute') or has_function_privilege('authenticated', 'makeups_check()', 'execute')"), 'f');
+  assert.equal(q("select schedule from cron.job where jobname = 'hub-sunday-makeups'"), '17 8 * * 0'); });
