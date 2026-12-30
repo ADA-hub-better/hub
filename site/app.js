@@ -1601,7 +1601,8 @@ document.addEventListener('change', e => {
     const first = S.classes.filter(c => c.active && g.includes(c.age_group)).map(c => ({ c, d: nextDate(c.day, start) })).sort((a, b) => a.d.localeCompare(b.d) || a.c.start_time.localeCompare(b.c.start_time))[0];
     if (first) sel.value = first.c.id;
   }
-  if (k === 'efc-pk') { if (!may('settings.plans')) return toast(NO_PERM); guard(async () => { await DB.update('plans', el.dataset.id, { efc_package: el.value || null }); await refresh(['plans']); }, 'Saved'); }
+  if (k === 'efc-pk-all') { if (!may('settings.plans')) return toast(NO_PERM); guard(async () => { for (const p of S.plans.filter(p => p.active && (p.efc_package || '') !== el.value)) await DB.update('plans', p.id, { efc_package: el.value || null }); UI.keepScroll = true; await refresh(['plans']); }, 'Saved'); return; }
+  if (k === 'efc-pk') { UI.efcPkOpen = true; if (!may('settings.plans')) return toast(NO_PERM); guard(async () => { await DB.update('plans', el.dataset.id, { efc_package: el.value || null }); await refresh(['plans']); }, 'Saved'); }
   if (k === 'progClass') swapTo('#/progress/' + el.value);
   if (k === 'tkClass') swapTo('#/progress/t/' + el.value);
   if (k === 'pr-fam') { if (!may('settings.privacy')) return toast(NO_PERM); guard(async () => { await DB.update('privacy_requests', el.dataset.id, { family_id: el.value || null }); await refresh(['privacy_requests']); prOpen(el.dataset.id); }); }
@@ -3455,13 +3456,15 @@ Object.assign(ACT, {
 // a family's own EFC payment link, made when they sign the joining form (the paylink function, 0073)
 const payMode = () => { const m = (((S.settings || []).find(x => x.key === 'efc_join') || {}).value || {}).mode; return ['test', 'on'].includes(m) ? m : 'off'; }, payAuto = () => payMode() === 'on';
 function payLinkCard() {
-  const m = payMode(), pk = UI.efcPk || [], own = isOwner(), ps = S.plans.filter(p => p.active), left = ps.filter(p => !p.efc_package).length;
+  const m = payMode(), pk = UI.efcPk || [], own = isOwner(), ps = S.plans.filter(p => p.active), left = ps.filter(p => !p.efc_package).length, pick = pk.length && may('settings.plans'), ids = new Set(ps.map(p => p.efc_package || '')), one = ids.size === 1 ? [...ids][0] : '', fee = Number(S.studio.joining_fee) || 0;
   return `<div class="card" style="margin-top:14px"><div class="row between"><div><h2 style="margin:0">Payment links ${m === 'on' ? chip('On', 'ok') : m === 'test' ? chip('Test only', 'warn') : chip('Off')}</h2>
     <p class="muted small" style="margin:4px 0 0">When a family signs the joining form, the hub adds them to EFC and gives them their own payment link. The first payment is the joining fee plus the first week. Families already in EFC stay with the office.</p></div>
     ${own ? `<div class="seg" role="group" aria-label="Payment links">${[['off', 'Off'], ['test', 'Test only'], ['on', 'On']].map(([k, l]) => `<button data-act="efc-pay-mode" data-v="${k}" aria-pressed="${m === k}" class="${m === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}</div>
     <p class="muted small">Test only: just for children with "test" in their name.</p>
-    <div class="row between" style="margin-top:10px"><b>EFC package for each membership</b>${DB.demo ? '' : '<button class="btn sm" data-act="efc-packages">Get packages from EFC</button>'}</div>${left ? `<p class="small">${left} membership${left === 1 ? ' has' : 's have'} no package yet, so the office sets up those payments.</p>` : ''}
-    <div class="list">${ps.map(p => `<div class="item"><div class="grow">${esc(p.name)}</div>${pk.length && may('settings.plans') ? `<select data-input="efc-pk" data-id="${p.id}" aria-label="EFC package for ${esc(p.name)}">${opt('', 'None', p.efc_package || '')}${pk.map(x => opt(x.id, x.name, p.efc_package)).join('')}</select>` : p.efc_package ? chip('Chosen', 'ok') : chip('None')}</div>`).join('')}</div><p id="efcPayMsg" class="small" role="status"></p></div>`;
+    <div class="row between" style="margin-top:10px"><b>EFC package</b><button class="btn sm" data-act="efc-packages">Get packages from EFC</button></div>${left ? `<p class="small">${left} membership${left === 1 ? ' has' : 's have'} no package yet, so the office sets up those payments.</p>` : one ? '<p class="small">Every membership uses the same package.</p>' : ''}
+    <p class="muted small">One package can cover every membership: each family's link has the amounts below, with any fees you adjusted, not the package's own price.</p>
+    ${pick ? field('Use one package for every membership', `<select data-input="efc-pk-all">${opt('', one ? 'None' : 'Choose a package', one)}${pk.map(x => opt(x.id, x.name, one)).join('')}</select>`) : ''}
+    <details ${UI.efcPkOpen ? 'open' : ''}><summary>Each membership and its amounts</summary><div class="list">${ps.map(p => `<div class="item"><div class="grow"><div class="t">${esc(p.name)}</div>${seePrices() && p.weekly_price != null ? `<div class="s">${money(p.weekly_price)} a week, first payment ${money(Number(p.weekly_price) + fee)}</div>` : ''}</div>${pick ? `<select data-input="efc-pk" data-id="${p.id}" aria-label="EFC package for ${esc(p.name)}">${opt('', 'None', p.efc_package || '')}${pk.map(x => opt(x.id, x.name, p.efc_package)).join('')}</select>` : p.efc_package ? chip('Chosen', 'ok') : chip('None')}</div>`).join('')}</div></details><p id="efcPayMsg" class="small" role="status"></p></div>`;
 }
 function efcSyncCard() {
   const e = S.efc || {}, r = e.last_sync_result || {}, t = r.to_efc && typeof r.to_efc === 'object' ? r.to_efc : null;
@@ -3476,7 +3479,7 @@ function efcSyncCard() {
 Object.assign(ACT, {
   'efc-sync': (d, b) => guard(async () => { const m = $('#efcSyncMsg'); b.disabled = true; m.textContent = 'Syncing with EFC…'; const r = await DB.fn('efc', { act: 'sync' }); b.disabled = false;
     if (!r.ok) { m.textContent = r.error; return; } await refresh(['attendance', 'settings']); toast(`${r.from_efc} new from EFC` + (r.to_efc && r.to_efc.checked_in ? `, ${r.to_efc.checked_in} checked in on EFC` : '')); }),
-  'efc-packages': (d, b) => guard(async () => { const m = $('#efcPayMsg'); b.disabled = true; m.textContent = 'Asking EFC…'; const r = await DB.fn('paylink', { act: 'packages' }); b.disabled = false; if (!r.ok) { m.textContent = r.error; return; } UI.efcPk = r.packages; UI.keepScroll = true; draw(); }),
+  'efc-packages': (d, b) => guard(async () => { const m = $('#efcPayMsg'); b.disabled = true; m.textContent = 'Asking EFC…'; const r = await DB.fn('paylink', { act: 'packages' }); b.disabled = false; if (!r.ok) { m.textContent = r.error; return; } UI.efcPk = r.packages; if (!r.packages.length) { m.textContent = 'EFC sent back no packages. Make one in EFC, then press the button again.'; return; } UI.keepScroll = true; draw(); }),
   'efc-pay-mode': d => guard(async () => { if (d.v === 'on' && !confirm('Every new family who signs will be added to EFC and given a payment link. Turn it on?')) return; await DB.upsert('settings', { key: 'efc_join', value: { mode: d.v } }, 'key'); audit('efc_pay_links', { mode: d.v }); await refresh(['settings']); toast('Saved'); }),
   'efc-writecheck': (d, b) => guard(async () => { b.disabled = true; const r = await DB.fn('efc', { act: 'writecheck' }); await refresh(['settings']); toast(r.write ? 'The EFC key can write check-ins' : 'The EFC key is read only'); }),
   'efc-push': d => guard(async () => {
