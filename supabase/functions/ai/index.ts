@@ -1,11 +1,14 @@
 // Ascendance Hub: Claude suggestions for Texts & emails and Workflows (22 Dec 2026, Mark).
 //  - act "wording": three better versions of one message, keeping its fill-ins.
-//  - act "event_pack": every word for one event from the event builder's answers (no family details).
+//  - acts "event_draft", "event_pack", "event_change": the event builder (events.ts). Facts about the event only, no family details.
 //  - act "report": a report card after a grading (level, result and stars only; the child's name is taken out first and put back after).
+//  - act "grading": a suggested mark for a grading video, from still pictures of it. Off until an owner switches it on (settings "grading").
+//    Claude sees the pictures, the level and its skills: never the child's name. A person still gives the mark.
 //  - act "workflows": new workflows worth adding, from the studio's own numbers (counts only) and the messages already set up.
 // Nothing here sends or saves anything: staff pick a suggestion, it's saved switched off, and an owner approves it.
-// Claude only ever sees counts and wording: no family names, mobiles or emails. The key lives in the secret ANTHROPIC_API_KEY.
+// Apart from those pictures, Claude only ever sees counts and wording: no family names, mobiles or emails. The key lives in the secret ANTHROPIC_API_KEY.
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import { type Ask, eventChange, eventDraft, eventPack } from "./events.ts";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -24,9 +27,9 @@ Don't use "you don't have an X problem, you have a Y problem" style contrasts. O
 
 // Claude's daily limits (0042_limits.sql): each use is claimed first at the most it could cost, then set to what it did cost.
 const USD_IN = 2 / 1e6, USD_OUT = 10 / 1e6; // Claude Sonnet 5.5's price per token. Change these with the model.
-async function askClaude(db: SupabaseClient, me: string, body: { model: string; max_tokens: number; system: string; messages: { role: string; content: string }[] }): Promise<string> {
+async function askClaude(db: SupabaseClient, me: string, body: { model: string; max_tokens: number; system: string; messages: { role: string; content: string | Record<string, unknown>[] }[]; output_config?: unknown }, cost?: { chars: number; pics: number }): Promise<string> {
   const key = Deno.env.get("ANTHROPIC_API_KEY"); if (!key) throw new Error("No Claude key yet. Add ANTHROPIC_API_KEY in Supabase: Edge Functions, Secrets.");
-  const send = JSON.stringify(body), most = send.length * USD_IN + body.max_tokens * USD_OUT;
+  const send = JSON.stringify(body), most = (cost ? cost.chars + cost.pics * 1600 : send.length) * USD_IN + body.max_tokens * USD_OUT;
   const { data: c, error } = await db.rpc("usage_claim", { p_kind: "claude", p_staff: me || null, p_usd: most });
   if (error || !c) throw new Error("Couldn't check today's Claude limit. Try again.");
   if (!c.ok) throw new Error(c.error);
@@ -38,6 +41,8 @@ async function askClaude(db: SupabaseClient, me: string, body: { model: string; 
   } catch { await done(true); throw new Error("Claude took too long to answer. Try again in a minute."); } // it may still be charged, so it counts at the full amount
   if (!r.ok) { await done(false); throw new Error("Claude answered " + r.status + ": " + String(b?.error?.message ?? "").slice(0, 160)); }
   const u = b.usage; await done(true, u ? ((u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) * 1.25 + (u.cache_read_input_tokens ?? 0)) * USD_IN + (u.output_tokens ?? 0) * USD_OUT : null);
+  if (b.stop_reason === "refusal") throw new Error("Claude wouldn't answer that one. Try saying it another way.");
+  if (b.stop_reason === "max_tokens" || b.stop_reason === "schema_enforcement_failed") throw new Error("Claude's answer was cut short. Try again, or ask for less at once.");
   return (b.content ?? []).filter((x: { type: string }) => x.type === "text").map((x: { text: string }) => x.text).join("");
 }
 async function claudeJson(db: SupabaseClient, me: string, system: string, user: string, max = 2500) {
@@ -53,9 +58,12 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const url = Deno.env.get("SUPABASE_URL")!, anon = Deno.env.get("SUPABASE_ANON_KEY")!, svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const user = createClient(url, anon, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
-  if (!(await user.rpc("can_do", { p_do: "claude.use", p_level: "write" })).data) return json({ ok: false, error: "Your permissions don't include asking Claude. An owner can change them in Settings, Permissions." }, 403);
-  const raw = await req.text(); if (raw.length > 20000) return json({ ok: false, error: "That's too long for Claude. Shorten it and try again." }, 400);
+  const [use, mark] = (await Promise.all(["claude.use", "grading.mark"].map((k) => user.rpc("can_do", { p_do: k, p_level: "write" })))).map((x) => x.data === true);
+  const no = () => json({ ok: false, error: "Your permissions don't include asking Claude. An owner can change them in Settings, Permissions." }, 403);
+  if (!use && !mark) return no();
+  const raw = await req.text(), pics = raw.startsWith('{"act":"grading"'); if (raw.length > (pics ? 2500000 : 20000)) return json({ ok: false, error: "That's too long for Claude. Shorten it and try again." }, 400);
   let body: Record<string, unknown> = {}; try { body = JSON.parse(raw) ?? {}; } catch { /* unknown request below */ }
+  if (body.act === "grading" ? !mark : !use) return no();
   const db = createClient(url, svc);
   const me = String((await user.rpc("my_staff_id")).data ?? "");
   const claude = (system: string, ask: string, max?: number) => claudeJson(db, me, system, ask, max);
@@ -96,6 +104,27 @@ Answer with JSON only: {"suggestions":[{"name":"...","flow":"pass","trigger":"pa
         .filter((s: { steps: unknown[] }) => s.steps.length).slice(0, 4);
       return json({ ok: true, suggestions: sugg, facts });
     }
+    if (body.act === "grading") { // pictures of a child leave the hub here, so everything is checked again: the switch, the video, the parent's no
+      const { data: sw } = await db.from("settings").select("value").eq("key", "grading").maybeSingle();
+      if (sw?.value?.ai !== true) return json({ ok: false, error: "Marking with Claude is switched off. An owner can switch it on in Videos to mark." });
+      const { data: v } = await db.from("grading_videos").select("id, discipline, level, skill_id, uploaded, students(media_ok)").eq("id", String(body.id ?? "")).maybeSingle();
+      if (!v || !v.uploaded) return json({ ok: false, error: "That video isn't here any more." });
+      if ((v.students as unknown as { media_ok: boolean | null })?.media_ok === false) return json({ ok: false, error: "The parent said no to photos, so Claude can't look at this one." });
+      const shots = Array.isArray(body.shots) ? body.shots : [];
+      if (!shots.length || shots.length > 12 || !shots.every((x) => typeof x === "string" && x.length < 200000 && /^\/9j\/[A-Za-z0-9+/=]+$/.test(x))) return json({ ok: false, error: "Couldn't take pictures from this video. Mark it yourself." });
+      let q = db.from("skills").select("id, name").eq("discipline", v.discipline).eq("level", v.level).order("sort").limit(60); if (v.skill_id) q = db.from("skills").select("id, name").eq("id", v.skill_id);
+      const names = ((await q).data ?? []).map((k: { name: string }) => k.name);
+      const ask = `Style: ${v.discipline}\nLevel: ${v.level}\n${v.skill_id ? "The video is of this one skill" : "Skills in this level"}: ${JSON.stringify(names)}
+The ${shots.length} pictures are stills from one video of a student, evenly spaced and in order. You can't see the movement between them or hear the music, so say "cant_tell" for anything the pictures don't clearly show. Look only at technique. Never describe the student's body, looks, clothes or anyone else in the picture.
+Answer with JSON only: {"looks":"ready" or "not_yet" or "unsure","feedback":"2 to 4 short sentences to the student: what went well, then what to work on next","skills":[{"name":"copied exactly from the list","seen":"yes" or "partly" or "no" or "cant_tell","note":"a few words"}]}. Only list skills the video is trying to show.`;
+      const system = "You help the teachers at Ascendance Academy, a children's dance, circus and acro school in Sydney, check whether a student is ready for a grading. A teacher watches the whole video and decides; you only suggest. Be kind, specific and honest, in plain Australian English. Use only what you can see.";
+      const text = await askClaude(db, me, { model: MODEL, max_tokens: 1500, system, messages: [{ role: "user", content: [...shots.map((data) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } })), { type: "text", text: ask }] }] }, { chars: ask.length + system.length, pics: shots.length });
+      const m = text.match(/\{[\s\S]*\}/); if (!m) return json({ ok: false, error: "Claude didn't return a suggestion. Mark it yourself, or try again." });
+      const out = JSON.parse(m[0]), ai = { looks: ["ready", "not_yet"].includes(out.looks) ? out.looks : "unsure", feedback: String(out.feedback ?? "").slice(0, 1500), shots: shots.length,
+        skills: (Array.isArray(out.skills) ? out.skills : []).filter((x: { name: string; seen: string }) => names.includes(x?.name) && ["yes", "partly", "no", "cant_tell"].includes(x.seen)).slice(0, 40).map((x: { name: string; seen: string; note: string }) => ({ name: x.name, seen: x.seen, note: String(x.note ?? "").slice(0, 160) })) };
+      const { error } = await db.from("grading_videos").update({ ai, ai_at: new Date().toISOString() }).eq("id", v.id); if (error) throw new Error("Couldn't save Claude's suggestion. Try again.");
+      return json({ ok: true, ai });
+    }
     if (body.act === "report") { // a report card after a grading: only level, result and the stars ticked are sent, never the child's name
       const first = String(body.first ?? "").trim().slice(0, 40), last = String(body.last ?? "").trim().slice(0, 40);
       const hide = (t: string) => [first + " " + last, first, last].map((n) => n.trim()).filter((n) => n.length > 1).reduce((a, n) => a.replace(new RegExp("(?<![\\p{L}])" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}])", "gu"), "{child}"), t);
@@ -106,14 +135,13 @@ Write three short parts: what went really well (2 to 3 sentences), what to work 
 Answer with JSON only: {"strengths":"...","working_on":"...","comment":"..."}`, 1200);
       return json({ ok: true, strengths: show(out.strengths), working_on: show(out.working_on), comment: show(out.comment) });
     }
-    if (body.act === "event_pack") { // the event builder: every word for one event, from the owner's answers (no family details)
+    if (["event_draft", "event_pack", "event_change"].includes(String(body.act))) {
+      if (!(await user.rpc("can_do", { p_do: "events.build", p_level: "write" })).data) return json({ ok: false, error: "Your permissions don't include planning events. An owner can change them in Settings, Permissions." }, 403);
+      const ask: Ask = async (system, content, schema, max) => JSON.parse(await askClaude(db, me, { model: MODEL, max_tokens: max, system, messages: [{ role: "user", content }], output_config: { effort: "medium", format: { type: "json_schema", schema } } }));
       const a = (body.a ?? {}) as Record<string, unknown>;
-      const out = await claude(VOICE + `\nYou now write everything for one Ascendance event: its landing page, its texts to families, a family email, social posts and a flyer. Use only the facts given. Never invent prices, discounts, offers or activities.`,
-        `The event: ${JSON.stringify({ kind: a.kind_label, name: a.name, notes: a.notes, days: a.days, start: a.start, end: a.end, ages: a.ages, price_per_day_or_ticket: a.fee, places: a.cap, includes: a.includes, bring: a.bring, members_note: a.members, bring_a_friend: a.friend, link: a.link })}
-Texts must be under 300 characters, no emoji, and may use {parent}, {students}, {event}, {event_date} and {link}. Sign texts "Ascendance".
-Answer with JSON only: {"tagline":"one line for under the heading","about":"2 short paragraphs for the page","sms_confirm":"after they book","sms_friend":"2 days after booking, the bring-a-friend invite with {link}","sms_week":"a week before, with what to bring","sms_day":"the day before, with the time","sms_after":"thank you the day after",
-"email":{"subject":"...","kicker":"2 to 3 words","heading":"...","subheading":"dates, times, ages","preheader":"...","body":"2 short paragraphs","highlights":"up to 4 lines, each 'Title | one line'","btn_label":"Book now"},"social":["post 1 with the link","post 2 with the link","a short story caption"],"flyer":{"headline":"max 5 words","sub":"2 to 4 words","line":"what's included in one short line"}}`, 3500);
-      return json({ ok: true, pack: out });
+      if (body.act === "event_draft") return json({ ok: true, ...await eventDraft(ask, body) });
+      if (body.act === "event_change") return json({ ok: true, ...await eventChange(ask, a, (body.now ?? {}) as Record<string, unknown>, String(body.want ?? "")) });
+      return json({ ok: true, ...await eventPack(ask, a) });
     }
     return json({ ok: false, error: "Unknown request." }, 400);
   } catch (e) { return json({ ok: false, error: e instanceof Error ? e.message : String(e) }); }

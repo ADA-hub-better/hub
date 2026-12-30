@@ -14,6 +14,12 @@ const real = globalThis.fetch, made = new Map<string, Record<string, string>>(),
 globalThis.fetch = async (i: string | URL | Request, o?: RequestInit) => {
   const r = new Request(i, o), u = new URL(r.url);
   if (u.pathname.startsWith("/storage/v1/object/event-art/")) return r.headers.get("Authorization")?.includes(".") && !u.pathname.includes("gone") ? new Response("photo-bytes") : new Response("no", { status: 404 });
+  if (u.pathname.startsWith("/storage/v1/object/") && u.pathname.includes("grading")) { // a pretend folder for grading videos: what a test names "arrived" is there
+    const b = r.body ? await r.json().catch(() => ({})) : {}, p = u.pathname.slice(19); sent.push({ store: r.method + " " + p, ...b });
+    if (p.startsWith("upload/sign/")) return Response.json({ url: "/object/" + p + "?token=one-off" });
+    if (p.startsWith("list/")) return Response.json(sent.some((x) => (x as { arrived?: string }).arrived === b.search) ? [{ name: b.search }] : []);
+    return Response.json([]);
+  }
   // pretend sign-in service: logins are the test database's auth.users (through test_login in stubs.sql); every call is kept to look at
   if (u.host === "supabase.test" && u.pathname.startsWith("/auth/v1/")) {
     const b = r.method === "GET" ? {} : await r.json(), key = (r.headers.get("Authorization") || "").replace("Bearer ", ""), admin = key === Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), p = u.pathname.slice(9); sent.push({ auth: r.method + " " + p, ...b });
@@ -63,20 +69,23 @@ globalThis.fetch = async (i: string | URL | Request, o?: RequestInit) => {
   }
   if (u.host === "api.anthropic.com") { const q = await r.json(), t = JSON.stringify(q); sent.push(q); if (t.includes("CLAUDE-SAYS-NO")) return Response.json({ error: { message: "Overloaded" } }, { status: 529 }); if (t.includes("CLAUDE-HANGS")) throw new DOMException("Timed out", "TimeoutError"); if (t.includes("CLAUDE-SLOW")) await new Promise((x) => setTimeout(x, 1500));
     return Response.json({ usage: { input_tokens: 1000, output_tokens: t.includes("CLAUDE-DEAR") ? 200000 : 500 }, content: [{ type: "text", text: JSON.stringify({ strengths: "{child} shone.", working_on: "{child} can stretch.", comment: "Well done {child}!" }) }] }); }
+  const D_ = (n: number) => new Date((NOON + n * 86400) * 1000).toISOString().slice(0, 10), leaveOff = Deno.env.get("NO_UNAVAIL") === "1";
   if (u.host === "studio.au.deputy.com") { // pretend Deputy: remembers its shifts; staff records carry a pay rate, which must never come back out
     const p = u.pathname.slice(7), b = r.method === "POST" ? await r.json() : null; sent.push({ dep: r.method + " " + p, ...b }); if (r.headers.get("Authorization") !== "Bearer deputy-key") return Response.json({}, { status: 401 });
     if (p === "/me") return Response.json({ Name: "Studio Manager", PayRate: 99.55 });
     const one = p.match(/^\/resource\/Roster\/(\d+)$/); if (one) return rosters.has(+one[1]) ? Response.json(rosters.get(+one[1])) : Response.json({}, { status: 404 });
     if (p === "/supervise/roster/discard") { b.intRosterArray.forEach((i: number) => rosters.delete(i)); return Response.json({}); }
     if (p === "/supervise/roster") { if (s_(b.strComment).includes("DEPUTY-NO")) return Response.json({ error: { message: "Overlaps another shift" } }, { status: 400 }); const id = b.intRosterId || 500 + rosters.size + 1; rosters.set(id, { Id: id, Employee: b.intRosterEmployee, StartTime: b.intStartTimestamp, EndTime: b.intEndTimestamp, Published: !!b.blnPublish, Comment: b.strComment, OperationalUnit: b.intOpunitId, Cost: 123.45 }); return s_(b.strComment).includes("NO-ANSWER") ? new Response("") : Response.json(rosters.get(id)); }
-    const q = (p.match(/^\/resource\/(\w+)\/QUERY$/) || [])[1], T: Record<string, Record<string, unknown>[]> = { Employee: [{ Id: 11, DisplayName: "T. Teacher", Contact: 1, Active: true, PayRate: 99.55 }, { Id: 12, DisplayName: "test desk", Contact: 2, Active: true }, { Id: 13, DisplayName: "Someone Else", Contact: 3, Active: true }], Contact: [{ Id: 1, Email: "Teacher@Example.com" }, { Id: 2, Mobile: "" }, { Id: 3 }], OperationalUnit: [{ Id: 7, OperationalUnitName: "Studio", Active: true }],
-      Leave: [{ Id: 1, Employee: 11, Start: NOON + 864000, End: NOON + 864000 + 3600, Status: 1, AllDay: true, Comment: "private reason" }, { Id: 2, Employee: 11, Start: NOON + 864000, End: NOON + 864000 + 3600, Status: 0, AllDay: true }], EmployeeAvailability: [], Roster: [...rosters.values()] };
+    const q = (p.match(/^\/resource\/(\w+)\/QUERY$/) || [])[1], T: Record<string, Record<string, unknown>[]> = { Employee: [{ Id: 11, DisplayName: "T. Teacher", Contact: 1, Active: true, PayRate: 99.55 }, { Id: 12, DisplayName: "test desk", Contact: 2, Active: true }, { Id: 13, DisplayName: "Someone Else", Contact: 3, Active: true }], EmployeeAgreement: [{ Id: 1, EmployeeId: 11, Active: true, StartDate: "2020-01-01", Contract: 5, BaseRate: 20 }, { Id: 2, EmployeeId: 11, Active: true, StartDate: "2024-01-01", Contract: 5, BaseRate: 41.37 }, { Id: 3, EmployeeId: 11, Active: true, StartDate: "2099-01-01", Contract: 5, BaseRate: 77 }, { Id: 4, EmployeeId: 12, Active: true, StartDate: "2024-01-01", Contract: 5, BaseRate: null }],
+      EmploymentContract: [{ Id: 5, BasePayRule: { Id: 9 } }], PayRules: [{ Id: 9, HourlyRate: 33.333 }, { Id: 10, HourlyRate: 60 }], Contact: [{ Id: 1, Email: "Teacher@Example.com" }, { Id: 2, Mobile: "" }, { Id: 3 }], OperationalUnit: [{ Id: 7, OperationalUnitName: "Studio", Active: true }],
+      Leave: [{ Id: 1, Employee: 11, DateStart: D_(10) + "T00:00:00+11:00", DateEnd: D_(11), Status: 1, AllDay: true, Comment: "private reason" }, { Id: 2, Employee: 11, DateStart: D_(20), DateEnd: D_(20), Status: 0, AllDay: true }, { Id: 3, Employee: 11, DateStart: D_(21), DateEnd: D_(21), Status: 3 }, { Id: 4, Employee: 12, DateStart: D_(12), DateEnd: D_(12), Status: 4 }],
+      EmployeeAvailability: leaveOff ? [] : [{ Id: 8, Employee: 12, Type: 0, StartTime: NOON + 13 * 86400, EndTime: NOON + 13 * 86400 + 7200, Comment: "private reason" }], Roster: [...rosters.values()] };
     if (q && T[q]) return Response.json(T[q].filter((x) => q !== "Roster" || Object.values(b.search as Record<string, { field: string; type: string; data: unknown }>).every((c) => c.type === "eq" ? x[c.field] === c.data : c.type === "in" ? (c.data as unknown[]).map(Number).includes(Number(x[c.field])) : true)));
   }
   throw new Error("The tests don't go online: " + u.host);
 };
 const serve = Deno.serve;
 // deno-lint-ignore no-explicit-any
-(Deno as any).serve = (h: (r: Request) => Promise<Response>) => serve({ port: Number(Deno.env.get("PORT")), hostname: "127.0.0.1", onListen() {} }, (r) => new URL(r.url).pathname === "/__made" ? Response.json([...made.values()]) : new URL(r.url).pathname === "/__sent" ? Response.json(sent) : h(r));
+(Deno as any).serve = (h: (r: Request) => Promise<Response>) => serve({ port: Number(Deno.env.get("PORT")), hostname: "127.0.0.1", onListen() {} }, (r) => new URL(r.url).pathname === "/__made" ? Response.json([...made.values()]) : new URL(r.url).pathname === "/__arrived" ? (sent.push({ arrived: new URL(r.url).search.slice(1) }), new Response("ok")) : new URL(r.url).pathname === "/__sent" ? Response.json(sent) : h(r));
 for (let i = 0; i < 50; i++) { try { await (await real(`http://127.0.0.1:${rest}/`)).body?.cancel(); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
 await import(new URL(`../../supabase/functions/${name}/index.ts`, import.meta.url).href);
