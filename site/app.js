@@ -116,7 +116,7 @@ const PERMS = [
   ['claude', 'Claude', [['use', 'Ask Claude for wording and ideas', 'w', 'w--']]],
   ['dashboard', 'Dashboard', [['numbers', 'Numbers', 'r', 'r--']]],
   ['incidents', 'Incidents', [['reports', 'Incident reports', 'rw', 'www'], ['delete', 'Delete a report', 'w', 'w--']]],
-  ['roster', 'Roster and hours', [['shifts', 'Roster', 'rw', 'wrr'], ['clock', 'Clock in and out', 'w', 'www'], ['hours', 'Everyone\'s hours', 'rw', 'w--']]],
+  ['roster', 'Roster and hours', [['shifts', 'Roster', 'rw', 'wrr'], ['clock', 'Clock in and out', 'w', 'www'], ['hours', 'Everyone\'s hours', 'rw', 'w--'], ['submit', 'Submit the roster for review', 'w', 'w--'], ['review', 'Review the roster, put it in Deputy and publish it', 'w', '---'], ['money', 'See pay rates and roster cost', 'rw', '---']]],
   ['parties', 'Birthday parties', [['list', 'Parties', 'rw', 'ww-']]],
   ['shop', 'Shop and stock', [['stock', 'Sell and restock', 'rw', 'ww-'], ['products', 'Products and prices', 'w', 'w--']]],
   ['prints', 'Print requests', [['requests', 'Print requests', 'rw', 'wr-'], ['approve', 'Approve or decline', 'w', '---'], ['order', 'Mark ordered and received', 'w', 'w--']]],
@@ -144,13 +144,13 @@ const may = need => !!S.me && need.split('|').some(x => x.split('+').every(y => 
 // what opens each screen, and each tab in Settings
 const SETTINGS_TABS = [['studio', 'Studio', 'settings.studio:read|settings.closures:read'], ['staff', 'Staff access', 'settings.staff:read'], ['plans', 'Membership plans', 'settings.plans:read'], ['classes', 'Classes', 'timetable.classes'], ['skills', 'Skills', 'progress.skills:read'],
   ['scripts', 'Call scripts', 'settings.scripts:read'], ['checks', 'Checklists', 'settings.checklists:read'], ['efc', 'EFC', 'settings.efc:read'], ['ghl', 'GHL', 'settings.ghl:read'], ['privacy', 'Privacy', 'settings.privacy:read|mail.optouts:read']];
-const APPROVALS = 'memberships.holds_approve|memberships.cancels_approve|events.approve|events.cards_approve|prints.approve|progress.moves_approve';
+const APPROVALS = 'roster.review|memberships.holds_approve|memberships.cancels_approve|events.approve|events.cards_approve|prints.approve|progress.moves_approve';
 const SCREEN_NEED = {
   approvals: APPROVALS, inbox: 'inbox.chats:read', care: 'care.missing:read|care.fresh:read|care.overdue:read', families: 'families.list:read', family: 'families.list:read',
   timetable: 'timetable.view:read', class: 'timetable.roll:read|timetable.waitlist:read', kiosk: 'timetable.kiosk', tv: 'timetable.tv:read', trial: 'passes.list', passes: 'passes.list:read|passes.joining:read|passes.web:read|passes.referrals:read',
   memberships: 'memberships.holds:read|memberships.cancels:read|memberships.changes:read|memberships.holds_approve|memberships.cancels_approve', recommend: 'recommend.plans:read', progress: 'progress.stars:read|progress.levels:read|progress.ready:read|progress.moves_approve',
   learn: 'learn.lessons:read', events: 'events.list:read', build: 'events.build', eventpack: 'events.list:read+money.prices:read|events.approve+money.prices:read', automations: 'automations.wording:read|automations.approve|automations.sending', messages: 'automations.queue:read', workflows: 'workflows.list:read',
-  mail: 'mail.drafts:read|mail.send', dashboard: 'dashboard.numbers:read', incidents: 'incidents.reports:read', roster: 'roster.shifts:read|roster.hours:read|roster.clock', parties: 'parties.list:read', shop: 'shop.stock:read|shop.products',
+  mail: 'mail.drafts:read|mail.send', dashboard: 'dashboard.numbers:read', incidents: 'incidents.reports:read', roster: 'roster.shifts:read|roster.hours:read|roster.clock|roster.submit|roster.review|roster.money:read', parties: 'parties.list:read', shop: 'shop.stock:read|shop.products',
   prints: 'prints.requests:read|prints.approve|prints.order', settings: SETTINGS_TABS.map(x => x[2]).join('|') };
 /** Money: say it only to people allowed to see it. */
 const seePrices = () => may('money.prices:read'), seePaid = () => may('money.paid:read');
@@ -186,10 +186,10 @@ const NEED = {
   'wf-new': 'workflows.list', 'wf-edit': 'workflows.list', 'wf-step': 'workflows.list', 'wf-del': 'workflows.list', 'wf-step-del': 'workflows.list', 'ai-wording': 'claude.use+automations.wording', 'ai-use': 'automations.wording', 'ai-wf': 'claude.use+workflows.list', 'ai-wf-add': 'workflows.list',
   'mail-new': 'mail.drafts', 'mail-start-from': 'mail.drafts', 'mail-copy': 'mail.drafts', 'mail-save': 'mail.drafts', 'mail-del': 'mail.drafts', 'mail-test': 'mail.drafts', 'mail-send': 'mail.send', 'mail-stop': 'mail.send', 'mail-resend': 'mail.send', 'opt-del': 'mail.optouts', 'sup-del': 'mail.optouts',
   'inc-new': 'incidents.reports', 'inc-told': 'incidents.reports', 'inc-close': 'incidents.reports', 'inc-del': 'incidents.delete',
-  'clock-in': 'roster.clock', 'clock-out': 'roster.clock', 'shift-new': 'roster.shifts', 'shift-edit': 'roster.shifts', 'shift-del': 'roster.shifts', 'r-copy': 'roster.shifts', 'te-edit': 'roster.hours',
+  'clock-in': 'roster.clock', 'clock-out': 'roster.clock', 'shift-new': 'roster.shifts|roster.review', 'shift-edit': 'roster.shifts|roster.review', 'shift-del': 'roster.shifts|roster.review', 'shift-undo': 'roster.shifts|roster.review', 'ro-add': 'roster.shifts|roster.review', 'ro-off': 'roster.shifts|roster.review', 'r-copy': 'roster.shifts', 'ro-submit': 'roster.submit', 'ro-take': 'roster.submit', 'ro-back': 'roster.review', 'ro-approve': 'roster.review', 'ro-push': 'roster.review', 'ro-publish': 'roster.review', 'ro-publish-go': 'roster.review', 'ro-sync': 'roster.review', 'ro-again': 'roster.review', 'te-edit': 'roster.hours',
   'party-new': 'parties.list', 'party-edit': 'parties.list', 'party-st': 'parties.list', 'party-del': 'parties.list', 'prod-new': 'shop.products', 'prod-edit': 'shop.products', 'prod-del': 'shop.products', stock: 'shop.stock',
   'pr-new': 'prints.requests', 'pr-cancel': 'prints.requests|prints.approve', 'pr-decide': 'prints.approve', 'pr-ordered': 'prints.order', 'pr-recv': 'prints.order',
-  'daily-test': 'settings.studio', 'daily-preview': 'settings.studio', 'cl-new': 'settings.closures', 'cl-del': 'settings.closures', 'staff-active': 'settings.staff', 'staff-add': 'settings.staff', 'staff-course': 'settings.staff', 'staff-edit': 'settings.staff', 'pin-new': 'settings.staff', 'pin-text': 'settings.staff', 'photo-pick@k=staff': 'settings.staff', 'photo-del@k=staff': 'settings.staff',
+  'daily-test': 'settings.studio', 'daily-preview': 'settings.studio', 'cl-new': 'settings.closures', 'cl-del': 'settings.closures', 'staff-active': 'settings.staff', 'staff-roster': 'settings.staff', 'staff-add': 'settings.staff', 'staff-course': 'settings.staff', 'staff-edit': 'settings.staff', 'pin-new': 'settings.staff', 'pin-text': 'settings.staff', 'photo-pick@k=staff': 'settings.staff', 'photo-del@k=staff': 'settings.staff',
   'efc-check': 'settings.efc:read', 'efc-pull': 'settings.efc', 'efc-levels': 'settings.efc', 'efc-sync': 'settings.efc', 'efc-writecheck': 'settings.efc', 'efc-push': 'settings.efc', 'ghl-check': 'settings.ghl:read', 'ghl-pull': 'settings.ghl',
   'pr-open': 'settings.privacy:read', 'priv-new': 'settings.privacy', 'pr-step': 'settings.privacy', 'pr-erase': 'settings.privacy', 'pr-done': 'settings.privacy', 'pr-no': 'settings.privacy'
 };
@@ -199,7 +199,7 @@ const FORM_NEED = {
   family: 'families.list', student: 'families.children', note: 'families.notes', enrol: 'families.classes', class: 'timetable.classes', 'wl-add': 'timetable.waitlist', pass: 'passes.list', trial: 'passes.list', 'pass-no': 'passes.outcome', join: NEED.join,
   hold: 'memberships.holds', cancel: 'memberships.cancels', change: 'memberships.changes', 'rec@k=hold': 'memberships.holds', 'rec@k=cancel': 'memberships.cancels', skill: 'progress.skills', level: 'progress.levels', levelskill: 'progress.levels', lvpaste: 'progress.levels', move: 'progress.ready', lesson: 'learn.lessons', lsection: 'learn.lessons', joinform: 'passes.joining',
   ev: 'events.list', 'ev-group': 'events.list', 'ws-guest': 'events.students', rc: 'events.cards|events.cards_approve', 'evp-edit': 'events.build', auto: 'automations.wording', wf: 'workflows.list', 'wf-step': 'workflows.list', 'ai-wf': 'claude.use+workflows.list',
-  'opt-add': 'mail.optouts', 'sup-add': 'mail.optouts', inc: 'incidents.reports', shift: 'roster.shifts', te: 'roster.hours', party: 'parties.list', product: 'shop.products', stock: 'shop.stock', 'pr-new': 'prints.requests', 'pr-ordered': 'prints.order',
+  'opt-add': 'mail.optouts', 'sup-add': 'mail.optouts', inc: 'incidents.reports', shift: 'roster.shifts|roster.review', 'ro-add': 'roster.shifts|roster.review', 'ro-submit': 'roster.submit', 'ro-back': 'roster.review', 'ro-set': 'roster.review', 'ro-pay': 'roster.money', te: 'roster.hours', party: 'parties.list', product: 'shop.products', stock: 'shop.stock', 'pr-new': 'prints.requests', 'pr-ordered': 'prints.order',
   studio: 'settings.studio', staff: 'settings.staff', staffedit: 'settings.staff', plan: 'settings.plans', 'ghl-loc': 'settings.ghl', 'ghl-cals': 'settings.ghl', 'cl-new': 'settings.closures'
 };
 /** The permission a button or form needs, given its data attributes. */
@@ -423,7 +423,8 @@ async function sweep() {
       const f = fam(c.family_id), ss = c.student_ids.map(id => S._students[id]).filter(Boolean);
       const v = vars(f, ss, { ref: c.ref, last_class: fmtLong(c.last_class), reason: c.reason });
       if (['sent', 'signed'].includes(c.status) && c.last_class && addDays(c.last_class, -2) <= t && c.last_class >= t) await queue('cancel_sendoff', f, v, 'cancel_sendoff:' + c.id);
-      if (['sent', 'signed'].includes(c.status) && c.last_class && c.last_class < t) {
+      // an early stop nobody decided on finishes at the full notice (only an approver's device may close it)
+      if ((['sent', 'signed'].includes(c.status) || (c.status === 'awaiting' && may('memberships.cancels_approve'))) && c.last_class && c.last_class < t) {
         await DB.update('cancellations', c.id, { status: 'done' });
         for (const s of ss) {
           await DB.update('students', s.id, { status: 'past' });
@@ -431,6 +432,12 @@ async function sweep() {
           const m = membership(s.id); if (m) await DB.update('memberships', m.id, { status: 'ended', end_date: c.last_payment });
         }
         if (kids(f.id).every(s => s.status === 'past' || ss.includes(s))) await DB.update('families', f.id, { status: 'past' });
+        // they have left, so nobody should be asked to restart billing for a hold they still had
+        const gone = id => ss.some(s => s.id === id) || (S._students[id] || {}).status === 'past';
+        if (may('memberships.holds')) for (const h of S.holds.filter(h => HOLD_OPEN.includes(h.status) && h.student_ids.some(id => ss.some(s => s.id === id)) && h.student_ids.every(gone))) {
+          await DB.update('holds', h.id, { status: 'cancelling', staff_note: addNote(h.staff_note, `Closed: they finished with ${c.ref}.`) });
+          for (const sr of S.sign_requests.filter(x => x.record_id === h.id && x.status === 'open')) await DB.update('sign_requests', sr.id, { status: 'void' });
+        }
         dirty = true;
       }
       if (['sent', 'signed', 'done'].includes(c.status) && c.last_class && c.last_class < t && recent(addDays(c.last_class, 1))) await queue('cancel_survey', f, v, 'cancel_survey:' + c.id);
@@ -582,8 +589,9 @@ SCREENS.today = () => {
     [changesToApply, 'memberships', 'signed plan change' + (changesToApply === 1 ? '' : 's') + ' to apply', '#/memberships', 'memTab', 'changes'],
     [failed, 'messages', 'message' + (failed === 1 ? '' : 's') + ' failed to send', '#/messages', 'msgTab', 'failed'],
     [queued, 'messages', 'message' + (queued === 1 ? '' : 's') + ' ready to send', '#/messages', 'msgTab', 'queued'],
+    [roMine() ? roWaiting().length : 0, 'roster', 'week' + (roWaiting().length === 1 ? '' : 's') + ' of the roster to review', '#/roster/' + (roWaiting()[0] || ''), '', ''],
     [dueTasks, 'check', 'to-do' + (dueTasks === 1 ? '' : 's') + ' due today', '#todo', '', '']
-  ].filter(x => x[0] > 0 && (x[3] === '#todo' ? may('today.tasks:read') : canOpen(x[3].slice(2))));
+  ].filter(x => x[0] > 0 && (x[3] === '#todo' ? may('today.tasks:read') : canOpen(x[3].slice(2).split('/')[0])));
   const kpi = (n, label, href, k, v) => `<a class="kpi ${n ? '' : 'zero'}" href="${href}" ${k ? `data-act="go" data-k="${k}" data-v="${v}" data-h="${href}"` : ''}><b>${n}</b><span>${label}</span></a>`;
   return (shut ? `<div class="card" style="margin-bottom:12px;background:var(--star-soft, #fff6e0)"><b>The studio is closed today.</b> ${closedNote(shut)}. No classes, and the break doesn't count as anyone missing class.</div>` : '') + head(`${greet}, ${esc(S.me.name.split(' ')[0])}`, fmtLong(t), `<a class="btn" href="#/kiosk">${icon('kiosk')} Check-in kiosk</a><button class="btn pri" data-act="pass-new">${icon('plus')} Book a trial</button>`) +
   `<section class="card need" style="margin-bottom:14px"><div class="sec-title"><h2>${need.length ? 'Needs you now' : 'All clear'}</h2>${need.length ? `<span class="muted small">${need.reduce((a, x) => a + x[0], 0)} things waiting</span>` : ''}</div>
@@ -2630,37 +2638,191 @@ document.addEventListener('change', e => { if (e.target.dataset && e.target.data
 // ---------- roster and hours ----------
 const monday = d => addDays(d, -dow(d));
 const mins = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return h * 60 + m; };
-const shiftHrs = x => Math.max(0, mins(x.end_time) - mins(x.start_time)) / 60;
+const shiftHrs = x => Math.max(0, mins(x.end_time) - mins(x.start_time) - (x.break_min || 0)) / 60;
 const entryHrs = x => x.clock_out ? Math.max(0, Date.parse(x.clock_out) - Date.parse(x.clock_in)) / 36e5 : 0;
 const hrs = n => (Math.round(n * 4) / 4).toString().replace(/\.0$/, '') + 'h';
 const tOf = ts => fmtT(new Date(ts).toTimeString().slice(0, 5));
 const myOpen = () => (S.time_entries || []).filter(x => x.staff_id === S.me.id && !x.clock_out).sort((a, b) => b.clock_in.localeCompare(a.clock_in))[0];
 function shiftCard() {
-  const t = today(), mine = (S.shifts || []).filter(x => x.staff_id === S.me.id && x.date === t).sort((a, b) => a.start_time.localeCompare(b.start_time)), open = myOpen();
+  const t = today(), mine = (S.shifts || []).filter(x => x.staff_id === S.me.id && x.date === t && roSt(x) === 'published').sort((a, b) => a.start_time.localeCompare(b.start_time)), open = myOpen();
   if (!mine.length && !open) return '';
   return `<section class="card row between" style="margin-bottom:14px"><div class="row" style="flex-wrap:nowrap"><span class="av">${icon('clock')}</span><div><b>${mine.length ? 'Your shift today: ' + mine.map(x => fmtT(x.start_time) + '–' + fmtT(x.end_time)).join(', ') : 'You are clocked in'}</b><div class="muted small">${open ? 'Clocked in at ' + tOf(open.clock_in) : 'Not clocked in yet'}</div></div></div>
     ${open ? `<button class="btn" data-act="clock-out" data-id="${open.id}">Clock out</button>` : '<button class="btn pri" data-act="clock-in">Clock in</button>'}</section>`;
 }
-SCREENS.roster = () => {
-  const tab = may('roster.shifts:read') ? UI.rTab || 'week' : 'hours', wk = UI.rWeek || monday(today()), days = [0, 1, 2, 3, 4, 5].map(i => addDays(wk, i));
-  const staff = S.staff.filter(x => x.active), sh = (S.shifts || []);
-  const tabs = `<div class="tabs">${may('roster.shifts:read') ? `<button data-act="r-tab" data-v="week" class="${tab === 'week' ? 'on' : ''}">Roster</button>` : ''}<button data-act="r-tab" data-v="hours" class="${tab === 'hours' ? 'on' : ''}">${may('roster.hours:read') ? 'Hours' : 'My hours'}</button></div>`;
-  const nav = `<button class="btn" data-act="r-week" data-v="${addDays(wk, -7)}">‹</button><span class="b">${fmtD(wk)} – ${fmtD(addDays(wk, 5))}</span><button class="btn" data-act="r-week" data-v="${addDays(wk, 7)}">›</button>`;
-  if (tab === 'week') {
-    const rows = staff.map(p => { const mine = sh.filter(x => x.staff_id === p.id && x.date >= wk && x.date <= days[5]); return `<tr><td><b>${esc(p.name)}</b><div class="muted tiny">${esc(p.role)} · ${hrs(mine.reduce((a, x) => a + shiftHrs(x), 0))}</div></td>${days.map(d => `<td class="${d === today() ? 'today' : ''}">${mine.filter(x => x.date === d).sort((a, b) => a.start_time.localeCompare(b.start_time)).map(x => may('roster.shifts') ? `<button class="shift" data-act="shift-edit" data-id="${x.id}">${fmtT(x.start_time)}–${fmtT(x.end_time)}${x.note ? `<small>${esc(x.note)}</small>` : ''}</button>` : `<span class="shift">${fmtT(x.start_time)}–${fmtT(x.end_time)}${x.note ? `<small>${esc(x.note)}</small>` : ''}</span>`).join('')}${may('roster.shifts') ? `<button class="shift add" data-act="shift-new" data-s="${p.id}" data-d="${d}" aria-label="Add shift">+</button>` : ''}</td>`).join('')}</tr>`; }).join('');
-    return head('Roster & hours', 'Who is on each day. Staff clock in and out on My Day.', nav + (may('roster.shifts') ? `<button class="btn" data-act="r-copy">Copy last week</button>` : '') + (myOpen() ? `<button class="btn" data-act="clock-out" data-id="${myOpen().id}">Clock out</button>` : '<button class="btn pri" data-act="clock-in">Clock in</button>')) + tabs +
-      `<div class="card tbl-wrap"><table class="tbl roster"><thead><tr><th>Staff</th>${days.map(d => `<th class="${d === today() ? 'today' : ''}">${DAYS[dow(d)].slice(0, 3)} ${fmtD(d).split(' ').slice(1).join(' ')}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
-  }
+SCREENS.roster = week => {
+  if (/^\d{4}-\d\d-\d\d$/.test(week || '') && UI.rArg !== week) { UI.rArg = week; UI.rWeek = monday(week); UI.rTab = 'week'; UI.rDay = 0; }
+  const see = may(RO_SEE), setup = may('roster.review|roster.money:read'), want = UI.rTab || 'week', tab = want === 'setup' && setup ? 'setup' : see && want !== 'hours' ? 'week' : 'hours', wk = UI.rWeek || monday(today()), days = [0, 1, 2, 3, 4, 5].map(i => addDays(wk, i));
+  const sh = (S.shifts || []).filter(x => roSt(x) === 'published'), staff = S.staff.filter(x => x.active || (roCan(x) && sh.some(y => y.staff_id === x.id)));
+  const tabs = `<div class="tabs">${see ? `<button data-act="r-tab" data-v="week" class="${tab === 'week' ? 'on' : ''}">Roster</button>` : ''}<button data-act="r-tab" data-v="hours" class="${tab === 'hours' ? 'on' : ''}">${may('roster.hours:read') ? 'Hours' : 'My hours'}</button>${setup ? `<button data-act="r-tab" data-v="setup" class="${tab === 'setup' ? 'on' : ''}">Set up</button>` : ''}</div>`;
+  const nav = `<button class="btn" data-act="r-week" data-v="${addDays(wk, -7)}" aria-label="Week before">‹</button><span class="b">${fmtD(wk)} – ${fmtD(addDays(wk, 5))}</span><button class="btn" data-act="r-week" data-v="${addDays(wk, 7)}" aria-label="Week after">›</button>` + (may('roster.clock') ? (myOpen() ? `<button class="btn" data-act="clock-out" data-id="${myOpen().id}">Clock out</button>` : '<button class="btn" data-act="clock-in">Clock in</button>') : '');
+  if (tab === 'week') return roWeek(wk, days, tabs, nav);
+  if (tab === 'setup') return head('Roster & hours', '') + tabs + roSetup();
   const from = UI.hFrom || addDays(monday(today()), -7), to = addDays(from, 13), people = may('roster.hours:read') ? staff : staff.filter(p => p.id === S.me.id);
   const te = (S.time_entries || []).filter(x => x.clock_in.slice(0, 10) >= from && x.clock_in.slice(0, 10) <= to);
   return head('Roster & hours', 'Clocked hours against the roster, two weeks at a time (for pay runs).', `<button class="btn" data-act="h-from" data-v="${addDays(from, -14)}">‹</button><span class="b">${fmtD(from)} – ${fmtD(to)}</span><button class="btn" data-act="h-from" data-v="${addDays(from, 14)}">›</button>`) + tabs +
     `<div class="stack">${people.map(p => { const es = te.filter(x => x.staff_id === p.id).sort((a, b) => a.clock_in.localeCompare(b.clock_in)), ro = sh.filter(x => x.staff_id === p.id && x.date >= from && x.date <= to).reduce((a, x) => a + shiftHrs(x), 0), wk = es.reduce((a, x) => a + entryHrs(x), 0);
       return `<section class="card"><div class="sec-title"><h2>${esc(p.name)}</h2><span>${chip(hrs(wk) + ' worked', 'brand')} ${chip(hrs(ro) + ' rostered')}</span></div>${es.length ? `<div class="list">${es.map(x => `<div class="item"><div class="grow"><div class="t">${fmtD(x.clock_in.slice(0, 10))}: ${tOf(x.clock_in)} – ${x.clock_out ? tOf(x.clock_out) : chip('Still clocked in', 'warn')}</div>${x.note ? `<div class="s">${esc(x.note)}</div>` : ''}</div><b>${x.clock_out ? hrs(entryHrs(x)) : ''}</b>${may('roster.hours') ? `<button class="btn sm" data-act="te-edit" data-id="${x.id}">Fix</button>` : ''}</div>`).join('')}</div>` : '<p class="empty">No clock-ins in these two weeks.</p>'}</section>`; }).join('')}</div>`;
 };
-const shiftForm = (x = {}) => modal(x.id ? 'Edit shift' : 'Add shift', `<form class="form" data-form="shift" data-id="${x.id || ''}">${field('Who', `<select name="staff_id">${S.staff.filter(p => p.active).map(p => opt(p.id, p.name, x.staff_id)).join('')}</select>`)}${field('Date', inp('date', x.date, 'date', 'required'))}${field('Starts', inp('start_time', (x.start_time || '15:30').slice(0, 5), 'time', 'required'))}${field('Ends', inp('end_time', (x.end_time || '19:30').slice(0, 5), 'time', 'required'))}${field('Note', inp('note', x.note, 'text', 'placeholder="e.g. front desk, Acro classes"'), 'full')}
-  <div class="full row"><button class="btn pri">Save</button>${x.id ? `<button type="button" class="btn danger" data-act="shift-del" data-id="${x.id}">Delete shift</button>` : ''}</div></form>`);
-FORMS.shift = async (f, v) => { if (v.end_time <= v.start_time) throw new Error('The end time must be after the start time.'); const row = { staff_id: v.staff_id, date: v.date, start_time: v.start_time, end_time: v.end_time, note: blank(v.note) }; if (f.dataset.id) await DB.update('shifts', f.dataset.id, row); else await DB.insert('shifts', row); closeModal(); await refresh(['shifts']); };
 FORMS.te = async (f, v) => { const at = (d, t) => t ? new Date(d + 'T' + t).toISOString() : null; const out = at(v.date, v.out); if (out && out <= at(v.date, v.in)) throw new Error('Clock out must be after clock in.'); await DB.update('time_entries', f.dataset.id, { clock_in: at(v.date, v.in), clock_out: out, note: blank(v.note) }); closeModal(); await refresh(['time_entries']); };
+// ---------- the roster: who is on each class (30 Dec 2026, Tate) ----------
+// Build the week, submit it, a reviewer approves it (it goes into Deputy, still hidden), then they publish it. The steps are database functions
+// (0072_roster.sql); staff only ever get published shifts. A change to an approved or published shift is a second row that 'replaces' it.
+const RO = { at: 0 }, RO_SEE = 'roster.shifts:read|roster.submit|roster.review', RO_EDIT = 'roster.shifts|roster.review';
+const RO_ST = { draft: ['Draft', 'warn'], review: ['In review', 'brand'], approved: ['Approved', 'ok'], published: ['Published', ''] };
+const roSt = x => x.status || 'published', roCls = x => x.class_ids || [], hm5 = t => String(t).slice(0, 5), roSet = () => setting('roster') || {}, roWho = id => (S._staff[id] || {}).name || 'Someone';
+const roCan = p => !!p && p.on_roster !== false; // on the roster list, whether or not they can sign in
+const roReviewer = () => S._staff[roSet().reviewer], roMine = () => may('roster.review') && (!roReviewer() || roSet().reviewer === S.me.id);
+const roClasses = d => closedOn(d) ? [] : S.classes.filter(c => c.active && c.day === dow(d));
+const roOver = (a, b) => hm5(a.start_time) < hm5(b.end_time) && hm5(b.start_time) < hm5(a.end_time);
+// the same class for two age groups at the same time (Ballet, Shooting and Shining Stars) can be one person's
+const roTwin = (a, b) => a.name === b.name && a.start_time === b.start_time && a.end_time === b.end_time;
+/** The days as they will be, with waiting changes in place of what they change. Someone who only reads the roster gets what is published. */
+function roRows(from, to, removed) {
+  const all = S.shifts || [], inside = x => x.date >= from && x.date <= to; if (!may('roster.shifts|roster.submit|roster.review')) return all.filter(x => inside(x) && roSt(x) === 'published' && !x.replaces);
+  const changed = new Set(all.map(x => x.replaces).filter(Boolean)); return all.filter(x => inside(x) && !changed.has(x.id) && (removed || !x.removing)).sort((a, b) => a.start_time.localeCompare(b.start_time));
+}
+const roWaiting = () => uniq((S.shifts || []).filter(x => roSt(x) === 'review').map(x => monday(x.date))).sort();
+async function roLoad() { if (Date.now() - RO.at < 6e4) return; RO.at = Date.now(); try { await load(['shifts', 'roster_weeks', 'deputy_people', 'deputy_away'].concat(may('roster.money:read') ? ['staff_pay'] : [])); } catch (e) { console.error('roster', e); } if (route().name === 'roster' && !$('#modal')) { UI.keepScroll = true; draw(); } }
+async function roDeputy() { if (RO.dep || RO.asking || !may('roster.review')) return; RO.asking = true; try { RO.dep = await DB.fn('deputy', { act: 'status' }); } catch (e) { RO.dep = { connected: false, error: e.message }; } RO.asking = false; if (route().name === 'roster' && !$('#modal')) { UI.keepScroll = true; draw(); } }
+
+/** Everything wrong with a week. 'err' stops it being submitted (the database checks those too); 'warn' is worth a look. */
+function roProblems(wk) {
+  const end = addDays(wk, 6), rows = roRows(wk, end), out = [], add = (l, t, x, d) => out.push({ l, t, d: d || x.date, id: x && x.id }), linked = new Set((S.deputy_people || []).map(p => p.staff_id).filter(Boolean)), by = {};
+  rows.forEach(x => (by[x.staff_id] = by[x.staff_id] || []).push(x));
+  for (const [sid, xs] of Object.entries(by)) {
+    const nm = roWho(sid), p = S._staff[sid]; xs.sort((a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time));
+    if (!roCan(p)) add('err', `${nm} isn't on the roster list any more`, xs[0]);
+    if (linked.size && !linked.has(sid)) add('warn', `${nm} isn't linked to a person in Deputy, so their shifts can't go across`, xs[0]);
+    const tot = xs.reduce((a, x) => a + shiftHrs(x), 0); if (tot > 38) add('warn', `${nm} has ${hrs(tot)} this week, more than 38`, xs[0]);
+    xs.forEach((x, i) => {
+      const y = xs[i + 1], day = fmtD(x.date), cs = roCls(x).map(cls);
+      xs.slice(i + 1).filter(z => z.date === x.date && roOver(x, z)).forEach(z => add('err', `${nm} is on two shifts at the same time on ${day}: ${fmtT(x.start_time)}–${fmtT(x.end_time)} and ${fmtT(z.start_time)}–${fmtT(z.end_time)}`, x));
+      if (closedOn(x.date)) add('err', `The studio is closed on ${day}, but ${nm} is on`, x);
+      if (cs.some(c => !c || !c.active || c.day !== dow(x.date))) add('err', `${nm} has a class on ${day} that isn't on that day any more`, x);
+      const ok = cs.filter(c => c && c.active && c.day === dow(x.date));
+      ok.forEach((c, k) => ok.slice(k + 1).filter(o => roOver(c, o) && !roTwin(c, o)).forEach(o => add('err', `${nm} has two classes at the same time on ${day}: ${c.name} ${fmtT(c.start_time)} and ${o.name} ${fmtT(o.start_time)}`, x)));
+      ok.forEach(c => { if (hm5(c.start_time) < hm5(x.start_time)) add('warn', `${nm} starts at ${fmtT(x.start_time)} on ${day}, after ${c.name} starts at ${fmtT(c.start_time)}`, x); if (hm5(c.end_time) > hm5(x.end_time)) add('warn', `${nm} finishes at ${fmtT(x.end_time)} on ${day}, before ${c.name} ends at ${fmtT(c.end_time)}`, x); });
+      if (mins(x.end_time) - mins(x.start_time) > 300 && !x.break_min) add('warn', `${nm} works more than 5 hours on ${day} with no break`, x);
+      if (y && y.date === addDays(x.date, 1) && 1440 - mins(x.end_time) + mins(y.start_time) < 600) add('warn', `${nm} has less than 10 hours between ${day} and ${fmtD(y.date)}`, y);
+      const away = roAway(sid, x.date, x.start_time, x.end_time); if (away) add('warn', `${nm} ${away} on ${day}`, x);
+    });
+  }
+  for (let d = wk; d <= end; d = addDays(d, 1)) if (d >= today()) { const on = new Set(rows.filter(x => x.date === d).flatMap(roCls)), no = roClasses(d).filter(c => !on.has(c.id)); if (no.length) add('warn', `${DAYS[dow(d)]}: ${no.length === 1 ? 'nobody is on ' : `${no.length} classes have nobody: `}${no.slice(0, 3).map(c => `${c.name} ${fmtT(c.start_time)}`).join(', ')}${no.length > 3 ? ' and more' : ''}`, null, d); }
+  return out.sort((a, b) => a.l.localeCompare(b.l) || a.d.localeCompare(b.d));
+}
+/** From Deputy: 'is on leave', "can't work" or nothing. */
+function roAway(sid, d, from, to) { const a = (S.deputy_away || []).find(x => x.staff_id === sid && x.date === d && (!x.start_time || roOver(x, { start_time: from, end_time: to }))); return a ? (a.kind === 'leave' ? 'is on leave' : 'said they can\'t work') : ''; }
+const roRate = sid => Number(((S.staff_pay || []).find(x => x.staff_id === sid) || {}).hourly) || 0, roCost = xs => xs.reduce((a, x) => a + shiftHrs(x) * roRate(x.staff_id), 0), dollars = n => '$' + Math.round(n).toLocaleString('en-AU');
+
+function roStrip(wk, ps) {
+  const xs = (S.shifts || []).filter(x => x.date >= wk && x.date <= addDays(wk, 6)), n = s => xs.filter(x => roSt(x) === s).length, w = (S.roster_weeks || []).find(x => x.week === wk) || {}, dr = n('draft'), rv = n('review'), ap = n('approved'), box = (cls, t, sub, btns) => `<section class="card ro-strip ${cls}"><div class="grow"><b>${t}</b>${sub ? `<div class="muted small">${sub}</div>` : ''}</div><div class="row">${btns}</div></section>`, s = k => k === 1 ? '' : 's', to = roReviewer() ? roReviewer().name.split(' ')[0] : '';
+  let out = ''; const dep = RO.dep && RO.dep.connected, stuck = xs.filter(x => x.deputy_error && ['approved', 'published'].includes(roSt(x)));
+  if (rv) out += may('roster.review') ? box('hot', roMine() ? 'Ready for your review' : `Waiting for ${esc(to)}'s review`, `${rv} change${s(rv)}${w.submitted_by ? ' from ' + esc(roWho(w.submitted_by)) : ''}, ${w.submitted_at ? fmtTS(w.submitted_at) : ''}${w.note ? `<br>“${esc(w.note)}”` : ''}`, `<button class="btn" data-act="ro-back" data-w="${wk}">Send back</button><button class="btn pri" data-act="ro-approve" data-w="${wk}">Approve</button>`)
+    : box('', `With ${esc(to || 'an owner')} for review`, `${rv} change${s(rv)}. Take it back if you need to fix something.`, `<button class="btn" data-act="ro-take" data-w="${wk}">Take it back</button>`);
+  if (ap) out += may('roster.review') ? box('ok', `Approved: ${ap} change${s(ap)} staff can't see yet`, stuck.length ? `${stuck.length} didn't go into Deputy: ${esc(uniq(stuck.map(x => roWho(x.staff_id) + ': ' + x.deputy_error)).slice(0, 3).join('. '))}` : dep ? 'In Deputy, not published.' : RO.dep ? 'Deputy isn\'t connected yet, so publishing shows them in the hub only.' : '', `${dep && stuck.length ? `<button class="btn" data-act="ro-push" data-w="${wk}">Try Deputy again</button>` : ''}<button class="btn pri" data-act="ro-publish" data-w="${wk}">Publish</button>`) : box('ok', `Approved: ${ap} change${s(ap)}`, 'Staff see them once they are published.', '');
+  if (dr && may(RO_EDIT + '|roster.submit')) { const bad = ps.filter(p => p.l === 'err').length;
+    out += box('', `${dr} change${s(dr)} not submitted`, (w.decision === 'back' && w.decision_note ? `${esc(roWho(w.decided_by).split(' ')[0])} sent it back: “${esc(w.decision_note)}”. ` : '') + (bad ? `Fix the ${bad === 1 ? 'problem' : bad + ' problems'} below first.` : 'Only people who build the roster can see these.'), `<button class="btn pri" data-act="ro-submit" data-w="${wk}">Submit for review</button>`); }
+  return out;
+}
+function roChecks(ps) {
+  if (!ps.length) return ''; const e = ps.filter(p => p.l === 'err').length, w = ps.length - e, open = UI.rChk === undefined ? e > 0 : UI.rChk, li = p => `<button class="ro-chk ${p.l}" data-act="ro-fix" data-d="${p.d}" data-id="${p.id || ''}"><i></i><span class="grow">${esc(p.t)}</span><span class="muted">›</span></button>`;
+  return `<section class="card ro-checks"><button class="ro-chk-h" data-act="ro-checks" data-v="${open ? '' : '1'}" aria-expanded="${open}"><b>${[e && `${e} problem${e === 1 ? '' : 's'} to fix`, w && `${w} thing${w === 1 ? '' : 's'} to check`].filter(Boolean).join(', ')}</b><span class="muted small">${open ? 'Hide' : 'Show'}</span></button>${open ? ps.map(li).join('') : ''}</section>`;
+}
+const roTimes = x => `${fmtT(x.start_time)}–${fmtT(x.end_time)}`;
+function roChip(x, c) {
+  const st = roSt(x), nm = esc(roWho(x.staff_id)), long = !c || hm5(x.start_time) !== hm5(c.start_time) || hm5(x.end_time) !== hm5(c.end_time), txt = `<b>${nm}</b>${long ? `<small>${roTimes(x)}</small>` : ''}${!c && x.note ? `<small>${esc(x.note)}</small>` : ''}`, tag = st === 'published' ? '' : `<em>${x.removing ? 'Removing' : x.replaces ? 'Changed' : RO_ST[st][0]}</em>`;
+  if (x.removing) return `<span class="ro-p gone"><span><b>${nm}</b>${tag}</span>${may(RO_EDIT) && st === 'draft' ? `<button data-act="shift-undo" data-id="${x.id}" aria-label="Keep ${nm}">Undo</button>` : ''}</span>`;
+  return may(RO_EDIT) ? `<span class="ro-p ${st}"><button data-act="shift-edit" data-id="${x.id}">${txt}${tag}</button><button class="x" data-act="ro-off" data-id="${x.id}" data-c="${c ? c.id : ''}" aria-label="Take ${nm} off${c ? ' ' + esc(c.name) : ''}">×</button></span>` : `<span class="ro-p ${st}"><span>${txt}${tag}</span></span>`;
+}
+function roByClass(wk, days) {
+  let d = UI.rDay || 0; if (UI.rDay === undefined && wk === monday(today()) && dow(today()) < 6) d = dow(today()); const day = days[d], rows = roRows(days[0], days[5], true), here = rows.filter(x => x.date === day), shut = closedOn(day), cs = roClasses(day), other = here.filter(x => !roCls(x).some(id => cs.some(c => c.id === id)));
+  const pick = days.map((v, i) => { const on = new Set(rows.filter(x => x.date === v && !x.removing).flatMap(roCls)), all = roClasses(v), gap = all.filter(c => !on.has(c.id)).length; return `<button data-act="ro-day" data-v="${i}" class="${i === d ? 'on' : ''}" aria-pressed="${i === d}"><b>${DAYS[i].slice(0, 3)} ${parse(v).getDate()}</b><small class="${gap && v >= today() ? 'gap' : ''}">${closedOn(v) ? 'Closed' : gap ? `${gap} to fill` : all.length ? 'All filled' : 'No classes'}</small></button>`; }).join('');
+  return `<div class="ro-days" role="group" aria-label="Day">${pick}</div><section class="card ro-day">${shut ? `<p class="empty">${closedNote(shut)}</p>` : cs.map(c => { const on = here.filter(x => roCls(x).includes(c.id));
+    return `<div class="ro-c ${on.some(x => !x.removing) ? '' : 'none'}"><span class="bar" style="background:${esc(progOf(c).colour)}"></span><div class="ro-t"><b>${fmtT(c.start_time)}</b><small>to ${fmtT(c.end_time)}</small></div><div class="ro-n"><b>${esc(c.name)}</b><small>${esc((S._age[c.age_group] || {}).name || '')}${c.room ? ' · ' + esc(c.room) : ''}</small></div><div class="ro-ps">${on.map(x => roChip(x, c)).join('')}${may(RO_EDIT) ? `<button class="ro-add" data-act="ro-add" data-c="${c.id}" data-d="${day}" aria-label="Add someone to ${esc(c.name)} at ${fmtT(c.start_time)}">${icon('plus')}${on.length ? '' : ' Add person'}</button>` : on.length ? '' : '<span class="muted small">Nobody yet</span>'}</div></div>`; }).join('') || '<p class="empty">No classes on this day.</p>'}
+    <div class="ro-c other"><span class="bar"></span><div class="ro-n"><b>Front desk and other shifts</b><small>Anyone on without a class</small></div><div class="ro-ps">${other.map(x => roChip(x)).join('')}${may(RO_EDIT) ? `<button class="ro-add" data-act="shift-new" data-d="${day}" aria-label="Add a shift without a class">${icon('plus')}${other.length ? '' : ' Add shift'}</button>` : other.length ? '' : '<span class="muted small">Nobody</span>'}</div></div></section>`;
+}
+function roByPerson(wk, days) {
+  const rows = roRows(days[0], addDays(wk, 6), true), cash = may('roster.money:read'), edit = may(RO_EDIT), cell = x => { const names = uniq(roCls(x).map(id => (cls(id) || {}).name).filter(Boolean)), sub = [names.slice(0, 2).join(', ') + (names.length > 2 ? ` +${names.length - 2}` : ''), x.note].filter(Boolean).map(esc).join(' · '), st = roSt(x), h = `${roTimes(x)}${sub ? `<small>${sub}</small>` : ''}${st === 'published' ? '' : `<small>${x.removing ? 'Removing' : x.replaces ? 'Changed' : RO_ST[st][0]}</small>`}`;
+    return edit && !x.removing ? `<button class="shift ${st}" data-act="shift-edit" data-id="${x.id}">${h}</button>` : `<span class="shift ${st} ${x.removing ? 'gone' : ''}">${h}</span>`; };
+  return `<div class="card tbl-wrap"><table class="tbl roster"><thead><tr><th>Staff</th>${days.map(d => `<th class="${d === today() ? 'today' : ''}">${DAYS[dow(d)].slice(0, 3)} ${fmtD(d).split(' ').slice(1).join(' ')}${closedOn(d) ? '<br><small>Closed</small>' : ''}</th>`).join('')}</tr></thead><tbody>${S.staff.filter(p => roCan(p) || rows.some(x => x.staff_id === p.id)).map(p => { const mine = rows.filter(x => x.staff_id === p.id), live = mine.filter(x => !x.removing);
+    return `<tr><td><b>${esc(p.name)}</b><div class="muted tiny">${hrs(live.reduce((a, x) => a + shiftHrs(x), 0))}${cash && roRate(p.id) ? ` · about ${dollars(roCost(live))}` : ''}</div></td>${days.map(d => `<td class="${d === today() ? 'today' : ''}">${mine.filter(x => x.date === d).map(cell).join('')}${edit && roCan(p) ? `<button class="shift add" data-act="shift-new" data-s="${p.id}" data-d="${d}" aria-label="Add a shift for ${esc(p.name)} on ${fmtD(d)}">+</button>` : ''}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div>`;
+}
+function roWeek(wk, days, tabs, nav) {
+  roLoad(); roDeputy(); const ps = may(RO_EDIT + '|roster.submit') ? roProblems(wk) : [], rows = roRows(wk, addDays(wk, 6)), v = UI.rView || 'class', cash = may('roster.money:read') && rows.some(x => roRate(x.staff_id)), late = rows.filter(x => roSt(x) === 'published' && !x.deputy_at && x.date >= today()).length;
+  return head('Roster & hours', 'Who is on each class. Staff see shifts once they are published.', nav) + tabs + `<div class="ro-bar"><div class="seg" role="group" aria-label="Show by">${[['class', 'By class'], ['person', 'By person']].map(([k, l]) => `<button data-act="ro-view" data-v="${k}" class="${v === k ? 'on' : ''}" aria-pressed="${v === k}">${l}</button>`).join('')}</div><span class="muted small grow">${hrs(rows.reduce((a, x) => a + shiftHrs(x), 0))} rostered${cash ? ` · about ${dollars(roCost(rows))} at ordinary rates` : ''}</span>${may('roster.shifts') ? '<button class="btn sm" data-act="r-copy">Copy last week</button>' : ''}${RO.dep && RO.dep.connected && late ? `<button class="btn sm" data-act="ro-push" data-w="${wk}">Send ${late} to Deputy</button>` : ''}</div>${roStrip(wk, ps)}${roChecks(ps)}${v === 'class' ? roByClass(wk, days) : roByPerson(wk, days)}`;
+}
+
+// ---- changing it
+const roKeep = x => ({ staff_id: x.staff_id, date: x.date, start_time: x.start_time, end_time: x.end_time, note: x.note || null, class_ids: roCls(x), break_min: x.break_min || 0 });
+function roOpen(x) { const st = roSt(x); if (st === 'review' && !may('roster.review')) throw new Error(`this week is with ${roReviewer() ? roReviewer().name.split(' ')[0] : 'an owner'} for review. Take it back first.`); return st === 'draft' || st === 'review'; }
+const roDid = r => { if (Array.isArray(r) && !r.length) throw new Error('that shift was changed by someone else. Refresh and try again.'); };
+async function roSave(x, patch) { if (!x) await DB.insert('shifts', { ...patch, status: 'draft' }); else if (roOpen(x)) roDid(await DB.update('shifts', x.id, patch)); else await DB.insert('shifts', { ...roKeep(x), ...patch, status: 'draft', replaces: x.id }); }
+async function roRemove(x) { if (roOpen(x)) { if (x.replaces) roDid(await DB.update('shifts', x.id, { removing: true })); else await DB.del('shifts', x.id); } else await DB.insert('shifts', { ...roKeep(x), status: 'draft', replaces: x.id, removing: true }); }
+/** Puts someone on. If it runs on from a shift they already have that day (within half an hour), the two become one. */
+async function roPut(row) {
+  const near = roRows(row.date, row.date).filter(x => x.staff_id === row.staff_id && mins(x.start_time) - mins(row.end_time) <= 30 && mins(row.start_time) - mins(x.end_time) <= 30); near.forEach(roOpen);
+  if (!near.length) return roSave(null, row); const all = near.concat(row), lo = all.map(x => hm5(x.start_time)).sort()[0], hi = all.map(x => hm5(x.end_time)).sort().pop();
+  await roSave(near[0], { start_time: lo, end_time: hi, class_ids: uniq(all.flatMap(roCls)), note: uniq(all.map(x => x.note).filter(Boolean)).join('. ') || null }); for (const x of near.slice(1)) await roRemove(x);
+}
+const roDone = async msg => { closeModal(); await refresh(['shifts', 'roster_weeks']); if (msg) toast(msg); };
+const roClassTicks = (d, on, skip = []) => roClasses(d).filter(c => !skip.includes(c)).map(c => `<label class="check"><input type="checkbox" name="cls" value="${c.id}" ${on.includes(c.id) ? 'checked' : ''}> ${fmtT(c.start_time)}–${fmtT(c.end_time)} ${esc(c.name)} <span class="muted small">${esc((S._age[c.age_group] || {}).name || '')}</span></label>`).join('');
+function roAddForm(c, d) {
+  const last = roRows(addDays(d, -7), addDays(d, -7)).find(x => roCls(x).includes(c.id)), usual = last ? last.staff_id : c.teacher_id, day = roRows(d, d), on = day.filter(x => roCls(x).includes(c.id)).map(x => x.staff_id);
+  const ppl = S.staff.filter(p => roCan(p) && !on.includes(p.id)).map(p => { const busy = day.filter(x => x.staff_id === p.id).flatMap(roCls).map(cls).find(o => o && roOver(o, c) && !roTwin(o, c)), away = roAway(p.id, d, c.start_time, c.end_time); return { p, no: busy ? `on ${busy.name} then` : away ? away.replace('is ', '') : '' }; }).sort((a, b) => !!a.no - !!b.no || a.p.name.localeCompare(b.p.name)), later = roClasses(d).filter(o => o.id !== c.id && (roTwin(o, c) || hm5(o.start_time) >= hm5(c.end_time)));
+  if (!ppl.length) return toast('Everyone on staff is already on this class'); const ts = uniq([hm5(c.end_time)].concat(Array.from({ length: 96 }, (_, i) => p2(i / 4 | 0) + ':' + p2(i % 4 * 15)).filter(t => t > hm5(c.start_time) && t <= '22:00'))).sort(), free = ppl.find(x => x.p.id === usual && !x.no);
+  modal(`${c.name}, ${fmtD(d)}`, `<form class="form" data-form="ro-add" data-c="${c.id}" data-d="${d}">${field('Who', `<select name="staff_id" required><option value="">Choose</option>${ppl.map(({ p, no }) => opt(p.id, p.name + (no ? ` (${no})` : ''), free ? usual : '')).join('')}</select>`)}${field(`From ${fmtT(c.start_time)} until`, `<select name="until">${ts.map(t => opt(t, fmtT(t) + (t === hm5(c.end_time) ? ' (end of class)' : ''), hm5(c.end_time))).join('')}</select>`)}
+    ${later.length ? `<fieldset class="full ro-also"><legend>Also on these classes that day</legend>${roClassTicks(d, [], roClasses(d).filter(o => !later.includes(o)))}</fieldset>` : ''}<div class="full"><button class="btn pri">Add</button></div></form>`);
+}
+FORMS['ro-add'] = async (f, v) => { const c = cls(f.dataset.c), more = [].concat(v.cls || []).map(cls), end = [v.until].concat(more.map(o => hm5(o.end_time))).sort().pop(); await roPut({ staff_id: v.staff_id, date: f.dataset.d, start_time: hm5(c.start_time), end_time: end, class_ids: [c.id].concat(more.map(o => o.id)), note: null, break_min: 0 }); await roDone(); };
+const shiftForm = (x = {}) => { const st = x.id && roSt(x), was = x.replaces && S.shifts.find(y => y.id === x.replaces); modal(x.id ? 'Change shift' : 'Add shift', `<form class="form" data-form="shift" data-id="${x.id || ''}">${was ? `<p class="full muted small" style="margin:0">Was ${esc(roWho(was.staff_id))}, ${fmtD(was.date)}, ${roTimes(was)}.</p>` : ''}${field('Who', `<select name="staff_id" required><option value="">Choose</option>${S.staff.filter(p => roCan(p) || p.id === x.staff_id).map(p => opt(p.id, p.name, x.staff_id)).join('')}</select>`)}${field('Date', inp('date', x.date, 'date', 'required data-input="ro-date"'))}${field('Starts', inp('start_time', hm5(x.start_time || '15:30'), 'time', 'required'))}${field('Ends', inp('end_time', hm5(x.end_time || '19:30'), 'time', 'required'))}${field('Unpaid break', `<select name="break_min">${uniq([0, 15, 30, 45, 60, x.break_min || 0]).sort((a, b) => a - b).map(n => opt(n, n ? n + ' minutes' : 'None', x.break_min || 0)).join('')}</select>`)}${field('Note', inp('note', x.note, 'text', 'maxlength="200" placeholder="e.g. front desk"'))}
+  <fieldset class="full ro-also"><legend>Classes</legend><div id="roCls">${roClassTicks(x.date || today(), roCls(x)) || '<p class="muted small" style="margin:0">No classes that day.</p>'}</div></fieldset>
+  <div class="full row"><button class="btn pri">Save</button>${x.replaces && st === 'draft' ? `<button type="button" class="btn" data-act="shift-undo" data-id="${x.id}">Undo this change</button>` : ''}${x.id ? `<button type="button" class="btn danger" data-act="shift-del" data-id="${x.id}">Remove shift</button>` : ''}</div></form>`); };
+document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.input === 'ro-date' && e.target.value) $('#roCls').innerHTML = roClassTicks(e.target.value, [...document.querySelectorAll('#roCls input:checked')].map(i => i.value)) || '<p class="muted small" style="margin:0">No classes that day.</p>'; });
+FORMS.shift = async (f, v) => { if (v.end_time <= v.start_time) throw new Error('The end time must be after the start time.'); await roSave(f.dataset.id && S.shifts.find(x => x.id === f.dataset.id), { staff_id: v.staff_id, date: v.date, start_time: v.start_time, end_time: v.end_time, note: blank(v.note), class_ids: [].concat(v.cls || []), break_min: Number(v.break_min) || 0 }); await roDone(); };
+FORMS['ro-submit'] = async (f, v) => { const n = await DB.rpc('roster_submit', { p_week: f.dataset.w, p_note: blank(v.note) }); await roDone(`Submitted ${n} change${n === 1 ? '' : 's'} for review`); };
+FORMS['ro-back'] = async (f, v) => { await DB.rpc('roster_back', { p_week: f.dataset.w, p_note: v.note }); await roDone('Sent back'); };
+/** Deputy, through the server. Says plainly what didn't go. */
+async function roSend(act, wk, ok) { const r = await DB.fn('deputy', { act, week: wk }); RO.at = 0; if (r && r.error) throw new Error(r.error); const bad = (r && r.failed) || []; toast(bad.length ? `${bad.length} didn't go into Deputy: ${bad[0].error}` : ok); }
+
+// ---- set up: who reviews, Deputy, and pay rates (only for people allowed to see money)
+function roSetup() {
+  roLoad(); roDeputy(); const c = roSet(), dep = RO.dep, ppl = S.staff.filter(p => p.active && permLevel('roster.review', p) === 'write'), dp = S.deputy_people || [], areas = c.areas || [], sel = (k, l) => field(l, `<select name="${k}"><option value="">Choose</option>${areas.map(a => opt(a.id, a.name, c[k])).join('')}</select>`);
+  return `<div class="grid two">${may('roster.review') ? `<section class="card"><h2>Who reviews the roster</h2><form class="form" data-form="ro-set"><p class="full muted small" style="margin:0">It shows on their My Day. To add someone here, give them "Review the roster" in Settings, Staff access.</p>${field('Reviewer', `<select name="reviewer"><option value="">Any owner</option>${ppl.map(p => opt(p.id, p.name, c.reviewer)).join('')}</select>`, 'full')}
+      ${areas.length ? sel('area_class', 'Deputy area for classes') + sel('area_other', 'Deputy area for other shifts') : ''}<div class="full"><button class="btn pri">Save</button></div></form></section>
+    <section class="card"><div class="sec-title"><h2>Deputy</h2>${dep ? chip(dep.connected ? 'Connected' : 'Not connected', dep.connected ? 'ok' : 'warn') : chip('Checking')}</div>${!dep ? '' : dep.connected ? `<p class="muted small">Signed in as ${esc(dep.as || 'Deputy')}. ${c.synced_at ? 'Last checked ' + fmtTS(c.synced_at) + '.' : 'Get the staff list, areas and leave to start.'}</p><button class="btn" data-act="ro-sync">Get staff, areas and leave</button>${dp.length ? `<div class="list" style="margin-top:10px">${dp.filter(p => p.active || p.staff_id).sort((a, b) => a.name.localeCompare(b.name)).map(p => `<div class="item"><div class="grow t">${esc(p.name)}</div><select aria-label="${esc(p.name)} in the hub" data-ro-link="${p.deputy_id}"><option value="">Not linked</option>${S.staff.filter(x => x.active).map(x => opt(x.id, x.name, p.staff_id)).join('')}</select></div>`).join('')}</div>` : ''}` : `<p>${dep.error ? esc(dep.error) : 'The roster works without it. Once the key is saved, approved shifts go into Deputy and publishing happens there too.'}</p><p class="muted small">The key is saved in Supabase, Edge Functions, Secrets, never in the hub: <code>DEPUTY_HOST</code> (such as yourstudio.au.deputy.com) and <code>DEPUTY_TOKEN</code>.</p><button class="btn sm" data-act="ro-again">Check again</button>`}</section>` : ''}
+    ${may('roster.money:read') ? `<section class="card"><h2>Pay rates</h2><p class="muted small">Ordinary hourly rate, for a rough cost of the week. Weekend rates, allowances and super aren't included. Only people with "See pay rates and roster cost" get any of this.</p><form class="form" data-form="ro-pay">${S.staff.filter(roCan).map(p => field(p.name, inp('pay_' + p.id, roRate(p.id) || '', 'number', 'min="0" max="1000" step="0.01" inputmode="decimal"'))).join('')}<div class="full"><button class="btn pri">Save</button></div></form></section>` : ''}</div>`;
+}
+FORMS['ro-set'] = async (f, v) => { await DB.upsert('settings', { key: 'roster', value: { ...roSet(), reviewer: blank(v.reviewer), ...('area_class' in v ? { area_class: Number(v.area_class) || null, area_other: Number(v.area_other) || null } : {}) } }, 'key'); await refresh(['settings']); toast('Saved'); };
+FORMS['ro-pay'] = async (f, v) => { for (const p of S.staff.filter(roCan)) { const n = Number(v['pay_' + p.id]) || 0; if (n === roRate(p.id)) continue; if (n) await DB.upsert('staff_pay', { staff_id: p.id, hourly: n }, 'staff_id'); else await DB.del('staff_pay', { staff_id: p.id }); } await refresh(['staff_pay']); toast('Saved'); };
+document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.roLink; if (!k || !may('roster.review')) return; guard(async () => { const id = blank(e.target.value), had = id && S.deputy_people.find(p => p.staff_id === id && String(p.deputy_id) !== k); if (had) await DB.update('deputy_people', { deputy_id: had.deputy_id }, { staff_id: null }); await DB.update('deputy_people', { deputy_id: Number(k) }, { staff_id: id }); await refresh(['deputy_people']); }, 'Saved'); });
+Object.assign(ACT, {
+  'ro-view': d => { UI.rView = d.v; UI.keepScroll = true; draw(); }, 'ro-day': d => { UI.rDay = Number(d.v); UI.keepScroll = true; draw(); }, 'ro-checks': d => { UI.rChk = !!d.v; UI.keepScroll = true; draw(); },
+  'ro-fix': d => { UI.rDay = Math.min(5, dow(d.d)); draw(); const x = d.id && S.shifts.find(y => y.id === d.id); if (x && may(RO_EDIT)) shiftForm(x); },
+  'ro-add': d => roAddForm(cls(d.c), d.d),
+  'ro-off': d => guard(async () => { // off this class only; a shift with nothing left on it goes
+    const x = S.shifts.find(y => y.id === d.id), left = roCls(x).filter(id => id !== d.c).map(cls).filter(Boolean), c = d.c && cls(d.c); if (!c || !left.length) await roRemove(x); else await roSave(x, { class_ids: left.map(o => o.id), start_time: hm5(x.start_time) === hm5(c.start_time) ? left.map(o => hm5(o.start_time)).sort()[0] : x.start_time, end_time: hm5(x.end_time) === hm5(c.end_time) ? left.map(o => hm5(o.end_time)).sort().pop() : x.end_time });
+    await roDone(); }),
+  'shift-new': d => shiftForm({ staff_id: d.s, date: d.d }),
+  'shift-edit': d => { const x = S.shifts.find(y => y.id === d.id); try { roOpen(x); } catch (e) { return toast(e.message[0].toUpperCase() + e.message.slice(1)); } shiftForm(x); },
+  'shift-del': d => guard(async () => { await roRemove(S.shifts.find(x => x.id === d.id)); await roDone(); }),
+  'shift-undo': d => guard(async () => { await DB.del('shifts', d.id); await roDone('Put back as it was'); }),
+  'r-copy': () => guard(async () => {
+    const wk = UI.rWeek || monday(today()), rows = [];
+    for (const x of roRows(addDays(wk, -7), addDays(wk, -1))) { const d = addDays(x.date, 7), p = S._staff[x.staff_id]; if (closedOn(d) || !roCan(p) || roRows(d, d).some(y => y.staff_id === x.staff_id && roOver(x, y))) continue;
+      const cs = roCls(x).filter(id => cls(id) && cls(id).active && cls(id).day === dow(d)); if (roCls(x).length && !cs.length) continue; rows.push({ ...roKeep(x), date: d, class_ids: cs, status: 'draft' }); }
+    if (rows.length) await DB.insert('shifts', rows); await roDone(rows.length ? `Copied ${rows.length} shift${rows.length === 1 ? '' : 's'}` : 'Nothing to copy');
+  }),
+  'ro-submit': d => { const ps = roProblems(d.w), bad = ps.filter(p => p.l === 'err'), w = ps.filter(p => p.l === 'warn'), ul = xs => `<ul class="ro-ul">${xs.slice(0, 8).map(p => `<li>${esc(p.t)}</li>`).join('')}${xs.length > 8 ? `<li>and ${xs.length - 8} more</li>` : ''}</ul>`;
+    modal(bad.length ? 'Fix these first' : 'Submit for review', bad.length ? ul(bad) : `<form class="form" data-form="ro-submit" data-w="${d.w}"><p class="full" style="margin:0">Week of ${fmtD(d.w)}. It goes to ${esc(roReviewer() ? roReviewer().name : 'the owners')} to check. Staff don't see it yet.</p>${w.length ? `<div class="full"><b>Still to check</b>${ul(w)}</div>` : ''}${field('Note (optional)', '<textarea name="note" rows="2" maxlength="1000"></textarea>', 'full')}<div class="full"><button class="btn pri">Submit</button></div></form>`); },
+  'ro-take': d => guard(async () => { await DB.rpc('roster_back', { p_week: d.w, p_note: null }); await roDone('Back with you as a draft'); }),
+  'ro-back': d => modal('Send back', `<form class="form" data-form="ro-back" data-w="${d.w}">${field('What needs changing?', '<textarea name="note" rows="3" maxlength="1000" required></textarea>', 'full')}<div class="full"><button class="btn pri">Send back</button></div></form>`),
+  'ro-approve': d => guard(async () => { await DB.rpc('roster_approve', { p_week: d.w }); try { if (RO.dep && RO.dep.connected) await roSend('push', d.w, 'Approved and in Deputy. Publish when you are ready.'); else toast('Approved. Publish when you are ready.'); } finally { await roDone(); } }),
+  'ro-push': d => guard(async () => { try { await roSend('push', d.w, 'In Deputy'); } finally { await roDone(); } }),
+  'ro-publish': d => { const n = S.shifts.filter(x => roSt(x) === 'approved' && x.date >= d.w && x.date <= addDays(d.w, 6)).length, dep = RO.dep && RO.dep.connected; modal('Publish the roster', `<p>${n} change${n === 1 ? '' : 's'} for the week of ${fmtD(d.w)}. ${dep ? 'They are published in Deputy, which may tell your staff straight away, and in the hub.' : 'Staff see them in the hub. Deputy isn\'t connected, so nothing goes there.'}</p><button class="btn pri" data-act="ro-publish-go" data-w="${d.w}">Publish</button>`, { nofocus: true }); },
+  'ro-publish-go': (d, el) => { if (el) el.disabled = true; return guard(async () => { try { if (RO.dep && RO.dep.connected) await roSend('publish', d.w, 'Published'); else { await DB.rpc('roster_publish', { p_ids: S.shifts.filter(x => roSt(x) === 'approved' && x.date >= d.w && x.date <= addDays(d.w, 6)).map(x => x.id) }); toast('Published. Staff can see it now.'); } } finally { await roDone(); } }); },
+  'ro-sync': () => guard(async () => { const r = await DB.fn('deputy', { act: 'sync' }); if (r && r.error) throw new Error(r.error); RO.at = 0; await load(['settings', 'shifts', 'deputy_people', 'deputy_away']); draw(); toast(`${r.people} people, ${r.areas} areas and ${r.away} days of leave from Deputy`); }),
+  'ro-again': () => { RO.dep = null; draw(); }
+});
 
 // ---------- birthday parties ----------
 const PARTY_PKG = ['Dance party', 'Acro party', 'Circus party', 'Mixed party', 'Custom'];
@@ -2759,14 +2921,6 @@ Object.assign(ACT, {
   'clock-in': () => guard(async () => { await DB.insert('time_entries', { staff_id: S.me.id }); await refresh(['time_entries']); }, 'Clocked in. Have a great shift!'),
   'clock-out': d => guard(async () => { await DB.update('time_entries', d.id, { clock_out: new Date().toISOString() }); await refresh(['time_entries']); }, 'Clocked out. Thanks!'),
   'r-tab': d => { UI.rTab = d.v; draw(); }, 'r-week': d => { UI.rWeek = d.v; draw(); }, 'h-from': d => { UI.hFrom = d.v; draw(); },
-  'shift-new': d => shiftForm({ staff_id: d.s, date: d.d }),
-  'shift-edit': d => shiftForm(S.shifts.find(x => x.id === d.id)),
-  'shift-del': d => guard(async () => { await DB.del('shifts', d.id); closeModal(); await refresh(['shifts']); }),
-  'r-copy': () => guard(async () => {
-    const wk = UI.rWeek || monday(today()), prev = S.shifts.filter(x => x.date >= addDays(wk, -7) && x.date < wk); let n = 0;
-    for (const x of prev) { const d = addDays(x.date, 7); if (!S.shifts.some(y => y.staff_id === x.staff_id && y.date === d && y.start_time === x.start_time)) { await DB.insert('shifts', { staff_id: x.staff_id, date: d, start_time: x.start_time, end_time: x.end_time, note: x.note }); n++; } }
-    await refresh(['shifts']); toast(n ? `Copied ${n} shift${n === 1 ? '' : 's'}` : 'Nothing to copy');
-  }),
   'te-edit': d => { const x = S.time_entries.find(y => y.id === d.id), hm = ts => ts ? new Date(ts).toTimeString().slice(0, 5) : ''; modal('Fix clock times', `<form class="form" data-form="te" data-id="${x.id}">${field('Date', inp('date', iso(new Date(x.clock_in)), 'date', 'required'))}${field('In', inp('in', hm(x.clock_in), 'time', 'required'))}${field('Out', inp('out', hm(x.clock_out), 'time'))}${field('Note', inp('note', x.note), 'full')}<div class="full"><button class="btn pri">Save</button></div></form>`); },
   'pt-tab': d => { UI.ptTab = d.v; draw(); },
   'party-new': () => partyForm(),
@@ -2993,6 +3147,13 @@ async function cxSend(c, again) {
   await queue('cancel_sign', f, Object.assign(cxVars(c), { link: signUrl(sr.token) }), 'cancel_sign:' + c.id + (again ? ':' + Date.now() : ''));
   return sr;
 }
+// what really happened to the signing email: it only goes by itself when the message and sending are both switched on
+function signMail(key, r) {
+  const a = S._auto[key], sr = S.sign_requests.find(x => x.record_id === r.id && x.status === 'open');
+  if (a && a.mode === 'send') return ghlSends() ? 'The signing link is being emailed to the family.' : 'The email with the signing link is in Automatic messages, Ready to send.';
+  return `Nothing has been emailed to the family, because the signing email isn't switched on. Send them the link yourself.${sr ? ` <button type="button" class="tg" data-act="copy-link" data-token="${sr.token}">Copy signing link</button>` : ''}`;
+}
+const resent = key => { const a = S._auto[key]; return !a || a.mode !== 'send' ? 'Not emailed: the signing email isn\'t switched on. Copy the signing link and send it yourself.' : ghlSends() ? 'Signing link sent again' : 'The email is in Automatic messages, Ready to send'; };
 const srOf = r => S.sign_requests.filter(x => x.record_id === r.id && x.status !== 'void').sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))[0];
 const signedOf = r => { const s = srOf(r); return s && s.status === 'signed' ? s : null; };
 async function studentsBack(ids) {
@@ -3083,7 +3244,7 @@ function cxSummary(v) {
   if (!v.outcome) return ['', 'Try the offer, then choose what happened.'];
   if (v.outcome === 'stay') return ['in', '<b>Logged as a save.</b> Nothing goes to the family or EFC. If they changed days, classes or plan, update EFC as normal.'];
   if (!v.ein) return ['', 'Choose whether they have emailed their notice.'];
-  if (v.ein === 'no') return ['', `<b>Waiting for signature.</b> They are emailed a link to sign; the ${noticeDays()} days start on the day they sign.`];
+  if (v.ein === 'no') return ['', `<b>Waiting for signature.</b> They are emailed a link to sign; the ${noticeDays()} days start on the day they sign.${cxShort(v) && v.push === 'yes' ? ' Then the owner decides on the early stop.' : ''}`];
   if (cxShort(v) && v.push === 'yes') return ['out', `<b>Needs the owner.</b> Until they say yes, the ${noticeDays()} days stand (to ${esc(fmtLong(e))}).`];
   return ['', `<b>Notice running</b> to ${esc(fmtLong(e))}. They are emailed a link to check the details and sign.`];
 }
@@ -3199,8 +3360,8 @@ async function hfSave(sep) {
     const h = await DB.insert('holds', r); await load(['holds', 'sign_requests']);
     if (h.status === 'sent') await holdSend(h);
     if (h.status === 'waiting') await queue('hold_ask', f, holdVars(h), 'hold_ask:' + h.id);
-    audit('hold_taken', { ref: h.ref, family: f.id, status: h.status });
-    UI.hf = { kind: 'hold', done: `Saved as ${esc(h.ref)}. ${h.status === 'makeups' ? 'Recorded: no hold needed.' : h.status === 'waiting' ? 'Sent for approval. The family is emailed once it is approved.' : 'The family has been emailed the hold agreement to sign.'}` };
+    await load(['sign_requests']); audit('hold_taken', { ref: h.ref, family: f.id, status: h.status });
+    UI.hf = { kind: 'hold', done: `Saved as ${esc(h.ref)}. ${h.status === 'makeups' ? 'Recorded: no hold needed.' : h.status === 'waiting' ? 'Sent for approval. The family gets the agreement to sign once it is approved.' : signMail('hold_sign', h)}` };
   } else {
     if (!sep && r.status !== 'saved') { const dup = S.cancellations.find(c => c.family_id === f.id && ['waiting', 'awaiting', 'sent', 'signed'].includes(c.status) && c.student_ids.some(id => r.student_ids.includes(id))); if (dup) { H.msg = `This family already has a cancellation: ${esc(dup.ref)}. Open that one instead, or log this as a separate one. <button type="button" class="tg" data-act="hf-save" data-sep="1">Log it as a separate cancellation</button>`; hfRender(); return; } }
     const c = await DB.insert('cancellations', r); await load(['cancellations', 'sign_requests']);
@@ -3212,8 +3373,8 @@ async function hfSave(sep) {
       if (c.complaint) await queue('cancel_complaint', f, vv, 'cancel_complaint:' + c.id);
       if (c.months != null && c.months < 3) await queue('cancel_early', f, vv, 'cancel_early:' + c.id);
     }
-    audit(c.status === 'saved' ? 'cancel_saved' : 'cancel_taken', { ref: c.ref, family: f.id, status: c.status });
-    UI.hf = { kind: 'cx', done: `Saved as ${esc(c.ref)}. ${c.status === 'saved' ? 'Logged as a save: nothing goes to the family or EFC.' : c.status === 'waiting' ? 'They have been emailed a link to sign. The notice starts when they sign.' : c.status === 'awaiting' ? 'The owner decides on the early stop. They have been emailed a link to sign.' : 'Notice running. They have been emailed a link to check the details and sign.'}` };
+    await load(['sign_requests']); audit(c.status === 'saved' ? 'cancel_saved' : 'cancel_taken', { ref: c.ref, family: f.id, status: c.status });
+    UI.hf = { kind: 'cx', done: `Saved as ${esc(c.ref)}. ${c.status === 'saved' ? 'Logged as a save: nothing goes to the family or EFC.' : (c.status === 'waiting' ? 'The notice starts when they sign. ' : c.status === 'awaiting' ? 'The owner decides on the early stop. ' : 'Notice running. ') + signMail('cancel_sign', c)}` };
   }
   await refresh();
 }
@@ -3294,6 +3455,7 @@ function hlSub(h, mode) {
 function cxCard(c) {
   const g = cxStage(c), f = fam(c.family_id), ss = c.student_ids.map(id => S._students[id]).filter(Boolean), sr = srOf(c), sg = signedOf(c), t = today();
   const dups = dupOf(c, S.cancellations.filter(x => ['waiting', 'awaiting', 'sent', 'signed'].includes(x.status)));
+  const stay = ['waiting', 'awaiting', 'sent', 'signed'].includes(c.status) && may('memberships.cancels') ? `<button type="button" class="tg" data-act="cx-a" data-a="withdrawn" data-id="${c.id}">Changed their mind</button><button type="button" class="tg" data-act="cx-a" data-a="saved" data-id="${c.id}">Saved: they're staying</button>` : '';
   const sg2 = g === 'waiting', act = g === 'notice' || g === 'early';
   return `<div class="box cxc"><div class="hc-top"><b>${esc(fname(f))} <span class="tsum">${esc(c.ref)}</span>${c.complaint ? ' <span class="tg static hot">Complaint</span>' : ''}${dups.length ? ` <span class="tg static hot" title="The same family has another open cancellation. Check before you action it in EFC.">Possible duplicate of ${esc(dups.join(', '))}</span>` : ''}</b><a class="tg" href="#/family/${f.id}">Family</a></div>
     ${hcRow('', esc(listNames(ss.map(sname))) + (f.mobile ? ` · <a href="tel:${esc(f.mobile)}">${esc(f.mobile)}</a>` : ''))}
@@ -3308,7 +3470,7 @@ function cxCard(c) {
     <div class="chips" style="margin-top:8px">${g === 'awaiting' && !may('memberships.cancels_approve') ? `<button type="button" class="tg" data-act="rec-open" data-k="cancel" data-id="${c.id}">Recommend to the owner</button>` : ''}${g === 'awaiting' && may('memberships.cancels_approve') ? `<button type="button" class="btn pri sm" data-act="cx-early" data-id="${c.id}" data-v="1">Approve early stop</button><button type="button" class="tg" data-act="cx-early" data-id="${c.id}" data-v="">Hold to ${noticeDays()} days</button>` : ''}
       ${c.complaint && !c.complaint_outcome ? `<button type="button" class="tg" data-act="cx-a" data-a="complaint" data-id="${c.id}">Save complaint outcome</button>` : ''}${sg2 ? `<button type="button" class="btn pri sm" data-act="cx-a" data-a="email" data-id="${c.id}">Email received</button>` : ''}${c.last_payment && !sg2 && may('memberships.lastpay') ? `<button type="button" class="tg" data-act="cx-a" data-a="lastpay" data-id="${c.id}">Change last payment</button>` : ''}
       ${act ? `<button type="button" class="btn pri sm" data-act="cx-a" data-a="efc" data-id="${c.id}">Done in EFC</button>` : ''}${!sg && sr && f.email ? `<button type="button" class="tg" data-act="cx-a" data-a="resend" data-id="${c.id}">Resend signing link</button>` : ''}
-      ${['waiting', 'awaiting', 'sent', 'signed'].includes(c.status) ? `<button type="button" class="tg" data-act="cx-a" data-a="withdrawn" data-id="${c.id}">Changed their mind</button><button type="button" class="tg" data-act="cx-a" data-a="saved" data-id="${c.id}">Saved: they're staying</button>` : ''}</div>` : `<p class="tsum" style="margin-top:6px">${st(c.status)}</p>`}</div>`;
+      ${stay}</div>` : `<p class="tsum" style="margin-top:6px">${st(c.status)}</p>${stay ? `<div class="chips" style="margin-top:8px">${stay}</div>` : ''}`}</div>`;
 }
 function holdsSection() {
   const all = S.holds.filter(h => holdStage(h)), items = lsFilter('hold', all, holdStage);
@@ -3316,7 +3478,7 @@ function holdsSection() {
     ${UI.hf && UI.hf.kind === 'hold' ? '' : '<button type="button" class="btn pri" data-act="hf-new" data-k="hold" style="margin:4px 0 6px">Log a hold request</button>'}<div id="hfBox">${UI.hf && UI.hf.kind === 'hold' ? hfHtml() : ''}</div>` + lsBar('hold', all, HOLD_G, holdStage);
   if (!items.length) h += '<div class="box"><p style="margin:0">Nothing to action.</p></div>';
   HOLD_G.forEach(([k, l]) => { const it = items.filter(x => holdStage(x) === k).sort((a, b) => (a.start_date || '').localeCompare(b.start_date || '')); if (!it.length) return;
-    h += k === 'onhold' ? `<details style="margin-top:12px" ${UI.ls.hold && UI.ls.hold.st === 'onhold' ? 'open' : ''}><summary class="tday">On hold now: nothing to action (${it.length})</summary>${it.map(hlCard).join('')}</details>` : `<div class="tday">${esc(l)} (${it.length})</div>${it.map(hlCard).join('')}`; });
+    h += k === 'onhold' ? `<details style="margin-top:12px" ${(UI.ls.hold && UI.ls.hold.st === 'onhold') || (UI.hlOpen && it.some(x => x.id === UI.hlOpen.id)) ? 'open' : ''}><summary class="tday">On hold now: nothing to action (${it.length})</summary>${it.map(hlCard).join('')}</details>` : `<div class="tday">${esc(l)} (${it.length})</div>${it.map(hlCard).join('')}`; });
   return h;
 }
 function cancelsSection() {
@@ -3358,7 +3520,8 @@ const addNote = (old, t) => (old ? old + '\n' : '') + t;
 async function holdChainResume(h, by) {
   const now = new Date().toISOString(), t = today();
   let x = h; const seen = new Set();
-  while (x && !seen.has(x.id)) { seen.add(x.id); await DB.update('holds', x.id, { status: 'done', resumed_at: now, resumed_by: by, end_date: x.end_date > t && x.start_date < t ? t : x.end_date }); x = x.extends && S.holds.find(y => y.id === x.extends); }
+  while (x && !seen.has(x.id)) { seen.add(x.id); await DB.update('holds', x.id, { status: x.start_date >= t ? 'withdrawn' : 'done', resumed_at: now, resumed_by: by, end_date: x.end_date > t && x.start_date < t ? t : x.end_date }); // back before it began: it never ran, so its dates must not count as time away
+    x = x.extends && S.holds.find(y => y.id === x.extends); }
   await load(['holds']); await studentsBack(h.student_ids);
 }
 Object.assign(ACT, {
@@ -3394,7 +3557,7 @@ Object.assign(ACT, {
     if (h.extends) await DB.update('holds', h.extends, { extended_by: null });
     audit('hold_declined', { ref: h.ref }); await refresh();
   }, 'Declined'); },
-  'hl-resend': d => { if (!confirm('Email the family their signing link again?')) return; guard(async () => { await holdSend(S.holds.find(x => x.id === d.id), true); await refresh(['outbox', 'sign_requests']); }, 'Signing link sent again'); },
+  'hl-resend': d => { if (!confirm('Email the family their signing link again?')) return; guard(async () => { await holdSend(S.holds.find(x => x.id === d.id), true); await refresh(['outbox', 'sign_requests']); toast(resent('hold_sign')); }); },
   'hl-paper': d => ACT['paper-signed']({ k: 'hold', id: d.id }),
   'hl-efc': d => guard(async () => { await DB.update('holds', d.id, { efc_done_at: new Date().toISOString(), efc_done_by: meFirst() }); await refresh(['holds']); }, 'Done in EFC'),
   'hl-cert': d => guard(async () => { await DB.update('holds', d.id, { cert: 'received' }); await refresh(['holds']); }, 'Certificate received'),
@@ -3410,6 +3573,8 @@ Object.assign(ACT, {
     const ch = []; if (s0 !== h.start_date || e0 !== h.end_date) ch.push(`dates ${fmtD(h.start_date)}-${fmtD(h.end_date)} to ${fmtD(s0)}-${fmtD(e0)}`); if (p.reason !== h.reason) ch.push(`reason ${HR[h.reason]} to ${HR[p.reason]}`); if ((p.reason_note || '') !== (h.reason_note || '')) ch.push('detail'); if ((p.words || '') !== (h.words || '')) ch.push('family\'s words');
     const note = $('#hl_n').value.trim(); if (!ch.length && !note) { UI.hlOpen = null; draw(); return toast('Nothing changed.'); }
     if (ch.length || note) p.staff_note = addNote(h.staff_note, `${meFirst()} ${dShort()}: ${ch.length ? 'changed ' + ch.join(', ') + '. ' : ''}${note}`.trim());
+    const redo = h.efc_done_at && (s0 !== h.start_date || e0 !== h.end_date);
+    if (redo) { Object.assign(p, { efc_done_at: null, efc_done_by: null }); p.staff_note = addNote(p.staff_note, 'EFC still has the old dates: change them there, then tap Done in EFC.'); }
     await DB.update('holds', h.id, p); UI.hlOpen = null; await load(['holds']);
     const nh = S.holds.find(x => x.id === h.id), sr = S.sign_requests.find(x => x.record_id === h.id && x.status === 'open'); if (sr) await DB.update('sign_requests', sr.id, { lines: holdLines(nh), terms: holdTerms(nh) });
     await refresh();
@@ -3436,22 +3601,24 @@ Object.assign(ACT, {
   'cx-a': d => {
     const c = S.cancellations.find(x => x.id === d.id), a = d.a, by = byName('cx_by_' + c.id), dt = ($('#cx_date_' + c.id) || {}).value || '';
     if (a === 'resend' && !confirm('Email the family their signing link again?')) return;
-    if ((a === 'withdrawn' || a === 'saved') && !confirm(a === 'saved' ? 'Mark this family as saved (staying)?' : 'Mark this cancellation as withdrawn (they changed their mind)?')) return;
+    if ((a === 'withdrawn' || a === 'saved') && !confirm((a === 'saved' ? 'Mark this family as saved (staying)?' : 'Mark this cancellation as withdrawn (they changed their mind)?') + (c.efc_done_at ? ' It is already in EFC, so take it off there too or their membership will still end.' : ''))) return;
     guard(async () => {
       if (a === 'efc') await DB.update('cancellations', c.id, { efc_done_at: new Date().toISOString(), efc_done_by: by });
       if (a === 'complaint') { const n = (($('#cx_note_' + c.id) || {}).value || '').trim(); if (!n) return toast('Add what happened.'); await DB.update('cancellations', c.id, { complaint_outcome: n + ` (${by}, ${dShort()})` }); }
-      if (a === 'email') { const d0 = dt || today(), e = addDays(d0, noticeDays());
-        await DB.update('cancellations', c.id, { status: 'sent', notice_via: 'yes', notice_start: d0, last_payment: e, last_class: c.wanted_last && c.wanted_last > e ? c.wanted_last : e, staff_note: addNote(c.staff_note, `Email received ${fmtD(d0)} (${by}).`) });
-        await load(['cancellations']); const nc = S.cancellations.find(x => x.id === c.id), sr = S.sign_requests.find(x => x.record_id === c.id && x.status === 'open'); if (sr) await DB.update('sign_requests', sr.id, { lines: cxLines(nc) }); }
+      if (a === 'email') { const d0 = dt || today(), e = addDays(d0, noticeDays()), ask = c.short_notice === 'asked' && c.wanted_last && c.wanted_last < e;
+        await DB.update('cancellations', c.id, { status: ask ? 'awaiting' : 'sent', notice_via: 'yes', notice_start: d0, last_payment: e, last_class: c.wanted_last && c.wanted_last > e ? c.wanted_last : e, staff_note: addNote(c.staff_note, `Email received ${fmtD(d0)} (${by}).`) });
+        await load(['cancellations']); const nc = S.cancellations.find(x => x.id === c.id), sr = S.sign_requests.find(x => x.record_id === c.id && x.status === 'open'); if (sr) await DB.update('sign_requests', sr.id, { lines: cxLines(nc) });
+        if (ask) await queue('cancel_ask', fam(c.family_id), cxVars(nc), 'cancel_ask:' + c.id); }
       if (a === 'lastpay') { if (!dt) return toast('Choose the new last payment date.'); await DB.update('cancellations', c.id, { last_payment: dt, staff_note: addNote(c.staff_note, `Last payment changed from ${fmtD(c.last_payment)} to ${fmtD(dt)} by ${by} (${dShort()}).`) }); }
       if (a === 'resend') await cxSend(c, true);
       if (a === 'saved' || a === 'withdrawn') {
         await DB.update('cancellations', c.id, a === 'saved' ? { status: 'saved', saved_offer: `kept by ${by}` } : { status: 'withdrawn' });
         for (const sr of S.sign_requests.filter(x => x.record_id === c.id && x.status === 'open')) await DB.update('sign_requests', sr.id, { status: 'void' });
         await load(['cancellations']); await studentsBack(c.student_ids);
+        if (c.efc_done_at && may('today.tasks')) await DB.insert('tasks', { title: `Take cancellation ${c.ref} (${fname(fam(c.family_id))}) off in EFC: they are staying`, due: today() });
       }
       audit('cancel_' + a, { ref: c.ref, by }); await refresh();
-    }, { efc: 'Done in EFC', complaint: 'Saved', email: 'Notice started', lastpay: 'Last payment changed', resend: 'Signing link sent again', saved: 'Saved: they are staying', withdrawn: 'Withdrawn' }[a]);
+    }, { efc: 'Done in EFC', complaint: 'Saved', email: 'Notice started', lastpay: 'Last payment changed', resend: resent('cancel_sign'), saved: 'Saved: they are staying', withdrawn: 'Withdrawn' }[a]);
   },
   'sr-view': d => {
     const r = S.sign_requests.find(x => x.id === d.id); if (!r) return;
@@ -3499,6 +3666,7 @@ async function holdCxTick() {
   }
   for (const c of S.cancellations) {
     const f = fam(c.family_id), R = cxR(c.reason) || {};
+    if (c.status === 'awaiting') await queue('cancel_ask', f, cxVars(c), 'cancel_ask:' + c.id); // they signed, so the owner can decide now
     if (['sent', 'signed'].includes(c.status) && c.notice_start && !c.complaint && CX_CHECKIN[R.k] && addDays(c.notice_start, 10) <= t && addDays(c.last_class, -3) >= t) await queue('cancel_checkin', f, cxVars(c), 'cancel_checkin:' + c.id);
     if (c.status === 'done' && c.last_class && !c.complaint && R.k !== 'unhappy' && !kids(f.id).some(s => ['active', 'trial'].includes(s.status))) {
       if (addDays(c.last_class, 60) <= t && addDays(c.last_class, 74) >= t) await queue('cancel_wb60', f, cxVars(c), 'cancel_wb60:' + c.id);
@@ -3948,6 +4116,7 @@ function accCard(p) {
   return `<div class="acc-p ${open ? 'on' : ''}" data-name="${esc(p.name.toLowerCase())}"><button type="button" class="acc-h" id="acc-${p.id}" aria-expanded="${open}" data-act="acc-open" data-id="${p.id}">${avS({ photo: p.photo, first, last: p.name.split(' ').slice(1).join(' ') })}
     <span class="acc-n"><b>${esc(p.name)}${me ? ' (you)' : ''}</b><small>${esc(sub)}</small></span><span class="acc-c">${!p.active ? chip('Can\'t sign in') : boss ? chip('Everything', 'brand') : `${see} on · ${edit} edit`}</span>${icon('chev')}</button>
     ${!open ? '' : `<div class="acc-b"><div class="acc-g">${accBit('acc-on', p.active, 'staff-active', `data-id="${p.id}"`, 'Can sign in to the hub', me ? 'This is you' : 'Off: they can\'t open the hub. Nothing is deleted.', me || (!own && boss))}
+      ${accBit('acc-roster', roCan(p), 'staff-roster', `data-id="${p.id}"`, 'Can be put on the roster', 'Works even if they can\'t sign in', !own && !mine)}
       ${own ? accBit('acc-boss', boss, 'staff-boss', `data-id="${p.id}"`, 'Owner', me ? 'Another owner can change this' : 'Sees and changes everything, including this page', me) : ''}</div>
       <h3>Signing in</h3><dl class="acc-d"><dt>Mobile</dt><dd>${p.mobile ? esc(p.mobile) : '<span class="muted">None yet. They need one to use a PIN.</span>'}</dd><dt>Email</dt><dd>${p.email ? esc(p.email) : '<span class="muted">None</span>'}</dd><dt>GHL course</dt><dd>${hasCourse(p) ? 'Yes, they can watch the lesson videos' : p.email ? 'Not yet' : 'Needs an email'}</dd><dt>PIN</dt><dd>${i.pin ? 'Set ' + fmtTS(i.set_at) : 'None yet'}${i.link ? ' · link waiting, runs out ' + fmtTS(i.link) : ''}</dd></dl>
       <div class="row">${mine || me ? `<button class="btn sm" data-act="staff-edit" data-id="${p.id}">Change details</button>` : ''}${p.active && p.mobile && (mine || me) ? `<button class="btn sm" data-act="pin-new" data-id="${p.id}">${me ? 'Set my PIN' : 'Set their PIN'}</button>` : ''}${p.active && p.mobile && mine && !me ? `<button class="btn sm" data-act="pin-share" data-id="${p.id}">Link to choose their own</button><button class="btn sm" data-act="pin-text" data-id="${p.id}">Text them the link</button>` : ''}
@@ -3996,8 +4165,9 @@ Object.assign(ACT, {
     permPut(p, Object.fromEntries(PERMS.find(x => x[0] === d.v)[2].map(x => { const k = d.v + '.' + x[0], bx = PERM[k].boxes; return [k, d.to === 'none' ? 'none' : d.to === 'view' ? (bx.includes('r') ? 'read' : 'none') : bx.includes('w') ? 'write' : 'read']; })), { action: d.v, level: d.to }); accFind(); },
   'perm-reset': () => { const p = accWho(); if (!isOwner() || !p || !confirm(`Put ${p.name.split(' ')[0]} back to what ${ROLE_MANY[p.role].toLowerCase()} start with?`)) return;
     permSave(v => { Object.keys(v).forEach(k => { delete v[k][p.id]; if (!Object.keys(v[k]).length) delete v[k]; }); }, { action: 'reset', person: p.id }); accFind(); },
-  'staff-active': d => { const p = S._staff[d.id]; if (p.active && !confirm(`Switch ${p.name} off? They can't open the hub until you switch them back on. Nothing is deleted.`)) return;
-    guard(async () => { const on = !p.active, had = hasCourse(p); await DB.update('staff', d.id, { active: on }); await refresh(['staff']); toast(on ? `${p.name} can sign in again` : `${p.name} can't sign in now.${had ? ' They can still open the GHL course until you remove their tag in GHL.' : ''}`); }); },
+  'staff-active': d => { const p = S._staff[d.id]; if (p.active && !confirm(`Switch ${p.name} off? They can't open the hub until you switch them back on, and they come off the roster list. Nothing is deleted.`)) return;
+    guard(async () => { const on = !p.active, had = hasCourse(p); await DB.update('staff', d.id, { active: on, on_roster: on }); await refresh(['staff']); toast(on ? `${p.name} can sign in again` : `${p.name} can't sign in now.${had ? ' They can still open the GHL course until you remove their tag in GHL.' : ''}`); }); },
+  'staff-roster': d => { const p = S._staff[d.id], on = !roCan(p); guard(async () => { await DB.update('staff', d.id, { on_roster: on }); await refresh(['staff']); toast(on ? `${p.name} can be rostered` : `${p.name} is off the roster list`); }); },
   'staff-course': (d, b) => guard(async () => { b.disabled = true; try { toast(await giveCourse(S._staff[d.id])); } finally { b.disabled = false; } }),
   'staff-boss': d => { const p = S._staff[d.id], on = p.role !== 'owner'; if (!isOwner() || !confirm(on ? `Make ${p.name} an owner? They'll see and change everything, including payments and this page.` : `Take owner away from ${p.name}? They'll have what managers start with, and you can change that here.`)) return;
     guard(async () => { await DB.update('staff', d.id, { role: on ? 'owner' : 'admin' }); audit('role_change', { staff: d.id, role: on ? 'owner' : 'admin' }); await refresh(['staff']); }, 'Saved'); },
@@ -4224,6 +4394,7 @@ FORMS['evp-edit'] = async (f, v) => { const e = S.events.find(x => x.id === f.da
 function approvalItems() {
   if (!canOpen('approvals')) return [];
   const out = [];
+  roWaiting().forEach(w => out.push(['roster.review', `Roster: week of ${fmtD(w)}`, 'Ready to check, then publish', '#/roster/' + w]));
   (S.events || []).filter(e => e.pack === 'review').forEach(e => out.push(['events.approve', `New event pack: ${e.name}`, 'Landing page, texts, email, flyer and social posts to look at', '#/eventpack/' + e.id]));
   S.holds.filter(h => h.status === 'waiting').forEach(h => out.push(['memberships.holds_approve', `Hold ${h.ref}: ${fname(fam(h.family_id))}`, (h.staff_note || '').split('\n').filter(l => /^Recommended/.test(l)).pop() || 'Waiting for your yes or no', '#/memberships']));
   S.cancellations.filter(c => c.status === 'awaiting').forEach(c => out.push(['memberships.cancels_approve', `Early stop ${c.ref}: ${fname(fam(c.family_id))}`, (c.staff_note || '').split('\n').filter(l => /^Recommended/.test(l)).pop() || 'Waiting for your decision', '#/memberships']));
