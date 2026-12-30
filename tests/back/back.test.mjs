@@ -55,9 +55,9 @@ phone('the timetable moves a week at a time, opens a class on that date, and kee
   const week = () => p.innerText('.tt-nav .b'), first = await week(), next = p.locator('.tt-nav button[aria-label="Week after"]'); await next.click(); await wait(p, 200); await next.click(); await wait(p, 200); const later = await week(); assert.notEqual(later, first);
   const card = p.locator('.tt .day.pick .cls').first(), d = await card.getAttribute('data-d'); await card.click(); await wait(p); assert.ok((await at(p)).endsWith('/' + d), d); assert.equal(await p.evaluate(d => { const [y, m, n] = d.split('-').map(Number); return new Date(y, m - 1, n) > new Date(Date.now() + 6 * 864e5); }, d), true, 'more than a week ahead');
   await back(p); assert.equal(await at(p), '/#/timetable'); assert.equal(await week(), later); await p.locator('.tt-nav button:has-text("This week")').click(); await wait(p, 200); assert.equal(await week(), first); });
-phone('back in the event builder goes to the step before with the answers kept', '/?demo=1#/today', async p => {
-  await link(p, '#/events'); await press(p, 'evb-open'); await wait(p); await p.locator('[data-act=evb-kind]').first().click(); await wait(p); const step = () => p.innerText('#main .head'); assert.match(await step(), /Step 2/);
-  await back(p); assert.match(await step(), /Step 1/); assert.equal(await p.locator('.evb-pick.on').count(), 1); await fwd(p); assert.match(await step(), /Step 2/); await back(p); await back(p); assert.equal(await at(p), '/#/events');
+phone('back in the event planner goes to the kinds with the answers kept', '/?demo=1#/today', async p => {
+  await link(p, '#/events'); await press(p, 'evb-open'); await wait(p); await p.locator('[data-act=evb-kind][data-v=camp]').click(); await wait(p); await p.fill('#evbForm [name=name]', 'Spring Camp');
+  await back(p); assert.equal(await p.locator('.evb-pick').count(), 9); await fwd(p); assert.equal(await p.inputValue('#evbForm [name=name]'), 'Spring Camp'); await back(p); await back(p); assert.equal(await at(p), '/#/events');
 });
 phone('check-in stays locked: back, refresh and opening the installed app again', '/?demo=1#/today', async (p, c) => {
   await link(p, '#/kiosk'); await back(p); assert.equal(await at(p), '/#/kiosk'); await p.reload(); await wait(p, 900); assert.equal(await at(p), '/#/kiosk');
