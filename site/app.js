@@ -2515,7 +2515,7 @@ function hubsFor() {
   if (NAV.some(([k]) => k !== 'hd' && !INSTRUCTOR.includes(k) && canOpen(k))) out.push('admin');
   if (S.me.role === 'teacher' || may('learn.lessons:read|timetable.roll:read|progress.stars:read')) out.push('instructor');
   if (!out.length) out.push('admin'); // everything switched off: just My Day
-  if (canOpen('member') && (hubAny() || S.families.some(hubMine))) out.push('member');
+  if (canOpen('member')) out.push('member');
   return out;
 }
 // kept for this tab until it's closed, so a refresh doesn't ask again but opening the hub does
@@ -2537,16 +2537,14 @@ function hubsPage() {
 }
 // The member hub is each family's own app, so staff open their own family's, or look someone up
 const hubMine = f => { const me = m9(S.me.mobile), em = (S.me.email || '').trim().toLowerCase(); return (me.length === 9 && [f.mobile, f.mobile2].some(x => m9(x) === me)) || (!!em && (f.email || '').trim().toLowerCase() === em); };
-// a family's app shows their fees, so other families' need both money permissions. Your own is always yours to see.
-const hubAny = () => may('money.prices:read+money.paid:read');
 function memberPage() {
-  const all = S.families.filter(f => f.portal_token && f.status !== 'past' && (hubAny() || hubMine(f))), mine = all.filter(hubMine), w = (UI.hubQ || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const all = S.families.filter(f => f.portal_token && f.status !== 'past'), mine = all.filter(hubMine), w = (UI.hubQ || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
   const found = w.length ? all.filter(f => { const t = (fname(f) + ' ' + kids(f.id).map(sname).join(' ')).toLowerCase(); return w.every(x => t.includes(x)); }) : [];
   const row = (f, own) => `<a class="hubs-go" href="${esc(pageUrl('me', f.portal_token))}&staff=${own ? 'own' : '1'}"><span><b>${own ? 'Your family' : esc(fname(f))}</b><small>${esc(listNames(kids(f.id).map(s => s.first)) || 'No children yet')}</small></span>${icon('chev')}</a>`;
-  return `<main class="hubs" id="main"><a class="btn hubs-back" href="#/hubs">‹ All hubs</a><h1>Member hub</h1><p class="muted">${hubAny() ? 'Open a family\'s app the way they see it. It\'s the real one, so anything you book or change in there counts.' : 'Your own family\'s app: classes, progress and bookings.'}</p>
+  return `<main class="hubs" id="main"><a class="btn hubs-back" href="#/hubs">‹ All hubs</a><h1>Member hub</h1><p class="muted">Open a family's app the way they see it. It's the real one, so anything you book or change in there counts.</p>
     <nav class="hubs-list" aria-label="Families">${mine.map(f => row(f, true)).join('')}</nav>
-    ${hubAny() ? `<label class="f">Find a family<input id="hubQ" type="search" data-input="hubQ" autocomplete="off" placeholder="Parent or child's name" value="${esc(UI.hubQ || '')}"></label>
-    <nav class="hubs-list" aria-label="Families found">${found.slice(0, 12).map(f => row(f)).join('')}</nav>${w.length ? `<p class="muted small" role="status">${!found.length ? 'No family with that name.' : found.length > 12 ? `Showing 12 of ${found.length}. Keep typing to narrow it down.` : ''}</p>` : ''}` : ''}</main>`;
+    <label class="f">Find a family<input id="hubQ" type="search" data-input="hubQ" autocomplete="off" placeholder="Parent or child's name" value="${esc(UI.hubQ || '')}"></label>
+    <nav class="hubs-list" aria-label="Families found">${found.slice(0, 12).map(f => row(f)).join('')}</nav>${w.length ? `<p class="muted small" role="status">${!found.length ? 'No family with that name.' : found.length > 12 ? `Showing 12 of ${found.length}. Keep typing to narrow it down.` : ''}</p>` : ''}</main>`;
 }
 SCREENS.member = memberPage;
 Object.assign(ACT, {
