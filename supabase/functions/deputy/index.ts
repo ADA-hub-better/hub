@@ -1,6 +1,6 @@
 // Ascendance Hub: the roster's bridge to Deputy.
-//  - status: is it connected, and as whom.   - sync: staff names, areas, hourly rates, approved leave and times people can't work; and shifts published over there.
-//  - away: only the leave and times people can't work, for anyone who builds the roster; asked of Deputy at most every 10 minutes (1 just before submitting).
+//  - status: is it connected, and as whom.   - sync: staff names, titles, training, areas, hourly rates, approved leave and times people can't work; and shifts published over there.
+//  - away: only the leave, times people can't work, titles and training, for anyone who builds the roster; asked of Deputy at most every 10 minutes (1 just before submitting).
 //  - push: a week's approved shifts into Deputy, not published.   - publish: publish them in Deputy, then in the hub.
 // Secrets (Supabase, Edge Functions, Secrets): DEPUTY_HOST, such as yourstudio.au.deputy.com, and DEPUTY_TOKEN. Never in the site or this repository.
 // Only someone who may review the roster can call the rest. Hourly rates go straight into staff_pay, which only people with roster.money can read, and are never sent back or logged.
@@ -52,10 +52,35 @@ async function leave(db: SupabaseClient, link: Map<number, string>) {
   await must(db.from("deputy_away").delete().lt("seen", seen)); await must(db.from("settings").upsert({ key: "roster_away", value: { at: seen } }));
   return away.length;
 }
+/** Titles, by Deputy person. The job title, or the position typed on their profile. Only these are asked for. */
+async function titles() {
+  const out = new Map<number, string>(); let cursor = "";
+  for (let i = 0; i < 40; i++) {
+    const r = await fetch(`https://${HOST}/api/management/v2/employees?fieldMask=id,jobTitle,position${cursor ? "&cursor=" + encodeURIComponent(cursor) : ""}`, { headers: { Authorization: `Bearer ${TOKEN}`, Accept: "application/json" }, redirect: "manual" });
+    if (!r.ok) { await r.body?.cancel(); throw new Error(`titles ${r.status}`); }
+    const j = await r.json() as Row, l = (Array.isArray(j) ? j : Object.values(j ?? {}).find(Array.isArray)) as Row[] | undefined; if (!l) throw new Error("titles: no list in " + Object.keys(j ?? {}).join().slice(0, 80));
+    for (const e of l) { const t = s(e.jobTitle?.name ?? (typeof e.jobTitle === "string" ? e.jobTitle : "")).trim() || s(typeof e.position === "string" ? e.position : e.position?.name).trim(); if (Number(e.id)) out.set(Number(e.id), t.slice(0, 80)); }
+    const next = s(j.nextCursor ?? j.pagination?.nextCursor ?? j.meta?.nextCursor); if (!next || next === cursor) break; cursor = next;
+  }
+  return out;
+}
+/** What each person is trained in and still holds, by name only: never the certificate, dates or comments. */
+async function trained() {
+  const name = new Map((await all("TrainingModule")).map((m) => [Number(m.Id), s(m.Title).trim().slice(0, 80)])), out = new Map<number, string[]>(), today = local(Date.now()).date;
+  for (const r of await all("TrainingRecord")) { const n = name.get(Number(r.Module)), k = Number(r.Employee), end = s(r.ExpiryDate).slice(0, 10); if (n && r.Active !== false && !(end > "1971" && end < today)) out.set(k, [...new Set([...(out.get(k) ?? []), n])].sort()); }
+  return out;
+}
+/** Each person has one title in Deputy, and their other roles are under training: together, who the roster offers for classes, events and the rest. Either is left as it was if Deputy won't say. */
+async function teams(db: SupabaseClient) {
+  const ask = async <T>(p: Promise<T>) => { try { return await p; } catch (e) { console.log("deputy teams " + s((e as Error).message).slice(0, 160)); return null; } };
+  const known = (await must(db.from("deputy_people").select("deputy_id, name, role, training"))) as Row[], [t, tr] = [await ask(titles()), await ask(trained())]; if (!known.length || (!t && !tr)) return;
+  const rows = known.map((p) => { const k = Number(p.deputy_id); return { deputy_id: k, name: p.name, role: t ? t.get(k) || null : p.role, training: tr ? tr.get(k) ?? [] : p.training }; });
+  await ask(must(db.from("deputy_people").upsert(rows)) as Promise<unknown>);
+}
 async function fresh(db: SupabaseClient, soon: boolean) {
   const at = Date.parse(s(((await must(db.from("settings").select("value").eq("key", "roster_away").maybeSingle())) as Row | null)?.value?.at)) || 0; if (Date.now() - at < (soon ? 1 : 10) * 6e4) return { ok: true, new: false };
   const ppl = (await must(db.from("deputy_people").select("deputy_id, staff_id").not("staff_id", "is", null))) as Row[]; if (!ppl.length) return { ok: true, new: false };
-  await leave(db, new Map(ppl.map((p) => [Number(p.deputy_id), s(p.staff_id)]))); return { ok: true, new: true };
+  await leave(db, new Map(ppl.map((p) => [Number(p.deputy_id), s(p.staff_id)]))); if (!soon) await teams(db); return { ok: true, new: true };
 }
 
 async function sync(db: SupabaseClient, user: SupabaseClient) {
@@ -71,7 +96,7 @@ async function sync(db: SupabaseClient, user: SupabaseClient) {
   });
   if (rows.length) await must(db.from("deputy_people").upsert(rows));
   const link = new Map(rows.filter((r) => r.staff_id).map((r) => [Number(r.deputy_id), r.staff_id as string]));
-  const away = await leave(db, link);
+  const away = await leave(db, link); await teams(db);
   // approved here, then published in Deputy itself: published here too
   const wait = (await must(db.from("shifts").select("id, deputy_id").eq("status", "approved").is("replaces", null).not("deputy_id", "is", null))) as Row[];
   if (wait.length) { const live = new Set((await all("Roster", { s1: { field: "Id", type: "in", data: wait.map((x) => x.deputy_id) } })).filter((r) => r.Published).map((r) => Number(r.Id))), ids = wait.filter((x) => live.has(Number(x.deputy_id))).map((x) => x.id); if (ids.length) await must(user.rpc("roster_publish", { p_ids: ids })); }
@@ -113,11 +138,22 @@ async function put(x: Row, id: number | null, emp: number, area: number, note: s
   return got;
 }
 
+// Which Deputy area a shift belongs in. The one picked in Set up, or the one whose name fits. The same rule is in site/app.js (RO_AREAS, roArea).
+const AREAS: Record<string, [string, RegExp]> = { class: ["area_class", /teach|class|instruct|coach/i], event: ["area_event", /part(y|ies)|event/i], holiday: ["area_holiday", /holiday|camp/i], show: ["area_show", /concert|grading|exam/i], other: ["area_other", /admin|office|reception|desk/i] };
+const EV: Record<string, string> = { camp: "holiday", workshop: "holiday", concert: "show", exam: "show", competition: "show", rehearsal: "show", staff: "other" };
+const areaOf = (cfg: Row, k: string) => { const l = (cfg.areas ?? []) as Row[], hit = l.filter((a) => AREAS[k][1].test(a.name)); return Number(cfg[AREAS[k][0]] || (l.length === 1 ? l[0].id : hit.length === 1 ? hit[0].id : 0)) || 0; };
+
 async function send(db: SupabaseClient, user: SupabaseClient, week: string, live: boolean) {
   const today = local(Date.now()).date, inWeek = (await must(db.from("shifts").select("*").gte("date", week).lte("date", plus(week, 6)).in("status", ["approved", "published"]))) as Row[];
   const cfg = ((await must(db.from("settings").select("value").eq("key", "roster").maybeSingle())) as Row | null)?.value ?? {};
   const people = new Map(((await must(db.from("deputy_people").select("deputy_id, staff_id, active").not("staff_id", "is", null))) as Row[]).filter((p) => p.active).map((p) => [p.staff_id, Number(p.deputy_id)]));
   const cls = new Map(((await must(db.from("classes").select("id, name, start_time"))) as Row[]).map((c) => [c.id, c]));
+  const evIds = [...new Set(inWeek.flatMap((x) => x.event_ids ?? []))], ev = new Map<string, Row>();
+  if (evIds.length) { // events, parties (no family name goes to Deputy) and calendar dates
+    for (const e of (await must(db.from("events").select("id, name, kind").in("id", evIds))) as Row[]) ev.set(e.id, { name: e.name, area: EV[e.kind] ?? "event" });
+    for (const e of (await must(db.from("parties").select("id").in("id", evIds))) as Row[]) ev.set(e.id, { name: "Birthday party", area: "event" });
+    for (const e of (await must(db.from("calendar_items").select("id, title, kind").in("id", evIds))) as Row[]) ev.set(e.id, { name: e.title, area: EV[e.kind] ?? "event" });
+  }
   const was = new Map<string, Row>(); const ids = inWeek.map((x) => x.replaces).filter(Boolean); if (ids.length) for (const o of (await must(db.from("shifts").select("id, deputy_id, status").in("id", ids))) as Row[]) was.set(o.id, o);
   const done: string[] = [], failed: Row[] = []; let sent = 0;
   for (const x of inWeek) {
@@ -130,8 +166,8 @@ async function send(db: SupabaseClient, user: SupabaseClient, week: string, live
       let id: number | null = x.deputy_id ?? old?.deputy_id ?? null;
       if (x.removing) { if (id) { let r: Row | null = null; try { r = await dep(`/resource/Roster/${id}`); } catch (e) { if ((e as { code?: number }).code !== 404) throw e; } if (r?.MatchedByTimesheet) throw new Error("Someone has already clocked on to this shift in Deputy, so it can't be removed there"); if (r) await dep("/supervise/roster/discard", { intRosterArray: [Number(id)] }); } }
       else {
-        const emp = people.get(x.staff_id), area = Number(x.class_ids.length ? cfg.area_class : cfg.area_other) || 0; if (!emp) throw new Error("not linked to a person in Deputy"); if (!area) throw new Error("Pick the Deputy areas in Roster, Set up");
-        const note = [...x.class_ids.map((c: string) => cls.get(c)).filter(Boolean).sort((a: Row, b: Row) => s(a.start_time).localeCompare(s(b.start_time))).map((c: Row) => `${s(c.start_time).slice(0, 5)} ${c.name}`), x.note].filter(Boolean).join(", ").slice(0, 500);
+        const emp = people.get(x.staff_id), evs = (x.event_ids ?? []).map((i: string) => ev.get(i)).filter(Boolean) as Row[], own = Number(((cfg.areas ?? []) as Row[]).find((a) => Number(a.id) === Number(x.deputy_area))?.id) || 0, area = own || areaOf(cfg, x.class_ids.length ? "class" : evs[0]?.area ?? (x.event_ids?.length ? "event" : "other")); if (!emp) throw new Error("not linked to a person in Deputy"); if (!area) throw new Error("No Deputy area fits this shift. Pick one on the shift, or in Roster, Set up");
+        const note = [...x.class_ids.map((c: string) => cls.get(c)).filter(Boolean).sort((a: Row, b: Row) => s(a.start_time).localeCompare(s(b.start_time))).map((c: Row) => `${s(c.start_time).slice(0, 5)} ${c.name}`), ...evs.map((e) => e.name), x.note].filter(Boolean).join(", ").slice(0, 500);
         id = await put(x, id, emp, area, note, live || catchUp);
       }
       await must(db.from("shifts").update({ deputy_id: x.removing ? null : id, deputy_at: new Date().toISOString(), deputy_error: null }).eq("id", x.id)); sent++; if (x.status === "approved") done.push(x.id);

@@ -1,5 +1,5 @@
 close kept-open nav-back signout demo-reset go go-todo close-go close-go-h more-open qs-open qs-go show-past
-tt-age tt-week tt-day fam-tab mem-tab msg-tab care-tab ev-tab inc-tab rm-tab r-tab pt-tab cx-tab ap-tab pr-tab ck-list ls-st ls-clr efc-f ghl-f shop-all
+tt-age tt-week tt-day fam-tab mem-tab msg-tab care-tab ev-tab inc-tab rm-tab r-tab pt-tab cx-tab ap-tab pr-tab pb-tab ck-list ls-st ls-clr efc-f ghl-f shop-all
 class-open pick-family pick-go pick-efc inc-pick inc-view wl-pick auto-edit script wf-flow-pick rc-print ev-print sr-view cert-view evp-flyer
 copy-link copy-url copy-text msg-copy wl-copy ad-copy book-link
 in-box in-chan in-more in-ch in-undo mail-mode mail-pv mail-aud-reset
@@ -9,7 +9,8 @@ ln-retry ln-lv perm-sw perm-area perm-bulk perm-reset acc-open staff-boss pin-mi
 tt-disc pass-tab mem-hist set-tab prog-tab prog-disc r-week h-from jf-terms jt-add jt-del jt-save
  obs-all obs-retry obs-picdel fam-sec fam-kid
 tk-open tk-by
+pv-tab pv-show pv-type pv-who pv-more pv-pick
 gd-retry gv-use gv-aion
 cal-retry cal-year cal-set cal-mo cal-early cal-close cal-day cal-open
 hub-go hub-member
-ro-view ro-day ro-checks ro-fix ro-who ro-money
+ro-view ro-day ro-checks ro-fix ro-who ro-money ro-team ro-go

@@ -50,16 +50,21 @@ const STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 
 const S = { me: null };
 const TABLES = ['staff', 'settings', 'age_groups', 'programs', 'classes', 'plans', 'families', 'students', 'memberships', 'enrolments',
   'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'level_pages', 'level_moves', 'joins', 'events', 'event_groups', 'event_entries', 'incidents', 'pass_requests', 'pass_picks', 'waitlist', 'referrals', 'checklist_ticks', 'shifts', 'parties', 'products', 'stock_moves', 'time_entries', 'workflows', 'print_requests', 'report_cards', 'event_bookings', 'privacy_requests', 'text_suppress', 'mail_suppress'];
+const APART = ['problems', 'staff_certs', 'private_types', 'private_times', 'private_bookings'];
 async function load(list) {
   // opening the hub: one request (hub_load in the database); table by table if the database doesn't have it yet
-  if (!list && DB.load) { const d = await DB.load(today()).catch(e => { if (/hub_load/.test(e.message)) return null; throw e; }); if (d) { Object.assign(S, d); index(); return; } }
-  list = list || TABLES.concat(['attendance', 'outbox']);
+  // hub_load is full (Postgres takes 50 tables in one go), so the ones in APART come beside it, in one request too (hub_more). Not in the database yet: empty.
+  const since = { private_times: 0, private_bookings: -92 };
+  const apart = t => DB.all(t, t in since ? { gte: { date: addDays(today(), since[t]) } } : undefined).catch(e => { if (/could not find the table|does not exist/i.test(e.message)) return []; throw e; }).then(x => { S[t] = x; });
+  if (!list && DB.load) { const [d] = await Promise.all([DB.load(today()).catch(e => { if (/hub_load/.test(e.message)) return null; throw e; }), DB.rpc('hub_more', { p_today: today() }).then(x => Object.assign(S, x), e => { if (/hub_more/.test(e.message)) return Promise.all(APART.map(apart)); throw e; })]); if (d) { Object.assign(S, d); index(); return; } }
+  list = list || TABLES.concat(APART, ['attendance', 'outbox']);
   await Promise.all(list.map(async t => {
     if (t === 'attendance') S.attendance = await DB.all('attendance', { gte: { date: addDays(today(), -120) } });
     else if (t === 'time_entries') S.time_entries = await DB.all('time_entries', { gte: { clock_in: addDays(today(), -42) } });
     else if (t === 'stock_moves') S.stock_moves = await DB.all('stock_moves', { gte: { at: addDays(today(), -120) } });
     else if (t === 'shifts') S.shifts = await DB.all('shifts', { gte: { date: addDays(today(), -42) } });
     else if (t === 'checklist_ticks') S.checklist_ticks = await DB.all('checklist_ticks', { gte: { date: addDays(today(), -1) } });
+    else if (APART.includes(t)) await apart(t);
     else if (t === 'outbox') S.outbox = await DB.all('outbox', { order: 'created_at.desc', limit: 500 });
     else S[t] = await DB.all(t);
   }));
@@ -124,9 +129,11 @@ const PERMS = [
   ['parties', 'Birthday parties', [['list', 'Parties', 'rw', 'ww-']]],
   ['shop', 'Shop and stock', [['stock', 'Sell and restock', 'rw', 'ww-'], ['products', 'Products and prices', 'w', 'w--']]],
   ['prints', 'Print requests', [['requests', 'Print requests', 'rw', 'wr-'], ['approve', 'Approve or decline', 'w', '---'], ['order', 'Mark ordered and received', 'w', 'w--']]],
+  ['privates', 'Private lessons', [['book', 'Everyone\'s lessons, free times and prices: book, cancel, mark paid', 'rw', 'ww-'], ['mine', 'Their own lessons and free times', 'w', 'www'], ['types', 'Lesson lengths and prices', 'w', 'w--']]],
+  ['problems', 'Report a problem', [['report', 'Report a problem or an idea', 'w', 'www'], ['handle', 'Everyone\'s reports: read and reply', 'rw', 'w--']]],
   ['settings', 'Settings', [
     ['studio', 'Studio details and daily email', 'rw', 'w--'], ['closures', 'Studio closures', 'rw', 'w--'], ['staff', 'Staff logins', 'rw', 'w--'], ['plans', 'Membership plans and prices', 'rw', 'w--'],
-    ['scripts', 'Call scripts', 'rw', 'w--'], ['checklists', 'Checklists', 'rw', 'w--'], ['efc', 'EFC connection', 'rw', 'w--'], ['ghl', 'GHL connection', 'rw', 'w--'], ['privacy', 'Privacy requests', 'rw', 'w--']]],
+    ['scripts', 'Call scripts', 'rw', 'w--'], ['checklists', 'Checklists', 'rw', 'w--'], ['efc', 'EFC connection', 'rw', 'w--'], ['ghl', 'GHL connection', 'rw', 'w--'], ['privacy', 'Privacy requests', 'rw', 'w--'], ['certs', 'Staff certificates', 'rw', 'w--']]],
 ];
 // PERMS end
 const PERM = {}; PERMS.forEach(([a, , xs]) => xs.forEach(([k, l, boxes, d]) => { PERM[a + '.' + k] = { l, boxes, d: { admin: d[0], desk: d[1], teacher: d[2] } }; }));
@@ -146,7 +153,7 @@ const permLevel = (k, who) => NEEDS_PRICES.includes(k) && permSet('money.prices'
 /** may('families.notes') = can write. ':read' asks for read. '|' = either is enough, '+' = needs both. */
 const may = need => !!S.me && need.split('|').some(x => x.split('+').every(y => { const [k, lv] = y.split(':'), l = permLevel(k, S.me); return lv === 'read' ? l !== 'none' : l === 'write'; }));
 // what opens each screen, and each tab in Settings
-const SETTINGS_TABS = [['studio', 'Studio', 'settings.studio:read|settings.closures:read'], ['staff', 'Staff access', 'settings.staff:read'], ['plans', 'Membership plans', 'settings.plans:read'], ['classes', 'Classes', 'timetable.classes'], ['skills', 'Skills', 'progress.skills:read'],
+const SETTINGS_TABS = [['studio', 'Studio', 'settings.studio:read|settings.closures:read'], ['staff', 'Staff access', 'settings.staff:read'], ['certs', 'Certificates', 'settings.certs:read'], ['plans', 'Membership plans', 'settings.plans:read'], ['classes', 'Classes', 'timetable.classes'], ['skills', 'Skills', 'progress.skills:read'],
   ['scripts', 'Call scripts', 'settings.scripts:read'], ['checks', 'Checklists', 'settings.checklists:read'], ['efc', 'EFC', 'settings.efc:read'], ['ghl', 'GHL', 'settings.ghl:read'], ['privacy', 'Privacy', 'settings.privacy:read|mail.optouts:read']];
 const APPROVALS = 'roster.review|memberships.holds_approve|memberships.cancels_approve|events.approve|events.cards_approve|prints.approve|progress.moves_approve';
 const SCREEN_NEED = {
@@ -155,7 +162,7 @@ const SCREEN_NEED = {
   memberships: 'memberships.holds:read|memberships.cancels:read|memberships.changes:read|memberships.holds_approve|memberships.cancels_approve', recommend: 'recommend.plans:read', progress: 'progress.stars:read|progress.levels:read|progress.ready:read|progress.moves_approve',
   learn: 'learn.lessons:read', grading: 'grading.prep:read|grading.videos:read|grading.mark', events: 'events.list:read', build: 'events.build', eventpack: 'events.list:read+money.prices:read|events.approve+money.prices:read', automations: 'automations.wording:read|automations.approve|automations.sending', messages: 'automations.queue:read', workflows: 'workflows.list:read',
   member: 'families.app:read', mail: 'mail.drafts:read|mail.send', dashboard: 'dashboard.numbers:read', incidents: 'incidents.reports:read', roster: 'roster.shifts:read|roster.hours:read|roster.clock|roster.submit|roster.review|roster.money:read', parties: 'parties.list:read', shop: 'shop.stock:read|shop.products',
-  prints: 'prints.requests:read|prints.approve|prints.order', settings: SETTINGS_TABS.map(x => x[2]).join('|') };
+  prints: 'prints.requests:read|prints.approve|prints.order', problems: 'problems.report|problems.handle:read', privates: 'privates.book:read|privates.mine|privates.types', settings: SETTINGS_TABS.map(x => x[2]).join('|') };
 /** Money: say it only to people allowed to see it. */
 const seePrices = () => may('money.prices:read'), seePaid = () => may('money.paid:read'), seeBiz = () => may('money.business:read'); // seeBiz: totals and what the studio earns or spends, not one family's amount
 // yes or no, without the amount (has_fee, owes and has_deposit come from the database; the demo has only the amounts)
@@ -197,7 +204,9 @@ const NEED = {
   'pr-new': 'prints.requests', 'pr-cancel': 'prints.requests|prints.approve', 'pr-decide': 'prints.approve', 'pr-ordered': 'prints.order', 'pr-recv': 'prints.order',
   'daily-test': 'settings.studio', 'daily-preview': 'settings.studio', 'cl-new': 'settings.closures', 'cl-del': 'settings.closures', 'staff-active': 'settings.staff', 'staff-roster': 'settings.staff', 'staff-add': 'settings.staff', 'staff-course': 'settings.staff', 'staff-edit': 'settings.staff', 'pin-new': 'settings.staff', 'pin-text': 'settings.staff', 'photo-pick@k=staff': 'settings.staff', 'photo-del@k=staff': 'settings.staff',
   'efc-check': 'settings.efc:read', 'efc-pull': 'settings.efc', 'efc-levels': 'settings.efc', 'efc-sync': 'settings.efc', 'efc-writecheck': 'settings.efc', 'efc-push': 'settings.efc', 'efc-packages': 'settings.efc:read', 'efc-pay-mode': 'settings.efc', 'ghl-check': 'settings.ghl:read', 'ghl-pull': 'settings.ghl',
-  'pr-open': 'settings.privacy:read', 'priv-new': 'settings.privacy', 'pr-step': 'settings.privacy', 'pr-erase': 'settings.privacy', 'pr-done': 'settings.privacy', 'pr-no': 'settings.privacy'
+  'pr-open': 'settings.privacy:read', 'priv-new': 'settings.privacy', 'pr-step': 'settings.privacy', 'pr-erase': 'settings.privacy', 'pr-done': 'settings.privacy', 'pr-no': 'settings.privacy',
+  'pb-new': 'problems.report', 'pb-open': 'problems.handle', 'cert-edit': 'settings.certs',
+  'pv-slot': 'privates.book', 'pv-cancel': 'privates.book', 'pv-paid': 'privates.book', 'pv-mark': 'privates.book|privates.mine', 'pv-time-new': 'privates.book|privates.mine', 'pv-time-del': 'privates.book|privates.mine', 'pv-type-edit': 'privates.types'
 };
 const FORM_NEED = {
   obs: 'families.observations',
@@ -207,7 +216,9 @@ const FORM_NEED = {
   gtodo: 'grading.prep', gvideo: 'grading.videos', gmark: 'grading.mark',
   evt: 'events.list', 'ev-out': 'events.students', 'ev-move': 'events.students', 'ev-day': 'events.list', 'ev-group': 'events.list', 'ws-guest': 'events.students', rc: 'events.cards|events.cards_approve', 'evp-edit': 'events.build', 'evp-ask': 'claude.use+events.build', 'evp-keep': 'events.build', auto: 'automations.wording', wf: 'workflows.list', 'wf-step': 'workflows.list', 'ai-wf': 'claude.use+workflows.list',
   'opt-add': 'mail.optouts', 'sup-add': 'mail.optouts', inc: 'incidents.reports', shift: 'roster.shifts|roster.review', 'ro-add': 'roster.shifts|roster.review', 'ro-put': 'roster.shifts|roster.review', 'ro-all': 'roster.shifts|roster.review', 'ro-submit': 'roster.submit', 'ro-back': 'roster.review', 'ro-set': 'roster.review', 'ro-pay': 'roster.money', te: 'roster.hours', party: 'parties.list', product: 'shop.products', stock: 'shop.stock', 'pr-new': 'prints.requests', 'pr-ordered': 'prints.order',
-  studio: 'settings.studio', staff: 'settings.staff', staffedit: 'settings.staff', plan: 'settings.plans', 'ghl-loc': 'settings.ghl', 'ghl-cals': 'settings.ghl', 'cl-new': 'settings.closures'
+  studio: 'settings.studio', staff: 'settings.staff', staffedit: 'settings.staff', plan: 'settings.plans', 'ghl-loc': 'settings.ghl', 'ghl-cals': 'settings.ghl', 'cl-new': 'settings.closures',
+  'pb-new': 'problems.report', 'pb-reply': 'problems.handle', cert: 'settings.certs',
+  'pv-book': 'privates.book', 'pv-time': 'privates.book|privates.mine', 'pv-type': 'privates.types'
 };
 /** The permission a button or form needs, given its data attributes. */
 const needOf = (map, k, d) => { const s = Object.keys(map).find(x => { const [n, c] = x.split('@'); return c && n === k && d[c.split('=')[0]] === c.split('=')[1]; }); return map[s || k]; };
@@ -490,9 +501,9 @@ async function sweep() {
 
 // ---------- shell & router ----------
 const NAV = [['today', 'My Day', 'Today'], ['approvals', 'Approvals', 'Approvals'], ['inbox', 'Inbox', 'Inbox'], ['care', 'Keep in touch', 'Keep in touch'],
-  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['trial', 'Book a trial', 'Trial'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['recommend', 'Recommendations', 'Recommend'], ['progress', 'Progress', 'Progress'], ['learn', 'Lessons', 'Lessons'], ['events', 'Events', 'Events'],
+  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['trial', 'Book a trial', 'Trial'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['recommend', 'Recommendations', 'Recommend'], ['privates', 'Private lessons', 'Privates'], ['progress', 'Progress', 'Progress'], ['learn', 'Lessons', 'Lessons'], ['events', 'Events', 'Events'],
   ['hd', 'Sending'], ['automations', 'Texts & emails', 'Texts & emails'], ['workflows', 'Workflows', 'Workflows'], ['mail', 'Family emails', 'Emails'], ['messages', 'Automatic messages', 'Auto texts'],
-  ['hd', 'Studio'], ['calendar', 'Yearly calendar', 'Calendar'], ['dashboard', 'Dashboard', 'Dashboard'], ['incidents', 'Incidents', 'Incidents'], ['roster', 'Roster & hours', 'Roster'], ['parties', 'Birthday parties', 'Parties'], ['shop', 'Shop & stock', 'Shop'], ['prints', 'Print requests', 'Prints'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV']];
+  ['hd', 'Studio'], ['calendar', 'Yearly calendar', 'Calendar'], ['dashboard', 'Dashboard', 'Dashboard'], ['incidents', 'Incidents', 'Incidents'], ['roster', 'Roster & hours', 'Roster'], ['parties', 'Birthday parties', 'Parties'], ['shop', 'Shop & stock', 'Shop'], ['prints', 'Print requests', 'Prints'], ['problems', 'Report a problem', 'Problems'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV']];
 const MOBILE_NAV = ['today', 'timetable', 'families', 'inbox'];
 function route() { const h = location.hash.replace(/^#\/?/, '').split('/'); return { name: h[0] || 'today', args: h.slice(1).map(decodeURIComponent) }; }
 function counts() {
@@ -508,6 +519,8 @@ function counts() {
     parties: (S.parties || []).filter(x => x.status === 'enquiry').length,
     approvals: (() => { try { return approvalItems().length; } catch (e) { return 0; } })(),
     prints: may('prints.approve') ? (S.print_requests || []).filter(x => x.status === 'requested').length : (S.print_requests || []).filter(x => x.status === 'approved').length,
+    privates: pvToFinish().length,
+    problems: may('problems.handle') ? (S.problems || []).filter(x => x.status === 'new').length : 0,
     events: (S.events || []).filter(e => e.status !== 'done').reduce((a, e) => a + evStats(e.id).toOrder, 0),
     care: (() => { try { const c = careLists(); return c.missing.length + c.fresh.length + c.overdue.length; } catch (e) { return 0; } })()
   };
@@ -592,7 +605,7 @@ SCREENS.today = () => {
   const greet = new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening';
   const care = careLists(), inb = (typeof IN !== 'undefined' && IN.counts) || {};
   const changesToApply = S.changes.filter(c => c.status === 'signed').length, failed = S.outbox.filter(o => o.status === 'failed').length, queued = S.outbox.filter(o => o.status === 'queued').length;
-  const dueTasks = tasks.filter(x => x.due <= t).length;
+  const dueTasks = tasks.filter(x => x.due <= t).length, pbNew = may('problems.handle') ? (S.problems || []).filter(x => x.status === 'new').length : 0, certDue = may('settings.certs:read') ? certsDue().length : 0;
   const need = [
     [inb.reply, 'inbox', 'repl' + (inb.reply === 1 ? 'y' : 'ies') + ' needed in the Inbox', '#/inbox', '', ''],
     [webNew().length, 'web', 'booking' + (webNew().length === 1 ? '' : 's') + ' from the website', '#/passes', 'passTab', 'web'],
@@ -607,6 +620,9 @@ SCREENS.today = () => {
     [changesToApply, 'memberships', 'signed plan change' + (changesToApply === 1 ? '' : 's') + ' to apply', '#/memberships', 'memTab', 'changes'],
     [failed, 'messages', 'message' + (failed === 1 ? '' : 's') + ' failed to send', '#/messages', 'msgTab', 'failed'],
     [queued, 'messages', 'message' + (queued === 1 ? '' : 's') + ' ready to send', '#/messages', 'msgTab', 'queued'],
+    [pvToFinish().length, 'privates', 'private lesson' + (pvToFinish().length === 1 ? '' : 's') + ' to mark done or paid', '#/privates', 'pvTab', 'list'],
+    [pbNew, 'problems', 'new report' + (pbNew === 1 ? '' : 's') + ' from staff', '#/problems', '', ''],
+    [certDue, 'certs', 'staff certificate' + (certDue === 1 ? '' : 's') + ' expired or running out', '#/settings', 'setTab', 'certs'],
     [may('roster.hours') ? teCheck().length : 0, 'clock', (teCheck().length === 1 ? 'clock-in' : 'clock-ins') + ' to check', '#/roster', 'rTab', 'hours'],
     [roMine() ? roWaiting().length : 0, 'roster', 'week' + (roWaiting().length === 1 ? '' : 's') + ' of the roster to review', '#/roster/' + (roWaiting()[0] || ''), '', ''],
     [dueTasks, 'check', 'to-do' + (dueTasks === 1 ? '' : 's') + ' due today', '#todo', '', '']
@@ -615,7 +631,7 @@ SCREENS.today = () => {
   return (shut ? `<div class="card" style="margin-bottom:12px;background:var(--star-soft, #fff6e0)"><b>The studio is closed today.</b> ${closedNote(shut)}. No classes, and the break doesn't count as anyone missing class.</div>` : '') + head(`${greet}, ${esc(S.me.name.split(' ')[0])}`, fmtLong(t), `<a class="btn" href="#/kiosk">${icon('kiosk')} Check-in kiosk</a><button class="btn pri" data-act="pass-new">${icon('plus')} Book a trial</button>`) +
   shiftCard() + askCard() + `<section class="card need" style="margin-bottom:14px"><div class="sec-title"><h2>${need.length ? 'Needs you now' : 'All clear'}</h2>${need.length ? `<span class="muted small">${need.reduce((a, x) => a + x[0], 0)} things waiting</span>` : ''}</div>
     ${need.length ? `<div class="need-list">${need.map(([n, ic, l, h, k, v]) => `<a class="need-row" href="${h}" ${k ? `data-act="go" data-k="${k}" data-v="${v}" data-h="${h}"` : h === '#todo' ? 'data-act="go-todo"' : ''}><span class="ic">${icon(ic)}</span><b>${n}</b><span class="grow">${l}</span><span class="muted">›</span></a>`).join('')}</div>` : `<p class="muted" style="margin:0">Nothing is waiting on you. Replies, follow-ups and forms will show up here.</p>`}</section>
-  ${checkCard()}<div class="kpis">
+  ${myCertCard()}${myPrivatesCard()}${checkCard()}<div class="kpis">
     ${kpi(studentsActive, 'students training', '#/families', 'famTab', 'current')}
     ${kpi(running.length, 'class passes running', '#/passes', 'passTab', 'running')}
     ${kpi(joined, 'joined from a pass this month', '#/passes', 'passTab', 'joined')}
@@ -1013,6 +1029,8 @@ SCREENS.settings = () => {
     body = limitsCard();
   } else if (tab === 'staff') {
     body = accessPage();
+  } else if (tab === 'certs') {
+    body = certsPage();
   } else if (tab === 'plans') {
     body = `<div class="card"><p class="muted small">All-inclusive weekly memberships. Changing a price here does not change what families already pay.</p><div class="list">${S.plans.map(p => `<form class="item" data-form="plan" data-id="${p.id}"><input name="name" value="${esc(p.name)}" aria-label="Plan name" class="grow"><input name="classes_per_week" type="number" min="1" value="${esc(p.classes_per_week ?? '')}" placeholder="Unlimited" style="width:110px" aria-label="Classes a week"><input name="weekly_price" type="number" step="0.01" value="${esc(p.weekly_price)}" style="width:100px" aria-label="Price a week"><label class="check"><input type="checkbox" name="active" ${p.active ? 'checked' : ''}> On sale</label><button class="btn sm">Save</button></form>`).join('')}</div>
       <form class="form" data-form="plan" style="margin-top:14px">${field('New plan name', inp('name', '', 'text', 'required placeholder="2 classes a week"'))}${field('Classes a week (blank = unlimited)', inp('classes_per_week', '', 'number', 'min="1"'))}${field('Price a week ($)', inp('weekly_price', '', 'number', 'step="0.01" required'))}<div class="full"><button class="btn pri">Add plan</button></div></form></div>`;
@@ -2740,7 +2758,7 @@ document.addEventListener('input', e => { if (e.target.dataset && e.target.datas
 // ---------- The hubs (30 Dec 2026): staff choose admin, instructor or member when they open the hub, and can switch any time ----------
 // There is no separate setting: which hubs someone gets comes from what Settings → Staff access already lets them open.
 // A new screen for teachers must be named in INSTRUCTOR. Every other screen is in the admin hub only.
-const INSTRUCTOR = ['today', 'timetable', 'class', 'progress', 'learn', 'grading', 'families', 'family', 'events', 'build', 'eventpack', 'calendar', 'incidents', 'roster', 'kiosk', 'tv'];
+const INSTRUCTOR = ['today', 'timetable', 'class', 'progress', 'learn', 'grading', 'families', 'family', 'events', 'build', 'eventpack', 'privates', 'calendar', 'incidents', 'problems', 'roster', 'kiosk', 'tv'];
 const HUBS = { admin: ['Admin hub', 'Families, bookings, memberships, messages and settings', 'dashboard'], instructor: ['Instructor hub', 'Your classes, rolls, skills and lessons', 'learn'], member: ['Member hub', 'What families see in their own app', 'families'] };
 const inHub = (k, h) => h === 'admin' || !NAV.some(x => x[0] === k) || INSTRUCTOR.includes(k);
 function hubsFor() {
@@ -2796,8 +2814,9 @@ const mobNav = () => (hubNow() === 'instructor' ? ['today', 'timetable', 'progre
 // themselves. A week with no classes rostered yet uses the usual teacher set on the class. (Other statuses, and waiting changes, are not shown to staff.)
 const clsShifts = (from, to) => (S.shifts || []).filter(x => x.date >= from && x.date <= to && (x.status || 'published') === 'published' && !x.replaces && (x.class_ids || []).length);
 const clsWeek = d => { const m = dow(d) === 6 ? addDays(d, 1) : addDays(d, -dow(d)); return [0, 1, 2, 3, 4, 5].map(i => addDays(m, i)); }; // on a Sunday, the week ahead
-/** Names of whoever takes this class on this day. */
-const takes = (c, d) => { const w = clsWeek(d), on = clsShifts(w[0], w[5]), ids = on.length ? uniq(on.filter(x => x.date === d && x.class_ids.includes(c.id)).map(x => x.staff_id)) : c.teacher_id ? [c.teacher_id] : []; return ids.map(i => (S._staff[i] || {}).name).filter(Boolean).join(', '); };
+/** Who takes this class on this day: their ids, and their names. */
+const takers = (c, d) => { const w = clsWeek(d), on = clsShifts(w[0], w[5]); return on.length ? uniq(on.filter(x => x.date === d && x.class_ids.includes(c.id)).map(x => x.staff_id)) : c.teacher_id ? [c.teacher_id] : []; };
+const takes = (c, d) => takers(c, d).map(i => (S._staff[i] || {}).name).filter(Boolean).join(', ');
 /** My classes in the week of d: { by: 'roster', 'usual' or '' (none of mine), rostered: is anyone on classes that week, on(day): my classes that day }. */
 function myWeek(d) {
   const w = clsWeek(d), all = clsShifts(w[0], w[5]), mine = all.filter(x => x.staff_id === S.me.id), by = mine.length ? 'roster' : !all.length && S.classes.some(c => c.active && c.teacher_id === S.me.id) ? 'usual' : '';
@@ -2819,7 +2838,7 @@ function teacherDay() {
   const week = my.days.map(x => [x, my.on(x)]).filter(x => x[1].length);
   const bdays = S.students.filter(s => s.dob && s.status !== 'past' && [0, 1, 2, 3, 4, 5, 6].some(i => addDays(t, i).slice(5) === s.dob.slice(5)) && (!mineAll.length || activeEnrol(s.id).some(e => mineAll.some(c => c.id === e.class_id))));
   return head(`${greet}, ${esc(S.me.name.split(' ')[0])}`, fmtLong(t), `<a class="btn" href="#/kiosk">${icon('kiosk')} Check-in kiosk</a><button class="btn pri" data-act="inc-new">${icon('incidents')} Report an incident</button>`) +
-    shiftCard() + askCard() +
+    shiftCard() + askCard() + myCertCard() + myPrivatesCard() +
     `<div class="grid two" style="align-items:start"><div class="stack"><section class="card"><h2>${my.by ? 'Your classes today' : 'Today\'s classes'}</h2>${todays.length ? `<div class="list">${todays.map(clsCard).join('')}</div>` : `<p class="empty">${d < 6 ? 'No classes for you today.' : 'No classes today. The studio runs Monday to Saturday.'}</p>`}
       ${my.by ? '' : `<p class="muted small">${my.rostered ? 'You aren\'t rostered on a class this week, so this shows them all.' : 'The roster for this week isn\'t out yet, so this shows every class.'}</p>`}</section>${checkCard()}${gdCard()}</div>
     <div class="stack">${week.length ? `<section class="card"><h2>${d === 6 ? 'Your week ahead' : 'Your week'}</h2><div class="list">${week.map(([x, cs]) => `<div class="td-day${x === t ? ' on' : ''}"><b>${DAYS[dow(x)]}</b><div>${cs.map(c => `<a href="#/class/${c.id}/${x}"><span>${fmtT(c.start_time)}</span> ${esc(c.name)}</a>`).join('')}</div></div>`).join('')}</div></section>` : ''}
@@ -2980,6 +2999,7 @@ function shiftOn(x) {
     S.trials.filter(k => k.pass_start === x.date && ['booked', 'attended'].includes(k.status) && k.first_class_id).forEach(k => { const c = cls(k.first_class_id), s = S._students[k.student_id]; if (c && s && within(c.start_time)) L.push([c.start_time, `${sname(s)}'s first class`, `${c.name}${oneClass(k) ? ', free trial' : ', class pass'}`, `#/class/${c.id}/${x.date}`]); });
     (S.parties || []).filter(p => p.status === 'booked' && p.date === x.date && within(p.start_time)).forEach(p => L.push([p.start_time, `${p.child_name || p.contact_name}'s party`, [p.package, p.guests && p.guests + ' guests', p.room].filter(Boolean).join(', '), '#/parties']));
   }
+  roEvents(x.date).filter(e => roHas(x, e) && !L.some(l => l[3] === '#/parties' && l[0].slice(0, 5) === e.start_time)).forEach(e => L.push([e.start_time || x.start_time, e.name, e.sub, S.events.some(v => v.id === e.eid) ? `#/events/${e.eid}` : '#/calendar']));
   if (!L.length) return '';
   L.sort((a, b) => a[0].localeCompare(b[0])); const now = nowHM();
   return `<h3>On your shift</h3><div class="sh-tl">${L.map(([at, t, sub, href]) => `<a href="${href}" class="${x.date === today() && addMin(at, 45) < now ? 'past' : ''}"><span>${fmtT(at)}</span><b>${esc(t)}</b><small>${esc(sub)}</small></a>`).join('')}</div>`;
@@ -3005,10 +3025,10 @@ async function clockGo(op, why, btn) {
 }
 SCREENS.roster = week => {
   if (/^\d{4}-\d\d-\d\d$/.test(week || '') && UI.rArg !== week) { UI.rArg = week; UI.rWeek = monday(week); UI.rTab = 'week'; UI.rDay = 0; }
-  const see = may(RO_SEE), setup = may('roster.review|roster.money:read'), want = UI.rTab || 'week', tab = want === 'setup' && setup ? 'setup' : see && want !== 'hours' ? 'week' : 'hours', wk = UI.rWeek || monday(today()), days = [0, 1, 2, 3, 4, 5].map(i => addDays(wk, i));
+  const see = may(RO_SEE), setup = may('roster.review|roster.money:read'), want = UI.rTab || 'week', tab = want === 'setup' && setup ? 'setup' : see && want !== 'hours' ? 'week' : 'hours', wk = UI.rWeek || monday(today()), days = [0, 1, 2, 3, 4, 5].map(i => addDays(wk, i)), sun = addDays(wk, 6); if (tab === 'week' && (roEvents(sun).length || roRows(sun, sun, true).length)) days.push(sun);
   const sh = (S.shifts || []).filter(x => roSt(x) === 'published'), staff = S.staff.filter(x => x.active || (roCan(x) && sh.some(y => y.staff_id === x.id)));
   const tabs = `<div class="tabs">${see ? `<button data-act="r-tab" data-v="week" class="${tab === 'week' ? 'on' : ''}">Roster</button>` : ''}<button data-act="r-tab" data-v="hours" class="${tab === 'hours' ? 'on' : ''}">${may('roster.hours:read') ? 'Hours' : 'My hours'}</button>${setup ? `<button data-act="r-tab" data-v="setup" class="${tab === 'setup' ? 'on' : ''}">Set up</button>` : ''}</div>`;
-  const nav = `<button class="btn" data-act="r-week" data-v="${addDays(wk, -7)}" aria-label="Week before">‹</button><span class="b">${fmtD(wk)} – ${fmtD(addDays(wk, 5))}</span><button class="btn" data-act="r-week" data-v="${addDays(wk, 7)}" aria-label="Week after">›</button>` + (may('roster.clock') ? (myOpen() ? `<button class="btn" data-act="clock-out" data-id="${myOpen().id}">Clock out</button>` : '<button class="btn" data-act="clock-in">Clock in</button>') : '');
+  const nav = `<button class="btn" data-act="r-week" data-v="${addDays(wk, -7)}" aria-label="Week before">‹</button><span class="b">${fmtD(wk)} – ${fmtD(days[days.length - 1])}</span><button class="btn" data-act="r-week" data-v="${addDays(wk, 7)}" aria-label="Week after">›</button>` + (may('roster.clock') ? (myOpen() ? `<button class="btn" data-act="clock-out" data-id="${myOpen().id}">Clock out</button>` : '<button class="btn" data-act="clock-in">Clock in</button>') : '');
   if (tab === 'week') return roWeek(wk, days, tabs, nav);
   if (tab === 'setup') return head('Roster & hours', '') + tabs + roSetup();
   const from = UI.hFrom || addDays(monday(today()), -7), to = addDays(from, 13), people = may('roster.hours:read') ? staff : staff.filter(p => p.id === S.me.id);
@@ -3025,8 +3045,38 @@ const RO = { at: 0, pend: {}, q: Promise.resolve(), who: '' }, RO_SEE = 'roster.
 const RO_ST = { draft: ['Draft', 'warn'], review: ['In review', 'brand'], approved: ['Approved', 'ok'], published: ['Published', ''] };
 const roSt = x => x.status || 'published', roCls = x => x.class_ids || [], hm5 = t => String(t).slice(0, 5), roSet = () => setting('roster') || {}, roWho = id => (S._staff[id] || {}).name || 'Someone';
 const roCan = p => !!p && p.on_roster !== false; // on the roster list, whether or not they can sign in
+const onTeam = p => !!p && (p.active || roCan(p)); // works here: someone who can't sign in to the hub still teaches
 const roReviewer = () => S._staff[roSet().reviewer], roMine = () => may('roster.review') && (!roReviewer() || roSet().reviewer === S.me.id);
 const roClasses = d => closedOn(d) ? [] : S.classes.filter(c => c.active && c.day === dow(d));
+/** Events, parties and studio dates from the calendar, as things people can be put on. An event with two separate sessions in a day is two of them. Its id is 'event@start'. */
+const RO_AREAS = { class: ['area_class', 'Classes', /teach|class|instruct|coach/i], event: ['area_event', 'Parties and events', /part(y|ies)|event/i], holiday: ['area_holiday', 'Holiday program', /holiday|camp/i], show: ['area_show', 'Concerts and gradings', /concert|grading|exam/i], other: ['area_other', 'Admin and other shifts', /admin|office|reception|desk/i] };
+const RO_EV = { camp: 'holiday', workshop: 'holiday', concert: 'show', exam: 'show', competition: 'show', rehearsal: 'show', staff: 'other' }, RO_ITEMS = ['studio', 'rehearsal', 'staff'];
+let roEvC = {};
+function roEvAll() {
+  const from = [S.events, S.event_groups, S.parties, S.calendar_items]; if (roEvC.from && roEvC.from.every((x, i) => x === from[i])) return roEvC; const by = {}, days = {}, hm = t => t ? hm5(t) : '';
+  const add = (i, d, a, b) => { (days[d] = days[d] || []).push({ id: `${i.rid}@${a || ''}`, eid: i.rid, ev: true, name: i.title, sub: i.sub, area: i.area, start_time: a || '', end_time: b || '' }); };
+  calItems().map(i => i.src === 'party' ? { ...i, rid: i.id.slice(2) } : i).filter(i => i.rid && !i.cancelled && (i.src !== 'item' || RO_ITEMS.includes(i.kind))).forEach(i => {
+    if (i.src === 'event' && (S.events.find(e => e.id === i.rid) || {}).status === 'cancelled') return; i.area = i.src === 'party' ? 'event' : RO_EV[i.kind] || 'event'; i.sub = i.src === 'event' ? EV_KIND[i.kind] || '' : i.src === 'party' ? 'Birthday party' : (CAL_KINDS.find(k => k[0] === i.kind) || [])[1].split(':')[0]; by[i.rid] = i;
+    const all = i.days || (() => { const o = []; for (let d = i.from; d <= i.to && o.length < 60; d = addDays(d, 1)) o.push(d); return o; })();
+    all.forEach(d => { const gs = i.src === 'event' ? evGroups(i.rid).filter(g => (g.date || i.from) === d && g.start_time && g.end_time).map(g => [hm(g.start_time), hm(g.end_time)]).sort() : [], out = [];
+      gs.forEach(([a, b]) => { const l = out[out.length - 1]; if (l && mins(a) - mins(l[1]) <= 60) l[1] = l[1] > b ? l[1] : b; else out.push([a, b]); });
+      if (!out.length && i.start) { const e = Math.min(1439, mins(i.start) + 120); out.push([i.start, i.end || `${String(Math.floor(e / 60)).padStart(2, '0')}:${String(e % 60).padStart(2, '0')}`]); } // a party has no end time: two hours
+      (out.length ? out : [[]]).forEach(([a, b]) => add(i, d, a, b)); });
+  });
+  Object.values(days).forEach(l => l.sort((a, b) => a.start_time.localeCompare(b.start_time))); return (roEvC = { from, by, days });
+}
+const roEvents = d => roEvAll().days[d] || [], roEvs = x => x.event_ids || [], roSlots = d => roClasses(d).concat(roEvents(d)), roSlot = (id, d) => String(id).includes('@') ? roEvents(d).find(o => o.id === id) : cls(id);
+const roHas = (x, c) => c.ev ? roEvs(x).includes(c.eid) && (!c.start_time || roOver(x, c)) : roCls(x).includes(c.id);
+/** Where a shift belongs in Deputy. Shifts for different areas stay separate. The same rule is in supabase/functions/deputy. */
+const roArea = x => roCls(x).length ? 'class' : roEvs(x).map(id => (roEvAll().by[id] || {}).area).find(Boolean) || (roEvs(x).length ? 'event' : 'other');
+const roGuess = k => { const l = roSet().areas || [], hit = l.filter(a => RO_AREAS[k][2].test(a.name)); return l.length === 1 ? l[0].id : hit.length === 1 ? hit[0].id : null; }, roAreaId = k => roSet()[RO_AREAS[k][0]] || roGuess(k);
+/** The area one shift goes under: the one picked on it, or the one that fits what it is for. Nothing if none fits. */
+const roGoes = x => (roSet().areas || []).find(a => a.id === Number(x.deputy_area || roAreaId(roArea(x))));
+/** Teams, from Deputy: each person's one title and everything in their training. What each of those means is guessed from its name, or picked in Set up. */
+const roTitles = p => uniq([p.role].concat(p.training || []).filter(Boolean)), roKind = n => { const t = roSet().teams || {}; return n in t ? t[n] : ['holiday', 'show', 'event', 'class', 'other'].find(k => RO_AREAS[k][2].test(n)) || ''; };
+const roAllTitles = () => uniq((S.deputy_people || []).filter(p => p.active).flatMap(roTitles)).sort((a, b) => a.localeCompare(b));
+const roTeams = () => { const dp = (S.deputy_people || []).filter(p => p.staff_id && p.active && roCan(S._staff[p.staff_id])).map(p => ({ id: p.staff_id, k: roTitles(p).map(roKind) })); return Object.keys(RO_AREAS).map(k => ({ id: k, name: ((roSet().areas || []).find(a => a.id === roAreaId(k)) || {}).name || RO_AREAS[k][1], ids: dp.filter(p => p.k.includes(k)).map(p => p.id) })).filter(t => t.ids.length); };
+const roTeam = k => { const l = roTeams(); return l.find(t => t.id === k) || (k === 'holiday' || k === 'show' ? l.find(t => t.id === 'event') : undefined); }; // the event team covers camps and concerts unless Deputy has a team for those
 const roOver = (a, b) => hm5(a.start_time) < hm5(b.end_time) && hm5(b.start_time) < hm5(a.end_time);
 // the same class for two age groups at the same time (Ballet, Shooting and Shining Stars) can be one person's
 const roTwin = (a, b) => a.name === b.name && a.start_time === b.start_time && a.end_time === b.end_time;
@@ -3038,7 +3088,7 @@ function roRows(from, to, removed) {
 const roWaiting = () => uniq((S.shifts || []).filter(x => roSt(x) === 'review').map(x => monday(x.date))).sort();
 async function roLoad() { if (Date.now() - RO.at < 6e4) return; RO.at = Date.now(); await roGet(); roFresh(); if (route().name === 'roster' && !$('#modal')) { UI.keepScroll = true; draw(); } }
 // in the same queue as the saves, so a list asked for before a save can't come back after it and hide it
-const roGet = () => (RO.q = RO.q.then(() => load(['shifts', 'roster_weeks', 'deputy_people', 'deputy_away'].concat(may('roster.money:read') ? ['staff_pay'] : []))).catch(e => { console.error('roster', e); }));
+const roGet = () => (RO.q = RO.q.then(() => load(['shifts', 'roster_weeks', 'deputy_people', 'deputy_away'].concat(may('roster.money:read') ? ['staff_pay'] : [], may('events.list:read') ? ['events', 'event_groups'] : [], may('parties.list:read') ? ['parties'] : [], may('calendar.dates:read') ? ['calendar_items'] : []))).catch(e => { console.error('roster', e); }));
 /** Asks Deputy for today's leave and times people can't work (the server asks at most every few minutes). soon: just before submitting or approving. */
 async function roFresh(soon) {
   if (!may('roster.shifts|roster.submit|roster.review')) return; let r; try { r = await DB.fn('deputy', { act: 'away', soon: !!soon }); } catch (e) { r = { error: e.message }; }
@@ -3057,19 +3107,22 @@ function roProblems(wk) {
     const tot = xs.reduce((a, x) => a + shiftHrs(x), 0); if (tot > 38) add('warn', `${nm} has ${hrs(tot)} this week, more than 38`, xs[0]);
     xs.forEach((x, i) => {
       const y = xs[i + 1], day = fmtD(x.date), cs = roCls(x).map(cls);
+      roEvs(x).forEach(id => { const e = roEvAll().by[id], l = roEvents(x.date).filter(o => o.eid === id), at = l.filter(o => !o.start_time || roOver(x, o)), s = at[0]; if (!e) return; if (!at.length) return add('warn', `${nm} is on for ${e.title} on ${day}, but it has moved`, x);
+        if (l.length === 1 && s.start_time && s.start_time < hm5(x.start_time)) add('warn', `${nm} starts at ${fmtT(x.start_time)} on ${day}, after ${e.title} starts at ${fmtT(s.start_time)}`, x); if (l.length === 1 && s.start_time && s.end_time > hm5(x.end_time)) add('warn', `${nm} finishes at ${fmtT(x.end_time)} on ${day}, before ${e.title} ends at ${fmtT(s.end_time)}`, x); });
       xs.slice(i + 1).filter(z => z.date === x.date && roOver(x, z)).forEach(z => add('err', `${nm} is on two shifts at the same time on ${day}: ${fmtT(x.start_time)}–${fmtT(x.end_time)} and ${fmtT(z.start_time)}–${fmtT(z.end_time)}`, x));
-      if (closedOn(x.date)) add('err', `The studio is closed on ${day}, but ${nm} is on`, x);
+      if (closedOn(x.date) && !roEvs(x).length) add('err', `The studio is closed on ${day}, but ${nm} is on`, x);
       if (cs.some(c => !c || !c.active || c.day !== dow(x.date))) add('err', `${nm} has a class on ${day} that isn't on that day any more`, x);
       const ok = cs.filter(c => c && c.active && c.day === dow(x.date));
       ok.forEach((c, k) => ok.slice(k + 1).filter(o => roOver(c, o) && !roTwin(c, o)).forEach(o => add('err', `${nm} has two classes at the same time on ${day}: ${c.name} ${fmtT(c.start_time)} and ${o.name} ${fmtT(o.start_time)}`, x)));
       ok.forEach(c => { if (hm5(c.start_time) < hm5(x.start_time)) add('warn', `${nm} starts at ${fmtT(x.start_time)} on ${day}, after ${c.name} starts at ${fmtT(c.start_time)}`, x); if (hm5(c.end_time) > hm5(x.end_time)) add('warn', `${nm} finishes at ${fmtT(x.end_time)} on ${day}, before ${c.name} ends at ${fmtT(c.end_time)}`, x); });
       if (mins(x.end_time) - mins(x.start_time) > 300 && !x.break_min) add('warn', `${nm} works more than 5 hours on ${day} with no break`, x);
       if (y && y.date === addDays(x.date, 1) && 1440 - mins(x.end_time) + mins(y.start_time) < 600) add('warn', `${nm} has less than 10 hours between ${day} and ${fmtD(y.date)}`, y);
+      if ((roSet().areas || []).length && !roGoes(x)) add('warn', `${nm}'s shift on ${day} has no Deputy area, so it can't go across. Pick one on the shift or in Set up`, x);
       const away = roAway(sid, x.date, x.start_time, x.end_time); if (away) add('err', `${nm} ${away} on ${day}`, x);
     });
   }
   if (RO.away === 'bad') add('warn', 'Deputy didn\'t answer, so the latest leave and availability may be missing', null, wk);
-  for (let d = wk; d <= end; d = addDays(d, 1)) if (d >= today()) { const on = new Set(rows.filter(x => x.date === d).flatMap(roCls)), no = roClasses(d).filter(c => !on.has(c.id)); if (no.length) add('warn', `${DAYS[dow(d)]}: ${no.length === 1 ? 'nobody is on ' : `${no.length} classes have nobody: `}${no.slice(0, 3).map(c => `${c.name} ${fmtT(c.start_time)}`).join(', ')}${no.length > 3 ? ' and more' : ''}`, null, d, 1); }
+  for (let d = wk; d <= end; d = addDays(d, 1)) if (d >= today()) { const here = rows.filter(x => x.date === d), no = roSlots(d).filter(c => !here.some(x => roHas(x, c))); if (no.length) add('warn', `${DAYS[dow(d)]}: ${no.length === 1 ? 'nobody is on ' : `${no.length} classes or events have nobody: `}${no.slice(0, 3).map(c => `${c.name}${c.start_time ? ' ' + fmtT(c.start_time) : ''}`).join(', ')}${no.length > 3 ? ' and more' : ''}`, null, d, 1); }
   return out.sort((a, b) => a.l.localeCompare(b.l) || a.d.localeCompare(b.d));
 }
 /** From Deputy: 'is on leave', 'isn't available' or nothing. Days gone by don't count. */
@@ -3094,33 +3147,38 @@ function roChecks(ps) {
   return `<section class="card ro-checks ${e ? 'bad' : ''}"><button class="ro-chk-h" data-act="ro-checks" data-v="${open ? '' : '1'}" aria-expanded="${open}"><b>${[e && `${e} problem${e === 1 ? '' : 's'} to fix`, w && `${w} thing${w === 1 ? '' : 's'} to check`].filter(Boolean).join(', ')}</b><span class="muted small">${open ? 'Hide' : 'Show'}</span></button>${open ? ps.map(li).join('') : ''}</section>`;
 }
 const roTimes = x => `${fmtT(x.start_time)}–${fmtT(x.end_time)}`;
-/** What the board shows while taps are still saving: RO.pend holds 'person|class|day' and whether they are on. */
-const roOn = (sid, cid, d) => { const w = RO.pend[`${sid}|${cid}|${d}`]; return w ? w.on : roRows(d, d).some(x => x.staff_id === sid && roCls(x).includes(cid)); };
-const roClash = (sid, c, d) => roClasses(d).find(o => o.id !== c.id && roOver(o, c) && !roTwin(o, c) && roOn(sid, o.id, d));
+/** What the board shows while taps are still saving: RO.pend holds 'person|class or event|day' and whether they are on. */
+const roOn = (sid, c, d) => { const w = RO.pend[`${sid}|${c.id}|${d}`]; return w ? w.on : roRows(d, d).some(x => x.staff_id === sid && roHas(x, c)); };
+const roClash = (sid, c, d) => c.start_time && roSlots(d).find(o => o.id !== c.id && o.start_time && roOver(o, c) && !roTwin(o, c) && roOn(sid, o, d));
 /** First names, with an initial where two people share one. Each person keeps one colour all over the board. */
 function roNames() { const xs = S.staff.slice().sort((a, b) => a.name.localeCompare(b.name)), f = p => p.name.split(' ')[0], out = {}; xs.forEach((p, i) => { const l = p.name.split(' ').slice(1).pop(); out[p.id] = { n: f(p) + (l && xs.some(o => o !== p && f(o) === f(p)) ? ' ' + l[0] : ''), h: Math.round(i * 137.5) % 360 }; }); return out; }
 /** The week on one screen. Pick a person, then tap classes (or drag down them) to put them on or take them off. With nobody picked, tapping a class asks who. */
 function roBoard(wk, days) {
   let d = UI.rDay || 0; if (UI.rDay === undefined && wk === monday(today()) && dow(today()) < 6) d = dow(today());
-  const edit = may(RO_EDIT), rows = roRows(days[0], days[5], true), nm = roNames(), live = rows.filter(x => !x.removing), who = edit && roCan(S._staff[RO.who]) ? RO.who : '', first = who ? nm[who].n : '', ppl = S.staff.filter(roCan).sort((a, b) => a.name.localeCompare(b.name)), hue = id => `style="--h:${(nm[id] || { h: 0 }).h}"`;
+  const edit = may(RO_EDIT), rows = roRows(days[0], days[days.length - 1], true), nm = roNames(), live = rows.filter(x => !x.removing), who = edit && roCan(S._staff[RO.who]) ? RO.who : '', first = who ? nm[who].n : '', teams = edit ? roTeams() : [], team = teams.find(t => t.id === UI.rTeam), ppl = S.staff.filter(p => roCan(p) && (!team || team.ids.includes(p.id) || p.id === RO.who)).sort((a, b) => a.name.localeCompare(b.name)), hue = id => `style="--h:${(nm[id] || { h: 0 }).h}"`;
   const people = !edit ? '' : `<div class="rb-who" role="group" aria-label="Who to put on">${ppl.map(p => { const h = live.filter(x => x.staff_id === p.id).reduce((a, x) => a + shiftHrs(x), 0); return `<button id="rbw-${p.id}" data-act="ro-who" data-id="${p.id}" ${hue(p.id)} class="${who === p.id ? 'on' : ''}" aria-pressed="${who === p.id}" title="${esc(p.name)}">${esc(nm[p.id].n)}${h ? `<small>${hrs(h)}</small>` : ''}</button>`; }).join('')}</div>`;
   const cols = days.map((day, i) => {
-    const whole = who && roAway(who, day, '00:00', '00:01') && roAway(who, day, '23:58', '23:59'), cs = roClasses(day), here = rows.filter(x => x.date === day), shut = closedOn(day), left = cs.filter(c => !S.staff.some(p => roOn(p.id, c.id, day))).length;
-    const cards = cs.map(c => { const on = S.staff.filter(p => roOn(p.id, c.id, day)), mine = who && on.some(p => p.id === who), no = who && !mine && (roClash(who, c, day) || roAway(who, day, c.start_time, c.end_time)), gone = here.filter(x => x.removing && roCls(x).includes(c.id) && !on.some(p => p.id === x.staff_id)), lbl = `${c.name}, ${(S._age[c.age_group] || {}).name || ''}, ${DAYS[i]} ${fmtT(c.start_time)}`, k = p => RO.pend[`${p.id}|${c.id}|${day}`];
-      const body = `<span class="tm">${fmtT(c.start_time).replace(/[ap]m$/, '')}</span><span class="cn"><b>${esc(c.name)}</b><small>${esc((S._age[c.age_group] || {}).name || '')}</small></span>`;
-      return `<div class="rb-c ${on.length ? 'has' : ''} ${mine ? 'mine' : ''} ${no ? 'no' : ''}">${edit ? `<button class="rb-m" id="rbc-${c.id}-${i}" data-act="ro-add" data-c="${c.id}" data-d="${day}" ${who ? `aria-pressed="${!!mine}" aria-label="${esc(first)} on ${esc(lbl)}"` : `aria-label="Who is on ${esc(lbl)}"`}>${body}</button>` : `<div class="rb-m">${body}</div>`}
-        ${on.length || gone.length ? `<div class="rb-ps">${on.map(p => `<span class="rb-p ${k(p) ? 'busy' : ''}" ${hue(p.id)}>${esc(nm[p.id].n)}${edit ? `<button data-act="ro-off" data-s="${p.id}" data-c="${c.id}" data-d="${day}" aria-label="Take ${esc(p.name)} off ${esc(lbl)}">×</button>` : ''}</span>`).join('')}${gone.map(x => `<span class="rb-p gone" ${hue(x.staff_id)}>${esc((nm[x.staff_id] || {}).n || '')}</span>`).join('')}</div>` : ''}</div>`; }).join('');
+    const whole = who && roAway(who, day, '00:00', '00:01') && roAway(who, day, '23:58', '23:59'), cs = roClasses(day), evs = roEvents(day), here = rows.filter(x => x.date === day), shut = closedOn(day), none = c => !S.staff.some(p => roOn(p.id, c, day)), leftC = cs.filter(none).length, left = leftC + evs.filter(none).length;
+    const card = c => { const on = S.staff.filter(p => roOn(p.id, c, day)), mine = who && on.some(p => p.id === who), sub = c.ev ? c.sub : (S._age[c.age_group] || {}).name || '', no = who && !mine && (roClash(who, c, day) || roAway(who, day, c.start_time || '00:00', c.end_time || '23:59')), gone = here.filter(x => x.removing && roHas(x, c) && !on.some(p => p.id === x.staff_id)), lbl = `${c.name}, ${sub}, ${DAYS[i]} ${c.start_time ? fmtT(c.start_time) : ''}`, k = p => RO.pend[`${p.id}|${c.id}|${day}`];
+      const body = `<span class="tm">${c.start_time ? fmtT(c.start_time).replace(/[ap]m$/, '') : ''}</span><span class="cn"><b>${esc(c.name)}</b><small>${esc(c.ev && !c.start_time ? sub + ', no time set' : sub)}</small></span>`;
+      return `<div class="rb-c ${c.ev ? 'ev' : ''} ${on.length ? 'has' : ''} ${mine ? 'mine' : ''} ${no ? 'no' : ''}">${edit ? `<button class="rb-m" id="rbc-${c.id}-${i}" data-act="ro-add" data-c="${c.id}" data-d="${day}" ${who ? `aria-pressed="${!!mine}" aria-label="${esc(first)} on ${esc(lbl)}"` : `aria-label="Who is on ${esc(lbl)}"`}>${body}</button>` : `<div class="rb-m">${body}</div>`}
+        ${on.length || gone.length ? `<div class="rb-ps">${on.map(p => `<span class="rb-p ${k(p) ? 'busy' : ''}" ${hue(p.id)}>${esc(nm[p.id].n)}${edit ? `<button data-act="ro-off" data-s="${p.id}" data-c="${c.id}" data-d="${day}" aria-label="Take ${esc(p.name)} off ${esc(lbl)}">×</button>` : ''}</span>`).join('')}${gone.map(x => `<span class="rb-p gone" ${hue(x.staff_id)}>${esc((nm[x.staff_id] || {}).n || '')}</span>`).join('')}</div>` : ''}</div>`; }, cards = (evs.length ? `<h4 class="rb-h">Events</h4>${evs.map(card).join('')}${cs.length ? '<h4 class="rb-h">Classes</h4>' : ''}` : '') + cs.map(card).join('');
     const shifts = here.map(x => { const st = roSt(x), tag = x.removing ? 'Removing' : x.replaces ? 'Changed' : '', in_ = `<b>${esc((nm[x.staff_id] || {}).n || 'Someone')}</b> <span>${roTimes(x)}</span>${x.note ? `<small>${esc(x.note)}</small>` : ''}${tag ? `<em>${tag}</em>` : ''}`;
       return edit && !x.removing ? `<button class="ro-p ${st}" ${hue(x.staff_id)} data-act="shift-edit" data-id="${x.id}" title="Change the times">${in_}</button>` : `<span class="ro-p ${st} ${x.removing ? 'gone' : ''}" ${hue(x.staff_id)}>${in_}${x.removing && edit && st === 'draft' ? `<button data-act="shift-undo" data-id="${x.id}" aria-label="Keep this shift">Undo</button>` : ''}</span>`; }).join('');
-    return `<section class="rb-d ${i === d ? 'on' : ''} ${day === today() ? 'today' : ''}" aria-label="${DAYS[i]}"><h3><span>${DAYS[i].slice(0, 3)} ${parse(day).getDate()}</span><small class="${left && day >= today() ? 'gap' : ''}">${shut ? 'Closed' : left ? `${left} to fill` : cs.length ? 'Filled' : ''}</small></h3>
-      ${shut ? `<p class="muted small">${closedNote(shut)}</p>` : ''}${whole ? `<p class="rb-away">${esc(first)} ${whole}</p>` : who && left ? `<button class="rb-all" data-act="ro-all" data-d="${day}">${esc(first)} on the empty ones</button>` : ''}${cards}
+    return `<section class="rb-d ${i === d ? 'on' : ''} ${day === today() ? 'today' : ''}" aria-label="${DAYS[i]}"><h3><span>${DAYS[i].slice(0, 3)} ${parse(day).getDate()}</span><small class="${left && day >= today() ? 'gap' : ''}">${left ? `${left} to fill` : shut ? 'Closed' : cs.length || evs.length ? 'Filled' : ''}</small></h3>
+      ${shut ? `<p class="muted small">${closedNote(shut)}</p>` : ''}${whole ? `<p class="rb-away">${esc(first)} ${whole}</p>` : who && leftC ? `<button class="rb-all" data-act="ro-all" data-d="${day}">${esc(first)} on the empty ${evs.length ? 'classes' : 'ones'}</button>` : ''}${cards}
       ${shifts || edit ? `<div class="rb-s"><h4>Shifts</h4>${shifts}${edit ? `<button class="rb-n" data-act="shift-new" data-d="${day}" data-s="${who}">${icon('plus')} Other shift</button>` : ''}</div>` : ''}</section>`; }).join('');
-  const pick = `<div class="ro-days" role="group" aria-label="Day">${days.map((v, i) => { const gap = roClasses(v).filter(c => !S.staff.some(p => roOn(p.id, c.id, v))).length; return `<button data-act="ro-day" data-v="${i}" class="${i === d ? 'on' : ''}" aria-pressed="${i === d}"><b>${DAYS[i].slice(0, 3)}</b><small class="${gap && v >= today() ? 'gap' : ''}">${closedOn(v) ? 'Shut' : gap || (roClasses(v).length ? '✓' : '–')}</small></button>`; }).join('')}</div>`;
-  return `${edit ? `<div class="rb-top"><p class="rb-tip">${who ? `<span><b>${esc(first)}</b> is picked. Tap classes to put them on or take them off.</span>` : 'Pick a person, then tap their classes.'}${who ? ' <button class="btn sm" data-act="ro-who" data-id="">Done</button>' : ''}</p>${people}</div>` : ''}${pick}<div class="rb ${who ? 'picking' : ''}" aria-busy="${!!Object.keys(RO.pend).length}">${cols}</div>`;
+  const pick = `<div class="ro-days" style="--n:${days.length}" role="group" aria-label="Day">${days.map((v, i) => { const all = roSlots(v), gap = all.filter(c => !S.staff.some(p => roOn(p.id, c, v))).length; return `<button data-act="ro-day" data-v="${i}" class="${i === d ? 'on' : ''}" aria-pressed="${i === d}"><b>${DAYS[i].slice(0, 3)}</b><small class="${gap && v >= today() ? 'gap' : ''}">${gap || (all.length ? '✓' : closedOn(v) ? 'Shut' : '–')}</small></button>`; }).join('')}</div>`;
+  return `${edit ? `<div class="rb-top"><p class="rb-tip">${who ? `<span><b>${esc(first)}</b> is picked. Tap classes or events to put them on or take them off.</span>` : 'Pick a person, then tap their classes or events.'}${who ? ' <button class="btn sm" data-act="ro-who" data-id="">Done</button>' : ''}</p>${teams.length ? `<div class="rb-teams" role="group" aria-label="Show a team from Deputy">${[{ id: '', name: 'Everyone' }, ...teams].map(t => `<button data-act="ro-team" data-id="${esc(t.id)}" class="${(team ? team.id : '') === t.id ? 'on' : ''}" aria-pressed="${(team ? team.id : '') === t.id}">${esc(t.name)}</button>`).join('')}</div>` : ''}${people}</div>` : ''}${pick}${roNext(days[days.length - 1])}<div class="rb ${who ? 'picking' : ''}" style="--n:${days.length}" aria-busy="${!!Object.keys(RO.pend).length}">${cols}</div>`;
+}
+/** The next events after this week, so nobody has to page through weeks to find them. */
+function roNext(after) {
+  const out = []; for (let d = addDays(after < today() ? today() : after, 1), n = 0; n < 90 && out.length < 4; d = addDays(d, 1), n++) roEvents(d).forEach(e => { if (out.length < 4 && !out.some(o => o.eid === e.eid)) out.push({ ...e, d }); });
+  return out.length ? `<p class="rb-next"><span>Coming up:</span> ${out.map(e => `<button data-act="ro-go" data-d="${e.d}">${esc(e.name)}, ${fmtD(e.d)}${S.staff.some(p => roOn(p.id, e, e.d)) ? '' : ' <em>nobody on</em>'}</button>`).join('')}</p>` : '';
 }
 function roByPerson(wk, days) {
   const off = (p, d) => { const a = edit && roAway(p.id, d, '00:00', '23:59'); return !a ? '' : a === 'is on leave' ? 'On leave' : (S.deputy_away.filter(x => x.staff_id === p.id && x.date === d && x.start_time).map(x => `Not ${fmtT(x.start_time)}–${fmtT(x.end_time)}`).join(', ') || 'Not available'); };
-  const rows = roRows(days[0], addDays(wk, 6), true), cash = roMoney(), edit = may(RO_EDIT), cell = x => { const names = uniq(roCls(x).map(id => (cls(id) || {}).name).filter(Boolean)), sub = [names.slice(0, 2).join(', ') + (names.length > 2 ? ` +${names.length - 2}` : ''), x.note].filter(Boolean).map(esc).join(' · '), st = roSt(x), h = `${roTimes(x)}${sub ? `<small>${sub}</small>` : ''}${st === 'published' ? '' : `<small>${x.removing ? 'Removing' : x.replaces ? 'Changed' : RO_ST[st][0]}</small>`}`;
+  const rows = roRows(days[0], addDays(wk, 6), true), cash = roMoney(), edit = may(RO_EDIT), cell = x => { const names = uniq(roCls(x).map(id => (cls(id) || {}).name).concat(roEvs(x).map(id => (roEvAll().by[id] || {}).title)).filter(Boolean)), sub = [names.slice(0, 2).join(', ') + (names.length > 2 ? ` +${names.length - 2}` : ''), x.note].filter(Boolean).map(esc).join(' · '), st = roSt(x), h = `${roTimes(x)}${sub ? `<small>${sub}</small>` : ''}${st === 'published' ? '' : `<small>${x.removing ? 'Removing' : x.replaces ? 'Changed' : RO_ST[st][0]}</small>`}`;
     return edit && !x.removing ? `<button class="shift ${st}" data-act="shift-edit" data-id="${x.id}">${h}</button>` : `<span class="shift ${st} ${x.removing ? 'gone' : ''}">${h}</span>`; };
   return `<div class="card tbl-wrap"><table class="tbl roster"><thead><tr><th>Staff</th>${days.map(d => `<th class="${d === today() ? 'today' : ''}">${DAYS[dow(d)].slice(0, 3)} ${fmtD(d).split(' ').slice(1).join(' ')}${closedOn(d) ? '<br><small>Closed</small>' : ''}</th>`).join('')}</tr></thead><tbody>${S.staff.filter(p => roCan(p) || rows.some(x => x.staff_id === p.id)).map(p => { const mine = rows.filter(x => x.staff_id === p.id), live = mine.filter(x => !x.removing);
     return `<tr><td><b>${esc(p.name)}</b><div class="muted tiny">${hrs(live.reduce((a, x) => a + shiftHrs(x), 0))}${cash && roRate(p.id) ? ` · about ${dollars(roCost(live))}` : ''}</div></td>${days.map(d => `<td class="${d === today() ? 'today' : ''}">${mine.filter(x => x.date === d).map(cell).join('')}${off(p, d) ? `<small class="ro-off">${off(p, d)}</small>` : ''}${edit && roCan(p) && off(p, d) !== 'On leave' ? `<button class="shift add" data-act="shift-new" data-s="${p.id}" data-d="${d}" aria-label="Add a shift for ${esc(p.name)} on ${fmtD(d)}">+</button>` : ''}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div>`;
@@ -3136,7 +3194,7 @@ function roFree(x, patch) {
   const n = { ...x, ...patch }, a = roAway(n.staff_id, n.date, n.start_time, n.end_time); if (!a || (x && x.staff_id === n.staff_id && x.date === n.date && hm5(n.start_time) >= hm5(x.start_time) && hm5(n.end_time) <= hm5(x.end_time))) return;
   throw new Error(`${roWho(n.staff_id)} ${a} on ${fmtD(n.date)}`);
 }
-const roKeep = x => ({ staff_id: x.staff_id, date: x.date, start_time: x.start_time, end_time: x.end_time, note: x.note || null, class_ids: roCls(x), break_min: x.break_min || 0 });
+const roKeep = x => ({ staff_id: x.staff_id, date: x.date, start_time: x.start_time, end_time: x.end_time, note: x.note || null, class_ids: roCls(x), event_ids: roEvs(x), break_min: x.break_min || 0, deputy_area: x.deputy_area || null });
 function roOpen(x) { const st = roSt(x); if (st === 'review' && !may('roster.review')) throw new Error(`this week is with ${roReviewer() ? roReviewer().name.split(' ')[0] : 'an owner'} for review. Take it back first.`); return st === 'draft' || st === 'review'; }
 const roDid = r => { if (Array.isArray(r) && !r.length) throw new Error('that shift was changed by someone else. Refresh and try again.'); return r; };
 // what was saved also goes straight into S.shifts, so several taps in a row work without asking for the whole list each time
@@ -3145,36 +3203,40 @@ async function roSave(x, patch) { roFree(x, patch); roGot(!x ? await DB.insert('
 async function roRemove(x) { if (!roOpen(x)) return roGot(await DB.insert('shifts', { ...roKeep(x), status: 'draft', replaces: x.id, removing: true })); if (x.replaces) return roGot(roDid(await DB.update('shifts', x.id, { removing: true }))); await DB.del('shifts', x.id); S.shifts = S.shifts.filter(y => y.id !== x.id); }
 /** Off this class only; a shift with nothing left on it goes. */
 async function roTakeOff(x, c) {
-  const left = roCls(x).filter(id => id !== c.id).map(cls).filter(Boolean); if (!left.length) return roRemove(x);
-  await roSave(x, { class_ids: left.map(o => o.id), start_time: hm5(x.start_time) === hm5(c.start_time) ? left.map(o => hm5(o.start_time)).sort()[0] : x.start_time, end_time: hm5(x.end_time) === hm5(c.end_time) ? left.map(o => hm5(o.end_time)).sort().pop() : x.end_time });
+  const cl = roCls(x).filter(id => id !== c.id).map(cls).filter(Boolean), el = roEvents(x.date).filter(o => o.id !== c.id && roHas(x, o)), ids = roEvs(x).filter(id => id !== c.eid || el.some(o => o.eid === id)), left = cl.concat(el.filter(o => o.start_time)); if (!cl.length && !ids.length) return roRemove(x);
+  await roSave(x, { class_ids: cl.map(o => o.id), event_ids: ids, start_time: left.length && hm5(x.start_time) === hm5(c.start_time) ? left.map(o => hm5(o.start_time)).sort()[0] : x.start_time, end_time: left.length && hm5(x.end_time) === hm5(c.end_time) ? left.map(o => hm5(o.end_time)).sort().pop() : x.end_time });
 }
 const roDraw = () => { if (route().name !== 'roster' || $('#modal')) return; const x = ($('.rb-who') || {}).scrollLeft; UI.keepScroll = true; draw(); if (x && $('.rb-who')) $('.rb-who').scrollLeft = x; };
 /** One tap: shows at once, then saves in turn behind it. */
 function roTap(sid, c, d, on) {
-  if (roOn(sid, c.id, d) === on) return; const p = S._staff[sid], clash = on && roClash(sid, c, d), away = on && roAway(sid, d, c.start_time, c.end_time); if (away) return toast(`${p.name.split(' ')[0]} ${away} then`); if (clash) return toast(`${p.name.split(' ')[0]} is on ${clash.name} at ${fmtT(clash.start_time)} then`);
+  if (!c || roOn(sid, c, d) === on) return; if (on && !c.start_time) return shiftForm({ staff_id: sid, date: d, event_ids: [c.eid] }); // no time on it yet: ask
+  const p = S._staff[sid], clash = on && roClash(sid, c, d), away = on && roAway(sid, d, c.start_time, c.end_time); if (away) return toast(`${p.name.split(' ')[0]} ${away} then`); if (clash) return toast(`${p.name.split(' ')[0]} is on ${clash.name} at ${fmtT(clash.start_time)} then`);
   const k = `${sid}|${c.id}|${d}`, me = RO.pend[k] = { on };
-  RO.q = RO.q.then(async () => { const x = roRows(d, d).find(y => y.staff_id === sid && roCls(y).includes(c.id)); if (on && !x) await roPut({ staff_id: sid, date: d, start_time: hm5(c.start_time), end_time: hm5(c.end_time), class_ids: [c.id], note: null, break_min: 0 }); else if (!on && x) await roTakeOff(x, c); })
+  RO.q = RO.q.then(async () => { const x = roRows(d, d).find(y => y.staff_id === sid && roHas(y, c)); if (on && !x) await roPut({ staff_id: sid, date: d, start_time: hm5(c.start_time), end_time: hm5(c.end_time), class_ids: c.ev ? [] : [c.id], event_ids: c.ev ? [c.eid] : [], note: null, break_min: 0 }); else if (!on && x) await roTakeOff(x, c); })
     .catch(e => { RO.bad = true; toast(e.message[0].toUpperCase() + e.message.slice(1)); }).then(async () => { if (RO.pend[k] === me) delete RO.pend[k]; if (RO.bad && !Object.keys(RO.pend).length) { RO.bad = false; try { await load(['shifts']); } catch (e) { console.error('roster', e); } } roDraw(); });
   roDraw();
 }
-/** Puts someone on. If it runs on from a shift they already have that day (within half an hour), the two become one. */
+/** Puts someone on. If it runs on from a shift they already have that day (within half an hour) in the same Deputy area, the two become one. */
 async function roPut(row) {
-  const near = roRows(row.date, row.date).filter(x => x.staff_id === row.staff_id && mins(x.start_time) - mins(row.end_time) <= 30 && mins(row.start_time) - mins(x.end_time) <= 30); near.forEach(roOpen);
+  const mine = roRows(row.date, row.date).filter(x => x.staff_id === row.staff_id), bump = mine.find(x => roArea(x) !== roArea(row) && roOver(x, row)); if (bump) throw new Error(`${roWho(row.staff_id).split(' ')[0]} already has a shift ${roTimes(bump)} that day`);
+  const near = mine.filter(x => roArea(x) === roArea(row) && (x.deputy_area || null) === (row.deputy_area || null) && mins(x.start_time) - mins(row.end_time) <= 30 && mins(row.start_time) - mins(x.end_time) <= 30); near.forEach(roOpen);
   if (!near.length) return roSave(null, row); const all = near.concat(row), lo = all.map(x => hm5(x.start_time)).sort()[0], hi = all.map(x => hm5(x.end_time)).sort().pop();
-  await roSave(near[0], { start_time: lo, end_time: hi, class_ids: uniq(all.flatMap(roCls)), note: uniq(all.map(x => x.note).filter(Boolean)).join('. ') || null }); for (const x of near.slice(1)) await roRemove(x);
+  await roSave(near[0], { start_time: lo, end_time: hi, class_ids: uniq(all.flatMap(roCls)), event_ids: uniq(all.flatMap(roEvs)), note: uniq(all.map(x => x.note).filter(Boolean)).join('. ') || null }); for (const x of near.slice(1)) await roRemove(x);
 }
 const roDone = async msg => { closeModal(); await refresh(['shifts', 'roster_weeks']); if (msg) toast(msg); };
-const roClassTicks = (d, on, skip = []) => roClasses(d).filter(c => !skip.includes(c)).map(c => `<label class="check"><input type="checkbox" name="cls" value="${c.id}" ${on.includes(c.id) ? 'checked' : ''}> ${fmtT(c.start_time)}–${fmtT(c.end_time)} ${esc(c.name)} <span class="muted small">${esc((S._age[c.age_group] || {}).name || '')}</span></label>`).join('');
+const roClassTicks = (d, on) => roClasses(d).concat(roEvents(d).filter((e, i, l) => l.findIndex(o => o.eid === e.eid) === i)).map(c => `<label class="check"><input type="checkbox" name="${c.ev ? 'evs' : 'cls'}" value="${c.eid || c.id}" ${on.includes(c.eid || c.id) ? 'checked' : ''}> ${c.start_time ? `${fmtT(c.start_time)}–${fmtT(c.end_time)} ` : ''}${esc(c.name)} <span class="muted small">${esc(c.ev ? c.sub : (S._age[c.age_group] || {}).name || '')}</span></label>`).join('');
 function roAsk(c, d) {
-  const nm = roNames(), last = roRows(addDays(d, -7), addDays(d, -7)).find(x => roCls(x).includes(c.id)), usual = last ? last.staff_id : c.teacher_id;
-  const ppl = S.staff.filter(roCan).map(p => { const on = roOn(p.id, c.id, d), busy = !on && roClash(p.id, c, d), away = roAway(p.id, d, c.start_time, c.end_time); return { p, on, busy, away, sub: busy ? `on ${busy.name} then` : away ? away.replace(/^is /, '').replace('isn\'t', 'not') : p.id === usual ? (last ? 'last week' : 'usual teacher') : '' }; }).sort((a, b) => !!(a.busy || a.away) - !!(b.busy || b.away) || (b.p.id === usual) - (a.p.id === usual) || a.p.name.localeCompare(b.p.name));
-  modal(`${c.name}, ${fmtD(d)} ${fmtT(c.start_time)}`, `<div class="rb-ask">${ppl.map(({ p, on, busy, away, sub }) => `<button data-act="ro-put" data-s="${p.id}" data-c="${c.id}" data-d="${d}" style="--h:${nm[p.id].h}" class="${on ? 'on' : ''}" aria-pressed="${on}" ${busy || (away && !on) ? 'disabled' : ''}><b>${esc(p.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</button>`).join('')}</div>`, { nofocus: true });
+  const nm = roNames(), last = roRows(addDays(d, -7), addDays(d, -7)).find(x => roHas(x, c)), team = roTeam(c.ev ? c.area : 'class'), usual = last ? last.staff_id : c.teacher_id;
+  const ppl = S.staff.filter(roCan).map(p => { const on = roOn(p.id, c, d), busy = !on && roClash(p.id, c, d), away = roAway(p.id, d, c.start_time || '00:00', c.end_time || '23:59'); return { p, on, busy, away, in: !team || team.ids.includes(p.id), sub: busy ? `on ${busy.name} then` : away ? away.replace(/^is /, '').replace('isn\'t', 'not') : p.id === usual ? (last ? 'last week' : 'usual teacher') : '' }; }).sort((a, b) => b.in - a.in || !!(a.busy || a.away) - !!(b.busy || b.away) || (b.p.id === usual) - (a.p.id === usual) || a.p.name.localeCompare(b.p.name));
+  const btn = ({ p, on, busy, away, sub }) => `<button data-act="ro-put" data-s="${p.id}" data-c="${c.id}" data-d="${d}" style="--h:${nm[p.id].h}" class="${on ? 'on' : ''}" aria-pressed="${on}" ${busy || (away && !on) ? 'disabled' : ''}><b>${esc(p.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</button>`, part = v => ppl.filter(x => x.in === v).map(btn).join('');
+  modal(`${c.name}, ${fmtD(d)} ${c.start_time ? fmtT(c.start_time) : ''}`, `${team ? `<h3 class="rb-h">${esc(team.name)}</h3>` : ''}<div class="rb-ask">${part(true)}</div>${team && ppl.some(x => !x.in) ? `<h3 class="rb-h">Everyone else</h3><div class="rb-ask">${part(false)}</div>` : ''}`, { nofocus: true });
 }
-const shiftForm = (x = {}) => { const st = x.id && roSt(x), was = x.replaces && S.shifts.find(y => y.id === x.replaces); modal(x.id ? 'Change shift' : 'Add shift', `<form class="form" data-form="shift" data-id="${x.id || ''}">${was ? `<p class="full muted small" style="margin:0">Was ${esc(roWho(was.staff_id))}, ${fmtD(was.date)}, ${roTimes(was)}.</p>` : ''}${field('Who', `<select name="staff_id" required><option value="">Choose</option>${S.staff.filter(p => roCan(p) || p.id === x.staff_id).map(p => opt(p.id, p.name, x.staff_id)).join('')}</select>`)}${field('Date', inp('date', x.date, 'date', 'required data-input="ro-date"'))}${field('Starts', inp('start_time', hm5(x.start_time || '15:30'), 'time', 'required'))}${field('Ends', inp('end_time', hm5(x.end_time || '19:30'), 'time', 'required'))}${field('Unpaid break', `<select name="break_min">${uniq([0, 15, 30, 45, 60, x.break_min || 0]).sort((a, b) => a - b).map(n => opt(n, n ? n + ' minutes' : 'None', x.break_min || 0)).join('')}</select>`)}${field('Note', inp('note', x.note, 'text', 'maxlength="200" placeholder="e.g. front desk"'))}
-  <fieldset class="full ro-also"><legend>Classes</legend><div id="roCls">${roClassTicks(x.date || today(), roCls(x)) || '<p class="muted small" style="margin:0">No classes that day.</p>'}</div></fieldset>
+const shiftForm = (x = {}) => { const st = x.id && roSt(x), was = x.replaces && S.shifts.find(y => y.id === x.replaces); modal(x.id ? 'Change shift' : 'Add shift', `<form class="form" data-form="shift" data-id="${x.id || ''}">${was ? `<p class="full muted small" style="margin:0">Was ${esc(roWho(was.staff_id))}, ${fmtD(was.date)}, ${roTimes(was)}.</p>` : ''}${field('Who', `<select name="staff_id" required><option value="">Choose</option>${S.staff.filter(p => roCan(p) || p.id === x.staff_id).map(p => opt(p.id, p.name, x.staff_id)).join('')}</select>`)}${field('Date', inp('date', x.date, 'date', 'required data-input="ro-date"'))}${field('Starts', inp('start_time', hm5(x.start_time || '15:30'), 'time', 'required'))}${field('Ends', inp('end_time', hm5(x.end_time || '19:30'), 'time', 'required'))}${field('Unpaid break', `<select name="break_min">${uniq([0, 15, 30, 45, 60, x.break_min || 0]).sort((a, b) => a - b).map(n => opt(n, n ? n + ' minutes' : 'None', x.break_min || 0)).join('')}</select>`)}${field('Note', inp('note', x.note, 'text', 'maxlength="200" placeholder="e.g. front desk"'))}${(roSet().areas || []).length ? field('Goes under in Deputy', `<select name="deputy_area"><option value="">Match the work</option>${roSet().areas.map(a => opt(a.id, a.name, x.deputy_area)).join('')}</select>`) : ''}
+  <fieldset class="full ro-also"><legend>Classes and events</legend><div id="roCls">${roClassTicks(x.date || today(), roCls(x).concat(roEvs(x))) || '<p class="muted small" style="margin:0">No classes or events that day.</p>'}</div></fieldset>
   <div class="full row"><button class="btn pri">Save</button>${x.replaces && st === 'draft' ? `<button type="button" class="btn" data-act="shift-undo" data-id="${x.id}">Undo this change</button>` : ''}${x.id ? `<button type="button" class="btn danger" data-act="shift-del" data-id="${x.id}">Remove shift</button>` : ''}</div></form>`); };
-document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.input === 'ro-date' && e.target.value) $('#roCls').innerHTML = roClassTicks(e.target.value, [...document.querySelectorAll('#roCls input:checked')].map(i => i.value)) || '<p class="muted small" style="margin:0">No classes that day.</p>'; });
-FORMS.shift = async (f, v) => { await RO.q; if (v.end_time <= v.start_time) throw new Error('The end time must be after the start time.'); await roSave(f.dataset.id && S.shifts.find(x => x.id === f.dataset.id), { staff_id: v.staff_id, date: v.date, start_time: v.start_time, end_time: v.end_time, note: blank(v.note), class_ids: [].concat(v.cls || []), break_min: Number(v.break_min) || 0 }); await roDone(); };
+document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.input === 'ro-date' && e.target.value) $('#roCls').innerHTML = roClassTicks(e.target.value, [...document.querySelectorAll('#roCls input:checked')].map(i => i.value)) || '<p class="muted small" style="margin:0">No classes or events that day.</p>'; });
+FORMS.shift = async (f, v) => { await RO.q; if (v.end_time <= v.start_time) throw new Error('The end time must be after the start time.'); const was = f.dataset.id && S.shifts.find(x => x.id === f.dataset.id);
+  await roSave(was, { event_ids: uniq([].concat(v.evs || [], was && was.date === v.date ? roEvs(was).filter(id => !roEvAll().by[id]) : [])), staff_id: v.staff_id, date: v.date, start_time: v.start_time, end_time: v.end_time, note: blank(v.note), class_ids: [].concat(v.cls || []), break_min: Number(v.break_min) || 0, ...('deputy_area' in v ? { deputy_area: Number(v.deputy_area) || null } : {}) }); await roDone(); };
 FORMS['ro-submit'] = async (f, v) => { await RO.q; await roFresh(true); const n = await DB.rpc('roster_submit', { p_week: f.dataset.w, p_note: blank(v.note) }); await roDone(`Submitted ${n} change${n === 1 ? '' : 's'} for review`); };
 FORMS['ro-back'] = async (f, v) => { await DB.rpc('roster_back', { p_week: f.dataset.w, p_note: v.note }); await roDone('Sent back'); };
 /** Deputy, through the server. Says plainly what didn't go. */
@@ -3184,29 +3246,31 @@ window.addEventListener('beforeunload', e => { if (Object.keys(RO.pend).length) 
 // with someone picked, hold the mouse and drag over classes to put them on all of those
 document.addEventListener('pointerdown', e => { const m = e.pointerType === 'mouse' && e.button === 0 && RO.who && e.target.closest && e.target.closest('button.rb-m'); RO.drag = m ? { c: m.dataset.c, d: m.dataset.d } : null; });
 document.addEventListener('pointerup', () => { RO.drag = null; });
-document.addEventListener('pointerover', e => { const g = RO.drag, m = g && e.buttons === 1 && e.target.closest && e.target.closest('button.rb-m'); if (!m || (m.dataset.c === g.c && m.dataset.d === g.d) || !may(RO_EDIT)) return; if (!g.go) { g.go = true; roTap(RO.who, cls(g.c), g.d, true); } roTap(RO.who, cls(m.dataset.c), m.dataset.d, true); });
+const roDrag = (id, d) => { const c = roSlot(id, d); if (c && c.start_time) roTap(RO.who, c, d, true); };
+document.addEventListener('pointerover', e => { const g = RO.drag, m = g && e.buttons === 1 && e.target.closest && e.target.closest('button.rb-m'); if (!m || (m.dataset.c === g.c && m.dataset.d === g.d) || !may(RO_EDIT)) return; if (!g.go) { g.go = true; roDrag(g.c, g.d); } roDrag(m.dataset.c, m.dataset.d); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && RO.who && route().name === 'roster' && !$('#modal')) { RO.who = ''; roDraw(); } });
 
 // ---- set up: who reviews, Deputy, and pay rates (only for people allowed to see money)
 function roSetup() {
-  roLoad(); roDeputy(); const c = roSet(), dep = RO.dep, ppl = S.staff.filter(p => p.active && permLevel('roster.review', p) === 'write'), dp = S.deputy_people || [], areas = c.areas || [], sel = (k, l) => field(l, `<select name="${k}"><option value="">Choose</option>${areas.map(a => opt(a.id, a.name, c[k])).join('')}</select>`);
+  roLoad(); roDeputy(); const c = roSet(), dep = RO.dep, ppl = S.staff.filter(p => p.active && permLevel('roster.review', p) === 'write'), dp = S.deputy_people || [], areas = c.areas || [], ttl = roAllTitles(), sel = k => field(`Deputy area: ${RO_AREAS[k][1].toLowerCase()}`, `<select name="${RO_AREAS[k][0]}"><option value="">Choose</option>${areas.map(a => opt(a.id, a.name, roAreaId(k))).join('')}</select>`);
   return `<div class="grid two">${may('roster.review') ? `<section class="card"><h2>Who reviews the roster</h2><form class="form" data-form="ro-set"><p class="full muted small" style="margin:0">It shows on their My Day. To add someone here, give them "Review the roster" in Settings, Staff access.</p>${field('Reviewer', `<select name="reviewer"><option value="">Any owner</option>${ppl.map(p => opt(p.id, p.name, c.reviewer)).join('')}</select>`, 'full')}
-      ${areas.length ? sel('area_class', 'Deputy area for classes') + sel('area_other', 'Deputy area for other shifts') : ''}<div class="full"><button class="btn pri">Save</button></div></form></section>
+      ${areas.length ? Object.keys(RO_AREAS).map(sel).join('') : ''}${ttl.length ? `<div class="full"><h3 class="rb-h">Titles and training in Deputy</h3><p class="muted small" style="margin:0">Who is offered first for each kind of work. Someone can be in more than one team.</p></div>${ttl.map(n => field(n, `<select name="team:${esc(n)}"><option value="">Not a team</option>${Object.keys(RO_AREAS).map(k => opt(k, RO_AREAS[k][1], roKind(n))).join('')}</select>`)).join('')}` : ''}<div class="full"><button class="btn pri">Save</button></div></form></section>
     <section class="card"><div class="sec-title"><h2>Deputy</h2>${dep ? chip(dep.connected ? 'Connected' : 'Not connected', dep.connected ? 'ok' : 'warn') : chip('Checking')}</div>${!dep ? '' : dep.connected ? `<p class="muted small">Signed in as ${esc(dep.as || 'Deputy')}. ${c.synced_at ? 'Last checked ' + fmtTS(c.synced_at) + '.' : 'Get the staff list, pay rates, areas and leave to start.'}</p><button class="btn" data-act="ro-sync">Get staff, pay rates, areas and leave</button>${dp.length ? `<div class="list" style="margin-top:10px">${dp.filter(p => p.active || p.staff_id).sort((a, b) => a.name.localeCompare(b.name)).map(p => `<div class="item ro-link"><div class="t">${esc(p.name)}</div><select aria-label="${esc(p.name)} in the hub" data-ro-link="${p.deputy_id}"><option value="">Not linked</option>${S.staff.filter(x => roCan(x) || x.id === p.staff_id).map(x => opt(x.id, x.name, p.staff_id)).join('')}</select></div>`).join('')}</div>` : ''}` : `<p>${dep.error ? esc(dep.error) : 'The roster works without it. Once the key is saved, approved shifts go into Deputy and publishing happens there too.'}</p><p class="muted small">The key is saved in Supabase, Edge Functions, Secrets, never in the hub: <code>DEPUTY_HOST</code> (such as yourstudio.au.deputy.com) and <code>DEPUTY_TOKEN</code>.</p><button class="btn sm" data-act="ro-again">Check again</button>`}</section>` : ''}
     ${may('roster.money:read') ? `<section class="card"><div class="sec-title"><h2>Pay rates</h2>${roMoneyBtn()}</div><p class="muted small">Ordinary hourly rate, for a rough cost of the week. Weekend rates, allowances and super aren't included. Only people with "See pay rates and roster cost" get any of this.</p>${!roShown() ? '' : c.synced_at ? `<p class="muted small">These come from Deputy. Change a rate there, then get it again here.</p><div class="list">${S.staff.filter(roCan).map(p => `<div class="item"><div class="grow t">${esc(p.name)}</div><span class="${roRate(p.id) ? '' : 'muted small'}">${roRate(p.id) ? '$' + roRate(p.id).toFixed(2) + ' an hour' : dp.some(x => x.staff_id === p.id) ? 'No hourly rate in Deputy' : 'Not linked to Deputy'}</span></div>`).join('')}</div>` : `<form class="form" data-form="ro-pay">${S.staff.filter(roCan).map(p => field(p.name, inp('pay_' + p.id, roRate(p.id) || '', 'number', 'min="0" max="1000" step="0.01" inputmode="decimal"'))).join('')}<div class="full"><button class="btn pri">Save</button></div></form>`}</section>` : ''}</div>`;
 }
-FORMS['ro-set'] = async (f, v) => { await load(['settings']); await DB.upsert('settings', { key: 'roster', value: { ...roSet(), reviewer: blank(v.reviewer), ...('area_class' in v ? { area_class: Number(v.area_class) || null, area_other: Number(v.area_other) || null } : {}) } }, 'key'); await refresh(['settings']); toast('Saved'); };
+FORMS['ro-set'] = async (f, v) => { await load(['settings']); await DB.upsert('settings', { key: 'roster', value: { ...roSet(), reviewer: blank(v.reviewer), teams: { ...roSet().teams, ...Object.fromEntries(Object.entries(v).filter(([k]) => k.startsWith('team:')).map(([k, t]) => [k.slice(5), t])) }, ...('area_class' in v ? Object.fromEntries(Object.values(RO_AREAS).map(([k]) => [k, Number(v[k]) || null])) : {}) } }, 'key'); await refresh(['settings']); toast('Saved'); };
 FORMS['ro-pay'] = async (f, v) => { for (const p of S.staff.filter(roCan)) { const n = Number(v['pay_' + p.id]) || 0; if (n === roRate(p.id)) continue; if (n) await DB.upsert('staff_pay', { staff_id: p.id, hourly: n }, 'staff_id'); else await DB.del('staff_pay', { staff_id: p.id }); } await refresh(['staff_pay']); toast('Saved'); };
 document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.roLink; if (!k || !may('roster.review')) return; guard(async () => { const id = blank(e.target.value), had = id && S.deputy_people.find(p => p.staff_id === id && String(p.deputy_id) !== k); if (had) await DB.update('deputy_people', { deputy_id: had.deputy_id }, { staff_id: null }); await DB.update('deputy_people', { deputy_id: Number(k) }, { staff_id: id }); await refresh(['deputy_people']); }, 'Saved'); });
 Object.assign(ACT, {
   'ro-view': d => { UI.rView = d.v; UI.keepScroll = true; draw(); }, 'ro-day': d => { UI.rDay = Number(d.v); UI.keepScroll = true; draw(); }, 'ro-checks': d => { UI.rChk = !!d.v; UI.keepScroll = true; draw(); },
-  'ro-fix': d => { UI.rDay = Math.min(5, dow(d.d)); draw(); const x = d.id && S.shifts.find(y => y.id === d.id); if (x && may(RO_EDIT)) shiftForm(x); },
+  'ro-fix': d => { UI.rDay = dow(d.d); draw(); const x = d.id && S.shifts.find(y => y.id === d.id); if (x && may(RO_EDIT)) shiftForm(x); },
   'ro-money': () => { const on = !roShown(); RO.money = on; try { localStorage.setItem('ro-money', on ? '1' : ''); } catch (e) {} UI.keepScroll = true; draw(); },
   'ro-who': d => { RO.who = RO.who === d.id ? '' : d.id; roDraw(); },
-  'ro-add': d => RO.who ? roTap(RO.who, cls(d.c), d.d, !roOn(RO.who, d.c, d.d)) : roAsk(cls(d.c), d.d),
-  'ro-put': d => { closeModal(); roTap(d.s, cls(d.c), d.d, !roOn(d.s, d.c, d.d)); },
-  'ro-all': d => { const n = roClasses(d.d).filter(c => !S.staff.some(p => roOn(p.id, c.id, d.d)) && !roClash(RO.who, c, d.d) && !roAway(RO.who, d.d, c.start_time, c.end_time)); let k = 0; n.forEach(c => { if (!roClash(RO.who, c, d.d)) { roTap(RO.who, c, d.d, true); k++; } }); if (!k) toast('They can\'t do any of those: away, or on something else then'); },
-  'ro-off': d => roTap(d.s, cls(d.c), d.d, false),
+  'ro-team': d => { UI.rTeam = d.id; roDraw(); }, 'ro-go': d => { UI.rWeek = monday(d.d); UI.rDay = dow(d.d); draw(); },
+  'ro-add': d => { const c = roSlot(d.c, d.d); if (!c) return; if (RO.who) roTap(RO.who, c, d.d, !roOn(RO.who, c, d.d)); else roAsk(c, d.d); },
+  'ro-put': d => { const c = roSlot(d.c, d.d); closeModal(); if (c) roTap(d.s, c, d.d, !roOn(d.s, c, d.d)); },
+  'ro-all': d => { const n = roClasses(d.d).filter(c => !S.staff.some(p => roOn(p.id, c, d.d)) && !roClash(RO.who, c, d.d) && !roAway(RO.who, d.d, c.start_time, c.end_time)); let k = 0; n.forEach(c => { if (!roClash(RO.who, c, d.d)) { roTap(RO.who, c, d.d, true); k++; } }); if (!k) toast('They can\'t do any of those: away, or on something else then'); },
+  'ro-off': d => roTap(d.s, roSlot(d.c, d.d), d.d, false),
   'shift-new': d => shiftForm({ staff_id: d.s, date: d.d }),
   'shift-edit': d => { const x = S.shifts.find(y => y.id === d.id); try { roOpen(x); } catch (e) { return toast(e.message[0].toUpperCase() + e.message.slice(1)); } shiftForm(x); },
   'shift-del': d => guard(async () => { await RO.q; await roRemove(S.shifts.find(x => x.id === d.id)); await roDone(); }),
@@ -3214,7 +3278,7 @@ Object.assign(ACT, {
   'r-copy': () => guard(async () => {
     await RO.q; const wk = UI.rWeek || monday(today()), rows = [], out = [];
     for (const x of roRows(addDays(wk, -7), addDays(wk, -1))) { const d = addDays(x.date, 7), p = S._staff[x.staff_id]; if (closedOn(d) || !roCan(p) || roRows(d, d).some(y => y.staff_id === x.staff_id && roOver(x, y))) continue;
-      const cs = roCls(x).filter(id => cls(id) && cls(id).active && cls(id).day === dow(d)); if (roCls(x).length && !cs.length) continue; if (roAway(x.staff_id, d, x.start_time, x.end_time)) { out.push(`${p.name.split(' ')[0]} ${DAYS[dow(d)].slice(0, 3)}`); continue; } rows.push({ ...roKeep(x), date: d, class_ids: cs, status: 'draft' }); }
+      const cs = roCls(x).filter(id => cls(id) && cls(id).active && cls(id).day === dow(d)); if ((roCls(x).length || roEvs(x).length) && !cs.length) continue; if (roAway(x.staff_id, d, x.start_time, x.end_time)) { out.push(`${p.name.split(' ')[0]} ${DAYS[dow(d)].slice(0, 3)}`); continue; } rows.push({ ...roKeep(x), date: d, class_ids: cs, event_ids: [], status: 'draft' }); }
     if (rows.length) await DB.insert('shifts', rows); await roDone((rows.length ? `Copied ${rows.length} shift${rows.length === 1 ? '' : 's'}` : 'Nothing to copy') + (out.length ? `. Left out, on leave or not available: ${uniq(out).slice(0, 4).join(', ')}${uniq(out).length > 4 ? ' and more' : ''}` : ''));
   }),
   'ro-submit': d => { const ps = roProblems(d.w), bad = ps.filter(p => p.l === 'err'), w = ps.filter(p => p.l === 'warn'), ul = xs => `<ul class="ro-ul">${xs.slice(0, 8).map(p => `<li>${esc(p.t)}</li>`).join('')}${xs.length > 8 ? `<li>and ${xs.length - 8} more</li>` : ''}</ul>`;
@@ -4433,6 +4497,156 @@ FORMS['pr-new'] = async (f, v) => {
   audit('print_request', { title: v.title }); closeModal(); await refresh(['print_requests', 'tasks']); toast(isOwner() ? 'Saved. Approve it when you\'re ready.' : 'Sent to the owners');
 };
 FORMS['pr-ordered'] = async (f, v) => { await DB.update('print_requests', f.dataset.id, { status: 'ordered', ordered_by: S.me.id, ordered_at: new Date().toISOString(), order_no: blank(v.order_no), cost: v.cost ? Number(v.cost) : null }); closeModal(); await refresh(['print_requests']); toast('Marked ordered'); };
+
+
+// ---------- Report a problem (30 Dec 2026, Tate): staff say what went wrong or could be better; managers reply. Never deleted, only closed. ----------
+ICON.problems = '<path d="M4 5h16v11H9l-5 4z"/><path d="M12 8v3M12 13.4v.1"/>';
+const PB_AREA = { classes: 'Classes and teaching', desk: 'Front desk and phones', families: 'Bookings and families', hub: 'The hub or another system', studio: 'The building or equipment', idea: 'An idea', other: 'Something else' };
+const PB_ST = { new: ['New', 'warn'], looking: ['Looking into it', 'brand'], training: ['Training planned', 'brand'], fixed: ['Fixed', 'ok'], closed: ['Closed', ''] };
+SCREENS.problems = () => {
+  const boss = may('problems.handle:read'), all = (S.problems || []).filter(x => boss || x.by === S.me.id).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+  const open = all.filter(x => !['fixed', 'closed'].includes(x.status)), tab = UI.pbTab || 'open', shown = tab === 'open' ? open : all;
+  const row = x => { const [l, k] = PB_ST[x.status] || [x.status, ''];
+    return `<div class="item stack-m"><span class="av">${icon('problems')}</span><div class="grow"><div class="t">${esc(PB_AREA[x.area] || PB_AREA.other)} ${chip(l, k)}</div>
+      <div style="white-space:pre-wrap;margin:4px 0">${esc(x.what)}</div>${x.better ? `<div class="s" style="white-space:pre-wrap"><b>Would make it better:</b> ${esc(x.better)}</div>` : ''}
+      ${/^https?:\/\//i.test(x.link || '') ? `<div class="s"><a href="${esc(x.link)}" target="_blank" rel="noopener">Open the link</a></div>` : ''}
+      <div class="s muted">${x.by === S.me.id ? 'You' : esc(staffNm2(x.by))}, ${fmtD(x.happened_on || iso(new Date(x.created_at)))}</div>
+      ${x.reply ? `<div class="card flat" style="padding:10px;margin-top:8px"><div class="s muted">${esc(staffNm2(x.reply_by))} replied ${fmtD(iso(new Date(x.reply_at)))}</div><div style="white-space:pre-wrap">${esc(x.reply)}</div></div>` : ''}
+      <button class="btn sm" style="margin-top:8px" data-act="pb-open" data-id="${x.id}">${x.reply ? 'Change reply' : 'Reply'}</button></div></div>`; };
+  return head('Report a problem', `Say what isn't working, or could work better. ${boss ? 'Managers and owners see every report.' : 'Managers and owners read it and reply here. Other staff don\'t see it.'}`, `<button class="btn pri" data-act="pb-new">${icon('plus')} New report</button>`) +
+    `<div class="tabs">${[['open', `Open (${open.length})`], ['all', `All (${all.length})`]].map(([k, l]) => `<button data-act="pb-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <section class="card">${shown.length ? `<div class="list">${shown.map(row).join('')}</div>` : `<p class="empty">${tab === 'open' ? 'Nothing open.' : 'No reports yet.'}</p>`}</section>`;
+};
+Object.assign(ACT, {
+  'pb-tab': d => { UI.pbTab = d.v; draw(); },
+  'pb-new': () => modal('New report', `<form class="form" data-form="pb-new"><p class="full muted small" style="margin:0">Say what happened, not who to blame. For an injury or illness, use Incidents instead.</p>
+    ${field('What is it about', `<select name="area" required><option value="">Choose</option>${Object.entries(PB_AREA).map(([k, l]) => opt(k, l)).join('')}</select>`)}${field('When', inp('happened_on', today(), 'date', `max="${today()}"`))}
+    ${field('What happened, or your idea', '<textarea name="what" rows="4" required maxlength="6000"></textarea>', 'full')}${field('What would make it better (optional)', '<textarea name="better" rows="2" maxlength="4000"></textarea>', 'full')}
+    ${field('Link to a photo or page (optional)', inp('link', '', 'url', 'placeholder="https://"'), 'full')}<div class="full"><button class="btn pri">Send</button></div></form>`, { wide: true }),
+  'pb-open': d => { const x = (S.problems || []).find(p => p.id === d.id); if (!x) return;
+    modal('Reply to ' + staffNm2(x.by), `<form class="form" data-form="pb-reply" data-id="${x.id}"><div class="full card flat" style="padding:10px;white-space:pre-wrap">${esc(x.what)}</div>
+      ${field('Where it\'s up to', `<select name="status">${Object.entries(PB_ST).map(([k, [l]]) => opt(k, l, x.status === 'new' ? 'looking' : x.status)).join('')}</select>`)}${field('Reply (they see this)', `<textarea name="reply" rows="4" maxlength="4000">${esc(x.reply || '')}</textarea>`, 'full')}<div class="full"><button class="btn pri">Save</button></div></form>`); }
+});
+FORMS['pb-new'] = async (f, v) => { await DB.insert('problems', { area: v.area, happened_on: blank(v.happened_on), what: v.what.trim(), better: blank(v.better), link: blank(v.link), by: S.me.id }); closeModal(); UI.pbTab = 'open'; await refresh(['problems']); goTo('#/problems'); toast('Sent. Thank you.'); };
+FORMS['pb-reply'] = async (f, v) => { const x = S.problems.find(p => p.id === f.dataset.id), said = blank(v.reply.trim()), changed = said !== (x.reply || null);
+  await DB.update('problems', x.id, Object.assign({ status: v.status }, changed ? { reply: said, reply_by: said ? S.me.id : null, reply_at: said ? new Date().toISOString() : null } : {}));
+  if (said && changed && x.by && x.by !== S.me.id) await DB.insert('tasks', { title: 'Read the reply to your report, in Report a problem', due: today(), assigned_to: x.by, created_by: S.me.id });
+  closeModal(); await refresh(['problems', 'tasks']); toast('Saved'); };
+
+// ---------- Staff certificates (30 Dec 2026, Tate): Working With Children Check, first aid and CPR, with a reminder 60 days before each runs out ----------
+ICON.certs = '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7 9h7M7 12.5h4"/><circle cx="16.5" cy="14.5" r="2.5"/><path d="M15 17v4l1.5-1 1.5 1v-4"/>';
+const CERTS = [['wwcc_expiry', 'Working With Children Check'], ['first_aid_expiry', 'First aid'], ['cpr_expiry', 'CPR']];
+const certOf = id => (S.staff_certs || []).find(x => x.staff_id === id) || {};
+const certDueFor = id => { const c = certOf(id); return CERTS.filter(([k]) => c[k] && c[k] <= addDays(today(), 60)).map(([k, l]) => ({ l, d: c[k], gone: c[k] < today() })); };
+const certsDue = () => S.staff.filter(onTeam).flatMap(s => certDueFor(s.id));
+const certDay = d => `${fmtD(d)} ${d.slice(0, 4)}`;
+function myCertCard() { const due = certDueFor(S.me.id); return due.length ? `<section class="card" style="margin-bottom:14px"><h2>Your certificates</h2><div class="list">${due.map(x => `<div class="item"><div class="grow"><div class="t">${esc(x.l)}</div><div class="s">${x.gone ? 'Ran out' : 'Runs out'} ${certDay(x.d)}. Renew it, then give a manager the new date.</div></div>${chip(x.gone ? 'Expired' : 'Due soon', x.gone ? 'err' : 'warn')}</div>`).join('')}</div></section>` : ''; }
+function certsPage() {
+  const rank = s => { const d = certDueFor(s.id); return d.some(x => x.gone) ? 0 : d.length ? 1 : certOf(s.id).wwcc_expiry ? 3 : 2; };
+  const list = S.staff.filter(onTeam).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  return `<div class="card"><h2 style="margin-top:0">Staff certificates</h2><p class="muted small">My Day shows a reminder from 60 days before a date runs out, to managers and to the person it belongs to. Each person sees only their own.</p><div class="list">${list.map(s => { const c = certOf(s.id);
+    return `<div class="item stack-m"><div class="grow"><div class="t">${esc(s.name)}</div><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${CERTS.map(([k, l]) => chip(`${l}: ${c[k] ? (c[k] < today() ? 'ran out ' : '') + certDay(c[k]) : 'not recorded'}`, !c[k] ? '' : c[k] < today() ? 'err' : c[k] <= addDays(today(), 60) ? 'warn' : 'ok')).join('')}</div>
+      ${c.wwcc_expiry && !c.wwcc_checked ? '<div class="s" style="margin-top:4px">Working With Children Check number not verified yet</div>' : ''}</div><button class="btn sm" data-act="cert-edit" data-id="${s.id}">Edit</button></div>`; }).join('')}</div></div>`;
+}
+ACT['cert-edit'] = d => { const s = S._staff[d.id], c = certOf(d.id); modal('Certificates: ' + s.name, `<form class="form" data-form="cert" data-id="${s.id}">
+  ${field('Working With Children Check number', inp('wwcc_no', c.wwcc_no, 'text', 'autocomplete="off" maxlength="40"'))}${field('It runs out', inp('wwcc_expiry', c.wwcc_expiry, 'date'))}${field('Date you verified the number online', inp('wwcc_checked', c.wwcc_checked, 'date', `max="${today()}"`), 'full')}
+  ${field('First aid runs out', inp('first_aid_expiry', c.first_aid_expiry, 'date'))}${field('CPR runs out', inp('cpr_expiry', c.cpr_expiry, 'date'))}<div class="full"><button class="btn pri">Save</button></div></form>`); };
+FORMS.cert = async (f, v) => { await DB.upsert('staff_certs', { staff_id: f.dataset.id, wwcc_no: blank(v.wwcc_no.trim()), wwcc_expiry: blank(v.wwcc_expiry), wwcc_checked: blank(v.wwcc_checked), first_aid_expiry: blank(v.first_aid_expiry), cpr_expiry: blank(v.cpr_expiry) }, 'staff_id'); closeModal(); await refresh(['staff_certs']); toast('Saved'); };
+
+
+// ---------- Private lessons (31 Dec 2026, Tate): teachers give the times they're free, the office books a student in, then it's marked done and paid. ----------
+// The database checks the time again when it books (private_book). Nothing is texted or emailed to the family from here.
+ICON.privates = '<circle cx="8" cy="8" r="3"/><path d="M3 19c0-3 2-5 5-5s5 2 5 5"/><circle cx="17" cy="15" r="4"/><path d="M17 13v2l1.3 1"/>';
+const PV_ST = { booked: ['Booked', 'brand'], done: ['Done', 'ok'], no_show: ['Didn\'t come', 'err'], cancelled: ['Cancelled', ''] };
+const pvMins = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; }, pvHM = n => p2(Math.floor(n / 60)) + ':' + p2(n % 60);
+const pvAll = () => may('privates.book:read'), pvList = () => (S.private_bookings || []).filter(x => pvAll() || x.staff_id === S.me.id).sort((a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time));
+const pvOver = x => x.date < today() || (x.date === today() && x.end_time.slice(0, 5) <= nowHM());
+const pvUnpaid = x => x.status === 'done' && !x.paid;
+/** For the office: lessons that have finished and still need marking, or haven't been paid for. */
+const pvToFinish = () => may('privates.book') ? pvList().filter(x => (x.status === 'booked' && pvOver(x)) || pvUnpaid(x)) : [];
+/** Start times a teacher can still take on a day: inside their free times, 24 hours away, and clear of their classes and other lessons. */
+function pvStarts(staffId, date, mins) {
+  if (closedOn(date)) return [];
+  const busy = (S.private_bookings || []).filter(x => x.staff_id === staffId && x.date === date && x.status !== 'cancelled').concat(S.classes.filter(c => c.active && c.day === dow(date) && takers(c, date).includes(staffId))).map(x => [pvMins(x.start_time), pvMins(x.end_time)]);
+  const soon = addDays(today(), 1), nowM = pvMins(nowHM()), out = new Set();
+  (S.private_times || []).filter(x => x.staff_id === staffId && x.date === date).forEach(x => { for (let m = Math.ceil(pvMins(x.start_time) / 15) * 15; m + mins <= pvMins(x.end_time); m += 15)
+    if ((date > soon || (date === soon && m >= nowM)) && !busy.some(([a, b]) => m < b && m + mins > a)) out.add(m); });
+  return [...out].sort((a, b) => a - b).map(pvHM);
+}
+const pvTypes = () => (S.private_types || []).filter(x => x.active).sort((a, b) => a.sort - b.sort || a.mins - b.mins);
+// lesson prices show to whoever books them; a teacher with only their own lessons doesn't get them. The month's total is business money.
+const pvPrice = () => may('privates.book:read|money.prices:read');
+const pvTypeL = x => esc(x.name) + (pvPrice() && x.price != null ? ' · ' + money(x.price) : '');
+const pvTabs = () => [['book', 'Book a lesson', may('privates.book')], ['list', pvAll() ? 'Lessons' : 'My lessons', pvAll() || may('privates.mine')], ['times', pvAll() ? 'Free times' : 'My free times', pvAll() || may('privates.mine')], ['types', 'Lengths and prices', may('privates.types')]].filter(x => x[2]);
+SCREENS.privates = () => {
+  const tabs = pvTabs(), tab = tabs.some(x => x[0] === UI.pvTab) ? UI.pvTab : tabs[0][0];
+  return head('Private lessons', pvAll() ? 'One student, one teacher. Families aren\'t texted from here, so confirm the time with them yourself.' : 'Add the times you\'re free and the office can book a student in.') +
+    (tabs.length > 1 ? `<div class="tabs">${tabs.map(([k, l]) => `<button data-act="pv-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : '') + { book: pvBookTab, list: pvListTab, times: pvTimesTab, types: pvTypesTab }[tab]();
+};
+function pvBookTab() {
+  const types = pvTypes(), ty = types.find(x => x.id === UI.pvType) || types[0]; if (!ty) return `<section class="card">${emptyCard('privates', 'No lesson lengths yet', 'A manager adds them under Lengths and prices.')}</section>`;
+  const free = S.staff.filter(s => onTeam(s) && (S.private_times || []).some(x => x.staff_id === s.id && x.date >= today())).sort((a, b) => a.name.localeCompare(b.name)), who = free.find(s => s.id === UI.pvWho) || free[0];
+  if (!who) return `<section class="card">${emptyCard('privates', 'No free times to book', 'Add when a teacher is free first, under Free times. Teachers can add their own too.')}</section>`;
+  const days = uniq((S.private_times || []).filter(x => x.staff_id === who.id && x.date >= today()).map(x => x.date)).sort().map(d => [d, pvStarts(who.id, d, ty.mins)]).filter(x => x[1].length), more = UI.pvMore ? days : days.slice(0, 7);
+  const pick = (act, list, on, l) => `<div class="chips">${list.map(x => `<button class="btn sm ${x.id === on ? 'pri' : ''}" aria-pressed="${x.id === on}" data-act="${act}" data-id="${x.id}">${l(x)}</button>`).join('')}</div>`;
+  return `<section class="card"><h3>Length</h3>${pick('pv-type', types, ty.id, pvTypeL)}<h3 style="margin-top:14px">Teacher</h3>${pick('pv-who', free, who.id, s => esc(s.name))}
+    <h3 style="margin-top:14px">Time</h3>${more.length ? `<div class="list">${more.map(([d, ts]) => `<div class="item pv-day"><div class="t">${fmtD(d)}</div><div class="chips">${ts.map(t => `<button class="btn sm" data-act="pv-slot" data-type="${ty.id}" data-who="${who.id}" data-d="${d}" data-t="${t}">${fmtT(t)}</button>`).join('')}</div></div>`).join('')}</div>${days.length > more.length ? `<button class="btn sm" data-act="pv-more">Show ${days.length - more.length} more day${days.length - more.length === 1 ? '' : 's'}</button>` : ''}` : `<p class="empty">${esc(who.name.split(' ')[0])} has nothing free for ${esc(ty.name)}. Try a shorter lesson or another teacher.</p>`}</section>`;
+}
+function pvRow(x) {
+  const s = S._students[x.student_id], [l, k] = PV_ST[x.status], over = pvOver(x), b = (act, t, v = '', c = '') => `<button class="btn sm ${c}" data-act="${act}" data-id="${x.id}" data-v="${v}">${t}</button>`;
+  return `<div class="item stack-m"><div class="grow"><div class="t">${fmtD(x.date)}, ${fmtT(x.start_time)} to ${fmtT(x.end_time)}</div><div>${s ? `<a href="#/family/${s.family_id}">${esc(sname(s))}</a>` : 'A student'}${pvAll() ? ' with ' + esc((S._staff[x.staff_id] || {}).name || 'a teacher') : ''} ${chip(l, k)} ${x.status === 'cancelled' ? '' : chip(x.paid ? 'Paid' : 'Not paid', x.paid ? 'ok' : pvUnpaid(x) ? 'warn' : '')}</div>
+    <div class="s">${esc(x.type_name)}${pvPrice() && x.price != null ? ' · ' + money(x.price) : ''}${x.notes ? ' · ' + esc(x.notes) : ''}</div></div><div class="acts row">${x.status === 'cancelled' ? '' :
+      (over ? (x.status === 'booked' ? b('pv-mark', 'Done', 'done', 'pri') + b('pv-mark', 'Didn\'t come', 'no_show') : b('pv-mark', 'Undo', 'booked')) : '') + b('pv-paid', x.paid ? 'Mark not paid' : 'Mark paid', x.paid ? '' : '1') + (x.status === 'booked' ? b('pv-cancel', 'Cancel') : '')}</div></div>`;
+}
+function pvListTab() {
+  const all = pvList(), sets = { next: all.filter(x => x.status === 'booked' && !pvOver(x)), finish: all.filter(x => (x.status === 'booked' && pvOver(x)) || pvUnpaid(x)), past: all.filter(x => x.status !== 'cancelled' && pvOver(x)).reverse(), cancelled: all.filter(x => x.status === 'cancelled').reverse() };
+  const v = sets[UI.pvShow] ? UI.pvShow : sets.finish.length && pvAll() ? 'finish' : 'next', m = today().slice(0, 7), done = all.filter(x => x.status === 'done' && x.date.slice(0, 7) === m), empty = { next: 'No lessons coming up.', finish: 'Nothing to mark off.', past: 'No lessons in the last three months.', cancelled: 'None cancelled.' }[v];
+  return `<div class="kpis"><div class="kpi ${sets.next.length ? '' : 'zero'}"><b>${sets.next.length}</b><span>coming up</span></div><div class="kpi ${done.length ? '' : 'zero'}"><b>${done.length}</b><span>done this month</span></div>${pvAll() ? `<div class="kpi ${all.some(pvUnpaid) ? 'hot' : 'zero'}"><b>${all.filter(pvUnpaid).length}</b><span>done, not paid</span></div>` : ''}${seeBiz() ? `<div class="kpi"><b>${money(done.filter(x => x.paid).reduce((a, x) => a + Number(x.price || 0), 0))}</b><span>paid for this month's lessons</span></div>` : ''}</div>
+    <section class="card"><div class="chips">${[['next', 'Coming up'], ['finish', 'To mark off'], ['past', 'Past'], ['cancelled', 'Cancelled']].map(([k, l]) => `<button class="btn sm ${v === k ? 'pri' : ''}" aria-pressed="${v === k}" data-act="pv-show" data-v="${k}">${l} (${sets[k].length})</button>`).join('')}</div>
+    ${sets[v].length ? `<div class="list">${sets[v].map(pvRow).join('')}</div>` : `<p class="empty">${empty}</p>`}</section>`;
+}
+function pvTimesTab() {
+  const all = (S.private_times || []).filter(x => x.date >= today() && (pvAll() || x.staff_id === S.me.id)).sort((a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time)), who = uniq(all.map(x => x.staff_id)).sort((a, b) => staffNm2(a).localeCompare(staffNm2(b)));
+  return `<section class="card"><div class="row between"><p class="muted small" style="margin:0">Classes and booked lessons are taken out of these for you. Removing a time doesn't cancel a lesson already booked in it.</p><button class="btn pri" data-act="pv-time-new">${icon('plus')} Add free times</button></div>
+    ${who.length ? who.map(id => `${pvAll() ? `<h3 style="margin-top:14px">${esc((S._staff[id] || {}).name || 'Someone')}</h3>` : ''}<div class="list">${all.filter(x => x.staff_id === id).map(x => `<div class="item"><div class="grow"><div class="t">${fmtD(x.date)}</div><div class="s">${fmtT(x.start_time)} to ${fmtT(x.end_time)}${closedOn(x.date) ? ' · studio closed' : ''}</div></div>${may('privates.book') || id === S.me.id ? `<button class="btn sm" data-act="pv-time-del" data-id="${x.id}" aria-label="Remove ${fmtD(x.date)} ${fmtT(x.start_time)}">Remove</button>` : ''}</div>`).join('')}</div>`).join('') : '<p class="empty">No free times added yet.</p>'}</section>`;
+}
+function pvTypesTab() {
+  return `<section class="card"><div class="row between"><p class="muted small" style="margin:0">A new price only applies to lessons booked after you change it.</p><button class="btn pri" data-act="pv-type-edit">${icon('plus')} Add a length</button></div><div class="list">${(S.private_types || []).slice().sort((a, b) => a.sort - b.sort || a.mins - b.mins).map(x => `<div class="item"><div class="grow"><div class="t">${esc(x.name)} ${x.active ? '' : chip('Off')}</div><div class="s">${x.mins} minutes · ${x.price == null ? 'no price set' : money(x.price)}</div></div><button class="btn sm" data-act="pv-type-edit" data-id="${x.id}">Edit</button></div>`).join('')}</div></section>`;
+}
+/** On My Day: a teacher's own private lessons in the next 7 days. */
+function myPrivatesCard() {
+  const xs = (S.private_bookings || []).filter(x => x.staff_id === S.me.id && x.status === 'booked' && !pvOver(x) && x.date <= addDays(today(), 7)).sort((a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time));
+  return xs.length && canOpen('privates') ? `<section class="card" style="margin-bottom:14px"><div class="sec-title"><h2>Your private lessons</h2><a class="btn sm" href="#/privates">See all</a></div><div class="list">${xs.map(x => { const s = S._students[x.student_id] || {}; return `<div class="item"><div class="grow"><div class="t">${x.date === today() ? 'Today' : fmtD(x.date)}, ${fmtT(x.start_time)} to ${fmtT(x.end_time)} ${s.medical ? chip('Medical: ' + s.medical, 'err') : ''}</div><div class="s">${esc(s.first ? sname(s) : 'A student')}${x.notes ? ' · ' + esc(x.notes) : ''}</div></div></div>`; }).join('')}</div></section>` : '';
+}
+const pvSave = (id, row, msg) => guard(async () => { await DB.update('private_bookings', id, row); audit('private_lesson', { id, ...row }); await refresh(['private_bookings', 'tasks']); }, msg);
+Object.assign(ACT, {
+  'pv-tab': d => { UI.pvTab = d.v; draw(); },
+  'pv-show': d => { UI.pvShow = d.v; draw(); },
+  'pv-type': d => { UI.pvType = d.id; draw(); },
+  'pv-who': d => { UI.pvWho = d.id; UI.pvMore = false; draw(); },
+  'pv-more': () => { UI.pvMore = true; draw(); },
+  'pv-slot': d => { const ty = S.private_types.find(x => x.id === d.type); modal('Book a private lesson', `<p style="margin-top:0"><b>${fmtD(d.d)} at ${fmtT(d.t)}</b> with ${esc((S._staff[d.who] || {}).name)}, ${pvTypeL(ty)}</p>
+    <form class="form" data-form="pv-book" data-type="${ty.id}" data-who="${d.who}" data-d="${d.d}" data-t="${d.t}"><input type="hidden" name="student_id" id="pvSid">${field('Student', '<input data-input="pvq" id="pvQ" autocomplete="off" required placeholder="Type their name">', 'full')}<div id="pvRes" class="list full"></div>
+    ${field('What to work on (optional)', inp('notes', '', 'text', 'maxlength="1000"'), 'full')}<p class="muted small full" style="margin:0">Not in the hub yet? Add the family under Families first.</p><div class="full"><button class="btn pri">Book it</button></div></form>`); },
+  'pv-pick': d => { const s = S._students[d.s]; $('#pvSid').value = s.id; $('#pvQ').value = sname(s); $('#pvRes').innerHTML = ''; },
+  'pv-mark': d => pvSave(d.id, { status: d.v }, d.v === 'booked' ? 'Undone' : 'Saved'),
+  'pv-paid': d => pvSave(d.id, { paid: !!d.v }, d.v ? 'Marked paid' : 'Marked not paid'),
+  'pv-cancel': d => { const x = S.private_bookings.find(y => y.id === d.id); if (x && confirm(`Cancel ${sname(S._students[x.student_id] || {})}'s lesson on ${fmtD(x.date)}? The family isn't told automatically.`)) pvSave(d.id, { status: 'cancelled' }, 'Cancelled'); },
+  'pv-time-new': () => modal('Add free times', `<form class="form" data-form="pv-time">${may('privates.book') ? field('Teacher', `<select name="staff_id" required>${opt('', 'Choose')}${S.staff.filter(onTeam).sort((a, b) => a.name.localeCompare(b.name)).map(s => opt(s.id, s.name, s.id === S.me.id && s.role === 'teacher' ? s.id : UI.pvWho)).join('')}</select>`, 'full') : ''}
+    ${field('Date', inp('date', addDays(today(), 1), 'date', `required min="${today()}"`), 'full')}${field('From', inp('from', '15:00', 'time', 'required step="900"'))}${field('To', inp('to', '16:00', 'time', 'required step="900"'))}${field('Repeat every week until (optional)', inp('until', '', 'date', `min="${today()}" max="${addDays(today(), 182)}"`), 'full')}<div class="full"><button class="btn pri">Add</button></div></form>`),
+  'pv-time-del': d => guard(async () => { await DB.del('private_times', d.id); await refresh(['private_times']); }, 'Removed'),
+  'pv-type-edit': d => { const x = (S.private_types || []).find(y => y.id === d.id) || {}; modal(x.id ? 'Edit lesson length' : 'Add a lesson length', `<form class="form" data-form="pv-type" data-id="${x.id || ''}">${field('Name', inp('name', x.name, 'text', 'required maxlength="80" placeholder="e.g. 45 minutes"'), 'full')}${field('Minutes', inp('mins', x.mins, 'number', 'required min="15" max="180" step="5"'))}${field('Price ($)', inp('price', x.price, 'number', 'min="0" step="0.01"'))}<label class="check full"><input type="checkbox" name="active" ${x.active === false ? '' : 'checked'}> Can be booked</label><div class="full"><button class="btn pri">Save</button></div></form>`); }
+});
+document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.input === 'pvq') { $('#pvSid').value = ''; const q = e.target.value.toLowerCase().trim(); $('#pvRes').innerHTML = q.length < 2 ? '' : S.students.filter(s => s.status !== 'past' && sname(s).toLowerCase().includes(q)).slice(0, 6).map(s => `<button type="button" class="item btn" style="justify-content:flex-start" data-act="pv-pick" data-s="${s.id}"><b>${esc(sname(s))}</b>&nbsp;<span class="muted small">${esc(yearLabel(s.school_year))} · ${esc(fname(fam(s.family_id)))}</span></button>`).join('') || '<p class="muted small">Nobody by that name.</p>'; } });
+FORMS['pv-book'] = async (f, v) => { if (!v.student_id) { toast('Choose the student from the list'); return; }
+  const d = f.dataset; await DB.rpc('private_book', { p_staff: d.who, p_type: d.type, p_date: d.d, p_start: d.t, p_student: v.student_id, p_notes: blank(v.notes) });
+  audit('private_booked', { student: v.student_id, date: d.d, time: d.t }); closeModal(); UI.pvTab = 'list'; UI.pvShow = 'next'; await refresh(['private_bookings', 'tasks']); const t = S._staff[d.who] || {}; toast(t.active === false ? `Booked. Let the family and ${t.name.split(' ')[0]} know: ${t.name.split(' ')[0]} can't sign in to see it.` : 'Booked. Let the family know the time.'); };
+FORMS['pv-time'] = async (f, v) => { const who = v.staff_id || S.me.id, have = (S.private_times || []).filter(x => x.staff_id === who); if (v.to <= v.from) { toast('The end time has to be after the start'); return; }
+  const rows = []; for (let d = v.date; d <= (v.until > v.date ? v.until : v.date); d = addDays(d, 7)) if (!closedOn(d) && !have.some(x => x.date === d && x.start_time.slice(0, 5) < v.to && x.end_time.slice(0, 5) > v.from)) rows.push({ staff_id: who, date: d, start_time: v.from, end_time: v.to });
+  if (!rows.length) { toast('Nothing added: the studio is closed then, or that time is already there'); return; }
+  await DB.insert('private_times', rows); closeModal(); UI.pvTab = 'times'; UI.pvWho = who; await refresh(['private_times']); toast(rows.length === 1 ? 'Added' : `Added ${rows.length} dates`); };
+FORMS['pv-type'] = async (f, v) => { const row = { name: v.name.trim(), mins: Number(v.mins), price: blank(v.price) === null ? null : Number(v.price), active: !!v.active };
+  if (f.dataset.id) await DB.update('private_types', f.dataset.id, row); else await DB.insert('private_types', { ...row, sort: (S.private_types || []).length + 1 }); audit('private_type', { name: row.name }); closeModal(); await refresh(['private_types']); toast('Saved'); };
 
 
 // ---------- passkeys (22 Dec 2026, Mark): sign in with Face ID, Touch ID or a phone instead of an email link ----------
