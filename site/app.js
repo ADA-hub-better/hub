@@ -47,7 +47,7 @@ const STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 
 // ---------- state ----------
 const S = { me: null };
 const TABLES = ['staff', 'settings', 'age_groups', 'programs', 'classes', 'plans', 'families', 'students', 'memberships', 'enrolments',
-  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'level_pages', 'level_moves', 'joins', 'events', 'event_groups', 'event_entries', 'incidents', 'pass_requests', 'waitlist', 'referrals', 'checklist_ticks', 'shifts', 'parties', 'products', 'stock_moves', 'time_entries', 'workflows', 'print_requests', 'report_cards', 'event_bookings', 'privacy_requests', 'text_suppress', 'mail_suppress'];
+  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'level_pages', 'level_moves', 'joins', 'events', 'event_groups', 'event_entries', 'incidents', 'pass_requests', 'pass_picks', 'waitlist', 'referrals', 'checklist_ticks', 'shifts', 'parties', 'products', 'stock_moves', 'time_entries', 'workflows', 'print_requests', 'report_cards', 'event_bookings', 'privacy_requests', 'text_suppress', 'mail_suppress'];
 async function load(list) {
   // opening the hub: one request (hub_load in the database); table by table if the database doesn't have it yet
   if (!list && DB.load) { const d = await DB.load(today()).catch(e => { if (/hub_load/.test(e.message)) return null; throw e; }); if (d) { Object.assign(S, d); index(); return; } }
@@ -156,7 +156,7 @@ const NEED = {
   'obs-add': 'families.observations', 'obs-pic': 'families.observations', 'enrol-add': 'families.classes', 'enrol-end': 'families.classes', 'portal-copy': 'families.app:read', 'portal-new': 'families.app', 'efc-import-all': 'families.list+families.children',
   roll: 'timetable.roll', 'roll-all': 'timetable.roll', 'roll-add': 'timetable.roll', 'roll-pick': 'timetable.roll', checkin: 'timetable.kiosk', 'class-new': 'timetable.classes', 'class-edit': 'timetable.classes',
   'wl-add': 'timetable.waitlist', 'wl-offer': 'timetable.waitlist', 'wl-enrol': 'timetable.waitlist', 'wl-del': 'timetable.waitlist',
-  'pass-new': 'passes.list', 'bk-again': 'passes.list', 'bk-fam': 'passes.list', 'bk-kid': 'passes.list', 'bk-prog': 'passes.list', 'bk-day': 'passes.list', 'bk-time': 'passes.list', 'bk-same': 'passes.list', 'bk-move': 'passes.list', 'ghl-pass': 'passes.list', 'web-book': 'passes.list+passes.web', join: 'passes.outcome|families.membership+families.classes+families.children+families.list', 'pass-no': 'passes.outcome', 'web-wait': 'passes.web', 'web-no': 'passes.web', 'ref-given': 'passes.referrals',
+  'pass-new': 'passes.list', 'bk-again': 'passes.list', 'bk-fam': 'passes.list', 'bk-kid': 'passes.list', 'bk-prog': 'passes.list', 'bk-day': 'passes.list', 'bk-time': 'passes.list', 'bk-same': 'passes.list', 'bk-move': 'passes.list', 'ghl-pass': 'passes.list', 'web-book': 'passes.list+passes.web', 'pass-week': 'passes.list:read', 'pass-week-set': 'passes.list', join: 'passes.outcome|families.membership+families.classes+families.children+families.list', 'pass-no': 'passes.outcome', 'web-wait': 'passes.web', 'web-no': 'passes.web', 'ref-given': 'passes.referrals',
   'jf-new': 'passes.joining', 'jf-void': 'passes.joining|recommend.plans', 'jf-done': 'passes.joining|recommend.plans', 'jf-text': 'passes.joining+inbox.send|recommend.plans+inbox.send', 'jf-copy': 'passes.joining:read|recommend.plans:read', 'jf-view': 'passes.joining:read',
   'hold-new': 'memberships.holds', 'hf-new@k=hold': 'memberships.holds', 'hf-new@k=cx': 'memberships.cancels', 'hf-save': 'memberships.holds|memberships.cancels', 'hf-tohold': 'memberships.holds', 'hold-endnow': 'memberships.holds',
   'hl-open': 'memberships.holds', 'hl-open@m=dates': 'memberships.holds_approve', 'hl-approve': 'memberships.holds_approve', 'hl-decline': 'memberships.holds_approve', 'hl-resend': 'memberships.holds', 'hl-paper': 'memberships.holds', 'hl-efc': 'memberships.holds', 'hl-cert': 'memberships.holds',
@@ -234,12 +234,13 @@ function roster(cid, d) {
     const s = S._students[e.student_id]; if (s && ['active', 'cancelling', 'hold'].includes(s.status) && !holdOn(s.id, d)) out.set(s.id, { s, kind: 'regular' });
   });
   S.trials.filter(t => t.first_class_id === cid && t.pass_start === d && !['not_joining'].includes(t.status)).forEach(t => { const s = S._students[t.student_id]; if (s && !out.has(s.id)) out.set(s.id, { s, kind: 'pass' }); });
+  (S.pass_picks || []).filter(p => p.class_id === cid && p.date === d && p.trial_id).forEach(p => { const t = S.trials.find(x => x.id === p.trial_id), s = t && t.status !== 'not_joining' && S._students[t.student_id]; if (s && !out.has(s.id)) out.set(s.id, { s, kind: 'pass' }); });
   (S.makeups || []).filter(m => m.status === 'booked' && m.booked_class_id === cid && m.booked_date === d).forEach(m => { const s = S._students[m.student_id]; if (s && !out.has(s.id)) out.set(s.id, { s, kind: 'makeup', booked: true }); });
   S.attendance.filter(a => a.class_id === cid && a.date === d).forEach(a => { const s = S._students[a.student_id]; if (s && !out.has(s.id)) out.set(s.id, { s, kind: a.status === 'trial' ? 'pass' : 'makeup' }); });
   return [...out.values()].sort((a, b) => a.s.first.localeCompare(b.s.first));
 }
 // a free trial is one class: it starts and ends the same day. Anything longer is the 7-day class pass.
-const oneClass = t => t.pass_end === t.pass_start;
+const oneClass = t => t.pass_end === t.pass_start, passLink = t => t.plan_token ? pageUrl('pass', t.plan_token) : '';
 const passChip = (sid, d) => chip(S.trials.some(t => t.student_id === sid && oneClass(t) && t.pass_start === d) ? 'Free trial' : 'Class pass', 'brand');
 const regularCount = cid => S.enrolments.filter(e => e.class_id === cid && (!e.end_date || e.end_date >= today())).filter(e => { const s = S._students[e.student_id]; return s && s.status !== 'past'; }).length;
 const nextDate = (day, from = today()) => { let d = from; while (dow(d) !== day) d = addDays(d, 1); return d; };
@@ -371,7 +372,7 @@ async function guard(fn, okMsg) {
 const SAMPLE = { parent: 'Jane', students: 'Leo', studio: 'Ascendance Academy', phone: '0432 997 949', ref: 'HLD-0123', link: 'https://hub.example/sign/?t=abc123',
   start: 'Monday 11 January 2027', end: 'Monday 8 February 2027', back: 'Monday 8 February 2027', notice_start: 'Monday 4 January 2027',
   last_payment: 'Wednesday 3 February 2027', last_class: 'Wednesday 3 February 2027', plan: '1 class a week', effective: 'Monday 11 January 2027',
-  pass_start: 'Mon 11 Jan', pass_end: 'Sun 17 Jan', first_class: 'Acro, Mon 11 Jan at 4:40pm', reason: 'Timing', staff: 'Sarah', class: 'Acro Mondays at 4:40pm', round: '2027', app: 'https://hub.ascendance-online.com/me/?t=abc123', level: 'Level 1', discipline: 'acro' };
+  pass_start: 'Mon 11 Jan', pass_end: 'Sun 17 Jan', first_class: 'Acro, Mon 11 Jan at 4:40pm', pass_link: 'https://hub.ascendance-online.com/pass/?t=abc123', reason: 'Timing', staff: 'Sarah', class: 'Acro Mondays at 4:40pm', round: '2027', app: 'https://hub.ascendance-online.com/me/?t=abc123', level: 'Level 1', discipline: 'acro' };
 const render = (tpl, v) => String(tpl || '').replace(/\{(\w+)\}/g, (m, k) => v[k] != null ? v[k] : m);
 const hasEmoji = s => /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}]/u.test(s);
 function vars(f, studs, extra) {
@@ -423,7 +424,7 @@ async function sweep() {
     }
     if (may('passes.list')) for (const tr of S.trials) {
       const f = fam(tr.family_id), s = S._students[tr.student_id]; if (!s) continue;
-      const v = vars(f, [s], { pass_start: fmtD(tr.pass_start), pass_end: fmtD(tr.pass_end) });
+      const v = vars(f, [s], { pass_start: fmtD(tr.pass_start), pass_end: fmtD(tr.pass_end), pass_link: passLink(tr) });
       const visits = S.attendance.filter(a => a.student_id === s.id && a.date >= tr.pass_start && a.date <= tr.pass_end);
       if (tr.status === 'booked' && visits.length) { await DB.update('trials', tr.id, { status: 'attended' }); dirty = true; }
       if (tr.status === 'booked' && !visits.length && tr.pass_end < t) { await DB.update('trials', tr.id, { status: 'no_show' }); dirty = true; }
@@ -762,13 +763,15 @@ function recordItem(r, k, showFam) {
 }
 
 // ---------- Class passes ----------
+const passPicks = (k, id) => (S.pass_picks || []).filter(p => p[k] === id && cls(p.class_id)).sort((a, b) => a.date.localeCompare(b.date) || cls(a.class_id).start_time.localeCompare(cls(b.class_id).start_time));
+const pickText = l => l.map(p => `${esc(cls(p.class_id).name)} ${fmtD(p.date)} ${fmtT(cls(p.class_id).start_time)}`).join(', ');
 function passItem(x, compact) {
   const s = S._students[x.student_id] || {}, f = fam(x.family_id), c = cls(x.first_class_id);
   const visits = S.attendance.filter(a => a.student_id === x.student_id && a.date >= x.pass_start && a.date <= x.pass_end && a.status !== 'absent');
   const open = ['booked', 'attended', 'no_show'].includes(x.status);
   return `<div class="item stack-m"><span class="av">${esc(s.first ? initials(s) : '?')}</span><div class="grow"><div class="t">${compact ? esc(sname(s)) : `<a href="#/family/${f.id}" style="color:inherit">${esc(sname(s))}</a>`} ${st(x.status)}</div>
-    <div class="s">${compact ? '' : esc(fname(f)) + (f.mobile ? ` · <a href="tel:${esc(f.mobile)}">${esc(f.mobile)}</a>` : '') + ' · '}${oneClass(x) ? 'Free trial ' + fmtD(x.pass_start) : `${fmtD(x.pass_start)} to ${fmtD(x.pass_end)}`} · ${visits.length} visit${visits.length === 1 ? '' : 's'}${c ? (oneClass(x) ? ' · ' : ' · first: ') + esc(c.name) + ' ' + fmtT(c.start_time) : ''}${x.outcome_note ? ' · ' + esc(x.outcome_note) : ''}</div></div>
-    ${open ? `<div class="acts">${!compact && x.pass_end < today() ? `<button class="btn sm" data-act="script" data-k="pass" data-f="${f.id}" title="What to say on the call">${icon('phone')} Script</button>` : ''}${!compact && f.mobile && ghlOn() ? `<button class="btn sm" data-act="text-family" data-id="${f.id}">${icon('text')} Text</button>` : ''}${!visits.length && x.status !== 'attended' ? `<button class="btn sm" data-act="bk-move" data-id="${x.id}">Rebook</button>` : ''}${!compact && may('passes.joining|recommend.plans') ? joinBtn(f.id) : ''}<button class="btn sm pri" data-act="join" data-s="${x.student_id}" data-t="${x.id}">Joined</button><button class="btn sm" data-act="pass-no" data-id="${x.id}">Not joining</button></div>` : ''}</div>`;
+    <div class="s">${compact ? '' : esc(fname(f)) + (f.mobile ? ` · <a href="tel:${esc(f.mobile)}">${esc(f.mobile)}</a>` : '') + ' · '}${oneClass(x) ? 'Free trial ' + fmtD(x.pass_start) : `${fmtD(x.pass_start)} to ${fmtD(x.pass_end)}`} · ${visits.length} visit${visits.length === 1 ? '' : 's'}${c ? (oneClass(x) ? ' · ' : ' · first: ') + esc(c.name) + ' ' + fmtT(c.start_time) : ''}${x.outcome_note ? ' · ' + esc(x.outcome_note) : ''}</div>${!oneClass(x) && passPicks('trial_id', x.id).length ? `<div class="s">Also booked: ${pickText(passPicks('trial_id', x.id))}</div>` : ''}</div>
+    ${open ? `<div class="acts">${!compact && x.pass_end < today() ? `<button class="btn sm" data-act="script" data-k="pass" data-f="${f.id}" title="What to say on the call">${icon('phone')} Script</button>` : ''}${!compact && f.mobile && ghlOn() ? `<button class="btn sm" data-act="text-family" data-id="${f.id}">${icon('text')} Text</button>` : ''}${x.plan_token && !oneClass(x) && x.pass_end >= today() ? `<button class="btn sm" data-act="pass-week" data-t="${esc(x.plan_token)}" data-f="${f.id}">Classes</button>` : ''}${!visits.length && x.status !== 'attended' ? `<button class="btn sm" data-act="bk-move" data-id="${x.id}">Rebook</button>` : ''}${!compact && may('passes.joining|recommend.plans') ? joinBtn(f.id) : ''}<button class="btn sm pri" data-act="join" data-s="${x.student_id}" data-t="${x.id}">Joined</button><button class="btn sm" data-act="pass-no" data-id="${x.id}">Not joining</button></div>` : ''}</div>`;
 }
 SCREENS.passes = () => {
   const t = today(), seen = passTabsFor(), tab = seen.includes(UI.passTab) ? UI.passTab : seen[0];
@@ -811,7 +814,8 @@ function bkDays(k) {
   return out;
 }
 const bkEnd = d => BK.kind === 'one' ? d : addDays(d, 6);
-const bkLeft = (c, d) => c.capacity - roster(c.id, d).length;
+// picks made on the website for a pass staff haven't booked in yet hold their spots too
+const bkLeft = (c, d) => c.capacity - roster(c.id, d).length - (S.pass_picks || []).filter(p => p.request_id && p.class_id === c.id && p.date === d && !(S.pass_requests || []).some(r => r.id === p.request_id && r.status !== 'new')).length;
 const bkRunning = fid => S.trials.filter(x => x.family_id === fid && x.id !== BK.move && ['booked', 'attended'].includes(x.status) && x.pass_end >= today());
 const bkRunText = fid => bkRunning(fid).map(x => { const c = cls(x.first_class_id); return `${(S._students[x.student_id] || {}).first || 'A child'}: ${oneClass(x) ? 'free trial ' + fmtD(x.pass_start) : `class pass ${fmtD(x.pass_start)} to ${fmtD(x.pass_end)}`}${c ? `, ${oneClass(x) ? '' : 'first class '}${c.name} at ${fmtT(c.start_time)}` : ''}`; }).join('; ');
 function bkFound() {
@@ -1335,7 +1339,7 @@ FORMS.pass = async (f, v) => {
   const tr = await DB.insert('trials', { family_id: fm.id, student_id: s.id, first_class_id: blank(v.first_class_id), pass_start: v.pass_start, pass_end: addDays(v.pass_start, 6), created_by: S.me.id });
   await load();
   const c = cls(tr.first_class_id);
-  await queue('pass_welcome', fm, vars(fm, [s], { pass_start: fmtD(tr.pass_start), pass_end: fmtD(tr.pass_end), first_class: c ? `${c.name}, ${fmtD(nextDate(c.day, tr.pass_start))} at ${fmtT(c.start_time)}` : 'any class that suits' }), 'pass_welcome:' + tr.id);
+  await queue('pass_welcome', fm, vars(fm, [s], { pass_start: fmtD(tr.pass_start), pass_end: fmtD(tr.pass_end), first_class: c ? `${c.name}, ${fmtD(nextDate(c.day, tr.pass_start))} at ${fmtT(c.start_time)}` : 'any class that suits', pass_link: passLink({ plan_token: (webReq && webReq.plan_token) || tr.plan_token }) }), 'pass_welcome:' + tr.id);
   const req = f.dataset.req && (S.pass_requests || []).find(x => x.id === f.dataset.req);
   if (req) {
     await DB.update('pass_requests', req.id, { status: 'booked', family_id: fm.id, trial_id: tr.id });
@@ -1356,7 +1360,7 @@ FORMS.trial = async f => {
   const line = k => { const c = cls(k.cls); return `${bkNames(k).first}: ${c.name}, ${fmtD(k.date)} at ${fmtT(c.start_time)}`; };
   // one message for children starting in the same class together, otherwise one each
   const key = BK.kind === 'one' ? 'trial_welcome' : 'pass_welcome', tell = async (rows, tag) => { const sets = {}; rows.forEach(x => (sets[x.t.first_class_id + x.t.pass_start] = sets[x.t.first_class_id + x.t.pass_start] || []).push(x)); let sent = 0;
-    for (const g of Object.values(sets)) { const t = g[0].t, c = cls(t.first_class_id); if (await queue(key, fm, vars(fm, g.map(x => x.s), { pass_start: fmtD(t.pass_start), pass_end: fmtD(t.pass_end), first_class: `${c.name}, ${fmtD(t.pass_start)} at ${fmtT(c.start_time)}` }), key + ':' + t.id + tag)) sent++; }
+    for (const g of Object.values(sets)) { const t = g[0].t, c = cls(t.first_class_id); if (await queue(key, fm, vars(fm, g.map(x => x.s), { pass_start: fmtD(t.pass_start), pass_end: fmtD(t.pass_end), first_class: `${c.name}, ${fmtD(t.pass_start)} at ${fmtT(c.start_time)}`, pass_link: passLink(t) }), key + ':' + t.id + tag)) sent++; }
     const a = S._auto[key]; return !sent ? 'No message was made: tell the family the class and time yourself.' : a.mode === 'send' ? 'Their confirmation is lined up to send.' : 'Their confirmation is in Automatic messages as Record only, so tell them the class and time yourself.'; };
   if (BK.move) {
     const k = BK.kids[0], t = S.trials.find(x => x.id === BK.move); fm = fam(t.family_id); const row = { first_class_id: k.cls, pass_start: k.date, pass_end: bkEnd(k.date), status: 'booked' };
@@ -1376,7 +1380,7 @@ FORMS.trial = async f => {
       if (was && typeof k.photo === 'boolean' && was.media_ok !== k.photo && (was.media_ok == null || !k.photo)) await DB.update('students', was.id, { media_ok: k.photo });
       if (was && ['past', 'trial'].includes(was.status)) await DB.update('students', was.id, { status: 'trial', school_year: k.year });
       made.push({ s, was, t: await DB.insert('trials', { family_id: fm.id, student_id: s.id, first_class_id: k.cls, pass_start: k.date, pass_end: bkEnd(k.date), created_by: S.me.id }) });
-      if (k.req) await DB.update('pass_requests', k.req, { status: 'booked', family_id: fm.id, trial_id: made[made.length - 1].t.id });
+      if (k.req) { await DB.update('pass_requests', k.req, { status: 'booked', family_id: fm.id, trial_id: made[made.length - 1].t.id }); Object.assign(made[made.length - 1].t, { plan_token: (S.pass_requests.find(x => x.id === k.req) || {}).plan_token || made[made.length - 1].t.plan_token }); }
     }
     if (web) await webReferral(web, fm);
     const facts = !may('families.notes') ? [] : [...BK_FACTS, ...BK_REC].filter(([id]) => txt(v[id])).map(([id, l]) => { const q = l.replace(/ \(.*\)$/, ''); return `${q}${q.endsWith('?') ? '' : ':'} ${txt(v[id])}`; })
@@ -2364,7 +2368,7 @@ const webPay = r => r.pay_status === 'paid' ? chip(`Paid ${money(r.amount)} by c
 function webItem(r) {
   const c = cls(r.class_id), one = r.kind === 'one', full = c && (one && r.start_date ? r.status === 'new' && bkLeft(c, r.start_date) < 1 : regularCount(c.id) >= c.capacity), refF = r.referrer_family_id && S._families[r.referrer_family_id];
   return `<div class="item stack-m"><span class="av">${esc(((r.child_first || '?')[0] + ((r.child_last || '')[0] || '')).toUpperCase())}</span><div class="grow"><div class="t">${esc(r.child_first)} ${esc(r.child_last || '')} <span class="muted small" style="font-weight:400">${esc(yearLabel(r.school_year))}</span> ${chip(one ? 'Free trial' : 'Class pass', 'brand')} ${r.status === 'new' ? '' : st(r.status === 'waitlist' ? 'Waitlist' : r.status === 'declined' ? 'Not now' : r.status)} ${full ? chip('Class full', 'err') : ''} ${webPay(r)}</div>
-    <div class="s">${c ? 'Wants ' + esc(c.name) + ' ' + (one && r.start_date ? fmtD(r.start_date) : DAYS[c.day].slice(0, 3)) + ' ' + fmtT(c.start_time) : 'No class picked'}${r.start_date && !(one && c) ? (one ? ' on ' : ' from ') + fmtD(r.start_date) : ''} · ${esc(r.parent_first)} ${esc(r.parent_last || '')} · <a href="tel:${esc(r.mobile)}">${esc(r.mobile)}</a>${r.email ? ' · ' + esc(r.email) : ''}</div>
+    <div class="s">${c ? 'Wants ' + esc(c.name) + ' ' + (one && r.start_date ? fmtD(r.start_date) : DAYS[c.day].slice(0, 3)) + ' ' + fmtT(c.start_time) : 'No class picked'}${r.start_date && !(one && c) ? (one ? ' on ' : ' from ') + fmtD(r.start_date) : ''} · ${esc(r.parent_first)} ${esc(r.parent_last || '')} · <a href="tel:${esc(r.mobile)}">${esc(r.mobile)}</a>${r.email ? ' · ' + esc(r.email) : ''}</div>${passPicks('request_id', r.id).length ? `<div class="s">Also booked: ${pickText(passPicks('request_id', r.id))}</div>` : ''}
     <div class="s">${r.source ? esc(r.source) + ' · ' : ''}${r.utm ? 'link: ' + esc(r.utm) + ' · ' : ''}${refF ? `${icon('gift').replace('<svg', '<svg style="width:14px;height:14px;vertical-align:-2px"')} referred by <a href="#/family/${refF.id}">${esc(fname(refF))}</a> · ` : r.ref_code ? 'code ' + esc(r.ref_code) + ' · ' : ''}received ${fmtTS(r.created_at)} · ${r.consent_at ? 'parent agreed' : 'parent\'s OK not recorded'}${r.medical ? ' · ' + chip('Medical: ' + r.medical, 'err') : ''}${r.photo_ok === false ? ' · no photos' : ''}${r.marketing_ok === false ? ' · no news or offers' : ''}${r.note ? ' · "' + esc(r.note) + '"' : ''}</div></div>
     ${r.status === 'new' ? `<div class="acts"><button class="btn sm pri" data-act="web-book" data-id="${r.id}">${one ? 'Book trial' : 'Book pass'}</button>${c ? `<button class="btn sm" data-act="web-wait" data-id="${r.id}">Waitlist</button>` : ''}<button class="btn sm" data-act="web-no" data-id="${r.id}">Not now</button></div>` : r.family_id ? `<a class="btn sm" href="#/family/${r.family_id}">Family</a>` : ''}</div>`;
 }
@@ -2398,6 +2402,12 @@ function waitCard(c) {
     ${ws.length ? `<div class="list">${ws.map((w, i) => { const live = offerLive(w); return `<div class="item stack-m"><span class="av">${i + 1}</span><div class="grow"><div class="t">${w.family_id ? `<a href="#/family/${w.family_id}" style="color:inherit">${esc(wlName(w))}</a>` : esc(wlName(w))} ${w.status === 'accepted' ? chip('Said yes', 'ok') : w.status === 'offered' ? chip(live ? 'Offered ' + (ago(w.offered_at) === 'now' ? 'just now' : ago(w.offered_at) + ' ago') : 'Offer ended', live ? 'warn' : 'err') : ''}</div><div class="s">${w.mobile ? esc(w.mobile) + ' · ' : ''}added ${fmtD(w.created_at.slice(0, 10))}${w.note ? ' · ' + esc(w.note) : ''}</div></div>
       <div class="acts">${w.status === 'accepted' ? `<button class="btn sm pri" data-act="wl-enrol" data-id="${w.id}">Enrol</button>` : w.status === 'offered' && live ? `<button class="btn sm" data-act="wl-copy" data-id="${w.id}">Copy link</button>` : `<button class="btn sm ${free ? 'pri' : ''}" data-act="wl-offer" data-id="${w.id}">Offer spot</button>`}<button class="btn sm" data-act="wl-del" data-id="${w.id}">Remove</button></div></div>`; }).join('')}</div>` : '<p class="empty">Nobody waiting.</p>'}</section>`;
 }
+function passWeekDraw(t, fid, w, err) {
+  const box = $('#pwBox'); if (!box) return; const u = pageUrl('pass', t), can = may('passes.list');
+  box.innerHTML = `<p class="small ${err ? 'hf-warn' : 'muted'}" role="status" style="margin-top:0">${esc(err || 'Every class for their age in the seven days. Each one holds a spot and shows on that day\'s roll.')}</p>
+    ${w.kids.map((k, i) => `<h3 style="margin:16px 0 4px">${esc(k.first)} <span class="muted small" style="font-weight:400">${fmtD(k.from)} to ${fmtD(k.to)}</span></h3>${k.start ? `<p class="small" style="margin:0 0 8px">First class: ${esc(k.start.name)}, ${fmtD(k.start.d)} at ${fmtT(k.start.start)}</p>` : ''}${k.state !== 'on' ? `<p class="muted small">${{ pay: 'Not paid yet.', wait: 'Waiting for a first class.', over: 'Finished.', off: 'Not running.' }[k.state]}</p>` : !k.classes.length ? '<p class="muted small">No other classes for their age that week.</p>' : `<div class="list">${k.classes.map((c, j) => `<div class="item"><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">${fmtD(c.d)} at ${fmtT(c.start)}</div></div>${!can || !c.open ? chip(c.on ? 'Booked' : 'Not booked', c.on ? 'ok' : '') : !c.on && (c.full || c.clash) ? `<span class="muted small">${c.full ? 'Full' : 'Same time as ' + esc(c.clash)}</span>` : `<button class="btn sm ${c.on ? 'pri' : ''}" id="pw-${i}-${j}" data-act="pass-week-set" data-t="${esc(t)}" data-f="${fid}" data-k="${k.id}" data-c="${c.id}" data-d="${c.d}" aria-pressed="${!!c.on}" aria-label="${esc(c.name)}, ${fmtD(c.d)}">${c.on ? 'Booked' : 'Add'}</button>`}</div>`).join('')}</div>`}`).join('')}
+    <h3 style="margin:20px 0 4px">Their own link</h3><p class="muted small" style="margin:0 0 8px">Send this so the family can pick and change their classes themselves.</p><div class="row"><button class="btn sm pri" data-act="copy-url" data-u="${esc(u)}">Copy link</button><a class="btn sm" href="${esc(u)}" target="_blank" rel="noopener">Open</a></div>`;
+}
 function wlSummary() {
   const by = {}; (S.waitlist || []).filter(w => ['waiting', 'offered', 'accepted'].includes(w.status)).forEach(w => by[w.class_id] = (by[w.class_id] || 0) + 1);
   const ids = Object.keys(by).filter(id => cls(id)); if (!ids.length) return '';
@@ -2411,6 +2421,10 @@ Object.assign(ACT, {
     <input readonly id="adOut" onclick="this.select()" aria-label="Link for this ad" style="margin-top:10px"><div class="row" style="margin-top:10px"><button class="btn" data-act="ad-copy">Copy ad link</button></div>`, { nofocus: true }); adLink(); },
   'ad-copy': () => { const x = $('#adLink [name=ad]'); if (!x.value.trim()) return UX.bad($('#adLink'), [[x, 'Give this ad a name first.']]); copyText($('#adOut').value, 'Ad link copied'); },
   'copy-url': d => copyText(d.u),
+  // the same picker the family has, through their link: spots, clashes and closed days are checked in the database
+  'pass-week': d => guard(async () => { const w = await DB.rpc('pass_week_get', { p_token: d.t }); if (!w) return toast('This pass isn\'t running any more'); modal('Class pass: their classes', '<div id="pwBox"></div>', { nofocus: true }); passWeekDraw(d.t, d.f, w); }),
+  'pass-week-set': (d, el) => guard(async () => { if (el.getAttribute('aria-busy')) return; el.setAttribute('aria-busy', 'true'); let err = '', w; try { w = await DB.rpc('pass_week_set', { p_token: d.t, p_kid: d.k, p_class: d.c, p_date: d.d, p_on: el.getAttribute('aria-pressed') !== 'true' }); } catch (e) { err = e.message; w = await DB.rpc('pass_week_get', { p_token: d.t }); }
+    await refresh(['pass_picks']); passWeekDraw(d.t, d.f, w, err); const x = document.getElementById(el.id); if (x) x.focus({ preventScroll: true }); }),
   'web-book': d => bkWeb(d.id),
   'web-wait': d => guard(async () => {
     const r = S.pass_requests.find(x => x.id === d.id), f = famBy9(m9(r.mobile));
@@ -4273,8 +4287,8 @@ async function customSweep(t) {
     try {
       if (a.trigger === 'pass_start' || a.trigger === 'pass_end_nojoin') for (const tr of S.trials) {
         const s = S._students[tr.student_id]; if (!s) continue;
-        if (a.trigger === 'pass_start' && !oneClass(tr) && tr.status !== 'not_joining' && due(addDays(tr.pass_start, n))) await fire(a, fam(tr.family_id), [s], { pass_start: fmtD(tr.pass_start), pass_end: fmtD(tr.pass_end) }, tr.id);
-        if (a.trigger === 'pass_end_nojoin' && tr.status !== 'joined' && due(addDays(tr.pass_end, n))) await fire(a, fam(tr.family_id), [s], { pass_start: fmtD(tr.pass_start), pass_end: fmtD(tr.pass_end) }, tr.id);
+        if (a.trigger === 'pass_start' && !oneClass(tr) && tr.status !== 'not_joining' && due(addDays(tr.pass_start, n))) await fire(a, fam(tr.family_id), [s], { pass_start: fmtD(tr.pass_start), pass_end: fmtD(tr.pass_end), pass_link: passLink(tr) }, tr.id);
+        if (a.trigger === 'pass_end_nojoin' && tr.status !== 'joined' && due(addDays(tr.pass_end, n))) await fire(a, fam(tr.family_id), [s], { pass_start: fmtD(tr.pass_start), pass_end: fmtD(tr.pass_end), pass_link: passLink(tr) }, tr.id);
       }
       if (a.trigger === 'hold_start' || a.trigger === 'hold_end') for (const h of S.holds.filter(h => ['signed', 'active', 'ended'].includes(h.status))) {
         const ss = (h.student_ids || []).map(id => S._students[id]).filter(Boolean), x = { ref: h.ref, start: fmtLong(h.start_date), back: fmtLong(h.end_date), end: fmtLong(h.end_date) };

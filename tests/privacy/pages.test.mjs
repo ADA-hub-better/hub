@@ -12,7 +12,7 @@ const unset = (p, id) => p.evaluate(id => { const k = Object.keys(localStorage).
 const text = (p, s = 'body') => p.locator(s).innerText();
 
 describe('privacy pages', { concurrency: 4 }, () => {
-it('every form links to the privacy page', () => { for (const f of ['book', 'e', 'join', 'spot']) assert.match(readFileSync(new URL(`../../site/${f}/index.html`, import.meta.url), 'utf8'), /\/a\/parent\.\w+\.js/); assert.match(readFileSync(new URL('../../site/parent.js', import.meta.url), 'utf8'), /show = html => .*privacy\(/); for (const f of ['sign', 'unsub']) assert.match(readFileSync(new URL(`../../site/${f}/index.html`, import.meta.url), 'utf8'), /href=\\?"\.\.\/privacy\//); });
+it('every form links to the privacy page', () => { for (const f of ['book', 'e', 'join', 'pass', 'spot']) assert.match(readFileSync(new URL(`../../site/${f}/index.html`, import.meta.url), 'utf8'), /\/a\/parent\.\w+\.js/); assert.match(readFileSync(new URL('../../site/parent.js', import.meta.url), 'utf8'), /show = html => .*privacy\(/); for (const f of ['sign', 'unsub']) assert.match(readFileSync(new URL(`../../site/${f}/index.html`, import.meta.url), 'utf8'), /href=\\?"\.\.\/privacy\//); });
 phone('the class pass form needs the parent tick, and has no birthday or suburb', async p => {
   await p.goto(web.url + '/book/?demo=1'); await toDetails(p); await fillDetails(p, { mobile: '0422000001', consent: false });
   assert.equal(await p.locator('[name=dob],[name=suburb]').count(), 0); assert.equal(await p.isChecked('[name=consent]'), false); await p.click('button.big'); assert.match(await text(p, '#msg'), /parent or guardian/); await p.locator('.consent').scrollIntoViewIfNeeded(); await p.shot('book');

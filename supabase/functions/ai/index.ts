@@ -10,7 +10,7 @@ import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 const MODEL = "claude-sonnet-5-5";
-const FILLS = ["parent", "students", "studio", "phone", "ref", "link", "start", "end", "back", "notice_start", "last_payment", "last_class", "plan", "effective", "pass_start", "pass_end", "first_class", "reason", "staff", "class", "round", "app", "level", "discipline", "event", "event_date"];
+const FILLS = ["parent", "students", "studio", "phone", "ref", "link", "start", "end", "back", "notice_start", "last_payment", "last_class", "plan", "effective", "pass_start", "pass_end", "first_class", "pass_link", "reason", "staff", "class", "round", "app", "level", "discipline", "event", "event_date"];
 const TRIGGERS: Record<string, string[]> = {
   pass: ["pass_start", "pass_end_nojoin"], hold: ["hold_start", "hold_end"], cancel: ["cancel_last_before", "cancel_last_after"],
   makeup: ["makeup_expiry"], care: ["joined", "away", "birthday"], events: ["event_before", "event_after"]
