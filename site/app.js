@@ -35,6 +35,7 @@ const ICON = {
   care: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   learn: '<path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zM12 6.5v14"/>',
   pen: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
+  swap: '<path d="M4 8h15l-4-4M20 16H5l4 4"/>',
   chev: '<path d="m9 6 6 6-6 6"/>',
   phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', text: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8"/>', plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M5 12l5 5 9-10"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>', sign: '<path d="M4 20h16M6 16l9-9 3 3-9 9H6z"/>',
   roster: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><circle cx="12" cy="15" r="3"/><path d="M12 13.5V15l1 1"/>', parties: '<path d="M4 20l4-12 8 8z"/><path d="M13 3c1 2-1 3 0 5M18 6c-2 1-1 3-3 3M20 12c-2 0-2 2-4 1"/>', shop: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>', tv: '<rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/>',
@@ -150,7 +151,7 @@ const SCREEN_NEED = {
   timetable: 'timetable.view:read', class: 'timetable.roll:read|timetable.waitlist:read', kiosk: 'timetable.kiosk', tv: 'timetable.tv:read', trial: 'passes.list', passes: 'passes.list:read|passes.joining:read|passes.web:read|passes.referrals:read',
   memberships: 'memberships.holds:read|memberships.cancels:read|memberships.changes:read|memberships.holds_approve|memberships.cancels_approve', recommend: 'recommend.plans:read', progress: 'progress.stars:read|progress.levels:read|progress.ready:read|progress.moves_approve',
   learn: 'learn.lessons:read', events: 'events.list:read', build: 'events.build', eventpack: 'events.list:read+money.prices:read|events.approve+money.prices:read', automations: 'automations.wording:read|automations.approve|automations.sending', messages: 'automations.queue:read', workflows: 'workflows.list:read',
-  mail: 'mail.drafts:read|mail.send', dashboard: 'dashboard.numbers:read', incidents: 'incidents.reports:read', roster: 'roster.shifts:read|roster.hours:read|roster.clock|roster.submit|roster.review|roster.money:read', parties: 'parties.list:read', shop: 'shop.stock:read|shop.products',
+  member: 'families.app:read', mail: 'mail.drafts:read|mail.send', dashboard: 'dashboard.numbers:read', incidents: 'incidents.reports:read', roster: 'roster.shifts:read|roster.hours:read|roster.clock|roster.submit|roster.review|roster.money:read', parties: 'parties.list:read', shop: 'shop.stock:read|shop.products',
   prints: 'prints.requests:read|prints.approve|prints.order', settings: SETTINGS_TABS.map(x => x[2]).join('|') };
 /** Money: say it only to people allowed to see it. */
 const seePrices = () => may('money.prices:read'), seePaid = () => may('money.paid:read');
@@ -483,7 +484,7 @@ async function sweep() {
 
 // ---------- shell & router ----------
 const NAV = [['today', 'My Day', 'Today'], ['approvals', 'Approvals', 'Approvals'], ['inbox', 'Inbox', 'Inbox'], ['care', 'Keep in touch', 'Keep in touch'],
-  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['trial', 'Book a trial', 'Trial'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['recommend', 'Recommendations', 'Recommend'], ['progress', 'Progress', 'Progress'], ['learn', 'Instructor hub', 'Lessons'], ['events', 'Shows & exams', 'Shows'],
+  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['trial', 'Book a trial', 'Trial'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['recommend', 'Recommendations', 'Recommend'], ['progress', 'Progress', 'Progress'], ['learn', 'Lessons', 'Lessons'], ['events', 'Shows & exams', 'Shows'],
   ['hd', 'Sending'], ['automations', 'Texts & emails', 'Texts & emails'], ['workflows', 'Workflows', 'Workflows'], ['mail', 'Family emails', 'Emails'], ['messages', 'Automatic messages', 'Auto texts'],
   ['hd', 'Studio'], ['dashboard', 'Dashboard', 'Dashboard'], ['incidents', 'Incidents', 'Incidents'], ['roster', 'Roster & hours', 'Roster'], ['parties', 'Birthday parties', 'Parties'], ['shop', 'Shop & stock', 'Shop'], ['prints', 'Print requests', 'Prints'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV']];
 const MOBILE_NAV = ['today', 'timetable', 'families', 'inbox'];
@@ -508,8 +509,8 @@ function counts() {
 function shell(inner) {
   const r = route(), n = counts();
   return `${DB.demo ? `<div class="demo">Demo: sample families stored in this browser only. Nothing is sent. <button data-act="demo-reset">Reset demo</button></div>` : ''}
-  <header class="topbar"><img src="img/logo.png" alt="Ascendance Academy"><button class="qs-btn" data-act="qs-open">${icon('search')}<span>Search families, classes…</span></button></header>
-  <div class="shell"><aside class="side"><div class="logo"><img src="img/logo.png" alt="Ascendance Academy"></div><button class="qs-btn" data-act="qs-open" title="Search (Ctrl K)">${icon('search')}<span>Search</span><kbd>${/Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd></button><nav class="nav">
+  <header class="topbar"><img src="img/logo.png" alt="Ascendance Academy">${hubSwitch()}<button class="qs-btn" data-act="qs-open">${icon('search')}<span>Search families, classes…</span></button></header>
+  <div class="shell"><aside class="side"><div class="logo"><img src="img/logo.png" alt="Ascendance Academy"></div>${hubSwitch()}<button class="qs-btn" data-act="qs-open" title="Search (Ctrl K)">${icon('search')}<span>Search</span><kbd>${/Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd></button><nav class="nav">
   ${navList().map(([k, t, sh]) => k === 'hd' ? `<div class="nav-hd">${t}</div>` :
     `<a href="#/${k}" class="${navOn(r, k) ? 'on' : ''} ${mobNav().includes(k) ? '' : 'mob-hide'}">${icon(k)}<span class="l">${t}</span><span class="sh">${sh}</span>${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join('')}
   <a href="javascript:void 0" class="more ${mobNav().includes(r.name) || ['family', 'class'].includes(r.name) ? '' : 'on'}" data-act="more-open">${icon('more')}<span class="sh">More</span>${navList().filter(x => x[0] !== 'hd' && !mobNav().includes(x[0])).some(x => n[x[0]]) ? '<span class="count">•</span>' : ''}</a>
@@ -536,6 +537,10 @@ function draw() {
   if (r.name === 'kiosk' && canOpen('kiosk')) { sessionStorage.setItem('kiosk-lock', '1'); try { localStorage.setItem('kiosk-lock', '1'); } catch (e) {} qsClose(); $('#app').innerHTML = kiosk(r.args); return; }
   if (r.name === 'tv' && canOpen('tv')) { sessionStorage.setItem('tv-lock', '1'); qsClose(); tvStart(); return; }
   tvStop();
+  if (r.name === 'hubs' && hubsFor().length > 1) return barePage(hubsPage());
+  if (r.name === 'member' && canOpen('member')) return barePage(memberPage());
+  // a link or a search result that lives in the admin hub takes them there, if they can use it
+  if (!inHub(r.name, hubNow()) && canOpen(r.name) && hubsFor().includes('admin')) hubSet('admin');
   const known = SCREENS[r.name] || ['kiosk', 'tv'].includes(r.name);
   const fn = !known ? SCREENS.today : canOpen(r.name) ? SCREENS[r.name] : () => head('No access', '') + `<div class="card"><p class="muted" style="margin:0">${NO_PERM}</p></div>`;
   let html; try { html = fn(...r.args); } catch (e) { console.error(e); html = `<div class="card">This screen hit a problem: ${esc(e.message)}</div>`; }
@@ -564,7 +569,7 @@ function nextOpen(day) { let d = nextDate(day); for (let i = 0; i < 20 && closed
 
 // ---------- My Day ----------
 SCREENS.today = () => {
-  if (isTeacher()) return teacherDay();
+  if (hubNow() === 'instructor') return teacherDay();
   const t = today(), d = dow(t), wk = addDays(t, 7);
   const shut = closedOn(t), todays = d < 6 && !shut ? S.classes.filter(c => c.active && c.day === d) : [];
   const studentsActive = S.students.filter(s => ['active', 'cancelling', 'hold'].includes(s.status)).length;
@@ -1109,7 +1114,7 @@ const ACT = {
   close: () => closeModal('x'),
   'kept-open': () => keptOpen(),
   'nav-back': () => { if (TRAIL.i > 0) history.back(); else swapTo(parentOf(route())); },
-  signout: async () => { await DB.auth.out(); location.reload(); },
+  signout: async () => { hubSet(''); await DB.auth.out(); location.reload(); },
   'demo-reset': async () => { DB.reset(); await load(); await sweep(); draw(); toast('Demo reset'); },
   'tt-age': d => { UI.ttAge = d.v; draw(); }, 'tt-disc': d => { UI.ttDisc = d.v; draw(); },
   // tabs on a family: shown and hidden in place, so a half-written note stays
@@ -1508,6 +1513,7 @@ document.addEventListener('input', e => {
   if (!k) return;
   if (k === 'famQ') { UI.famQ = el.value; draw(); }
   if (k === 'lnQ') { UI.lnQ = el.value; draw(); }
+  if (k === 'hubQ') { UI.hubQ = el.value; draw(); }
   if (k === 'kq') { UI.kq = el.value; draw(); }
   if (k === 'rollq') $('#rollres').innerHTML = pickList(el.value, 'roll-pick');
   if (k === 'pickq') $('#pickres').innerHTML = pickList(el.value, 'pick-go');
@@ -2372,11 +2378,11 @@ let starting = false;
 async function start() {
   if (starting) return; starting = true;
   try {
-    const sess = await DB.auth.session(); if (!sess) return authScreen();
+    const sess = await DB.auth.session(); if (!sess) { hubSet(''); return authScreen(); }
     S.me = await DB.rpc('link_me', { p_name: null });
     if (!S.me || !S.me.id) return authScreen(`${esc(sess.user.email)} is not on the staff list yet. Ask the owner to add you in Settings → Staff access. <button class="btn sm" onclick="DB.auth.out().then(()=>location.reload())">Sign out</button>`);
     if (S.me.active === false) { S.me = null; return authScreen('Your sign-in is switched off. Ask an owner to turn it back on. <button class="btn sm" onclick="DB.auth.out().then(()=>location.reload())">Sign out</button>'); }
-    await load(); navStart(); draw(); window.scrollTo(0, TRAIL.y[TRAIL.i] || 0); sweep().then(() => { UI.keepScroll = true; draw(); });
+    await load(); hubStart(); navStart(); draw(); window.scrollTo(0, TRAIL.y[TRAIL.i] || 0); sweep().then(() => { UI.keepScroll = true; draw(); });
     setInterval(() => sweep().then(() => { if (!$('#modal') && !(UI.hf && !UI.hf.done) && !UI.hlOpen && !location.hash.startsWith('#/kiosk')) { UI.keepScroll = true; draw(); } }), 5 * 60 * 1000);
   } catch (e) { console.error(e); authScreen(!navigator.onLine || /failed to fetch|network/i.test(e.message) ? 'You\'re offline. The hub needs the internet to load classes and families. <button class="btn sm" onclick="location.reload()">Try again</button>' : 'Could not load: ' + esc(e.message)); }
   finally { if (!S.me || !S.me.id) starting = false; }
@@ -2515,15 +2521,61 @@ FORMS['wl-add'] = async (f, v) => {
 };
 document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.input === 'wlq') { $('#wlSid').value = ''; const q = e.target.value.toLowerCase().trim(); $('#wlres').innerHTML = q.length < 2 ? '' : S.students.filter(s => s.status !== 'past' && sname(s).toLowerCase().includes(q)).slice(0, 6).map(s => `<button type="button" class="item btn" style="justify-content:flex-start" data-act="wl-pick" data-s="${s.id}"><b>${esc(sname(s))}</b>&nbsp;<span class="muted small">${esc(yearLabel(s.school_year))} · ${esc(fname(fam(s.family_id)))}</span></button>`).join(''); } });
 
-// ---------- teacher mode ----------
-const isTeacher = () => S.me && S.me.role === 'teacher';
+// ---------- The hubs (30 Dec 2026): staff choose admin, instructor or member when they open the hub, and can switch any time ----------
+// There is no separate setting: which hubs someone gets comes from what Settings → Staff access already lets them open.
+// A new screen for teachers must be named in INSTRUCTOR. Every other screen is in the admin hub only.
+const INSTRUCTOR = ['today', 'timetable', 'class', 'progress', 'learn', 'families', 'family', 'events', 'build', 'eventpack', 'incidents', 'roster', 'kiosk', 'tv'];
+const HUBS = { admin: ['Admin hub', 'Families, bookings, memberships, messages and settings', 'dashboard'], instructor: ['Instructor hub', 'Your classes, rolls, skills and lessons', 'learn'], member: ['Member hub', 'What families see in their own app', 'families'] };
+const inHub = (k, h) => h === 'admin' || !NAV.some(x => x[0] === k) || INSTRUCTOR.includes(k);
+function hubsFor() {
+  const out = [];
+  if (NAV.some(([k]) => k !== 'hd' && !INSTRUCTOR.includes(k) && canOpen(k))) out.push('admin');
+  if (S.me.role === 'teacher' || may('learn.lessons:read|timetable.roll:read|progress.stars:read')) out.push('instructor');
+  if (!out.length) out.push('admin'); // everything switched off: just My Day
+  if (canOpen('member')) out.push('member');
+  return out;
+}
+// kept for this tab until it's closed, so a refresh doesn't ask again but opening the hub does
+const hubSaved = () => { try { return sessionStorage.getItem('hub'); } catch (e) { return UI.hub; } };
+const hubSet = h => { UI.hub = h; try { if (h) sessionStorage.setItem('hub', h); else sessionStorage.removeItem('hub'); } catch (e) {} };
+/** The staff hub on screen, 'admin' or 'instructor'. Checked against their permissions each time, so a choice they've lost doesn't stick. */
+const hubNow = () => { const h = hubSaved(), l = hubsFor(); return h !== 'member' && l.includes(h) ? h : l[0]; };
+/** Opening the hub asks which one. A link to a certain screen goes straight there. */
+function hubStart() {
+  if (hubSaved()) return;
+  if (['', '#', '#/', '#/today'].includes(location.hash) && !locked() && hubsFor().length > 1) history.replaceState(history.state, '', '#/hubs'); else hubSet(hubNow());
+}
+function barePage(html) { const id = (document.activeElement || {}).id; $('#app').innerHTML = html; UI.keepScroll = false; Back.sync(); const el = id && document.getElementById(id); if (el) { el.focus(); if (el.value) el.setSelectionRange(el.value.length, el.value.length); } }
+const hubSwitch = () => hubsFor().length > 1 ? `<a class="hub-sw" href="#/hubs" aria-label="${HUBS[hubNow()][0]}. Switch hub"><span>${HUBS[hubNow()][0].replace(' hub', '<i> hub</i>')}</span>${icon('swap')}</a>` : '';
+function hubsPage() {
+  return `<main class="hubs" id="main"><img class="hubs-logo" src="img/logo.png" alt="Ascendance Academy"><h1>Hi ${esc(S.me.name.split(' ')[0])}, where to?</h1>
+    <nav class="hubs-list" aria-label="Choose a hub">${hubsFor().map(h => `<a class="hubs-go" href="${h === 'member' ? '#/member' : '#/today'}" data-act="${h === 'member' ? 'hub-member' : 'hub-go'}" data-h="${h}"><span class="ic">${icon(HUBS[h][2])}</span><span><b>${HUBS[h][0]}</b><small>${HUBS[h][1]}</small></span>${icon('chev')}</a>`).join('')}</nav>
+    ${DB.demo ? '' : '<button class="btn" data-act="signout">Sign out</button>'}</main>`;
+}
+// The member hub is each family's own app, so staff open their own family's, or look someone up
+const hubMine = f => { const me = m9(S.me.mobile), em = (S.me.email || '').trim().toLowerCase(); return (me.length === 9 && [f.mobile, f.mobile2].some(x => m9(x) === me)) || (!!em && (f.email || '').trim().toLowerCase() === em); };
+function memberPage() {
+  const all = S.families.filter(f => f.portal_token && f.status !== 'past'), mine = all.filter(hubMine), w = (UI.hubQ || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const found = w.length ? all.filter(f => { const t = (fname(f) + ' ' + kids(f.id).map(sname).join(' ')).toLowerCase(); return w.every(x => t.includes(x)); }) : [];
+  const row = (f, own) => `<a class="hubs-go" href="${esc(pageUrl('me', f.portal_token))}&staff=${own ? 'own' : '1'}"><span><b>${own ? 'Your family' : esc(fname(f))}</b><small>${esc(listNames(kids(f.id).map(s => s.first)) || 'No children yet')}</small></span>${icon('chev')}</a>`;
+  return `<main class="hubs" id="main"><a class="btn hubs-back" href="#/hubs">‹ All hubs</a><h1>Member hub</h1><p class="muted">Open a family's app the way they see it. It's the real one, so anything you book or change in there counts.</p>
+    <nav class="hubs-list" aria-label="Families">${mine.map(f => row(f, true)).join('')}</nav>
+    <label class="f">Find a family<input id="hubQ" type="search" data-input="hubQ" autocomplete="off" placeholder="Parent or child's name" value="${esc(UI.hubQ || '')}"></label>
+    <nav class="hubs-list" aria-label="Families found">${found.slice(0, 12).map(f => row(f)).join('')}</nav>${w.length ? `<p class="muted small" role="status">${!found.length ? 'No family with that name.' : found.length > 12 ? `Showing 12 of ${found.length}. Keep typing to narrow it down.` : ''}</p>` : ''}</main>`;
+}
+SCREENS.member = memberPage;
+Object.assign(ACT, {
+  'hub-go': (d, b, e) => { e.preventDefault(); hubSet(d.h); swapTo('#/today'); },
+  'hub-member': (d, b, e) => { e.preventDefault(); if (!hubSaved()) hubSet(hubNow()); goTo('#/member'); }
+});
+// ---------- the side menu, and the instructor hub's My Day ----------
 function navList() {
-  const ok = canOpen;
+  const h = hubNow(), ok = k => canOpen(k) && inHub(k, h);
   const out = [];
   NAV.forEach(x => { if (x[0] === 'hd') out.push(x); else if (ok(x[0])) out.push(x); });
   return out.filter((x, i) => x[0] !== 'hd' || (out[i + 1] && out[i + 1][0] !== 'hd'));
 }
-const mobNav = () => (isTeacher() ? ['today', 'timetable', 'progress', 'incidents'] : MOBILE_NAV).filter(canOpen);
+const mobNav = () => (hubNow() === 'instructor' ? ['today', 'timetable', 'progress', 'learn'] : MOBILE_NAV).filter(canOpen);
 // Who takes a class comes from the published roster (shifts.class_ids, 0072): the person rostered that day, so covers and swaps show by
 // themselves. A week with no classes rostered yet uses the usual teacher set on the class. (Other statuses, and waiting changes, are not shown to staff.)
 const clsShifts = (from, to) => (S.shifts || []).filter(x => x.date >= from && x.date <= to && (x.status || 'published') === 'published' && !x.replaces && (x.class_ids || []).length);

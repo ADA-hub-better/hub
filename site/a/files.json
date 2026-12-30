@@ -1,5 +1,5 @@
 {
- "version": "2026-12-31e",
+ "version": "2026-12-31f",
  "files": {
   "demo.js": "demo.08853e25.js",
   "game.js": "game.c43b2d5e.js",
@@ -11,8 +11,8 @@
   "parent.js": "parent.1f17456f.js",
   "booking.js": "booking.bce875ea.js",
   "back.js": "back.a92b3b7a.js",
-  "app.js": "app.834b3450.js",
-  "app.css": "app.ca866e7f.css",
+  "app.js": "app.21ece8cf.js",
+  "app.css": "app.76882b56.css",
   "parent.css": "parent.ba6a5df8.css",
   "booking.css": "booking.f4356b61.css"
  },
@@ -27,8 +27,8 @@
   "parent.1f17456f.js",
   "booking.bce875ea.js",
   "back.a92b3b7a.js",
-  "app.cfee8337.js",
-  "app.faae1062.css",
+  "app.3eb1f9a6.js",
+  "app.82a65ca8.css",
   "parent.ba6a5df8.css",
   "booking.f4356b61.css"
  ]
