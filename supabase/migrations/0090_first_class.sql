@@ -61,3 +61,4 @@ do $$ declare f text; begin foreach f in array array['join_first(text)', 'join_f
 do $$ declare d text; n text; begin
   d := pg_get_functiondef('public.join_get(text,boolean)'::regprocedure);
   n := replace(d, '''pay_auto'', ', '''paid'', j.paid_at is not null, ''pay_watch'', j.efc_member is not null, ''pay_auto'', '); if n = d then raise exception 'join_get: place not found'; end if; execute n; end $$;
+select private.money_views(); -- the columns added above, for the view staff read
