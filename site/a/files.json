@@ -1,9 +1,9 @@
 {
- "version": "2026-12-31c",
+ "version": "2026-12-31d",
  "files": {
-  "demo.js": "demo.8df7466b.js",
+  "demo.js": "demo.7189adc2.js",
   "game.js": "game.c43b2d5e.js",
-  "config.js": "config.57b21ec1.js",
+  "config.js": "config.1081379b.js",
   "ui.js": "ui.966f10d7.js",
   "supabase.js": "supabase.cd6b2c20.js",
   "db.js": "db.ed068113.js",
@@ -11,15 +11,15 @@
   "parent.js": "parent.1f17456f.js",
   "booking.js": "booking.bce875ea.js",
   "back.js": "back.a92b3b7a.js",
-  "app.js": "app.4e23b1a9.js",
-  "app.css": "app.8da743c1.css",
+  "app.js": "app.0bf9a234.js",
+  "app.css": "app.c3014e5b.css",
   "parent.css": "parent.ba6a5df8.css",
   "booking.css": "booking.f4356b61.css"
  },
  "before": [
-  "demo.8df7466b.js",
+  "demo.7189adc2.js",
   "game.c43b2d5e.js",
-  "config.57b21ec1.js",
+  "config.1081379b.js",
   "ui.966f10d7.js",
   "supabase.cd6b2c20.js",
   "db.ed068113.js",
@@ -27,8 +27,8 @@
   "parent.1f17456f.js",
   "booking.bce875ea.js",
   "back.a92b3b7a.js",
-  "app.33e0e3bd.js",
-  "app.ad56723f.css",
+  "app.62348dd5.js",
+  "app.6bc72a21.css",
   "parent.ba6a5df8.css",
   "booking.f4356b61.css"
  ]

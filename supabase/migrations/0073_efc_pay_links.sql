@@ -13,7 +13,7 @@ create or replace function public.pay_link_mode() returns text language sql stab
 create or replace function public.pay_link_claim(p_token text) returns jsonb language plpgsql security definer set search_path = public as $$
 declare j joins; f families; s students; pkg text; mode text := pay_link_mode(); test boolean; first_on date; names text;
 begin
-  select * into j from joins where token = p_token and length(p_token) >= 32 for update;
+  select * into j from joins where token = p_token and length(p_token) >= 12 for update;
   if j.id is null or j.status <> 'signed' or j.done_at is not null then return jsonb_build_object('skip', 'not a form waiting for payment'); end if;
   if j.pay_url is not null and (j.pay_until is null or j.pay_until > now() + interval '10 minutes') then return jsonb_build_object('url', j.pay_url); end if;
   if mode = 'off' then return jsonb_build_object('skip', 'switched off'); end if;

@@ -1,6 +1,7 @@
 // Ascendance Hub: a family's own EFC payment link (30 Dec 2026, Tate), made the way AMA OS makes them (its _shared/efcjoin.ts).
 //  - POST {t}: the joining page, once the form is signed. The token is the only thing taken from the page: the amounts, the package and who it is
 //    for come from the database (pay_link_claim, 0073), which also says when the office sets it up instead.
+//  - POST {act:"state", t}: the joining page, while EFC's page is open: has EFC finished their sign-up? (pay_link_state, 0089)
 //  - POST {act:"packages"} (staff who can see Settings, EFC): what the studio sells in EFC, to match to the hub's memberships.
 // The joining fee goes in the first payment, so nothing is taken at sign-up. EFC's own send is never used: the page shows the link.
 // Needs a key (EFC_KEY) that may read members and packages, and add members, notes and sign-ups.
@@ -10,6 +11,8 @@ const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { sta
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim(), low = (v: unknown) => s(v).toLowerCase();
 const list = (b: unknown): Row[] => Array.isArray(b) ? b : (["records", "items", "packages", "members", "data"].map((k) => (b as Row | null)?.[k]).find(Array.isArray) as Row[] | undefined) ?? [];
+
+const seen = new Map<string, number>(); // the page asks every few seconds, so EFC is asked at most once every 4 for each family
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -37,6 +40,15 @@ Deno.serve(async (req) => {
       if (r.code !== 200) return json({ ok: false, error: r.code === 401 || r.code === 403 ? "The EFC key isn't allowed to see packages. Give it that access in EFC, then try again." : `EFC answered ${r.code}.` });
       return json({ ok: true, packages: list(r.body).map((p) => ({ id: low(p.id ?? p.packageId), name: s(p.name ?? p.title ?? p.description) })).filter((p) => p.id && p.name) });
     } catch (e) { return json({ ok: false, error: (e as Error).message }); }
+  }
+
+  if (b.act === "state") {
+    try {
+      const c = await rpc("pay_link_state", { p_token: s(b.t) }) as Row; if (c.paid === true) return json({ ok: true, state: "complete" }); if (!c.member) return json({ ok: true, state: "none" });
+      const m = s(c.member), now = Date.now(); if (now - (seen.get(m) ?? 0) < 4000) return json({ ok: true, state: "waiting" }); if (seen.size > 500) seen.clear(); seen.set(m, now);
+      await find(); const r = await efc("GET", `${at}/members/${encodeURIComponent(m)}/sign-up`), st = r.code === 200 ? low((r.body as Row | null)?.state) : "";
+      if (st !== "complete") return json({ ok: true, state: "waiting" }); await rpc("pay_link_state", { p_token: s(b.t), p_paid: true }); return json({ ok: true, state: "complete" });
+    } catch (e) { console.log("paylink state " + (e as Error).message); return json({ ok: true, state: "waiting" }); }
   }
 
   let id = "", member = "";

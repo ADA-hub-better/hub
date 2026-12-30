@@ -1,3 +1,4 @@
-# the short links: a family's class pass (in texts), and bringing a friend to a free trial
+# the short links: a family's class pass (in texts), bringing a friend to a free trial, and the joining form
 /p/:code /pass/?t=:code 302
 /f/:code /trial/?friend=:code 302
+/j/:code /join/?t=:code 302
