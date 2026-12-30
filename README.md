@@ -12,7 +12,7 @@ a 7-day Unlimited Class Pass instead of a single trial, free make-ups, 1 month's
 | Search (Ctrl K or /) | Find any family by parent, child, mobile or email, any class, any screen, or start an action (book a pass, new hold…) from anywhere. On phones it's the bar at the top |
 | My Day | **Needs you now** (everything waiting, one tap to each list), then today's classes, class passes, this week's holds and last classes, to-dos, birthdays |
 | Keep in touch | Students who've missed 2+ weeks, new families due a week 1 / 4 / 8 check-in, and EFC overdue payments. Call or text, then log what happened (saved as a family note) |
-| Timetable | The 2027 timetable (84 classes, Mon–Sat), filter by Stars group or style; tap a class for the roll |
+| Timetable | The 2027 timetable (Mon–Sat), filter by Stars group or style; tap a class for the roll |
 | Class roll | Here / Away per student. Away gives a free make-up (until 31 December that year, as in the joining terms); make-ups and pass visitors can be added |
 | Sunday make-up check | Every Sunday evening (about 6pm, 7pm in daylight saving) each child who missed a regular class that week gets a free make-up, with nobody needing to tap Away. It shows on the family page and in the parent app. Skips closed days, holds and classes where nobody was marked in (those become one to-do). Coming to another class uses a make-up; a late check-in takes back one given by mistake. `makeups_check()` in the database (0060) |
 | Families | Search, family card, children, membership, regular classes, make-ups owed, notes, to-dos, message history |
@@ -21,7 +21,7 @@ a 7-day Unlimited Class Pass instead of a single trial, free make-ups, 1 month's
 | Waitlists | On each class page: add a student or a new family, Offer spot (they get a link to say yes or no within 48 hours), then Enrol. My Day shows open spots and accepted offers |
 | Recommendations | Works like AMA OS. New recommendation asks which family, or start a blank one for a family who isn't in the hub yet. One screen: the fact finding (filled in from the trial's), a membership for each child with one suggested, who referred them, who recommended it, notes, special prices (managers only) and a later start, with the offer beside it. **Show the family** is a full-screen plan to turn around. **Agree and send** adds the family if they're new, then texts and emails the joining link. **Change** sends a new link and stops the old one. The fact finding never goes to the parent's page. Tabs show who is still deciding, who joined, and who came to a trial but has nothing yet. |
 | Holds & cancels | Works like AMA OS. **Holds:** find the family, why, dates, notes, preview, save. Medical holds up to 6 weeks go straight to the parent to sign; anything else waits for the owner (Approve, Change dates and approve, Decline). Then the stages: family to sign, medical certificate (the parent can upload it on the signing page), put on hold in EFC, restart billing in EFC. Extend, Edit, Cancelling instead. **Cancels:** why, what to say, the offer, staying or cancelling (a save is just logged), then notice: emailed, not yet (30 days start when they sign) or in person; an early stop goes to the owner. Then Done in EFC. Count tiles, search, Forms sent and History. EFC is still changed by hand, as in AMA OS |
-| Progress | Level pathway stars per class or per child (the starter skills list is a placeholder to replace) |
+| Progress | Level pathway stars per class or per child (each colour level has its own page of skills; the star chart's list is in Settings → Skills) |
 | Instructor hub | The studio's curriculum for staff: lesson plans, skills, routines and documents, with search. Copied from the GHL course on 29 Dec 2026 (the lessons are only in the database, never in this repository). Managers and owners edit, add video links, and hide a section until it's needed; hidden ones can't be read by teachers or front desk. Pictures are in the private `lessons` folder. Videos still in GHL open there: adding someone in Settings → Staff checks GHL for the tag `ada staff full access` (which opens the course) and adds it if it's missing |
 | Shows & exams | Concerts, exams and competitions. Each routine (or exam level) has a class, costume and fee; "Add whole class" fills it in. Track sizes, costume order (a size tally to order from), handed out, paid and exam results. **Ready for an exam** lists students with every star in a level. No-photo and medical flags show next to each child |
 | Incidents | Report an injury, illness or near miss (also from the class roll): who, when, what happened, first aid, parent told. Serious ones, or a parent not told yet, make a to-do; reports are kept on the family and can be printed |
@@ -63,20 +63,28 @@ a 7-day Unlimited Class Pass instead of a single trial, free make-ups, 1 month's
 Parents sign at `/sign/?t=…` (no login; the link works once).
 
 ## How it is built
-- `site/`: the whole app, plain HTML/CSS/JS, no build step. Served by Cloudflare Pages.
+- `site/`: the whole app, plain HTML/CSS/JS. `npm run build` makes the smaller copies in `site/a/`, which are committed, so Cloudflare Pages just serves `site/`.
   - `site/config.js`: Supabase URL and the **publishable** key (safe to publish: every table is locked by RLS).
   - `site/db.js`: one small data layer over Supabase, or this browser's storage in demo mode.
   - `site/app.js`: the staff app. `site/sign/`: the parent signing page.
   - `site/demo/seed.json`: demo data, made by `python3 scripts/make_demo.py`.
 - `supabase/migrations/`: the database (Supabase project "ADA HUB"). Already applied.
-  - Only active staff can read or write anything. Owners/admins alone change staff, settings and message wording.
-  - Parents reach exactly one form through `sign_get` / `sign_submit`, by its random token.
+  - Staff must be active and signed in, and the database checks each person's permissions (Settings → Staff access).
+  - Families and website visitors never read tables directly. They use set functions only: private links carry a random token, and the public booking pages have rate limits.
 - `supabase/functions/observations/`: a child's observations, read from EFC when staff open their profile, and new ones added there (never stored here). The EFC key needs the roles `observationsRead` and `observationsWrite`
-- `supabase/functions/efc/`: read-only bridge to EFC Aquila. The key is the Supabase secret `EFC_KEY`
-  (Edge Functions → Secrets); it never appears in the site or this repo. Only staff can call it; only owners/admins can pull.
-- Timed jobs (hold starts, back-soon texts, send-offs, exit surveys, pass check-ins, make-up reminders, status changes)
-  run from whichever staff device has the hub open, every 5 minutes. Each message has a unique key, so it is
-  only ever created once.
+- `supabase/functions/efc/`: bridge to EFC Aquila. It reads members, levels and bookings, and writes check-ins only when that is switched on.
+  The key is the Supabase secret `EFC_KEY` (Edge Functions → Secrets); it never appears in the site or this repo. Only staff can call it; pulling needs the EFC permission.
+- The other functions in `supabase/functions/`:
+  - `ghl`: texts, emails, the Inbox, family emails and calendars, through GHL (`GHL_TOKEN`)
+  - `pay`: Stripe card payments (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`)
+  - `ai`: Claude's wording, event, report card and workflow suggestions (`ANTHROPIC_API_KEY`). It never sends or saves anything itself
+  - `push`: phone alerts for staff
+  - `staff`: gives staff access to the GHL course
+  - `staff-pin`: mobile and PIN sign-in
+  - `art`: hands out event photos
+- Timed jobs: timers in the database run GHL messages and the Inbox, phone alerts, EFC sync, Sunday make-ups, trial follow-up and privacy tidying.
+  Holds, cancellations, class pass check-ins and the other automatic messages are still worked out on a staff device with the hub open, every 5 minutes.
+  Each message has a unique key, so it is only ever created once.
 
 ## Rules carried over from AMA OS
 - One owner per message: until a flow is switched to **Send**, the hub only records what it would send.
@@ -89,21 +97,20 @@ Parents sign at `/sign/?t=…` (no login; the link works once).
 2. **Supabase → Authentication → URL configuration:** set Site URL to the Hub address (`https://hub.ascendance-online.com`; also add `https://hub-4k3.pages.dev` to Redirect URLs)
    and add it to Redirect URLs, so the "email me a link" sign-in comes back to the hub.
 3. Sign in with the owner email, then add staff in **Settings → Staff access** with their mobile, and send each a link to choose a PIN (or they sign in with their email).
-4. Check **Settings → Membership plans**: only "1 class a week, $35" is known from the website; add the others.
-5. Replace the starter skills in **Settings → Skills** with the studio's level pathway.
-6. Read every message in **Automations**, approve the wording, and switch flows to Send one at a time.
-   There is no SMS/email provider connected yet: "Send" puts messages in Messages → Ready to send,
-   where staff open them on the studio phone or email and tap Mark sent.
-
+4. Check **Settings → Membership plans**. A new database starts with one plan only, so add the rest and keep the prices current.
+5. Check **Progress → Levels** and **Settings → Skills**. A new database starts with a short starter list: add the studio's own levels, then remove any starter skills you don't use.
+6. Read every message in **Texts & emails**. An owner approves the wording and switches messages on one at a time.
+   Messages go out through GHL once it is connected (step 8) and an owner turns on the master **Sending** switch.
+   Until then nothing sends by itself: staff can open a message in **Automatic messages → Ready to send** on the studio phone or email and tap Mark sent.
 7. **EFC:** add the `EFC_KEY` secret in Supabase, then Settings → EFC → Check connection, then Pull members.
-
-## Not built yet
-- Automatic SMS/email sending (connect a provider such as Twilio/Postmark through a Supabase edge function).
-- Payments and billing (the hub records plans and dates; it does not charge cards).
-- Birthday parties, uniform shop, demonstration (concert) planning, parent portal.
-
-8. **GoHighLevel (optional).** Create a private integration in GHL with the scopes *View Contacts*, *Edit Contacts* and *Edit Conversation Messages*. In Supabase go to **Edge Functions → Secrets** and add `GHL_TOKEN`. Then in the hub go to **Settings → GHL**, check the location ID, click *Check connection*, then *Pull contacts from GHL*. New enquiries that aren't in the hub yet get a *Book pass* button. To send through GHL: staff can text a family from its page, any ready message can be sent with *Send through GHL*, and with *Send messages through GHL* switched on, approved flows set to Send go out by themselves between 8am and 8pm. Messages GHL refuses land in Messages → Failed with the reason.
-9. **Inbox and family emails (GHL).** Once `GHL_TOKEN` works, a timer in Supabase (every 2 minutes) copies every GHL conversation into the **Inbox**: texts, emails, Facebook, Instagram and calls, with Open / Unread / Reply needed / Mine / Done boxes, team notes and replies sent through GHL (5-second undo, no emoji in texts). The same timer sends approved automatic messages (8am to 8pm, only with sending switched on) and works through **Family emails**: branded emails to chosen families, with a test send, scheduling, opens, clicks, unsubscribes (`/unsub/`) and resend to non-openers. Only the owner or an admin can send a family email.
+8. **GoHighLevel (optional).** Create a private integration in GHL with the scopes *View Contacts*, *Edit Contacts*, *View Conversations*, *View Conversation Messages*, *Edit Conversation Messages*, *View Users*, *View Calendars*, *View Calendar Events* and *Edit Calendar Events*. In Supabase go to **Edge Functions → Secrets** and add `GHL_TOKEN`. Then in the hub go to **Settings → GHL**, check the location ID, click *Check connection*, then *Pull contacts from GHL*. New enquiries that aren't in the hub yet get a *Book pass* button. To send through GHL: staff can text a family from its page, any ready message can be sent with *Send through GHL*, and with *Send messages through GHL* switched on, approved flows set to Send go out by themselves between 8am and 8pm. Messages GHL refuses land in Messages → Failed with the reason.
+9. **Inbox and family emails (GHL).** Once `GHL_TOKEN` works, a timer in Supabase (every 2 minutes) copies every GHL conversation into the **Inbox**: texts, emails, Facebook, Instagram and calls, with Open / Unread / Reply needed / Mine / Done boxes, team notes and replies sent through GHL (5-second undo, no emoji in texts). The same timer sends approved automatic messages (8am to 8pm, only with sending switched on) and works through **Family emails**: branded emails to chosen families, with a test send, scheduling, opens, clicks, unsubscribes (`/unsub/`) and resend to non-openers. Only an owner can send a family email. Managers can prepare one.
 
    **Branded email template.** New family emails start from a ready-made Ascendance email (newsletter, holiday workshops, showcase, welcome, closure) or a blank one. Each has the logo, a purple header, optional photo, star highlights, a key dates table, a pink button, a gold notice box and the studio footer with socials. Anything still in `[check: …]` blocks sending. **Copy HTML for GHL** copies the finished email with `{{contact.first_name}}`, ready to paste into a GHL email's code editor. A ready-to-paste copy is also in `site/email/ascendance-template.html`, with a picture in `site/email/preview.png`.
-10. **Install it.** The hub is an installable app (PWA). On a computer or Android phone, use *Install app* (bottom of the sidebar, or the card on My Day). On iPhone or iPad: Safari, Share, *Add to Home Screen*. It opens full screen, loads instantly, shows an offline notice without internet, offers updates when a new version is out, and shows unread Inbox conversations on the app icon where the device supports it. Bump `VERSION` in `site/sw.js` with each release.
+10. **Install it.** The hub is an installable app (PWA). On a computer or Android phone, use *Install app* (bottom of the sidebar, or the card on My Day). On iPhone or iPad: Safari, Share, *Add to Home Screen*. It opens full screen, loads instantly, shows an offline notice without internet, offers updates when a new version is out, and shows unread Inbox conversations on the app icon where the device supports it. `npm run build` sets `VERSION` in `site/sw.js`; the release steps are in `tests/README.md`.
+11. **Card payments (optional).** In Supabase go to **Edge Functions → Secrets** and add `STRIPE_SECRET_KEY`. In Stripe, add a webhook endpoint for the `pay` function that listens for `checkout.session.completed`, and save its signing secret as `STRIPE_WEBHOOK_SECRET`. Then an owner sets the class pass price and turns card payments on in **Settings → Payments**. While they are off, families pay at the studio.
+
+## Not built yet
+- Membership billing. The hub records plans and dates; weekly fees are still charged in EFC. Card payments cover event bookings and the 7-day class pass only.
+- Changing EFC for holds and cancellations. Staff still do this by hand, then tick it off in the hub.
+- Online payment for birthday parties and the shop. The hub records party deposits, sales and stock; it doesn't take the money.
