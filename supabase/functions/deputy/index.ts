@@ -1,8 +1,9 @@
 // Ascendance Hub: the roster's bridge to Deputy.
 //  - status: is it connected, and as whom.   - sync: staff names, areas, hourly rates, approved leave and times people can't work; and shifts published over there.
+//  - away: only the leave and times people can't work, for anyone who builds the roster; asked of Deputy at most every 10 minutes (1 just before submitting).
 //  - push: a week's approved shifts into Deputy, not published.   - publish: publish them in Deputy, then in the hub.
 // Secrets (Supabase, Edge Functions, Secrets): DEPUTY_HOST, such as yourstudio.au.deputy.com, and DEPUTY_TOKEN. Never in the site or this repository.
-// Only someone who may review the roster can call it. Hourly rates go straight into staff_pay, which only people with roster.money can read, and are never sent back or logged.
+// Only someone who may review the roster can call the rest. Hourly rates go straight into staff_pay, which only people with roster.money can read, and are never sent back or logged.
 import { createClient, SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -34,6 +35,29 @@ const local = (ms: number) => { const p = Object.fromEntries(parts.formatToParts
 const unix = (date: string, time: string) => { const want = Date.parse(`${date}T${time.slice(0, 5)}:00Z`); let t = want; for (let i = 0; i < 2; i++) { const l = local(t); t += want - Date.parse(`${l.date}T${l.time}:00Z`); } return t / 1000; };
 const plus = (d: string, n: number) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 
+/** Approved leave and times people can't work, from this week for 10 weeks, one row a day. New rows go in before old ones go, so there is never a moment with none. */
+async function leave(db: SupabaseClient, link: Map<number, string>) {
+  const today = local(Date.now()).date, from = plus(today, -7), to = plus(today, 70), a0 = unix(from, "00:00"), a1 = unix(to, "23:59"), away: Row[] = [], seen = new Date().toISOString();
+  const days = (id: string, kind: string, emp: unknown, start: number, end: number, whole: boolean) => {
+    const who = link.get(Number(emp)); if (!who || !(end > start)) return; const a = local(start * 1000), b = local(end * 1000 - 1000);
+    for (let d = a.date < from ? from : a.date, n = 0; d <= b.date && d <= to && n < 120; d = plus(d, 1), n++) { const st = whole || d > a.date || a.time === "00:00" ? null : a.time, en = whole || d < b.date || b.time === "23:59" || b.time === "23:58" ? null : local(end * 1000).time; away.push({ id: `${id}-${d}`, staff_id: who, date: d, kind, seen, start_time: st === null && en === null ? null : st ?? "00:00", end_time: st === null && en === null ? null : en ?? "23:59" }); }
+  };
+  // Leave: 1 approved, 4 dates approved, 5 pay approved (0 is waiting, 2 declined, 3 cancelled)
+  for (const l of await all("Leave", { s1: { field: "DateEnd", type: "ge", data: from } })) if ([1, 4, 5].includes(Number(l.Status))) {
+    const part = l.AllDay === false && Number(l.End) > Number(l.Start), a = s(l.DateStart).slice(0, 10), b = s(l.DateEnd).slice(0, 10);
+    if (part) days("l" + l.Id, "leave", l.Employee, Number(l.Start), Number(l.End), false); else if (a && b) days("l" + l.Id, "leave", l.Employee, unix(a, "00:00"), unix(b, "23:59"), true);
+  }
+  for (const u of await all("EmployeeAvailability", { s1: { field: "StartTime", type: "le", data: a1 }, s2: { field: "EndTime", type: "ge", data: a0 } })) days("u" + u.Id, "unavailable", u.Employee, Number(u.StartTime), Number(u.EndTime), false);
+  for (let i = 0; i < away.length; i += 500) await must(db.from("deputy_away").upsert(away.slice(i, i + 500)));
+  await must(db.from("deputy_away").delete().lt("seen", seen)); await must(db.from("settings").upsert({ key: "roster_away", value: { at: seen } }));
+  return away.length;
+}
+async function fresh(db: SupabaseClient, soon: boolean) {
+  const at = Date.parse(s(((await must(db.from("settings").select("value").eq("key", "roster_away").maybeSingle())) as Row | null)?.value?.at)) || 0; if (Date.now() - at < (soon ? 1 : 10) * 6e4) return { ok: true, new: false };
+  const ppl = (await must(db.from("deputy_people").select("deputy_id, staff_id").not("staff_id", "is", null))) as Row[]; if (!ppl.length) return { ok: true, new: false };
+  await leave(db, new Map(ppl.map((p) => [Number(p.deputy_id), s(p.staff_id)]))); return { ok: true, new: true };
+}
+
 async function sync(db: SupabaseClient, user: SupabaseClient) {
   const staff = (await must(db.from("staff").select("id, name, email, mobile").eq("on_roster", true))) as Row[];
   const [emps, units] = [await all("Employee"), await all("OperationalUnit")];
@@ -47,16 +71,7 @@ async function sync(db: SupabaseClient, user: SupabaseClient) {
   });
   if (rows.length) await must(db.from("deputy_people").upsert(rows));
   const link = new Map(rows.filter((r) => r.staff_id).map((r) => [Number(r.deputy_id), r.staff_id as string]));
-  // leave (approved only) and unavailability, from this week for 10 weeks, one row a day
-  const today = local(Date.now()).date, from = plus(today, -7), to = plus(today, 70), a0 = unix(from, "00:00"), a1 = unix(to, "23:59"), away: Row[] = [];
-  const days = (id: string, kind: string, emp: unknown, start: number, end: number, whole: boolean) => {
-    const who = link.get(Number(emp)); if (!who || !(end > start)) return; const a = local(start * 1000), b = local(end * 1000 - 1000);
-    for (let d = a.date, n = 0; d <= b.date && n < 120; d = plus(d, 1), n++) if (d >= from && d <= to) { const st = whole || d > a.date ? null : a.time, en = whole || d < b.date ? null : local(end * 1000).time; away.push({ id: `${id}-${d}`, staff_id: who, date: d, kind, start_time: st === null && en === null ? null : st ?? "00:00", end_time: st === null && en === null ? null : en === null || en === "00:00" ? "23:59" : en }); }
-  };
-  const span = (a: string, b: string) => ({ s1: { field: a, type: "le", data: a1 }, s2: { field: b, type: "ge", data: a0 } });
-  for (const l of await all("Leave", span("Start", "End"))) if (Number(l.Status) === 1) days("l" + l.Id, "leave", l.Employee, l.Start, l.End, l.AllDay !== false);
-  for (const u of await all("EmployeeAvailability", span("StartTime", "EndTime"))) days("u" + u.Id, "unavailable", u.Employee, u.StartTime, u.EndTime, false);
-  await must(db.from("deputy_away").delete().neq("id", "")); for (let i = 0; i < away.length; i += 500) await must(db.from("deputy_away").insert(away.slice(i, i + 500)));
+  const away = await leave(db, link);
   // approved here, then published in Deputy itself: published here too
   const wait = (await must(db.from("shifts").select("id, deputy_id").eq("status", "approved").is("replaces", null).not("deputy_id", "is", null))) as Row[];
   if (wait.length) { const live = new Set((await all("Roster", { s1: { field: "Id", type: "in", data: wait.map((x) => x.deputy_id) } })).filter((r) => r.Published).map((r) => Number(r.Id))), ids = wait.filter((x) => live.has(Number(x.deputy_id))).map((x) => x.id); if (ids.length) await must(user.rpc("roster_publish", { p_ids: ids })); }
@@ -65,7 +80,7 @@ async function sync(db: SupabaseClient, user: SupabaseClient) {
   await must(db.from("settings").upsert({ key: "roster", value: { ...had, areas, area_class: keep(had.area_class), area_other: keep(had.area_other), synced_at: now } }));
   // last, so that a key that may not see pay still brings in everything else
   let rates = 0, pay_error = false; try { rates = await pay(db, link); } catch (e) { pay_error = true; console.log("deputy pay " + s((e as Error).message).slice(0, 120)); }
-  return { ok: true, people: rows.filter((r) => r.active).length, areas: areas.length, away: away.length, rates, pay_error };
+  return { ok: true, people: rows.filter((r) => r.active).length, areas: areas.length, away, rates, pay_error };
 }
 
 /** Each linked person's ordinary hourly rate, from Deputy into staff_pay. Their agreement's own rate if it has one, otherwise the base rate of the pay rate it uses. */
@@ -129,12 +144,14 @@ async function send(db: SupabaseClient, user: SupabaseClient, week: string, live
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const url = Deno.env.get("SUPABASE_URL")!, user = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
-  const { data: may } = await user.rpc("can_do", { p_do: "roster.review", p_level: "write" }); if (may !== true) return json({ error: "Your permissions don't include Deputy." }, 403);
-  const db = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!), body = (await req.json().catch(() => ({}))) as Row;
+  const body = (await req.json().catch(() => ({}))) as Row, can = async (p_do: string) => (await user.rpc("can_do", { p_do, p_level: "write" })).data === true;
+  if (!(await can("roster.review")) && !(body.act === "away" && ((await can("roster.shifts")) || (await can("roster.submit"))))) return json({ error: "Your permissions don't include Deputy." }, 403);
+  const db = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   try {
     if (!TOKEN || !HOST) return json({ ok: true, connected: false });
     if (!good) return json({ ok: true, connected: false, error: "DEPUTY_HOST should look like yourstudio.au.deputy.com." });
     if (body.act === "status") { try { const me = await dep("/me"); return json({ ok: true, connected: true, as: s(me?.Name) }); } catch (e) { return json({ ok: true, connected: false, error: (e as Error).message }); } }
+    if (body.act === "away") return json(await fresh(db, body.soon === true));
     if (body.act === "sync") return json(await sync(db, user));
     if (body.act === "push" || body.act === "publish") { if (!/^\d{4}-\d\d-\d\d$/.test(s(body.week))) return json({ error: "Which week?" }, 400); return json(await send(db, user, body.week, body.act === "publish")); }
     return json({ error: "Unknown request." }, 400);
