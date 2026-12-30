@@ -559,3 +559,8 @@ div.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink-
 #rpFam .wk{background:var(--brand);border-color:var(--brand)!important;color:var(--brand-ink)}#rpFam .td{background:var(--panel-2)}
 #rpFam .how{display:flex;flex-wrap:wrap;gap:12px 24px;margin:28px 0 0;padding:0;list-style:none;counter-reset:n}#rpFam .how li{counter-increment:n;display:flex;gap:8px;align-items:center}#rpFam .how li::before{content:counter(n);display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--brand-soft);color:var(--brand-2);font-weight:700;font-size:13px}
 .rp [hidden]{display:none!important}
+
+/* a class pass's week, for staff: a column a day, or a row a day on a phone */
+.pwk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:8px}.pwk-d h4{margin:0 0 8px;font-size:14px;font-weight:600}.pwk-d>div{display:grid;gap:8px}.pwk-d p{margin:0}.pwk-c{display:block;width:100%;padding:8px;border:1px solid var(--line-2);border-radius:10px;background:var(--panel);color:var(--ink);font:inherit;font-size:14px;line-height:1.35;text-align:left}.pwk-c b{display:block;font-weight:600;overflow-wrap:anywhere}.pwk-c span,.pwk-c small{display:block}.pwk-c small{font-size:13px;color:var(--brand-2);font-weight:600}
+button.pwk-c{cursor:pointer}button.pwk-c:hover{border-color:var(--brand)}.pwk-c.on{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}.pwk-c.on small{color:inherit}.pwk-c.no{background:none;border-color:var(--line);color:var(--ink-3)}.pwk-c.no small{color:inherit;font-weight:400}.pwk-c[aria-busy]{opacity:.6}
+@media (max-width:760px){.pwk{grid-template-columns:minmax(0,1fr);gap:16px}.pwk-d>div{grid-template-columns:repeat(2,minmax(0,1fr))}}
