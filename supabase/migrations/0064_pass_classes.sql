@@ -109,7 +109,8 @@ begin
   if new.kind = 'pass' then
     update trials set plan_token = coalesce(new.plan_token, plan_token) where id = new.trial_id;
     update pass_picks p set trial_id = new.trial_id, request_id = null where p.request_id = new.id and not exists (select 1 from pass_picks q where q.trial_id = new.trial_id and q.class_id = p.class_id and q.date = p.date);
-    perform pass_trim(new.trial_id); end if;
+    perform pass_trim(new.trial_id);
+    update outbox set family_id = new.family_id where related = 'pass_pick:' || new.plan_token and family_id is null; end if;
   return null;
 end $$;
 create trigger pass_linked after update of trial_id on public.pass_requests for each row when (new.trial_id is not null and old.trial_id is distinct from new.trial_id) execute function public.pass_linked();
@@ -139,5 +140,33 @@ do $$ declare d text := pg_get_functiondef('public.ghl_cal_due(integer)'::regpro
   ), w as ($r$);
   if n = d then raise exception 'ghl_cal_due: place not found'; end if; execute n; end $$;
 
--- the welcome text gives them the link (only if nobody has changed its words)
-update public.automations set body = replace(body, 'First class: {first_class}. Wear', 'First class: {first_class}. Pick your other classes: {pass_link} Wear') where key = 'pass_welcome' and body like '%First class: {first_class}. Wear%' and body not like '%{pass_link}%';
+-- a text with their link: sent the moment the card payment comes in, or when staff book the pass if it wasn't paid online. One per booking. Record only until an owner approves it
+insert into public.automations (key, flow, name, description, channel, audience, subject, body, sort, marketing) values
+('pass_pick', 'pass', 'Class pass: book your other classes', 'Sent as soon as a class pass is paid for online, or when staff book the pass if it was not.', 'sms', 'family', null,
+ 'Hi {parent}, {students}''s 7-day class pass is ready! Book in your other trial classes here: {pass_link} Come to as many as you like in the 7 days, and change them any time with the same link.', 12, false) on conflict (key) do nothing;
+
+create or replace function private.pass_text(p_ref text) returns void language plpgsql security definer set search_path = public as $$
+declare a automations; r record; hub text; txt text; k text; v text;
+begin
+  select * into a from automations where key = 'pass_pick' and mode <> 'off'; if a.key is null then return; end if;
+  select min(parent_first) pf, min(parent_last) pl, min(mobile) mob, min(email) em, (array_agg(family_id))[1] fam, min(plan_token) tok, array_agg(child_first order by created_at, child_first) kids into r
+    from pass_requests where pay_ref = p_ref and kind = 'pass' and pay_status = 'paid' and not wait and status in ('new', 'booked') and plan_token is not null;
+  if r.tok is null then return; end if;
+  select rtrim(coalesce(nullif((select value ->> 'hub_url' from settings where key = 'ghl'), ''), 'https://hub.ascendance-online.com'), '/') into hub;
+  txt := a.body;
+  for k, v in select * from (values ('pass_link', hub || '/pass/?t=' || r.tok), ('parent', r.pf), ('students', case when cardinality(r.kids) > 1 then array_to_string(r.kids[1:cardinality(r.kids) - 1], ', ') || ' and ' || r.kids[cardinality(r.kids)] else r.kids[1] end),
+    ('studio', studio_public() ->> 'name'), ('phone', studio_public() ->> 'phone')) x(a, b) loop txt := replace(txt, '{' || k || '}', coalesce(v, '')); end loop;
+  insert into outbox (automation, family_id, channel, to_name, to_addr, subject, body, status, related)
+    values (a.key, r.fam, a.channel, concat_ws(' ', r.pf, r.pl), case a.channel when 'sms' then r.mob else r.em end, a.subject, txt, case when a.mode = 'send' then 'queued' else 'recorded' end, 'pass_pick:' || r.tok) on conflict do nothing;
+end $$;
+revoke all on function private.pass_text(text) from public, anon, authenticated;
+do $$ declare d text := pg_get_functiondef('public.pass_paid(text, text, bigint)'::regprocedure); n text; begin
+  n := replace(d, 'get diagnostics n = row_count; return n;', 'get diagnostics n = row_count;
+    begin perform private.pass_text(p_ref); exception when others then raise warning ''pass text: %'', sqlerrm; end; -- a text that fails never loses the payment
+    return n;'); if n = d then raise exception 'pass_paid: place not found'; end if; execute n; end $$;
+
+-- back from Stripe in another browser: the page can still open their classes, for two hours after paying (after that they use the link we text)
+create or replace function public.pass_paid_link(p_ref text) returns text language sql stable security definer set search_path = public as $$
+  select min(plan_token) from pass_requests where pay_ref = upper(p_ref) and length(p_ref) = 12 and kind = 'pass' and pay_status = 'paid' and not wait and paid_at > now() - interval '2 hours'
+$$;
+revoke all on function public.pass_paid_link(text) from public; grant execute on function public.pass_paid_link(text) to anon, authenticated;
