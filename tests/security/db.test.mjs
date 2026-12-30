@@ -55,7 +55,7 @@ const KEYS = PERMS.flatMap(([a, , xs]) => xs.map(([k, , boxes, d]) => [a + '.' +
 test('the list on screen and the list in the database are the same', async () => { const db = JSON.parse((await psql('select perm_defaults()')).out); assert.deepEqual(db, Object.fromEntries(KEYS.map(([k, , d]) => [k, d]))); for (const [k, b, d] of KEYS) for (const c of d) assert.ok(c === '-' || b.includes(c), `${k} starts with ${c} but has no switch for it`); });
 test('every action the database and the server functions ask about is on the list', async () => {
   const src = (await psql(`select string_agg(coalesce(qual,'') || coalesce(with_check,''), ' ') from pg_policies`)).out + (await psql(`select string_agg(prosrc, ' ') from pg_proc p join pg_namespace n on n.oid = pronamespace where nspname = 'public'`)).out;
-  const fns = ['ghl', 'efc', 'ai', 'staff', 'observations'].map(f => readFileSync(new URL(`../../supabase/functions/${f}/index.ts`, import.meta.url), 'utf8')).join('\n');
+  const fns = ['ghl', 'efc', 'ai', 'staff', 'observations', 'deputy'].map(f => readFileSync(new URL(`../../supabase/functions/${f}/index.ts`, import.meta.url), 'utf8')).join('\n');
   const known = new Map(KEYS.map(([k, b]) => [k, b])), used = [...src.matchAll(/'([a-z]+\.[a-z_]+):(read|write)'/g), ...src.matchAll(/can_do\('([a-z]+\.[a-z_]+)'(?:::text)?, '(read|write)'/g), ...fns.matchAll(/may\("([a-z.]+)", "(read|write)"/g), ...fns.matchAll(/p_do: "([a-z.]+)", p_level: "(read|write)"/g)];
   assert.ok(used.length > 150); for (const [, k, l] of used) { assert.ok(known.has(k), 'unknown action ' + k); if (l === 'write') assert.ok(known.get(k).includes('w'), k + ' has no Write switch'); } });
 test('each action works at its own level: none, read, write', async () => {

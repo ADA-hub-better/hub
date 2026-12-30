@@ -100,6 +100,12 @@ async function tick(db: SupabaseClient, studio: Row) {
   for (const e of (ew ?? []) as Row[]) if (once("evp-" + e.id)) alerts.push({ title: "New event to approve", body: `${s(e.name)}: the page, texts, email and flyer are ready to look at`, url: "#/eventpack/" + e.id, who: "owners", tag: "appr-" + e.id });
   const { data: pw } = await db.from("print_requests").select("id, title").eq("status", "requested");
   for (const x of (pw ?? []) as Row[]) if (once("pr-" + x.id)) alerts.push({ title: "Print request", body: cut(s(x.title), 140), url: "#/prints", who: "owners", tag: "appr-" + x.id });
+  const { data: ro } = await db.from("shifts").select("date").eq("status", "review");
+  if (ro?.length) { // one alert each time a week is submitted, to the person who reviews the roster (or the owners)
+    const { data: rs } = await db.from("settings").select("value").eq("key", "roster").maybeSingle(), boss = s((rs?.value as Row | null)?.reviewer);
+    const { data: weeks } = await db.from("roster_weeks").select("week, submitted_at").is("decision", null).not("submitted_at", "is", null);
+    for (const w of (weeks ?? []) as Row[]) { const last = new Date(Date.parse(s(w.week)) + 6 * 864e5).toISOString().slice(0, 10); if (ro.some((x) => s(x.date) >= s(w.week) && s(x.date) <= last) && once("ros-" + w.week + "-" + w.submitted_at)) alerts.push({ title: "Roster to review", body: `Week of ${new Date(s(w.week)).toLocaleDateString("en-AU", { day: "numeric", month: "long", timeZone: "UTC" })}`, url: "#/roster/" + w.week, who: boss ? "staff" : "owners", to: [boss], tag: "ros-" + w.week }); }
+  }
   // teachers asking to run an event or teach a routine: to the person an owner picked on the Ideas screen, or everyone who can approve. A new answer counts as new.
   const { data: iw } = await db.from("ideas").select("id, kind, title, talk").eq("status", "sent");
   if (iw?.length) { const { data: it } = await db.from("settings").select("value").eq("key", "ideas").maybeSingle(), to = s((it?.value as Row)?.to);
