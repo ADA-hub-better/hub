@@ -622,7 +622,7 @@ function ttClass(c, d, shut) {
   const reg = regularCount(c.id), n = shut ? 0 : roster(c.id, d).length, cap = c.capacity || 1;
   const marks = shut || d > today() ? [] : S.attendance.filter(a => a.class_id === c.id && a.date === d), here = marks.filter(a => a.status !== 'absent').length;
   const nums = shut ? 'Closed' : `${n}/${c.capacity} booked${n !== reg ? ` · ${reg} regular${reg === 1 ? '' : 's'}` : ''}${marks.length ? ` · ${here} here` : ''}`;
-  return `<button class="cls ${shut ? 'shut' : ''}" style="--c:${esc(progOf(c).colour)}" data-act="class-open" data-id="${c.id}" data-d="${d}"><div class="n">${esc(c.name)}</div><div class="m">${fmtT(c.start_time)}–${fmtT(c.end_time)} · ${esc((S._age[c.age_group] || {}).name)}</div><div class="m">${nums}${c.teacher_id ? ' · ' + esc((S._staff[c.teacher_id] || {}).name || '') : ''}</div>${shut ? '' : `<div class="fill ${n >= c.capacity ? 'full' : ''}"><i style="width:${Math.min(100, Math.round(100 * n / cap))}%"></i></div>`}</button>`;
+  return `<button class="cls ${shut ? 'shut' : ''}" style="--c:${esc(progOf(c).colour)}" data-act="class-open" data-id="${c.id}" data-d="${d}"><div class="n">${esc(c.name)}</div><div class="m">${fmtT(c.start_time)}–${fmtT(c.end_time)} · ${esc((S._age[c.age_group] || {}).name)}</div><div class="m">${nums}${takes(c, d) ? ' · ' + esc(takes(c, d)) : ''}</div>${shut ? '' : `<div class="fill ${n >= c.capacity ? 'full' : ''}"><i style="width:${Math.min(100, Math.round(100 * n / cap))}%"></i></div>`}</button>`;
 }
 SCREENS.timetable = () => {
   const ag = UI.ttAge || 'all-groups', ds = UI.ttDisc || 'all';
@@ -647,7 +647,7 @@ SCREENS.class = (id, d) => {
   const rs = roster(c.id, d), att = Object.fromEntries(S.attendance.filter(a => a.class_id === c.id && a.date === d).map(a => [a.student_id, a]));
   const present = rs.filter(r => att[r.s.id] && att[r.s.id].status !== 'absent').length;
   const onHold = S.enrolments.filter(e => e.class_id === c.id && (!e.end_date || e.end_date >= d)).map(e => S._students[e.student_id]).filter(s => s && holdOn(s.id, d));
-  return head(esc(c.name), `${DAYS[c.day]} ${fmtT(c.start_time)}–${fmtT(c.end_time)} · ${esc((S._age[c.age_group] || {}).name)} (${esc((S._age[c.age_group] || {}).label)})${c.teacher_id ? ' · ' + esc((S._staff[c.teacher_id] || {}).name) : ''}`,
+  return head(esc(c.name), `${DAYS[c.day]} ${fmtT(c.start_time)}–${fmtT(c.end_time)} · ${esc((S._age[c.age_group] || {}).name)} (${esc((S._age[c.age_group] || {}).label)})${takes(c, d) ? ' · ' + esc(takes(c, d)) : ''}`,
     `${backBtn()}<a class="btn" data-swap href="#/class/${c.id}/${addDays(d, -7)}">‹ ${fmtD(addDays(d, -7))}</a><span class="b">${fmtLong(d)}</span><a class="btn" data-swap href="#/class/${c.id}/${addDays(d, 7)}">${fmtD(addDays(d, 7))} ›</a>`) +
     (shutC ? `<div class="card" style="margin-bottom:12px"><b>No class this day.</b> ${closedNote(shutC)}.</div>` : '') +
   `<div class="grid two"><section class="card roll"><div class="row between"><h2>Roll · ${present} of ${rs.length} here</h2><div class="row"><button class="btn sm" data-act="roll-all" data-id="${c.id}" data-d="${d}">Mark the rest here</button>${may('progress.stars') && rs.length ? `<a class="btn sm" href="#/progress/t/${c.id}">${icon('progress')} Tick off skills</a>` : ''}${canOpen('learn') ? `<a class="btn sm" href="#/learn/c/${c.id}">${icon('learn')} Lesson plans</a>` : ''}<button class="btn sm" data-act="roll-add" data-id="${c.id}" data-d="${d}">Add a student</button><button class="btn sm" data-act="inc-new" data-c="${c.id}">${icon('incidents')} Incident</button></div></div>
@@ -2507,9 +2507,21 @@ function navList() {
   return out.filter((x, i) => x[0] !== 'hd' || (out[i + 1] && out[i + 1][0] !== 'hd'));
 }
 const mobNav = () => (isTeacher() ? ['today', 'timetable', 'progress', 'incidents'] : MOBILE_NAV).filter(canOpen);
+// Who takes a class comes from the published roster (shifts.class_ids, 0072): the person rostered that day, so covers and swaps show by
+// themselves. A week with no classes rostered yet uses the usual teacher set on the class. (Other statuses, and waiting changes, are not shown to staff.)
+const clsShifts = (from, to) => (S.shifts || []).filter(x => x.date >= from && x.date <= to && (x.status || 'published') === 'published' && !x.replaces && (x.class_ids || []).length);
+const clsWeek = d => { const m = dow(d) === 6 ? addDays(d, 1) : addDays(d, -dow(d)); return [0, 1, 2, 3, 4, 5].map(i => addDays(m, i)); }; // on a Sunday, the week ahead
+/** Names of whoever takes this class on this day. */
+const takes = (c, d) => { const w = clsWeek(d), on = clsShifts(w[0], w[5]), ids = on.length ? uniq(on.filter(x => x.date === d && x.class_ids.includes(c.id)).map(x => x.staff_id)) : c.teacher_id ? [c.teacher_id] : []; return ids.map(i => (S._staff[i] || {}).name).filter(Boolean).join(', '); };
+/** My classes in the week of d: { by: 'roster', 'usual' or '' (none of mine), rostered: is anyone on classes that week, on(day): my classes that day }. */
+function myWeek(d) {
+  const w = clsWeek(d), all = clsShifts(w[0], w[5]), mine = all.filter(x => x.staff_id === S.me.id), by = mine.length ? 'roster' : !all.length && S.classes.some(c => c.active && c.teacher_id === S.me.id) ? 'usual' : '';
+  const on = day => S.classes.filter(c => c.active && c.day === dow(day) && !closedOn(day) && (by === 'roster' ? mine.some(x => x.date === day && x.class_ids.includes(c.id)) : by === 'usual' && c.teacher_id === S.me.id)).sort((a, b) => a.start_time.localeCompare(b.start_time));
+  return { by, rostered: !!all.length, days: w, on };
+}
 function teacherDay() {
-  const t = today(), d = dow(t), mineAll = S.classes.filter(c => c.active && c.teacher_id === S.me.id);
-  const todays = d < 6 && !closedOn(t) ? (mineAll.length ? mineAll : S.classes.filter(c => c.active)).filter(c => c.day === d) : [];
+  const t = today(), d = dow(t), my = myWeek(t), mineAll = uniq(my.days.flatMap(my.on));
+  const todays = d < 6 && !closedOn(t) ? (my.by ? my.on(t) : S.classes.filter(c => c.active && c.day === d)) : [];
   const now = nowHM(), greet = new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening';
   const clsCard = c => {
     const rs = roster(c.id, t), att = S.attendance.filter(a => a.class_id === c.id && a.date === t && a.status !== 'absent').length;
@@ -2519,13 +2531,13 @@ function teacherDay() {
     return `<div class="item td-c${past ? ' past' : ''}"><span class="bar" style="background:${esc(progOf(c).colour)}"></span><div class="grow"><a class="t" href="#/class/${c.id}/${t}">${fmtT(c.start_time)} ${esc(c.name)}</a><div class="s">${esc((S._age[c.age_group] || {}).name || '')} · ${att ? `${att} of ${rs.length} here` : `${rs.length} booked`}</div>${flags.length ? `<div class="s td-f">${flags.join(' ')}</div>` : ''}</div>
       <div class="td-go"><a class="btn sm ${past ? '' : 'pri'}" href="#/class/${c.id}/${t}">Roll</a>${canOpen('learn') ? `<a class="btn sm" href="#/learn/c/${c.id}">Lesson plans</a>` : ''}</div></div>`;
   };
-  const week = mineAll.length ? DAYS.slice(0, 6).map((dn, i) => [dn, mineAll.filter(c => c.day === i)]).filter(x => x[1].length) : [];
+  const week = my.days.map(x => [x, my.on(x)]).filter(x => x[1].length);
   const bdays = S.students.filter(s => s.dob && s.status !== 'past' && [0, 1, 2, 3, 4, 5, 6].some(i => addDays(t, i).slice(5) === s.dob.slice(5)) && (!mineAll.length || activeEnrol(s.id).some(e => mineAll.some(c => c.id === e.class_id))));
   return head(`${greet}, ${esc(S.me.name.split(' ')[0])}`, fmtLong(t), `<a class="btn" href="#/kiosk">${icon('kiosk')} Check-in kiosk</a><button class="btn pri" data-act="inc-new">${icon('incidents')} Report an incident</button>`) +
     shiftCard() +
-    `<div class="grid two" style="align-items:start"><div class="stack"><section class="card"><h2>${mineAll.length ? 'Your classes today' : 'Today\'s classes'}</h2>${todays.length ? `<div class="list">${todays.map(clsCard).join('')}</div>` : `<p class="empty">${d < 6 ? 'No classes for you today.' : 'No classes today. The studio runs Monday to Saturday.'}</p>`}
-      ${mineAll.length ? '' : '<p class="muted small">No classes are set to you yet, so this shows them all. The owner can set the teacher on each class in Settings, Classes.</p>'}</section>${checkCard()}</div>
-    <div class="stack">${week.length ? `<section class="card"><h2>Your week</h2><div class="list">${week.map(([dn, cs]) => `<div class="td-day${dn === DAYS[d] ? ' on' : ''}"><b>${dn}</b><div>${cs.map(c => `<a href="#/class/${c.id}"><span>${fmtT(c.start_time)}</span> ${esc(c.name)}</a>`).join('')}</div></div>`).join('')}</div></section>` : ''}
+    `<div class="grid two" style="align-items:start"><div class="stack"><section class="card"><h2>${my.by ? 'Your classes today' : 'Today\'s classes'}</h2>${todays.length ? `<div class="list">${todays.map(clsCard).join('')}</div>` : `<p class="empty">${d < 6 ? 'No classes for you today.' : 'No classes today. The studio runs Monday to Saturday.'}</p>`}
+      ${my.by ? '' : `<p class="muted small">${my.rostered ? 'You aren\'t rostered on a class this week, so this shows them all.' : 'The roster for this week isn\'t out yet, so this shows every class.'}</p>`}</section>${checkCard()}</div>
+    <div class="stack">${week.length ? `<section class="card"><h2>${d === 6 ? 'Your week ahead' : 'Your week'}</h2><div class="list">${week.map(([x, cs]) => `<div class="td-day${x === t ? ' on' : ''}"><b>${DAYS[dow(x)]}</b><div>${cs.map(c => `<a href="#/class/${c.id}/${x}"><span>${fmtT(c.start_time)}</span> ${esc(c.name)}</a>`).join('')}</div></div>`).join('')}</div></section>` : ''}
       ${bdays.length ? `<section class="card"><h2>Birthdays this week</h2><div class="list">${bdays.map(s => `<div class="item">${avS(s)}<div class="grow"><div class="t">${esc(sname(s))}</div><div class="s">${fmtD(today().slice(0, 4) + s.dob.slice(4))}</div></div></div>`).join('')}</div></section>` : ''}
       <section class="card"><h2>Quick links</h2><div class="row">${[['learn', 'Lessons'], ['progress', 'Tick off skills'], ['events', 'Shows & exams']].filter(x => canOpen(x[0])).map(([k, n]) => `<a class="btn" href="#/${k}">${icon(k)} ${n}</a>`).join('')}</div></section></div></div>`;
 }
@@ -4401,7 +4413,7 @@ function tickFold(id, title, sub, n, of, body) {
 const tickChild = (s, p, ks, has, sub) => tickFold(s.id + '-' + (pageFor(p, curLevel(s.id, p)) || {}).id, esc(sname(s)), sub || '', doneOf(s.id, ks, has), ks.length, () => (ks.length ? tickList(s, ks, has) : `<p class="muted small" style="margin:8px 0">No skills on this level yet.${may('progress.levels') ? ' Open the level to add them.' : ''}</p>`) + `<div class="row tkf-end">${moveBit(s, p)}<a class="btn sm" href="#/progress/s/${s.id}">All ${esc(s.first)}'s levels</a></div>`);
 /** Tick off: pick the class, tap a child, tap what they can do. */
 function tickScreen(id) {
-  const day = S.classes.filter(c => c.active && c.day === dow(today())).sort((a, b) => a.start_time.localeCompare(b.start_time)), now = new Date().toTimeString().slice(0, 5), mine = day.filter(c => c.teacher_id === S.me.id), pick = l => l.find(c => c.end_time.slice(0, 5) >= now) || l[l.length - 1];
+  const day = S.classes.filter(c => c.active && c.day === dow(today())).sort((a, b) => a.start_time.localeCompare(b.start_time)), now = new Date().toTimeString().slice(0, 5), mine = myWeek(today()).on(today()), pick = l => l.find(c => c.end_time.slice(0, 5) >= now) || l[l.length - 1];
   const c = cls(id || UI.tkClass) || pick(mine.length ? mine : day) || S.classes.find(c => c.active); if (!c) return head('Progress', '') + progTabs('tick') + `<div class="card"><p class="empty">No classes yet.</p></div>`;
   UI.tkClass = c.id; const nm = (progOf(c).name || '').toLowerCase(), has = starSet();
   const rows = roster(c.id, nextDate(c.day)).map(r => r.s).sort((a, b) => a.first.localeCompare(b.first)).map(s => { const all = stuLevels(s), fit = all.filter(x => nm && x.p.toLowerCase().includes(nm)), ls = fit.length ? fit : all;
@@ -4826,11 +4838,11 @@ function lnHome() {
     (q || todo ? (found.length ? `<p class="muted small" role="status">${lnN(found.length)}${found.length > 60 ? ', showing the first 60' : ''}</p>${lnShow(found.slice(0, 60), name)}` : `<div class="card"><p class="empty" role="status">${q ? `Nothing found for "${esc(UI.lnQ)}".` : 'Every lesson has its video.'}</p></div>`)
       : lnSubs(null).length ? lnToday() + lnRecent(name) + lnStyles() : `<div class="card">${emptyCard('learn', 'No lessons yet', own ? 'Add a section to start.' : 'Lessons show here once they are added.')}</div>`);
 }
-// your classes today (or, until classes have their teachers, the next few), each with its lesson plans
+// the classes you're rostered on today (or, if you're on none this week, the next few), each with its lesson plans
 function lnToday() {
   if (!canOpen('class')) return '';
   const t = today(), d = dow(t), all = d < 6 && !closedOn(t) ? S.classes.filter(c => c.active && c.day === d).sort((a, b) => a.start_time.localeCompare(b.start_time)) : [];
-  const mine = S.classes.some(c => c.active && c.teacher_id === S.me.id), cs = mine ? all.filter(c => c.teacher_id === S.me.id) : all.filter(c => c.end_time.slice(0, 5) > nowHM()).slice(0, 4); if (!cs.length) return '';
+  const my = myWeek(t), mine = my.by, cs = mine ? my.on(t) : all.filter(c => c.end_time.slice(0, 5) > nowHM()).slice(0, 4); if (!cs.length) return '';
   return `<section class="card ln-now"><h2>${mine ? 'Your classes today' : 'Next classes'}</h2><div class="list">${cs.map(c => { const s = lnFor(c); return `<div class="item"><span class="bar" style="background:${esc(progOf(c).colour)}"></span><div class="grow"><div class="t">${fmtT(c.start_time)} ${esc(c.name)}</div><div class="s">${esc((S._age[c.age_group] || {}).name || '')}</div></div><a class="btn sm" href="#/class/${c.id}/${t}">Roll</a>${s ? `<a class="btn sm" href="#/learn/c/${c.id}">Lesson plans</a>` : ''}</div>`; }).join('')}</div></section>`;
 }
 function lnRecent(name) {
