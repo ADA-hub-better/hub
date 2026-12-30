@@ -141,12 +141,15 @@ const ROLE_NAMES = { admin: 'Manager', desk: 'Front desk', teacher: 'Teacher' };
 // each of these shows or sets a price, so it needs See prices too (perm_needs_prices in the database is the same list)
 const NEEDS_PRICES = ['memberships.changes', 'passes.joining', 'recommend.plans', 'settings.plans', 'shop.products', 'events.build'];
 const PERM_WORD = { w: 'write', r: 'read', '-': 'none' };
-/** How one action's switch is set: 'write' (and read), 'read' or 'none'. who = a role, or a person: their own setting, then their role's. */
+const accessSaved = () => ((S.settings || []).find(x => x.key === 'access') || {}).value || {};
+/** Someone who starts with nothing: only what is switched on for them, whatever their role has, new features too. Saved under '*'. */
+const fromNothing = who => !!who.id && (accessSaved()['*'] || {})[who.id] === 'none';
+/** How one action's switch is set: 'write' (and read), 'read' or 'none'. who = a role, or a person: their own setting, then nothing or their role's. staff_may in the database does the same. */
 function permSet(k, who) {
   const role = who.role || who; if (role === 'owner') return 'write';
   const p = PERM[k]; if (!p) return 'none';
-  const saved = (((S.settings || []).find(x => x.key === 'access') || {}).value || {})[k] || {};
-  return (who.id && saved[who.id]) || saved[role] || PERM_WORD[p.d[role]] || 'none';
+  const saved = accessSaved()[k] || {};
+  return (who.id && saved[who.id]) || (fromNothing(who) && 'none') || saved[role] || PERM_WORD[p.d[role]] || 'none';
 }
 /** What someone can really do: the switch, and See prices where that's needed too. */
 const permLevel = (k, who) => NEEDS_PRICES.includes(k) && permSet('money.prices', who) === 'none' ? 'none' : permSet(k, who);
@@ -1630,7 +1633,7 @@ document.addEventListener('change', e => {
   if (k === 'progClass') swapTo('#/progress/' + el.value);
   if (k === 'tkClass') swapTo('#/progress/t/' + el.value);
   if (k === 'pr-fam') { if (!may('settings.privacy')) return toast(NO_PERM); guard(async () => { await DB.update('privacy_requests', el.dataset.id, { family_id: el.value || null }); await refresh(['privacy_requests']); prOpen(el.dataset.id); }); }
-  if (k === 'staff-role') { if (!isOwner()) { toast('Only an owner can change roles'); draw(); return; } guard(async () => { await DB.update('staff', el.dataset.id, { role: el.value }); await refresh(['staff']); }, 'Role changed'); }
+  if (k === 'staff-role') { if (!isOwner()) { toast('Only an owner can change roles'); draw(); return; } startWith(S._staff[el.dataset.id], el.value); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal('kept'); });
 
@@ -4744,13 +4747,13 @@ const ROLE_MANY = { owner: 'Owners', admin: 'Managers', desk: 'Front desk', teac
 const ACC = { info: null, at: 0 }; // who has a PIN, from the database
 const accInfo = () => { ACC.at = Date.now(); return DB.rpc('staff_access', {}).then(x => { ACC.info = x || {}; if (route().name === 'settings' && !$('#modal')) { UI.keepScroll = true; draw(); } }).catch(() => {}); };
 /** What it would be without a change of their own: whatever their role starts with. */
-const permBase = (k, p) => permSet(k, p.role);
+const permBase = (k, p) => fromNothing(p) ? 'none' : permSet(k, p.role);
 const permChanged = p => Object.keys(PERM).filter(k => permSet(k, p) !== permBase(k, p)).length;
 const accBit = (id, on, act, more, title, sub, dis) => `<button type="button" class="acc-t" role="switch" aria-checked="${!!on}" id="${id}" data-act="${act}" ${more} ${dis ? 'disabled' : ''}><i class="acc-sw"></i><span><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
 const accCount = ks => p => [ks.filter(k => permSet(k, p) !== 'none').length, ks.filter(k => PERM[k].boxes.includes('w') && permSet(k, p) === 'write').length];
 function accGroups(p) {
   const n = permChanged(p), first = esc(p.name.split(' ')[0]);
-  return `<p class="muted small acc-say" id="pmSay">${n ? `${n} thing${n === 1 ? '' : 's'} set just for ${first}. The rest is what ${ROLE_MANY[p.role].toLowerCase()} start with.` : `${first} has what ${ROLE_MANY[p.role].toLowerCase()} start with. Change any switch to set their own.`}${n ? ` <button class="btn sm" data-act="perm-reset">Undo ${n === 1 ? 'it' : 'them all'}</button>` : ''}</p>` +
+  return `<p class="muted small acc-say" id="pmSay">${fromNothing(p) ? n ? `${n} thing${n === 1 ? '' : 's'} switched on for ${first}. Everything else is off, and new features stay off too.` : `${first} can't use anything. New features stay off too, until you switch something on.` : n ? `${n} thing${n === 1 ? '' : 's'} set just for ${first}. The rest is what ${ROLE_MANY[p.role].toLowerCase()} start with.` : `${first} has what ${ROLE_MANY[p.role].toLowerCase()} start with. Change any switch to set their own.`}${n ? ` <button class="btn sm" data-act="perm-reset">Undo ${n === 1 ? 'it' : 'them all'}</button>` : ''}</p>` +
     PERMS.map(([a, title, xs]) => { const ks = xs.map(x => a + '.' + x[0]), [see, edit] = accCount(ks)(p), open = UI.accGrp === a, canE = ks.filter(k => PERM[k].boxes.includes('w')).length, canV = ks.some(k => PERM[k].boxes.includes('r')) && canE;
       const bulk = (to, l, off) => `<button type="button" class="btn sm" id="pm-all-${a}-${to}" data-act="perm-bulk" data-v="${a}" data-to="${to}" ${off ? 'disabled' : ''}>${l}</button>`;
       return `<div class="acc-grp"><button type="button" class="acc-gh" id="pm-area-${a}" aria-expanded="${open}" data-act="perm-area" data-v="${a}">${icon('chev')}<b>${esc(title)}</b><span>${!see ? 'No access' : see === ks.length && edit === canE ? 'Everything' : `${see} of ${ks.length}${canV ? edit ? ` · ${edit} edit` : ' · view only' : ''}`}</span></button>
@@ -4769,7 +4772,7 @@ function accCard(p) {
       <h3>Signing in</h3><dl class="acc-d"><dt>Mobile</dt><dd>${p.mobile ? esc(p.mobile) : '<span class="muted">None yet. They need one to use a PIN.</span>'}</dd><dt>Email</dt><dd>${p.email ? esc(p.email) : '<span class="muted">None</span>'}</dd><dt>GHL course</dt><dd>${hasCourse(p) ? 'Yes, they can watch the lesson videos' : p.email ? 'Not yet' : 'Needs an email'}</dd><dt>PIN</dt><dd>${i.pin ? 'Set ' + fmtTS(i.set_at) : 'None yet'}${i.link ? ' · link waiting, runs out ' + fmtTS(i.link) : ''}</dd></dl>
       <div class="row">${mine || me ? `<button class="btn sm" data-act="staff-edit" data-id="${p.id}">Change details</button>` : ''}${p.active && p.mobile && (mine || me) ? `<button class="btn sm" data-act="pin-new" data-id="${p.id}">${me ? 'Set my PIN' : 'Set their PIN'}</button>` : ''}${p.active && p.mobile && mine && !me ? `<button class="btn sm" data-act="pin-share" data-id="${p.id}">Link to choose their own</button><button class="btn sm" data-act="pin-text" data-id="${p.id}">Text them the link</button>` : ''}
         ${p.active && p.email && !hasCourse(p) ? `<button class="btn sm" data-act="staff-course" data-id="${p.id}">Give course access</button>` : ''}<button class="btn sm" data-act="photo-pick" data-k="staff" data-id="${p.id}">${p.photo ? 'Change photo' : 'Add photo'}</button></div>
-      ${!own ? '' : `<h3>What ${esc(first)} can use</h3>${boss ? `<p class="muted small">Owners can use everything. Turn Owner off to choose screens one by one.</p>` : `<label class="acc-r">Starts with what <select data-input="staff-role" data-id="${p.id}" id="accRole">${['admin', 'desk', 'teacher'].map(r => opt(r, ROLE_MANY[r], p.role)).join('')}</select> have</label>${accGroups(p)}`}`}</div>`}</div>`;
+      ${!own ? '' : `<h3>What ${esc(first)} can use</h3>${boss ? `<p class="muted small">Owners can use everything. Turn Owner off to choose screens one by one.</p>` : `<label class="acc-r">Starts with <select data-input="staff-role" data-id="${p.id}" id="accRole">${['admin', 'desk', 'teacher'].map(r => opt(r, 'What ' + ROLE_MANY[r].toLowerCase() + ' have', fromNothing(p) ? 'nothing' : p.role)).join('')}${opt('nothing', 'Nothing', fromNothing(p) ? 'nothing' : p.role)}</select></label>${accGroups(p)}`}`}</div>`}</div>`;
 }
 function accessPage() {
   if (!ACC.at || Date.now() - ACC.at > 60000) accInfo();
@@ -4797,6 +4800,18 @@ function permSave(change, detail) {
 const accWho = () => S.staff.find(p => p.id === UI.accOpen && p.role !== 'owner');
 /** Sets some actions for the open person. What matches their role isn't saved, so it follows the role. */
 const permPut = (p, to, detail) => permSave(v => { Object.entries(to).forEach(([k, lv]) => { const x = Object.assign({}, v[k]); if (lv === permBase(k, p)) delete x[p.id]; else x[p.id] = lv; if (Object.keys(x).length) v[k] = x; else delete v[k]; }); }, Object.assign({ person: p.id }, detail));
+/** What someone starts with: a role, or nothing. Choosing nothing takes away everything switched on for them as well. */
+function startWith(p, to) {
+  const first = p.name.split(' ')[0], was = fromNothing(p);
+  if (to === 'nothing') {
+    if (!confirm(`Switch everything off for ${first}? They won't be able to use anything, and new features stay off too, until you switch something on.`)) { UI.keepScroll = true; draw(); return; }
+    permSave(v => { Object.keys(v).forEach(k => { delete v[k][p.id]; if (!Object.keys(v[k]).length) delete v[k]; }); v['*'] = Object.assign({}, v['*'], { [p.id]: 'none' }); }, { action: 'start', person: p.id, level: 'none' }); return;
+  }
+  guard(async () => {
+    if (to !== p.role) { await DB.update('staff', p.id, { role: to }); await refresh(['staff']); }
+    if (was) await permSave(v => { if (v['*']) { delete v['*'][p.id]; if (!Object.keys(v['*']).length) delete v['*']; } }, { action: 'start', person: p.id, level: to });
+  }, 'Saved');
+}
 const pinBox = p => modal(p.id === S.me.id ? 'My PIN' : `New PIN for ${p.name.split(' ')[0]}`, `<form class="stack" data-form="pinset" data-id="${p.id}" autocomplete="off"><p class="muted small" style="margin:0">${p.id === S.me.id ? `You sign in with ${esc(p.mobile || '')} and this PIN.` : 'Tell them in person. Their old PIN stops working.'}</p>
   ${field('New PIN (4 or 6 numbers)', '<input name="pin" inputmode="numeric" pattern="\\d{4}|\\d{6}" maxlength="6" autocomplete="off" required>')}<button class="btn pri">Save PIN</button></form>`);
 Object.assign(ACT, {
@@ -4811,13 +4826,13 @@ Object.assign(ACT, {
   },
   'perm-bulk': d => { const p = accWho(); if (!isOwner() || !p) return toast('Only an owner can change this.');
     permPut(p, Object.fromEntries(PERMS.find(x => x[0] === d.v)[2].map(x => { const k = d.v + '.' + x[0], bx = PERM[k].boxes; return [k, d.to === 'none' ? 'none' : d.to === 'view' ? (bx.includes('r') ? 'read' : 'none') : bx.includes('w') ? 'write' : 'read']; })), { action: d.v, level: d.to }); accFind(); },
-  'perm-reset': () => { const p = accWho(); if (!isOwner() || !p || !confirm(`Put ${p.name.split(' ')[0]} back to what ${ROLE_MANY[p.role].toLowerCase()} start with?`)) return;
-    permSave(v => { Object.keys(v).forEach(k => { delete v[k][p.id]; if (!Object.keys(v[k]).length) delete v[k]; }); }, { action: 'reset', person: p.id }); accFind(); },
+  'perm-reset': () => { const p = accWho(); if (!isOwner() || !p || !confirm(fromNothing(p) ? `Switch everything off for ${p.name.split(' ')[0]} again?` : `Put ${p.name.split(' ')[0]} back to what ${ROLE_MANY[p.role].toLowerCase()} start with?`)) return;
+    permSave(v => { Object.keys(v).filter(k => k !== '*').forEach(k => { delete v[k][p.id]; if (!Object.keys(v[k]).length) delete v[k]; }); }, { action: 'reset', person: p.id }); accFind(); },
   'staff-active': d => { const p = S._staff[d.id]; if (p.active && !confirm(`Switch ${p.name} off? They can't open the hub until you switch them back on, and they come off the roster list. Nothing is deleted.`)) return;
     guard(async () => { const on = !p.active, had = hasCourse(p); await DB.update('staff', d.id, { active: on, on_roster: on }); await refresh(['staff']); toast(on ? `${p.name} can sign in again` : `${p.name} can't sign in now.${had ? ' They can still open the GHL course until you remove their tag in GHL.' : ''}`); }); },
   'staff-roster': d => { const p = S._staff[d.id], on = !roCan(p); guard(async () => { await DB.update('staff', d.id, { on_roster: on }); await refresh(['staff']); toast(on ? `${p.name} can be rostered` : `${p.name} is off the roster list`); }); },
   'staff-course': (d, b) => guard(async () => { b.disabled = true; try { toast(await giveCourse(S._staff[d.id])); } finally { b.disabled = false; } }),
-  'staff-boss': d => { const p = S._staff[d.id], on = p.role !== 'owner'; if (!isOwner() || !confirm(on ? `Make ${p.name} an owner? They'll see and change everything, including payments and this page.` : `Take owner away from ${p.name}? They'll have what managers start with, and you can change that here.`)) return;
+  'staff-boss': d => { const p = S._staff[d.id], on = p.role !== 'owner'; if (!isOwner() || !confirm(on ? `Make ${p.name} an owner? They'll see and change everything, including payments and this page.` : `Take owner away from ${p.name}? They'll have ${fromNothing(p) ? 'only what you switch on for them' : 'what managers start with'}, and you can change that here.`)) return;
     guard(async () => { await DB.update('staff', d.id, { role: on ? 'owner' : 'admin' }); audit('role_change', { staff: d.id, role: on ? 'owner' : 'admin' }); await refresh(['staff']); }, 'Saved'); },
   'staff-add': () => modal('Add staff', `<form class="form" data-form="staff">${field('Name', inp('name', '', 'text', 'required autocomplete="off"'))}${field('Mobile', inp('mobile', '', 'tel', 'autocomplete="off" placeholder="0412 345 678"'))}${field('Email (optional if they have a mobile)', inp('email', '', 'email', 'autocomplete="off"'))}
     ${field('Starts with what', `<select name="role">${['teacher', 'desk'].concat(isOwner() ? ['admin'] : []).map(r => opt(r, ROLE_MANY[r] + ' have')).join('')}</select>`)}<div class="full"><button class="btn pri">Add</button></div></form>`),
