@@ -35,7 +35,7 @@ const shot = (p, n) => process.env.SHOTS && p.screenshot({ path: `${process.env.
 test('on a phone: a teacher reports a problem, a manager sees it on My Day and replies', async () => {
   const p = await open('teacher', '#/problems', { width: 390, height: 844 }); await p.click('[data-act=pb-new]'); await p.selectOption('[name=area]', 'studio'); await p.fill('[name=what]', '<b>Mirror</b> is cracked'); await p.click('[data-form=pb-new] .pri');
   await p.waitForSelector('#main .item'); assert.match(await p.locator('#main').innerText(), /<b>Mirror<\/b> is cracked/); assert.equal(await p.locator('[data-act=pb-open]:visible').count(), 0); await fits(p); await shot(p, 'problems-teacher');
-  await as(p, 'admin'); await p.goto(web.url + '/?demo=1#/today'); await p.reload(); await p.click('.need-row[href="#/problems"]'); await p.click('[data-act=pb-open]'); assert.equal(await p.inputValue('[name=status]'), 'looking');
+  await as(p, 'admin'); await p.evaluate(() => sessionStorage.setItem('hub', 'admin')) /* this tab was in the instructor hub */; await p.reload() /* first: the open page still holds the old role and would save it back */; await p.goto(web.url + '/?demo=1#/today'); await p.click('.need-row[href="#/problems"]'); await p.click('[data-act=pb-open]'); assert.equal(await p.inputValue('[name=status]'), 'looking');
   await p.fill('[name=reply]', 'Glass is booked for Friday'); await p.click('[data-form=pb-reply] .pri'); await p.waitForSelector('text=Glass is booked for Friday'); await fits(p); await shot(p, 'problems-manager'); assert.deepEqual(p.errs, []); await p.context().close();
 });
 test('certificates: an expired one is flagged in Settings and on My Day', async () => {
