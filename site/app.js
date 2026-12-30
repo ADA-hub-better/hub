@@ -2627,7 +2627,7 @@ function teacherDay() {
   const week = my.days.map(x => [x, my.on(x)]).filter(x => x[1].length);
   const bdays = S.students.filter(s => s.dob && s.status !== 'past' && [0, 1, 2, 3, 4, 5, 6].some(i => addDays(t, i).slice(5) === s.dob.slice(5)) && (!mineAll.length || activeEnrol(s.id).some(e => mineAll.some(c => c.id === e.class_id))));
   return head(`${greet}, ${esc(S.me.name.split(' ')[0])}`, fmtLong(t), `<a class="btn" href="#/kiosk">${icon('kiosk')} Check-in kiosk</a><button class="btn pri" data-act="inc-new">${icon('incidents')} Report an incident</button>`) +
-    shiftCard() +
+    shiftCard() + askCard() +
     `<div class="grid two" style="align-items:start"><div class="stack"><section class="card"><h2>${my.by ? 'Your classes today' : 'Today\'s classes'}</h2>${todays.length ? `<div class="list">${todays.map(clsCard).join('')}</div>` : `<p class="empty">${d < 6 ? 'No classes for you today.' : 'No classes today. The studio runs Monday to Saturday.'}</p>`}
       ${my.by ? '' : `<p class="muted small">${my.rostered ? 'You aren\'t rostered on a class this week, so this shows them all.' : 'The roster for this week isn\'t out yet, so this shows every class.'}</p>`}</section>${checkCard()}</div>
     <div class="stack">${week.length ? `<section class="card"><h2>${d === 6 ? 'Your week ahead' : 'Your week'}</h2><div class="list">${week.map(([x, cs]) => `<div class="td-day${x === t ? ' on' : ''}"><b>${DAYS[dow(x)]}</b><div>${cs.map(c => `<a href="#/class/${c.id}/${x}"><span>${fmtT(c.start_time)}</span> ${esc(c.name)}</a>`).join('')}</div></div>`).join('')}</div></section>` : ''}
