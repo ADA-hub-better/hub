@@ -1,0 +1,124 @@
+// Ascendance Hub: the roster's bridge to Deputy.
+//  - status: is it connected, and as whom.   - sync: staff names, areas, approved leave and times people can't work; and shifts published over there.
+//  - push: a week's approved shifts into Deputy, not published.   - publish: publish them in Deputy, then in the hub.
+// Secrets (Supabase, Edge Functions, Secrets): DEPUTY_HOST, such as yourstudio.au.deputy.com, and DEPUTY_TOKEN. Never in the site or this repository.
+// Only someone who may review the roster can call it. It never asks Deputy for pay, and nothing about pay is stored or sent back.
+import { createClient, SupabaseClient } from "jsr:@supabase/supabase-js@2";
+
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+// deno-lint-ignore no-explicit-any
+type Row = Record<string, any>;
+const s = (v: unknown) => String(v ?? "");
+const HOST = s(Deno.env.get("DEPUTY_HOST")).trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase(), TOKEN = s(Deno.env.get("DEPUTY_TOKEN")).trim();
+const good = /^[a-z0-9-]+\.[a-z]{2}\.deputy\.com$/.test(HOST);
+
+async function dep(path: string, body?: unknown) {
+  const r = await fetch(`https://${HOST}/api/v1${path}`, { method: body ? "POST" : "GET", headers: { Authorization: `Bearer ${TOKEN}`, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined, redirect: "manual" });
+  const t = await r.text(); let j: Row | null = null; try { j = JSON.parse(t); } catch { /* not json */ }
+  if (r.status === 401 || r.status === 403) throw new Error("Deputy refused the key. It may have been changed or removed.");
+  if (!r.ok) throw Object.assign(new Error(`Deputy said no (${r.status}): ${s(j?.error?.message || "no reason given").slice(0, 160)}`), { code: r.status });
+  return j;
+}
+/** Every record that matches, 500 at a time. */
+async function all(what: string, search: Row = {}) {
+  const out: Row[] = [];
+  for (let start = 0; start < 20000; start += 500) { const page = ((await dep(`/resource/${what}/QUERY`, { search, sort: { Id: "asc" }, start, max: 500 })) ?? []) as Row[]; out.push(...page); if (page.length < 500) break; }
+  return [...new Map(out.map((r) => [r.Id, r])).values()];
+}
+const must = async <T>(p: PromiseLike<{ data: T; error: { message: string } | null }>) => { const { data, error } = await p; if (error) throw new Error(error.message); return data; };
+
+// Sydney clock time to a moment, right across daylight saving
+const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const local = (ms: number) => { const p = Object.fromEntries(parts.formatToParts(ms).map((x) => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` }; };
+const unix = (date: string, time: string) => { const want = Date.parse(`${date}T${time.slice(0, 5)}:00Z`); let t = want; for (let i = 0; i < 2; i++) { const l = local(t); t += want - Date.parse(`${l.date}T${l.time}:00Z`); } return t / 1000; };
+const plus = (d: string, n: number) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+
+async function sync(db: SupabaseClient, user: SupabaseClient) {
+  const staff = (await must(db.from("staff").select("id, name, email, mobile").eq("on_roster", true))) as Row[];
+  const [emps, units] = [await all("Employee"), await all("OperationalUnit")];
+  const contacts = new Map((await all("Contact")).map((c) => [c.Id, c])), old = new Map(((await must(db.from("deputy_people").select("deputy_id, staff_id"))) as Row[]).map((p) => [Number(p.deputy_id), p.staff_id]));
+  const d9 = (v: unknown) => s(v).replace(/\D/g, "").slice(-9), low = (v: unknown) => s(v).trim().toLowerCase(), taken = new Set([...old.values()].filter(Boolean)), now = new Date().toISOString();
+  const rows = emps.map((e) => { // linked by email, then mobile, then full name; a link made by hand is never changed
+    const c = contacts.get(e.Contact) ?? {}, mail = [c.Email, c.Email1, c.Email2].map(low).filter(Boolean), mob = [c.Mobile, c.Phone1].map(d9).filter((x) => x.length === 9), free = staff.filter((p) => !taken.has(p.id));
+    let id = old.get(Number(e.Id)) ?? null;
+    if (!old.has(Number(e.Id)) && e.Active) { const hit = [free.filter((p) => mail.includes(low(p.email))), free.filter((p) => p.mobile && mob.includes(d9(p.mobile))), free.filter((p) => low(p.name) === low(e.DisplayName))].find((x) => x.length === 1); if (hit) { id = hit[0].id; taken.add(id); } }
+    return { deputy_id: e.Id, name: s(e.DisplayName) || "No name", active: !!e.Active, staff_id: id, pulled_at: now };
+  });
+  if (rows.length) await must(db.from("deputy_people").upsert(rows));
+  const link = new Map(rows.filter((r) => r.staff_id).map((r) => [Number(r.deputy_id), r.staff_id as string]));
+  // leave (approved only) and unavailability, from this week for 10 weeks, one row a day
+  const today = local(Date.now()).date, from = plus(today, -7), to = plus(today, 70), a0 = unix(from, "00:00"), a1 = unix(to, "23:59"), away: Row[] = [];
+  const days = (id: string, kind: string, emp: unknown, start: number, end: number, whole: boolean) => {
+    const who = link.get(Number(emp)); if (!who || !(end > start)) return; const a = local(start * 1000), b = local(end * 1000 - 1000);
+    for (let d = a.date, n = 0; d <= b.date && n < 120; d = plus(d, 1), n++) if (d >= from && d <= to) { const st = whole || d > a.date ? null : a.time, en = whole || d < b.date ? null : local(end * 1000).time; away.push({ id: `${id}-${d}`, staff_id: who, date: d, kind, start_time: st === null && en === null ? null : st ?? "00:00", end_time: st === null && en === null ? null : en === null || en === "00:00" ? "23:59" : en }); }
+  };
+  const span = (a: string, b: string) => ({ s1: { field: a, type: "le", data: a1 }, s2: { field: b, type: "ge", data: a0 } });
+  for (const l of await all("Leave", span("Start", "End"))) if (Number(l.Status) === 1) days("l" + l.Id, "leave", l.Employee, l.Start, l.End, l.AllDay !== false);
+  for (const u of await all("EmployeeAvailability", span("StartTime", "EndTime"))) days("u" + u.Id, "unavailable", u.Employee, u.StartTime, u.EndTime, false);
+  await must(db.from("deputy_away").delete().neq("id", "")); for (let i = 0; i < away.length; i += 500) await must(db.from("deputy_away").insert(away.slice(i, i + 500)));
+  // approved here, then published in Deputy itself: published here too
+  const wait = (await must(db.from("shifts").select("id, deputy_id").eq("status", "approved").is("replaces", null).not("deputy_id", "is", null))) as Row[];
+  if (wait.length) { const live = new Set((await all("Roster", { s1: { field: "Id", type: "in", data: wait.map((x) => x.deputy_id) } })).filter((r) => r.Published).map((r) => Number(r.Id))), ids = wait.filter((x) => live.has(Number(x.deputy_id))).map((x) => x.id); if (ids.length) await must(user.rpc("roster_publish", { p_ids: ids })); }
+  const areas = units.filter((u) => u.Active !== false).map((u) => ({ id: u.Id, name: s(u.OperationalUnitName) })), had = ((await must(db.from("settings").select("value").eq("key", "roster").maybeSingle())) as Row | null)?.value ?? {};
+  const one = areas.length === 1 ? areas[0].id : null, keep = (id: unknown) => areas.some((a) => a.id === id) ? id : one;
+  await must(db.from("settings").upsert({ key: "roster", value: { ...had, areas, area_class: keep(had.area_class), area_other: keep(had.area_other), synced_at: now } }));
+  return { ok: true, people: rows.filter((r) => r.active).length, areas: areas.length, away: away.length };
+}
+
+/** One shift into Deputy. Gives back its id there. */
+async function put(x: Row, id: number | null, emp: number, area: number, note: string, live: boolean) {
+  const start = unix(x.date, x.start_time), end = unix(x.date, x.end_time); let cur: Row | null = null;
+  if (id) { try { cur = await dep(`/resource/Roster/${id}`); } catch (e) { if ((e as { code?: number }).code !== 404) throw e; } }
+  // sent before but the answer was lost: use that one instead of making a second
+  if (!cur) cur = (await all("Roster", { s1: { field: "Employee", type: "eq", data: emp }, s2: { field: "StartTime", type: "eq", data: start } })).find((r) => Number(r.EndTime) === end) ?? null;
+  if (cur?.MatchedByTimesheet && Number(cur.Employee) !== emp) throw new Error("Someone has already clocked on to this shift in Deputy, so the person can't be changed there");
+  const r = await dep("/supervise/roster", { ...(cur ? { intRosterId: cur.Id } : {}), intStartTimestamp: start, intEndTimestamp: end, intRosterEmployee: emp, intOpunitId: area, intMealbreakMinute: x.break_min || 0, strComment: note, blnPublish: live ? 1 : 0, blnForceOverwrite: 0 });
+  let got = Number(r?.Id ?? cur?.Id) || 0;
+  if (!got) got = Number((await all("Roster", { s1: { field: "Employee", type: "eq", data: emp }, s2: { field: "StartTime", type: "eq", data: start } })).find((q) => Number(q.EndTime) === end)?.Id) || 0;
+  if (!got) throw new Error("Deputy didn't confirm the shift");
+  return got;
+}
+
+async function send(db: SupabaseClient, user: SupabaseClient, week: string, live: boolean) {
+  const today = local(Date.now()).date, inWeek = (await must(db.from("shifts").select("*").gte("date", week).lte("date", plus(week, 6)).in("status", ["approved", "published"]))) as Row[];
+  const cfg = ((await must(db.from("settings").select("value").eq("key", "roster").maybeSingle())) as Row | null)?.value ?? {};
+  const people = new Map(((await must(db.from("deputy_people").select("deputy_id, staff_id, active").not("staff_id", "is", null))) as Row[]).filter((p) => p.active).map((p) => [p.staff_id, Number(p.deputy_id)]));
+  const cls = new Map(((await must(db.from("classes").select("id, name, start_time"))) as Row[]).map((c) => [c.id, c]));
+  const was = new Map<string, Row>(); const ids = inWeek.map((x) => x.replaces).filter(Boolean); if (ids.length) for (const o of (await must(db.from("shifts").select("id, deputy_id, status").in("id", ids))) as Row[]) was.set(o.id, o);
+  const done: string[] = [], failed: Row[] = []; let sent = 0;
+  for (const x of inWeek) {
+    const old = x.replaces ? was.get(x.replaces) : null;
+    // already published here, but Deputy doesn't have it (or has an older version): the clock-in tablet changed it, or Deputy was connected later
+    const catchUp = x.status === "published" && !x.deputy_at && x.date >= today;
+    if (x.status === "published" && !catchUp) continue;
+    if (x.status === "approved" && !live && (x.deputy_at || x.replaces)) continue; // changes to a live shift wait for Publish, so staff aren't left without one
+    try {
+      let id: number | null = x.deputy_id ?? old?.deputy_id ?? null;
+      if (x.removing) { if (id) { let r: Row | null = null; try { r = await dep(`/resource/Roster/${id}`); } catch (e) { if ((e as { code?: number }).code !== 404) throw e; } if (r?.MatchedByTimesheet) throw new Error("Someone has already clocked on to this shift in Deputy, so it can't be removed there"); if (r) await dep("/supervise/roster/discard", { intRosterArray: [Number(id)] }); } }
+      else {
+        const emp = people.get(x.staff_id), area = Number(x.class_ids.length ? cfg.area_class : cfg.area_other) || 0; if (!emp) throw new Error("not linked to a person in Deputy"); if (!area) throw new Error("Pick the Deputy areas in Roster, Set up");
+        const note = [...x.class_ids.map((c: string) => cls.get(c)).filter(Boolean).sort((a: Row, b: Row) => s(a.start_time).localeCompare(s(b.start_time))).map((c: Row) => `${s(c.start_time).slice(0, 5)} ${c.name}`), x.note].filter(Boolean).join(", ").slice(0, 500);
+        id = await put(x, id, emp, area, note, live || catchUp);
+      }
+      await must(db.from("shifts").update({ deputy_id: x.removing ? null : id, deputy_at: new Date().toISOString(), deputy_error: null }).eq("id", x.id)); sent++; if (x.status === "approved") done.push(x.id);
+    } catch (e) { const error = e instanceof Error ? e.message : String(e); failed.push({ id: x.id, error }); await db.from("shifts").update({ deputy_error: error.slice(0, 300) }).eq("id", x.id); if (/refused the key/.test(error)) break; }
+  }
+  if (live && done.length) await must(user.rpc("roster_publish", { p_ids: done }));
+  return { ok: true, sent, failed };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  const url = Deno.env.get("SUPABASE_URL")!, user = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
+  const { data: may } = await user.rpc("can_do", { p_do: "roster.review", p_level: "write" }); if (may !== true) return json({ error: "Your permissions don't include Deputy." }, 403);
+  const db = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!), body = (await req.json().catch(() => ({}))) as Row;
+  try {
+    if (!TOKEN || !HOST) return json({ ok: true, connected: false });
+    if (!good) return json({ ok: true, connected: false, error: "DEPUTY_HOST should look like yourstudio.au.deputy.com." });
+    if (body.act === "status") { try { const me = await dep("/me"); return json({ ok: true, connected: true, as: s(me?.Name) }); } catch (e) { return json({ ok: true, connected: false, error: (e as Error).message }); } }
+    if (body.act === "sync") return json(await sync(db, user));
+    if (body.act === "push" || body.act === "publish") { if (!/^\d{4}-\d\d-\d\d$/.test(s(body.week))) return json({ error: "Which week?" }, 400); return json(await send(db, user, body.week, body.act === "publish")); }
+    return json({ error: "Unknown request." }, 400);
+  } catch (e) { console.log("deputy " + s((e as Error).message).slice(0, 200)); return json({ error: (e as Error).message }, 500); }
+});
