@@ -38,3 +38,4 @@ body{background:var(--bg)}
 .faq summary::after{content:"";flex:none;width:9px;height:9px;margin:-4px 5px 0 0;border:solid var(--brand);border-width:0 2px 2px 0;transform:rotate(45deg)}.faq details[open] summary::after{transform:rotate(225deg);margin-top:4px}
 .faq summary:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:6px}.faq details p{margin:0 0 14px;color:var(--ink-2)}
 .lvs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}.lvc{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px}.pfeed .todo svg{color:var(--panel);stroke:var(--ink-3);stroke-width:1.6}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.lvh{margin:12px 0 2px;font-size:14px}

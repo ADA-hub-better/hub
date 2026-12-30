@@ -13,6 +13,11 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
 // ---- levels
 const efc = ['db', `insert into efc_members (id, student, mobile, levels) values ('t1', 'Ava Alpha', '0411000001', '[{"p":"Acrobatics","g":"Pink  (Stage 1) "},{"p":"Private Lesson","g":"Miss Kay"}]')`];
 const page = ['owner', `update level_pages set notes = 'Strong arms', published = true where programme = 'Acrobatics' and level = 'Pink (Stage 1)'; insert into skills (discipline, level, name, page_id) select 'acro', 'Pink', 'Cartwheel', id from level_pages where programme = 'Acrobatics' and level = 'Pink (Stage 1)'`];
+test('a skill can point to a staff lesson, which families never see; teachers tick but don\'t change the list', async () => {
+  const les = ['db', `insert into learn_sections (title) values ('Acro'); insert into learn_lessons (section_id, title) select id, 'Cartwheel lesson' from learn_sections where title = 'Acro'; update skills set lesson_id = (select id from learn_lessons where title = 'Cartwheel lesson') where name = 'Cartwheel' and page_id is not null`];
+  const r = JSON.parse(await last(efc, page, les, ['anon', `select portal_levels('${ANN}')`])); assert.deepEqual(Object.keys(r[0].page.skills[0]).sort(), ['name', 'on', 'video']);
+  await refused(/row-level security/, page, ['teacher', `insert into skills (discipline, level, name, page_id) select 'acro', 'Pink', 'X', id from level_pages limit 1`]);
+  assert.equal(await last(page, les, ['db', `delete from learn_lessons; select count(*) from skills where name = 'Cartwheel' and page_id is not null and lesson_id is null`]), '1'); });
 test('a family sees their own child\'s level, and the page once it is published', async () => {
   let r = JSON.parse(await last(efc, ['anon', `select portal_levels('${ANN}')`])); assert.deepEqual(r, [{ student: AVA, programme: 'Acrobatics', level: 'Pink (Stage 1)', page: null }]);
   r = JSON.parse(await last(efc, page, ['teacher', `insert into student_skills (student_id, skill_id) select '${AVA}', id from skills where name = 'Cartwheel' and page_id is not null`], ['anon', `select portal_levels('${ANN}')`]));

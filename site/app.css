@@ -499,3 +499,13 @@ div.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink-
 .obs-i{padding:12px 0;border-bottom:1px solid var(--line)}.obs-i:last-child{border-bottom:0;padding-bottom:0}.obs-i p{margin:4px 0 0;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
 .obs-h{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:13px}.obs-h b{font-weight:600}.obs-h>span:nth-child(2){color:var(--ink-3)}
 .obs-m{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.obs-m a{position:relative;display:grid;place-items:center;width:96px;height:96px;border-radius:8px;overflow:hidden;background:var(--panel-2);border:1px solid var(--line);color:var(--ink-2);font-size:13px}.obs-m img{grid-area:1/1;width:100%;height:100%;object-fit:cover}.obs-m span{grid-area:1/1;align-self:end;justify-self:start;margin:6px;padding:0 6px;border-radius:5px;background:var(--panel);color:var(--ink);font-size:12px}
+/* ticking off skills: big rows that open */
+.tkg{align-items:start}
+.tkf-b{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 2px;border:0;background:none;color:inherit;font:inherit;text-align:left}button.tkf-b{cursor:pointer}
+.tkf-b svg{width:16px;height:16px;flex:none;color:var(--ink-2);transition:transform .15s}.tkf.on .tkf-b svg{transform:rotate(90deg)}
+.tkf-s{display:block;margin-top:4px}.tkf-n{font-size:13px;color:var(--ink-2);white-space:nowrap}.tkf-n.ok{color:var(--ok);font-weight:600}
+.tkf-bar{height:4px;border-radius:4px;background:var(--line);overflow:hidden;margin:0 2px 8px}.tkf-bar i{display:block;height:100%;background:var(--star)}
+.tkf-body{padding:0 0 10px}.tkf-end{margin-top:10px;gap:8px;flex-wrap:wrap}
+.tkr{padding:0;gap:8px}.tk{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:46px;padding:6px 2px;border:0;background:none;color:inherit;font:inherit;text-align:left}button.tk{cursor:pointer}.tk .star{margin:0;flex:none;width:30px;height:30px}
+.tk-h{margin:14px 0 2px;font-size:14px}.tk-l{flex:none;font-size:13px;padding:10px 4px}
+@media (prefers-reduced-motion:reduce){.tkf-b svg{transition:none}}
