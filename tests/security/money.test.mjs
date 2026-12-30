@@ -13,7 +13,9 @@ const as = who => who === 'anon' ? `set local role anon; set local request.jwt.c
 // both family switches off, unless a test sets its own access
 const OFF = `insert into settings values ('access','{"money.prices":{"admin":"none","desk":"none"},"money.paid":{"admin":"none","desk":"none"}}') on conflict (key) do update set value = excluded.value || settings.value;`;
 const run = (who, sql, setup = '') => psql(`begin; ${MONEY} ${setup === 'defaults' ? '' : setup + OFF} ${as(who)} ${sql}; rollback;`);
-const allowed = async (who, sql, setup) => { const r = await run(who, sql, setup); assert.ok(r.ok, 'should work: ' + r.err); return r.out; };
+// made-up ids and times can hold 7777 by chance (22:16:56.777746), so they are taken out before the search
+const plain = t => t.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, 'ID').replace(/\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(\.\d+)?/g, 'TIME').replace(/\b[0-9a-f]{32,}\b/g, 'KEY');
+const allowed = async (who, sql, setup) => { const r = await run(who, sql, setup); assert.ok(r.ok, 'should work: ' + r.err); return plain(r.out); };
 const refused = async (who, sql, why, setup) => { const r = await run(who, sql, setup); assert.equal(r.ok, false, why + ' (it was allowed)'); return r.err; };
 const access = o => `insert into settings values ('access','${JSON.stringify(o)}') on conflict (key) do update set value = excluded.value;`;
 // every amount is 7777-ish, so one search finds any that gets out
@@ -31,6 +33,8 @@ const { chromium } = createRequire(import.meta.url)('playwright'); let b, web;
 before(async () => { if (!process.env.KEEP_DB) execFileSync(fileURLToPath(new URL('./db.sh', import.meta.url)), { env, stdio: 'inherit' }); web = await serve(); b = await chromium.launch(); });
 after(async () => { await b?.close(); web?.close(); });
 
+test('the search for money skips ids and times, and nothing else', () => {
+  for (const x of ['"at":"2026-12-30T22:16:56.777746+00:00"', '"id":"a7777b00-1111-4222-8333-444444447777"', '"token":"' + 'a7777b'.repeat(8) + '"']) assert.ok(!plain(x).includes('7777'), x); for (const x of ['"fee":7777', '"fee":7777.00', '"t":"$7777 paid"', '"id":"x7777"']) assert.ok(plain(x).includes('7777'), x); });
 test('out of the box managers and front desk see prices and what families owe, teachers see neither, and business money is for owners', async () => {
   assert.ok((await allowed('owner', load, 'defaults')).split('7777').length > 15); for (const w of ['teacher', 'stranger']) assert.ok(!(await allowed(w, load, 'defaults')).includes('7777'), w);
   const q = `select (select count(*) from see_plans where weekly_price = 7777) > 0, (select count(*) from see_efc_members where overdue = 7777), (select count(cost) + count(est_cost) from see_print_requests), can_do('money.business')`;
