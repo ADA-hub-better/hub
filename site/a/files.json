@@ -1,5 +1,5 @@
 {
- "version": "2026-12-31g",
+ "version": "2026-12-31h",
  "files": {
   "demo.js": "demo.74caf58a.js",
   "game.js": "game.c43b2d5e.js",
@@ -12,16 +12,16 @@
   "booking.js": "booking.bce875ea.js",
   "back.js": "back.a92b3b7a.js",
   "calendar.js": "calendar.1cf70a96.js",
-  "app.js": "app.7430692c.js",
-  "app.css": "app.eced6c54.css",
+  "app.js": "app.d22c7b88.js",
+  "app.css": "app.8a9516ac.css",
   "parent.css": "parent.ba6a5df8.css",
   "booking.css": "booking.f4356b61.css",
   "calendar.css": "calendar.4579208c.css"
  },
  "before": [
-  "demo.06d9344a.js",
+  "demo.74caf58a.js",
   "game.c43b2d5e.js",
-  "config.54ae0ba5.js",
+  "config.f3b1eba2.js",
   "ui.e8d8f410.js",
   "supabase.cd6b2c20.js",
   "db.ed068113.js",
@@ -29,9 +29,11 @@
   "parent.1f17456f.js",
   "booking.bce875ea.js",
   "back.a92b3b7a.js",
-  "app.53b1f810.js",
+  "calendar.1cf70a96.js",
+  "app.7430692c.js",
   "app.eced6c54.css",
   "parent.ba6a5df8.css",
-  "booking.f4356b61.css"
+  "booking.f4356b61.css",
+  "calendar.4579208c.css"
  ]
 }
