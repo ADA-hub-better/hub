@@ -16,7 +16,7 @@
 <link rel="preload" as="font" type="font/woff2" href="/fonts/nunito-v32-latin.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="/fonts/fredoka-v17-latin.woff2" crossorigin>
 <script>try{const t=localStorage.getItem('ada-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
-<script src="/a/config.54ae0ba5.js" defer></script>
+<script src="/a/config.f3b1eba2.js" defer></script>
 <script src="/a/ui.e8d8f410.js" defer></script>
 <script src="/a/pub.7dba512a.js" defer></script>
 <script src="/a/parent.1f17456f.js" defer></script>
@@ -319,7 +319,7 @@ body{background:var(--bg);font-family:Nunito,system-ui,-apple-system,"Segoe UI",
       <div class="psec">Message us</div><div class="card"><form id="msgF"><textarea name="text" rows="3" style="width:100%;padding:10px 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--panel)" placeholder="Running late, a question, anything…" required></textarea><button class="btn pri pbig">Send</button><p class="small" id="mMsg"></p></form><p class="muted small">Or ${P.contact(st)}.</p></div>
       <div class="psec">Your details</div><div class="card"><ul class="lines"><li><span class="s">Mobile</span><span>${esc(r.mobile || '-')}</span></li><li><span class="s">Email</span><span>${esc(r.email || '-')}</span></li></ul><button class="btn sm" data-act="contact">Update</button></div>
       <div class="psec">The studio</div><div class="card"><b>${esc(st.name || 'Ascendance Academy')}</b><p class="small" style="margin:4px 0">${esc(st.address || '')}</p>
-        <div class="row">${st.phone ? `<a class="btn" href="tel:${esc(st.phone.replace(/\s/g, ''))}">Call</a>` : ''}${st.email ? `<a class="btn" href="mailto:${esc(st.email)}">Email</a>` : ''}${st.address ? `<a class="btn" target="_blank" rel="noopener" href="https://maps.google.com/?q=${encodeURIComponent(st.address)}">Directions</a>` : ''}</div></div>
+        <div class="row">${st.phone ? `<a class="btn" href="tel:${esc(st.phone.replace(/\s/g, ''))}">Call</a>` : ''}${st.email ? `<a class="btn" href="mailto:${esc(st.email)}">Email</a>` : ''}${st.address ? `<a class="btn" target="_blank" rel="noopener" href="https://maps.google.com/?q=${encodeURIComponent(st.address)}">Directions</a>` : ''}<a class="btn" href="../calendar/${DB.demo ? '?demo=1' : ''}">What's on this year</a></div></div>
       <div class="card"><b>Keep this app handy</b><p class="small" style="margin:4px 0 0">On iPhone tap Share then <b>Add to Home Screen</b>. On Android tap the menu then <b>Add to home screen</b>.</p></div>
       <div class="psec">Light or dark</div><div class="card"><p class="small" style="margin:0 0 10px">Auto follows your phone.</p>${UX.look()}</div>
       <div class="psec">Privacy</div><div class="card"><p class="small" style="margin:0 0 10px">Choose what we send you, or ask us to delete your family's details. ${P.privacy('Read our privacy page')}.</p>

@@ -103,6 +103,23 @@
       if (n === 'idea_link') i.event_id = a.p_event;
       save(); return i ? i.id : a.p.id;
     }
+    // the yearly calendar's sample dates (made once), and what the public page gets: the same rules as calendar_public() in 0080
+    function demoCal() {
+      if (D.calendar_items) return; const y = +addD(today(), 31).slice(0, 4), it = (title, kind, a, b, o) => Object.assign({ id: uid(), title, kind, start_date: a, end_date: b || null, start_time: null, end_time: null, place: null, ages: null, blurb: null, notes: null, link: null, photo: null, is_public: false, cancelled: false }, o), P = { is_public: true };
+      D.calendar_items = [it('Confidence', 'theme', y + '-01-01', null, P), it('Teamwork', 'theme', y + '-03-01', null, P), it('Performance', 'theme', y + '-06-01', null, P), it('Celebration', 'theme', y + '-12-01', null, P), it('Autumn school holidays', 'school', '2027-04-12', '2027-04-23', P), it('Winter school holidays', 'school', '2027-07-05', '2027-07-16', P), it('Spring school holidays', 'school', '2027-09-27', '2027-10-08', P), it('Good Friday', 'holiday', '2027-03-26', null, P), it('Easter Monday', 'holiday', '2027-03-29', null, P), it('Anzac Day', 'holiday', '2027-04-25', null, P), it("King's Birthday", 'holiday', '2027-06-14', null, P), it('Labour Day', 'holiday', '2027-10-04', null, P),
+        it('Parent watch week', 'watch', y + '-03-15', y + '-03-20', { ...P, blurb: 'Come in and watch your child\'s class. All classes, all week.', ages: 'All families' }), it('Pyjama week', 'dress', y + '-06-21', y + '-06-26', { ...P, blurb: 'Dance in your favourite pyjamas.' }), it('Concert costume money due', 'deadline', y + '-08-27', null, { ...P, notes: 'Chase from the Monday after.' }), it('Teacher training day', 'staff', y + '-02-06', null, { start_time: '09:00', end_time: '13:00', notes: 'First aid refresher.' })];
+      save();
+    }
+    function calPublic(rev) {
+      const t5 = t => t ? t.slice(0, 5) : undefined, y0 = today().slice(0, 4) + '-01-01', tidy = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== false && v !== ''));
+      const items = D.calendar_items.filter(i => i.is_public).map(i => ({ id: 'i-' + i.id, kind: i.kind, title: i.title, from: i.start_date, to: i.end_date || i.start_date, start: t5(i.start_time), end: t5(i.end_time), place: i.place, ages: i.ages, blurb: i.blurb, url: i.link, cancelled: i.cancelled, photo: i.photo }))
+        .concat(D.events.filter(e => e.show_public || e.pack === 'live').map(e => { const g = D.event_groups.filter(x => x.event_id === e.id), days = [...new Set(g.map(x => x.date).filter(Boolean))].sort(), ts = [...new Set(g.filter(x => x.start_time).map(x => t5(x.start_time) + '|' + (t5(x.end_time) || '')))], all = days.concat(e.date || [], e.end_date || []).sort(), one = ts.length === 1 ? ts[0].split('|') : [], z = e.details || {}, live = e.pack === 'live' && !!e.slug, on = v => live && v || null;
+          return { id: 'e-' + e.id, kind: e.kind, title: e.name, from: all[0], to: all[all.length - 1], days: days.length ? days : null, start: one[0], end: one[1], times: z.times, place: e.venue, ages: z.ages, blurb: on(z.about) || z.tagline, photo: /^https:/.test(z.cover || '') ? z.cover : null, price: on(z.price_note), includes: on(z.includes), bring: on(z.bring), url: live ? '/e/?s=' + e.slug : null, book: live }; }),
+        (((D.settings.find(x => x.key === 'closures') || {}).value) || []).filter(c => c.public === true).map(c => ({ id: `c-${c.from}-${c.to}`, kind: 'closed', title: c.name, from: c.from, to: c.to })))
+        .filter(i => i.from && i.to >= y0).map(tidy).sort((a, b) => a.from.localeCompare(b.from)), r = JSON.stringify(items) + today();
+      return r === rev ? { rev: r } : { rev: r, today: today(), studio: (D.settings.find(s => s.key === 'studio') || {}).value, items };
+    }
+    addEventListener('storage', e => { if (e.key === KEY) D = null; }); // changed in another tab: the public calendar beside the hub follows it
     // sample concert, exam and incidents for the demo (made once)
     function demoExtra() {
       if (D.events) return;
@@ -519,8 +536,8 @@
     const matches = (x, m) => typeof m === 'string' ? x.id === m : Object.entries(m).every(([k, v]) => x[k] === v);
     return {
       demo: true,
-      async all(t, o) { await ready(); demoExtra(); demoParents(); demoEfc(); if (t.startsWith('learn_')) demoLearn(); if (t === 'ideas') demoIdeas(); return applyOpts(D[t] || [], o); },
-      async insert(t, row) { await ready(); D[t] = D[t] || []; const rows = (Array.isArray(row) ? row : [row]).map(r => defaults(t, r)); D[t].push(...rows); save(); return Array.isArray(row) ? rows : rows[0]; },
+      async all(t, o) { await ready(); demoExtra(); demoParents(); demoEfc(); if (t.startsWith('learn_')) demoLearn(); if (t === 'calendar_items') demoCal(); if (t === 'ideas') demoIdeas(); return applyOpts(D[t] || [], o); },
+      async insert(t, row) { await ready(); if (t === 'calendar_items') demoCal(); D[t] = D[t] || []; const rows = (Array.isArray(row) ? row : [row]).map(r => defaults(t, r)); D[t].push(...rows); save(); return Array.isArray(row) ? rows : rows[0]; },
       async update(t, m, patch) { await ready(); const out = []; (D[t] || []).forEach(x => { if (matches(x, m)) { Object.assign(x, patch); out.push(x); } }); if (t === 'trials' || t === 'pass_requests') passFollow(t, out, patch); save(); return out; },
       async upsert(t, row, onConflict) {
         await ready(); const cols = (onConflict || 'id').split(',');
@@ -543,6 +560,7 @@
         if (pr !== undefined) return pr;
         if (n.startsWith('event_')) return eventRpc(n, a);
         if (n.startsWith('idea_')) return ideaRpc(n, a);
+        if (n === 'calendar_public') { demoCal(); return calPublic(a.p_rev); }
         if (n === 'link_me') return D.staff[0];
         if (/^clock_/.test(n)) { // the same answers as 0087_staff_clock.sql, simpler. Any PIN works here except 0000
           const T = Date.now(), I = v => new Date(v).toISOString(), at = (x, k) => new Date(`${x.date}T${x[k].slice(0, 5)}`).getTime(), hm = v => { const d = new Date(v), h = d.getHours(); return `${h % 12 || 12}:${pad(d.getMinutes()).slice(-2)}${h > 11 ? 'pm' : 'am'}`; }, me = D.staff[0].id;

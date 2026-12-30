@@ -34,6 +34,7 @@ const ICON = {
   events: '<path d="M12 3v12.5a3 3 0 1 1-2-2.8V6l8-2v9.5a3 3 0 1 1-2-2.8V5"/>', incidents: '<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M12 9v7M8.5 12.5h7M9 5V3h6v2"/>', dashboard: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   care: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   learn: '<path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zM12 6.5v14"/>',
+  calendar: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7.5 13h2M14.5 13h2M7.5 17h2M14.5 17h2"/>',
   pen: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
   swap: '<path d="M4 8h15l-4-4M20 16H5l4 4"/>',
   chev: '<path d="m9 6 6 6-6 6"/>',
@@ -99,6 +100,7 @@ const PERMS = [
     ['app', 'Parent app link', 'rw', 'wwr'], ['efc', 'EFC details and billing', 'r', 'rrr'], ['observations', 'Observations: read them, and add new ones to EFC', 'rw', 'www'], ['sharing', 'Share a new observation with parents', 'w', 'ww-']]],
   ['timetable', 'Timetable and rolls', [
     ['view', 'Timetable', 'r', 'rrr'], ['roll', 'Class rolls and make-ups', 'rw', 'www'], ['waitlist', 'Class waitlists', 'rw', 'www'], ['classes', 'Add and change classes', 'w', 'w--'], ['kiosk', 'Check-in kiosk', 'w', 'www'], ['tv', 'Foyer TV', 'r', 'rr-']]],
+  ['calendar', 'Yearly calendar', [['dates', 'Dates on the calendar', 'rw', 'wwr'], ['public', 'Put dates on the public page, change them or take them off', 'w', 'w--']]],
   ['passes', 'Class passes', [
     ['list', 'Class passes and booking one', 'rw', 'ww-'], ['outcome', 'Join a child up, or mark not joining', 'w', 'ww-'], ['joining', 'Joining forms', 'rw', 'ww-'], ['web', 'Website bookings', 'rw', 'ww-'], ['referrals', 'Friend referrals and rewards', 'rw', 'ww-']]],
   ['memberships', 'Holds and cancellations', [
@@ -149,7 +151,7 @@ const SETTINGS_TABS = [['studio', 'Studio', 'settings.studio:read|settings.closu
 const APPROVALS = 'roster.review|memberships.holds_approve|memberships.cancels_approve|events.approve|events.cards_approve|prints.approve|progress.moves_approve|ideas.approve';
 const SCREEN_NEED = {
   approvals: APPROVALS, inbox: 'inbox.chats:read', care: 'care.missing:read|care.fresh:read|care.overdue:read', families: 'families.list:read', family: 'families.list:read',
-  timetable: 'timetable.view:read', class: 'timetable.roll:read|timetable.waitlist:read', kiosk: 'timetable.kiosk', tv: 'timetable.tv:read', trial: 'passes.list', passes: 'passes.list:read|passes.joining:read|passes.web:read|passes.referrals:read',
+  timetable: 'timetable.view:read', calendar: 'calendar.dates:read', class: 'timetable.roll:read|timetable.waitlist:read', kiosk: 'timetable.kiosk', tv: 'timetable.tv:read', trial: 'passes.list', passes: 'passes.list:read|passes.joining:read|passes.web:read|passes.referrals:read',
   memberships: 'memberships.holds:read|memberships.cancels:read|memberships.changes:read|memberships.holds_approve|memberships.cancels_approve', recommend: 'recommend.plans:read', progress: 'progress.stars:read|progress.levels:read|progress.ready:read|progress.moves_approve',
   learn: 'learn.lessons:read', events: 'events.list:read', ideas: 'ideas.ask|ideas.approve', build: 'events.build', eventpack: 'events.list:read+money.prices:read|events.approve+money.prices:read', automations: 'automations.wording:read|automations.approve|automations.sending', messages: 'automations.queue:read', workflows: 'workflows.list:read',
   member: 'families.app:read', mail: 'mail.drafts:read|mail.send', dashboard: 'dashboard.numbers:read', incidents: 'incidents.reports:read', roster: 'roster.shifts:read|roster.hours:read|roster.clock|roster.submit|roster.review|roster.money:read', parties: 'parties.list:read', shop: 'shop.stock:read|shop.products',
@@ -169,6 +171,7 @@ const NEED = {
   'obs-add': 'families.observations', 'obs-pic': 'families.observations', 'enrol-add': 'families.classes', 'enrol-end': 'families.classes', 'portal-copy': 'families.app:read', 'portal-new': 'families.app', 'efc-import-all': 'families.list+families.children',
   roll: 'timetable.roll', 'roll-all': 'timetable.roll', 'roll-add': 'timetable.roll', 'roll-pick': 'timetable.roll', 'class-new': 'timetable.classes', 'class-edit': 'timetable.classes',
   'wl-add': 'timetable.waitlist', 'wl-offer': 'timetable.waitlist', 'wl-enrol': 'timetable.waitlist', 'wl-del': 'timetable.waitlist',
+  'cal-new': 'calendar.dates', 'cal-edit': 'calendar.dates', 'cal-off': 'calendar.dates', 'cal-del': 'calendar.dates', 'cal-pub': 'calendar.dates+calendar.public', 'cal-hols': 'calendar.dates+calendar.public', 'cal-shift': 'calendar.dates', 'cal-dup': 'calendar.dates', 'cal-themes': 'calendar.dates+calendar.public', 'cal-ev-pub': 'events.approve', 'cal-cl-pub': 'settings.closures+calendar.public',
   'pass-new': 'passes.list', 'bk-again': 'passes.list', 'bk-fam': 'passes.list', 'bk-kid': 'passes.list', 'bk-prog': 'passes.list', 'bk-day': 'passes.list', 'bk-time': 'passes.list', 'bk-same': 'passes.list', 'bk-move': 'passes.list', 'ghl-pass': 'passes.list', 'web-book': 'passes.list+passes.web', 'pass-week': 'passes.list:read', 'pass-week-set': 'passes.list', join: 'passes.outcome|families.membership+families.classes+families.children+families.list', 'pass-no': 'passes.outcome', 'web-wait': 'passes.web', 'web-no': 'passes.web', 'ref-given': 'passes.referrals',
   'jf-new': 'passes.joining', 'jf-void': 'passes.joining|recommend.plans', 'jf-done': 'passes.joining|recommend.plans', 'jf-text': 'passes.joining+inbox.send|recommend.plans+inbox.send', 'jf-copy': 'passes.joining:read|recommend.plans:read', 'jf-view': 'passes.joining:read',
   'hold-new': 'memberships.holds', 'hf-new@k=hold': 'memberships.holds', 'hf-new@k=cx': 'memberships.cancels', 'hf-save': 'memberships.holds|memberships.cancels', 'hf-tohold': 'memberships.holds', 'hold-endnow': 'memberships.holds',
@@ -200,7 +203,7 @@ const FORM_NEED = {
   obs: 'families.observations',
   task: 'today.tasks', checks: 'settings.checklists', script: 'settings.scripts', 'text-family': 'inbox.send', 'email-family': 'inbox.send', 'in-note': 'inbox.chats', 'care-log@k=missing': 'care.missing', 'care-log@k=new': 'care.fresh', 'care-log@k=overdue': 'care.overdue',
   family: 'families.list', student: 'families.children', note: 'families.notes', enrol: 'families.classes', class: 'timetable.classes', 'wl-add': 'timetable.waitlist', pass: 'passes.list', trial: 'passes.list', 'pass-no': 'passes.outcome', join: NEED.join,
-  hold: 'memberships.holds', cancel: 'memberships.cancels', change: 'memberships.changes', 'rec@k=hold': 'memberships.holds', 'rec@k=cancel': 'memberships.cancels', skill: 'progress.skills', level: 'progress.levels', levelskill: 'progress.levels', lvpaste: 'progress.levels', move: 'progress.ready', lesson: 'learn.lessons', lsection: 'learn.lessons', joinform: 'passes.joining',
+  calitem: 'calendar.dates', caltheme: 'calendar.dates+calendar.public', hold: 'memberships.holds', cancel: 'memberships.cancels', change: 'memberships.changes', 'rec@k=hold': 'memberships.holds', 'rec@k=cancel': 'memberships.cancels', skill: 'progress.skills', level: 'progress.levels', levelskill: 'progress.levels', lvpaste: 'progress.levels', move: 'progress.ready', lesson: 'learn.lessons', lsection: 'learn.lessons', joinform: 'passes.joining',
   idea: 'ideas.ask', 'idea-answer': 'ideas.ask', 'idea-say': 'ideas.approve', evt: 'events.list', 'ev-out': 'events.students', 'ev-move': 'events.students', 'ev-day': 'events.list', 'ev-group': 'events.list', 'ws-guest': 'events.students', rc: 'events.cards|events.cards_approve', 'evp-edit': 'events.build', 'evp-ask': 'claude.use+events.build', 'evp-keep': 'events.build', auto: 'automations.wording', wf: 'workflows.list', 'wf-step': 'workflows.list', 'ai-wf': 'claude.use+workflows.list',
   'opt-add': 'mail.optouts', 'sup-add': 'mail.optouts', inc: 'incidents.reports', shift: 'roster.shifts|roster.review', 'ro-add': 'roster.shifts|roster.review', 'ro-submit': 'roster.submit', 'ro-back': 'roster.review', 'ro-set': 'roster.review', 'ro-pay': 'roster.money', te: 'roster.hours', party: 'parties.list', product: 'shop.products', stock: 'shop.stock', 'pr-new': 'prints.requests', 'pr-ordered': 'prints.order',
   studio: 'settings.studio', staff: 'settings.staff', staffedit: 'settings.staff', plan: 'settings.plans', 'ghl-loc': 'settings.ghl', 'ghl-cals': 'settings.ghl', 'cl-new': 'settings.closures'
@@ -481,7 +484,7 @@ async function sweep() {
 const NAV = [['today', 'My Day', 'Today'], ['approvals', 'Approvals', 'Approvals'], ['inbox', 'Inbox', 'Inbox'], ['care', 'Keep in touch', 'Keep in touch'],
   ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['trial', 'Book a trial', 'Trial'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['recommend', 'Recommendations', 'Recommend'], ['progress', 'Progress', 'Progress'], ['learn', 'Lessons', 'Lessons'], ['events', 'Events', 'Events'], ['ideas', 'Ideas', 'Ideas'],
   ['hd', 'Sending'], ['automations', 'Texts & emails', 'Texts & emails'], ['workflows', 'Workflows', 'Workflows'], ['mail', 'Family emails', 'Emails'], ['messages', 'Automatic messages', 'Auto texts'],
-  ['hd', 'Studio'], ['dashboard', 'Dashboard', 'Dashboard'], ['incidents', 'Incidents', 'Incidents'], ['roster', 'Roster & hours', 'Roster'], ['parties', 'Birthday parties', 'Parties'], ['shop', 'Shop & stock', 'Shop'], ['prints', 'Print requests', 'Prints'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV']];
+  ['hd', 'Studio'], ['calendar', 'Yearly calendar', 'Calendar'], ['dashboard', 'Dashboard', 'Dashboard'], ['incidents', 'Incidents', 'Incidents'], ['roster', 'Roster & hours', 'Roster'], ['parties', 'Birthday parties', 'Parties'], ['shop', 'Shop & stock', 'Shop'], ['prints', 'Print requests', 'Prints'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV']];
 const MOBILE_NAV = ['today', 'timetable', 'families', 'inbox'];
 function route() { const h = location.hash.replace(/^#\/?/, '').split('/'); return { name: h[0] || 'today', args: h.slice(1).map(decodeURIComponent) }; }
 function counts() {
@@ -2728,7 +2731,7 @@ document.addEventListener('input', e => { if (e.target.dataset && e.target.datas
 // ---------- The hubs (30 Dec 2026): staff choose admin, instructor or member when they open the hub, and can switch any time ----------
 // There is no separate setting: which hubs someone gets comes from what Settings → Staff access already lets them open.
 // A new screen for teachers must be named in INSTRUCTOR. Every other screen is in the admin hub only.
-const INSTRUCTOR = ['today', 'timetable', 'class', 'progress', 'learn', 'families', 'family', 'events', 'build', 'eventpack', 'ideas', 'incidents', 'roster', 'kiosk', 'tv'];
+const INSTRUCTOR = ['today', 'timetable', 'class', 'progress', 'learn', 'families', 'family', 'events', 'build', 'eventpack', 'ideas', 'calendar', 'incidents', 'roster', 'kiosk', 'tv'];
 const HUBS = { admin: ['Admin hub', 'Families, bookings, memberships, messages and settings', 'dashboard'], instructor: ['Instructor hub', 'Your classes, rolls, skills and lessons', 'learn'], member: ['Member hub', 'What families see in their own app', 'families'] };
 const inHub = (k, h) => h === 'admin' || !NAV.some(x => x[0] === k) || INSTRUCTOR.includes(k);
 function hubsFor() {
@@ -4545,13 +4548,132 @@ function closuresCard() {
 }
 async function saveClosures(list) { await DB.upsert('settings', { key: 'closures', value: list }, 'key'); }
 Object.assign(ACT, {
-  'cl-new': () => modal('Add a studio closure', `<form class="form" data-form="cl-new">${field('Name', inp('name', 'Summer break', 'text', 'required'), 'full')}${field('First day closed', inp('from', '', 'date', 'required'))}${field('Last day closed', inp('to', '', 'date', 'required'))}<div class="full"><button class="btn pri">Save</button></div></form>`),
+  'cl-new': () => modal('Add a studio closure', `<form class="form" data-form="cl-new">${field('Name', inp('name', 'Summer break', 'text', 'required'), 'full')}${field('First day closed', inp('from', '', 'date', 'required'))}${field('Last day closed', inp('to', '', 'date', 'required'))}${may('calendar.public') ? '<label class="check full"><input type="checkbox" name="pub" value="1"> Show it on the public calendar</label>' : ''}<div class="full"><button class="btn pri">Save</button></div></form>`),
   'cl-del': d => { const list = closures(), c = list[+d.i]; if (!c || !confirm(`Remove "${c.name}"?`)) return; guard(async () => { list.splice(+d.i, 1); await saveClosures(list); audit('closure_removed', c); await refresh(['settings']); }, 'Removed'); }
 });
 FORMS['cl-new'] = async (f, v) => {
   if (v.to < v.from) { toast('The last day must be on or after the first day'); return; }
-  const c = { name: v.name, from: v.from, to: v.to, by: S.me.id, at: new Date().toISOString() };
+  const c = { name: v.name, from: v.from, to: v.to, by: S.me.id, at: new Date().toISOString() }; if (v.pub) c.public = true;
   await saveClosures(closures().concat([c])); audit('closure_added', c); closeModal(); await refresh(['settings']); toast('Saved');
+};
+
+// ---------- Yearly calendar (30 Dec 2026): the whole year for staff, and /calendar/ for families. Drawn by calendar.js. ----------
+// Works like the events calendar in AMA OS: one list by month, a switch on each date for whether families see it, and editing in place.
+// Events, closures and parties come from their own screens; calendar_items holds everything else. Loaded when the screen opens, and
+// again every 20 seconds while it is showing, so two people planning see each other's changes.
+const CAL = { view: 'list', y: 0, mo: '', q: '', type: '', month: '', show: 'all', edit: '', themes: false, early: false, typed: false, busy: false, err: '' };
+const CAL_KINDS = [['studio', 'Studio date'], ['watch', 'Watch week'], ['dress', 'Dress-up day or week'], ['rehearsal', 'Rehearsal'], ['deadline', 'Due date'], ['school', 'School holidays'], ['holiday', 'Public holiday'], ['staff', 'Staff only: training, meetings, leave']];
+const calYear = () => CAL.y || +addDays(today(), 31).slice(0, 4); // from December it opens on next year
+const calUrl = id => hubBase() + '/calendar/' + (id ? '?e=' + encodeURIComponent(id) + (DB.demo ? '&demo=1' : '') : DB.demo ? '?demo=1' : '');
+const calOpen = () => CAL.edit || CAL.themes; // a form is open in the list: don't redraw under it
+async function calLoad2(quiet) {
+  if (CAL.busy) return; CAL.busy = true; const T = ['calendar_items', 'events', 'event_groups', 'settings'], sum = () => JSON.stringify(T.map(t => S[t])), was = sum();
+  try { await load(T); CAL.err = ''; } catch (e) { if (!quiet) CAL.err = e.message; } CAL.busy = false;
+  if (route().name === 'calendar' && (!quiet || was !== sum()) && !calOpen() && !$('#modal') && !$('#qs')) { UI.keepScroll = true; draw(); }
+}
+setInterval(() => { if (S.me && S.calendar_items && route().name === 'calendar' && !document.hidden && !calOpen() && !$('#modal') && !$('#qs')) calLoad2(true); }, 20000);
+function calItems() {
+  const t5 = t => t ? t.slice(0, 5) : undefined, out = (S.calendar_items || []).map(i => ({ id: 'i-' + i.id, src: 'item', rid: i.id, kind: i.kind, title: i.title, from: i.start_date, to: i.end_date || i.start_date, start: t5(i.start_time), end: t5(i.end_time), place: i.place, ages: i.ages, blurb: i.blurb, notes: i.notes, url: i.link, cancelled: i.cancelled, photo: i.photo, pub: i.is_public }));
+  if (may('events.list:read')) (S.events || []).forEach(e => {
+    const gs = evGroups(e.id), days = uniq(gs.map(g => g.date).filter(Boolean)).sort(), ts = uniq(gs.filter(g => g.start_time).map(g => t5(g.start_time) + '|' + (t5(g.end_time) || ''))), all = days.concat(e.date || [], e.date && e.end_date || []).sort(); if (!all.length) return;
+    const [a, b] = ts.length === 1 ? ts[0].split('|') : [], d = e.details || {};
+    out.push({ id: 'e-' + e.id, src: 'event', rid: e.id, kind: e.kind, title: e.name, from: all[0], to: all[all.length - 1], days: days.length ? days : undefined, start: a, end: b || undefined, times: d.times, place: e.venue, ages: d.ages, blurb: d.tagline, notes: e.notes, pub: e.pack === 'live' || !!e.show_public, live: e.pack === 'live' });
+  });
+  closures().forEach(c => out.push({ id: `c-${c.from}-${c.to}`, src: 'closure', kind: 'closed', title: c.name || 'Studio closed', from: c.from, to: c.to, pub: c.public === true }));
+  if (may('parties.list:read')) (S.parties || []).filter(p => p.date && ['booked', 'done'].includes(p.status)).forEach(p => out.push({ id: 'p-' + p.id, src: 'party', kind: 'birthday', title: (p.child_name || p.contact_name) + '\'s party', from: p.date, to: p.date, start: t5(p.start_time), place: p.room }));
+  return out;
+}
+const calHols = y => (S.calendar_items || []).filter(i => ['school', 'holiday'].includes(i.kind) && !i.is_public && i.start_date.slice(0, 4) <= y && (i.end_date || i.start_date).slice(0, 4) >= y);
+const calFind = id => calItems().find(i => i.id === id);
+SCREENS.calendar = () => {
+  if (!S.calendar_items) { if (CAL.err) return head('Yearly calendar', '') + `<div class="card"><p>The calendar didn't load. Check your connection and try again.</p><button class="btn" data-act="cal-retry">Try again</button></div>`; calLoad2(); return head('Yearly calendar', '') + '<div class="card"><p class="muted" style="margin:0">Opening the calendar…</p></div>'; }
+  const y = calYear(), t = today(), all = calItems(), q = CAL.q.trim().toLowerCase(), hols = calHols(y), n = Cal.real(all).filter(i => i.pub && i.to >= t).length, grid = CAL.view === 'month';
+  const fits = i => (CAL.show === 'all' || (CAL.show === 'on') === !!i.pub) && (!CAL.type || Cal.group(i) === CAL.type) && (!q || [i.title, Cal.kindName(i), i.place, i.ages, i.blurb, i.notes].join(' ').toLowerCase().includes(q));
+  const l = Cal.sort(Cal.real(all).filter(i => fits(i) && (grid || (i.from.slice(0, 4) == y || i.from.slice(0, 4) < y && i.to.slice(0, 4) == y && y == t.slice(0, 4)) && (!CAL.month || +i.from.slice(5, 7) === +CAL.month)))), was = l.filter(i => i.to < t), hide = !CAL.early && !q && !CAL.month && was.length && was.length < l.length, rows = hide ? l.filter(i => i.to >= t) : l;
+  const seg = (k, v, w) => `<button type="button" data-act="cal-set" data-k="${k}" data-v="${v}" class="${CAL[k] === v ? 'on' : ''}" aria-pressed="${CAL[k] === v}">${w}</button>`;
+  let m = ''; const list = rows.map(i => { const k = i.from.slice(0, 7), th = Cal.theme(k, all), h = k === m ? '' : `<div class="cal-mh">${Cal.bar(k)}<h2>${Cal.mon(k + '-01')}${k.slice(0, 4) == y ? '' : ' ' + k.slice(0, 4)}</h2>${th ? `<span class="th">Month of <b>${esc(th)}</b></span>` : ''}</div>`; m = k; return h + calRow(i); }).join('');
+  return head('Yearly calendar', `${n ? `${n} coming date${n === 1 ? '' : 's'} on the public page` : 'Nothing is on the public page yet'}. Changes show there within 15 seconds.`, `<a class="btn" href="${esc(calUrl())}" target="_blank" rel="noopener">Open the public page</a><button class="btn" data-act="copy-url" data-u="${esc(calUrl())}">Copy its link</button><button class="btn" data-act="cal-themes">Monthly themes</button><button class="btn pri" data-act="cal-new">${icon('plus')} Add a date</button>`) +
+    (CAL.themes ? calThemes(y, all) : '') + (CAL.edit === 'new' ? `<section class="card" style="margin-bottom:14px"><h2>Add a date</h2>${calForm({}, CAL.day)}</section>` : '') +
+    `<div class="cal-bar no-print"><div class="seg" role="group" aria-label="View">${seg('view', 'list', 'List')}${seg('view', 'month', 'Month')}</div><input id="calq" type="search" placeholder="Search dates" aria-label="Search dates" value="${esc(CAL.q)}">
+      <select id="calt" aria-label="Type">${opt('', 'Every type', CAL.type)}${Object.entries(Cal.GROUPS).map(([k, w]) => opt(k, w, CAL.type)).join('')}</select>${grid ? '' : `<select id="calm" aria-label="Month">${opt('', 'Every month', CAL.month)}${Array.from({ length: 12 }, (_, i) => opt(i + 1, Cal.mon(`2027-${String(i + 1).padStart(2, '0')}-01`), CAL.month)).join('')}</select>`}
+      <div class="seg" role="group" aria-label="Which dates">${seg('show', 'all', 'All')}${seg('show', 'on', 'On')}${seg('show', 'off', 'Off')}</div><span class="grow"></span>${grid ? '' : `<div class="row"><button class="btn" data-act="cal-year" data-v="${y - 1}" aria-label="${y - 1}">‹</button><b>${y}</b><button class="btn" data-act="cal-year" data-v="${y + 1}" aria-label="${y + 1}">›</button></div>`}</div>
+    ${hols.length && !grid ? `<p style="margin:12px 0 0"><button class="btn sm" data-act="cal-hols" data-v="${y}">Show ${y} school and public holidays to families</button></p>` : ''}
+    ${grid ? `<div style="margin-top:18px">${Cal.month(CAL.mo || (y == t.slice(0, 4) ? t.slice(0, 7) : y + '-01'), l.concat(all.filter(i => i.kind === 'theme')), { today: t, add: true })}</div>` : (hide ? `<p style="margin:14px 0 0"><button class="btn sm" data-act="cal-early">Show ${was.length} earlier date${was.length === 1 ? '' : 's'}</button></p>` : '') + (list || `<p class="muted" style="margin:24px 0">${q || CAL.type || CAL.month || CAL.show !== 'all' ? 'Nothing matches.' : `Nothing in ${y} yet.`}</p>`)}`;
+};
+const calSpan = i => i.from === i.to ? fmtD(i.from) : Cal.when(i).replace(/ \d{4}$/, '');
+function calRow(i) {
+  const open = i.src === 'item' && CAL.edit === i.rid, own = i.src === 'item' && may('calendar.dates') && (!i.pub || may('calendar.public')), go = i.src === 'event' ? ['#/events/' + i.rid, 'Open'] : i.src === 'party' && canOpen('parties') ? ['#/parties', 'Open'] : i.src === 'closure' && may('settings.closures:read') ? ['#/settings', 'Open'] : null;
+  return `<article class="cal-row g-${Cal.group(i)} ${i.cancelled ? 'off' : ''} ${i.to < today() ? 'was' : ''}" data-row="${esc(i.id)}"><div class="dt"><b>${esc(calSpan(i))}</b><span>${esc(Cal.times(i))}</span></div>
+    <div><div class="t">${esc(i.title)}</div><div class="m">${i.cancelled ? chip('Cancelled', 'err') : ''}${esc([Cal.kindName(i), i.place, i.ages].filter(Boolean).join(' · '))}</div>${i.notes ? `<div class="m">Staff notes: ${esc(i.notes)}</div>` : ''}</div>
+    <div class="do">${calPubBtn(i)}${own ? `<button class="btn" data-act="${open ? 'cal-close' : 'cal-edit'}" data-id="${i.rid}">${open ? 'Close' : 'Edit'}</button>` : go ? `<a class="btn" href="${go[0]}">${go[1]}</a>` : ''}</div>
+    ${open && own ? `<div class="ed">${calForm(S.calendar_items.find(x => x.id === i.rid))}<div class="mv"><span class="muted small">Move it:</span>${[[-7, '1 week earlier'], [-1, '1 day earlier'], [1, '1 day later'], [7, '1 week later']].map(([d, w]) => `<button class="btn sm" data-act="cal-shift" data-id="${i.rid}" data-n="${d}">${w}</button>`).join('')}</div>
+      <div class="mv"><button class="btn sm" data-act="cal-dup" data-id="${i.rid}">Copy it to a new date</button>${i.pub ? `<a class="btn sm" href="${esc(calUrl(i.id))}" target="_blank" rel="noopener">Open its public page</a>` : ''}<button class="btn sm" data-act="cal-off" data-id="${i.rid}" data-v="${i.cancelled ? '' : 1}">${i.cancelled ? 'It\'s back on' : 'Mark as cancelled'}</button><button class="btn sm danger" data-act="cal-del" data-id="${i.rid}">Delete</button></div></div>` : ''}</article>`;
+}
+// the switch: on means families see it. An event whose booking page is live is always on, and only shows as a label to people who can't change it.
+function calPubBtn(i) {
+  if (i.kind === 'staff' || i.src === 'party') return '<span class="muted small">Staff only</span>'; if (i.live) return chip('Live', 'ok');
+  const [act, need] = i.src === 'item' ? ['cal-pub', 'calendar.dates+calendar.public'] : i.src === 'closure' ? ['cal-cl-pub', 'settings.closures+calendar.public'] : ['cal-ev-pub', 'events.approve'];
+  return may(need) ? `<button type="button" class="sw" role="switch" aria-checked="${!!i.pub}" aria-label="Show ${esc(i.title)} to families" title="${i.pub ? 'On: families can see it' : 'Off: only staff can see it'}" data-act="${act}" data-id="${esc(i.rid || i.id)}" data-v="${i.pub ? '' : 1}"></button>` : i.pub ? chip('Public', 'ok') : '<span class="muted small">Not public</span>';
+}
+const calThemes = (y, all) => `<section class="card" style="margin-bottom:14px"><h2>Monthly themes for ${y}</h2><p class="muted small">"January is the month of Confidence." Families see it at the top of the public page and on each month. Leave a month empty to have none.</p>
+  <form data-form="caltheme" data-y="${y}"><div class="cal-th">${Array.from({ length: 12 }, (_, i) => { const m = `${y}-${String(i + 1).padStart(2, '0')}`; return `<label class="f"><span>${Cal.bar(m)}${Cal.mon(m + '-01')}</span>${inp('m' + (i + 1), Cal.theme(m, all), 'text', 'maxlength="40"')}</label>`; }).join('')}</div><div class="row" style="margin-top:14px"><button class="btn pri">Save themes</button><button type="button" class="btn" data-act="cal-close">Close</button></div></form></section>`;
+const calSeen = i => i.src === 'party' || i.kind === 'staff' ? 'Staff only.' : i.live ? 'Families can see this, because its booking page is live.' : i.pub ? 'Families can see this on the public calendar.' : 'Only staff can see this.';
+function calForm(i = {}, day) {
+  const pub = may('calendar.public');
+  return `<form class="form" data-form="calitem" ${i.id ? `data-id="${i.id}"` : ''}>${field('What is it?', inp('title', i.title || '', 'text', 'required maxlength="120" placeholder="e.g. Parent watch week"'), 'full')}
+    ${field('Type', `<select name="kind">${CAL_KINDS.map(([k, l]) => opt(k, l, i.kind || 'studio')).join('')}</select>`, 'full')}
+    ${field('First day', inp('start_date', i.start_date || day || '', 'date', 'required'))}${field('Last day (if more than one)', inp('end_date', i.end_date || '', 'date'))}
+    ${field('Starts (optional)', inp('start_time', (i.start_time || '').slice(0, 5), 'time'))}${field('Finishes (optional)', inp('end_time', (i.end_time || '').slice(0, 5), 'time'))}
+    ${field('Where (optional)', inp('place', i.place || '', 'text', 'maxlength="160"'))}${field('Who for (optional)', inp('ages', i.ages || '', 'text', 'maxlength="80" placeholder="e.g. Tiny and Shooting Stars"'))}
+    ${field('What families should know (optional)', `<textarea name="blurb" rows="3" maxlength="1200">${esc(i.blurb || '')}</textarea>`, 'full')}${field('Link for families (optional)', inp('link', i.link || '', 'url', 'maxlength="400" pattern="https://.*" title="A web address that starts with https://" placeholder="https://"'), 'full')}
+    ${field('Staff notes: families never see these', `<textarea name="notes" rows="2" maxlength="1200">${esc(i.notes || '')}</textarea>`, 'full')}
+    ${pub ? `<div class="full"><span class="f">Photo on its public page</span><div class="cal-ph">${Object.entries(Cal.PHOTOS).map(([k, w]) => `<label title="${w}"><input type="radio" name="photo" value="${k}" ${(i.photo || Cal.photo({ kind: i.kind || 'studio' }).match(/(\w+)\.webp/)[1]) === k ? 'checked' : ''} aria-label="${w}"><img src="img/trial/${k}.webp" alt="" loading="lazy"></label>`).join('')}</div></div>
+    <label class="check full"><input type="checkbox" name="is_public" value="1" ${i.is_public ? 'checked' : ''}> Show it to families on the public calendar</label>` : '<p class="muted small full" style="margin:0">Only staff will see this. A manager can show it to families.</p>'}
+    <div class="full"><button class="btn pri">${i.id ? 'Save' : 'Add to the calendar'}</button>${i.id ? '' : ' <button type="button" class="btn" data-act="cal-close">Close</button>'}</div></form>`;
+}
+const calSave = async (id, patch, what) => { const r = await DB.update('calendar_items', id, patch); if (!r.length) throw new Error('that date is gone, or your permissions don\'t include changing it'); audit(what, { id, title: r[0].title }); closeModal(); await refresh(['calendar_items']); };
+Object.assign(ACT, {
+  'cal-retry': () => { CAL.err = ''; calLoad2(); draw(); }, 'cal-year': d => calGo(() => { CAL.y = +d.v; CAL.mo = ''; }), 'cal-set': d => calGo(() => { CAL[d.k] = d.v; }), 'cal-mo': d => calGo(() => { CAL.mo = d.v; CAL.y = +d.v.slice(0, 4); }), 'cal-early': () => calGo(() => { CAL.early = true; }), 'cal-close': () => calGo(() => {}),
+  'cal-day': d => { const l = Cal.sort(Cal.real(calItems()).filter(i => Cal.on(i, d.d)));
+    modal(fmtLong(d.d), `${l.length ? l.map(i => `<button class="btn cal-day" style="justify-content:flex-start" data-act="cal-open" data-id="${esc(i.id)}">${esc(i.title)}${Cal.times(i) ? ', ' + esc(Cal.times(i)) : ''}</button>`).join('') : '<p class="muted">Nothing on this day.</p>'}
+      <div class="row" style="margin-top:14px">${may('calendar.dates') ? `<button class="btn pri" data-act="cal-new" data-d="${d.d}">Add a date</button>` : ''}${may('events.build') ? `<a class="btn" href="#/build/${d.d}">Plan an event</a>` : ''}</div>`, { nofocus: true }); },
+  'cal-open': d => { const i = calFind(d.id); if (!i) return toast('That date has gone'); const own = i.src === 'item' && may('calendar.dates'), locked = own && i.pub && !may('calendar.public');
+    modal(i.title, `<p class="muted small" style="margin:-6px 0 10px">${esc(Cal.kindName(i))}${i.cancelled ? ' · ' + chip('Cancelled', 'err') : ''}</p><dl class="cal-f">${Cal.facts(i)}</dl>${i.blurb ? `<p style="white-space:pre-line">${esc(i.blurb)}</p>` : ''}${i.url ? `<p><a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">${esc(i.url)}</a></p>` : ''}${i.notes ? `<p class="small" style="white-space:pre-line"><b>Staff notes:</b> ${esc(i.notes)}</p>` : ''}
+      <p class="small muted">${calSeen(i)}${locked ? ' A manager has to change it.' : ''}</p>
+      <div class="row">${own && !locked ? `<button class="btn pri" data-act="cal-edit" data-id="${i.rid}">Edit</button>` : ''}${i.src === 'event' ? `<a class="btn" href="#/events/${i.rid}">Open the event</a>` : ''}${i.src === 'party' && canOpen('parties') ? '<a class="btn" href="#/parties">Open parties</a>' : ''}${i.src === 'closure' && may('settings.closures:read') ? '<a class="btn" href="#/settings">Change it in Settings</a>' : ''}</div>`, { nofocus: true }); },
+  'cal-themes': () => calGo(() => { CAL.themes = true; }, true),
+  'cal-new': d => calGo(() => { CAL.edit = 'new'; CAL.day = d.d || ''; }, true),
+  'cal-edit': d => calGo(() => { const i = S.calendar_items.find(x => x.id === d.id); if (!i) return; Object.assign(CAL, { edit: d.id, view: 'list', y: +i.start_date.slice(0, 4), early: CAL.early || (i.end_date || i.start_date) < today() }); }, true),
+  'cal-shift': d => { const i = S.calendar_items.find(x => x.id === d.id); if (!i || !calLeave()) return; guard(async () => { CAL.typed = false; await calSave(d.id, { start_date: addDays(i.start_date, +d.n), end_date: i.end_date ? addDays(i.end_date, +d.n) : null }, 'calendar_moved'); }, `Moved to ${fmtD(addDays(i.start_date, +d.n))}`); },
+  'cal-dup': d => { const i = S.calendar_items.find(x => x.id === d.id); if (!i || !calLeave()) return; guard(async () => { CAL.typed = false; const r = await DB.insert('calendar_items', Object.fromEntries(['title', 'kind', 'start_date', 'end_date', 'start_time', 'end_time', 'place', 'ages', 'blurb', 'notes', 'link', 'photo'].map(k => [k, i[k] ?? null]))); audit('calendar_added', { id: r.id, title: r.title, copy_of: d.id }); CAL.edit = r.id; await refresh(['calendar_items']); }, 'Copied. Now set its date.'); },
+  'cal-pub': d => guard(() => calSave(d.id, { is_public: !!d.v }, d.v ? 'calendar_shown' : 'calendar_hidden'), d.v ? 'Families can see it now' : 'Hidden from families'),
+  'cal-hols': d => guard(async () => { const l = calHols(d.v); for (const i of l) await DB.update('calendar_items', i.id, { is_public: true }); audit('calendar_shown', { year: d.v, holidays: l.length }); await refresh(['calendar_items']); }, 'Families can see them now'),
+  'cal-off': d => guard(() => calSave(d.id, { cancelled: !!d.v }, d.v ? 'calendar_cancelled' : 'calendar_back_on'), 'Saved'),
+  'cal-del': d => { const i = S.calendar_items.find(x => x.id === d.id); if (!i || !confirm(`Delete "${i.title}"? This can't be undone.${i.is_public ? ' If families have seen it, Mark as cancelled tells them.' : ''}`)) return; guard(async () => { await DB.del('calendar_items', d.id); audit('calendar_deleted', { id: d.id, title: i.title, start_date: i.start_date }); CAL.edit = ''; CAL.typed = false; closeModal(); await refresh(['calendar_items']); }, 'Deleted'); },
+  'cal-ev-pub': d => guard(async () => { const r = await DB.update('events', d.id, { show_public: !!d.v }); if (!r.length) throw new Error('that event is gone'); audit(d.v ? 'event_shown' : 'event_hidden', { id: d.id, name: r[0].name }); closeModal(); await refresh(['events']); }, d.v ? 'Families can see it now' : 'Hidden from families'),
+  'cal-cl-pub': d => guard(async () => { await load(['settings']); const c = closures(), hit = c.filter(x => `c-${x.from}-${x.to}` === d.id); if (!hit.length) throw new Error('that closure is gone'); hit.forEach(x => { if (d.v) x.public = true; else delete x.public; }); await saveClosures(c); audit(d.v ? 'closure_shown' : 'closure_hidden', { from: hit[0].from, to: hit[0].to }); closeModal(); await refresh(['settings']); }, d.v ? 'Families can see it now' : 'Hidden from families')
+});
+// moving off a form that has been typed in asks first
+const calLeave = () => !CAL.typed || !calOpen() || confirm('Leave without saving what you typed?');
+function calGo(fn, top) { if (!calLeave()) return; Object.assign(CAL, { edit: '', themes: false, typed: false }); fn(); closeModal(); UI.keepScroll = true; draw(); const f = top && $('#main form[data-form^=cal]'); if (f) { f.scrollIntoView({ block: 'center' }); const i = f.querySelector('input'); if (i) i.focus({ preventScroll: true }); } }
+for (const k of ['cal-pub', 'cal-hols', 'cal-off', 'cal-del', 'cal-ev-pub', 'cal-cl-pub']) { const f = ACT[k]; ACT[k] = d => { if (calLeave()) { CAL.typed = false; f(d); } }; } // these redraw the list too
+document.addEventListener('input', e => { const x = e.target; if (x.id === 'calq') { CAL.q = x.value; if (calLeave()) calGo(() => {}); } else if (x.closest && x.closest('#main form[data-form^=cal]')) CAL.typed = true; });
+document.addEventListener('change', e => { const x = e.target; if (x.id === 'calt' || x.id === 'calm') calGo(() => { CAL[x.id === 'calt' ? 'type' : 'month'] = x.value; }); });
+addEventListener('hashchange', () => { if (route().name !== 'calendar') Object.assign(CAL, { edit: '', themes: false, typed: false }); });
+FORMS.caltheme = async (f, v) => {
+  for (let n = 1; n <= 12; n++) {
+    const day = `${f.dataset.y}-${String(n).padStart(2, '0')}-01`, w = (v['m' + n] || '').trim(), was = S.calendar_items.find(i => i.kind === 'theme' && i.start_date === day);
+    if (w === (was ? was.title : '')) continue;
+    if (!w) await DB.del('calendar_items', was.id); else if (was) await DB.update('calendar_items', was.id, { title: w }); else await DB.insert('calendar_items', { title: w, kind: 'theme', start_date: day, is_public: true });
+  }
+  audit('calendar_themes', { year: f.dataset.y }); CAL.themes = false; CAL.typed = false; await refresh(['calendar_items']); toast('Saved');
+};
+FORMS.calitem = async (f, v) => {
+  const end = v.end_date && v.end_date !== v.start_date ? v.end_date : null, pub = v.is_public === '1';
+  if (UX.bad(f, [end && end < v.start_date && [f.end_date, 'The last day must be after the first day.'], v.end_time && !v.start_time && [f.start_time, 'Add when it starts.'], v.end_time && v.start_time && !end && v.end_time <= v.start_time && [f.end_time, 'It must finish after it starts.'], pub && v.kind === 'staff' && [f.kind, 'Staff only dates can\'t be shown to families. Pick another type, or untick the box.']])) return;
+  const row = { title: v.title.trim(), kind: v.kind, start_date: v.start_date, end_date: end, start_time: v.start_time || null, end_time: v.end_time || null, place: blank(v.place), ages: blank(v.ages), blurb: blank(v.blurb), link: blank(v.link), notes: blank(v.notes) }; if (may('calendar.public')) { row.is_public = pub; row.photo = blank(v.photo); }
+  if (f.dataset.id) { CAL.typed = false; CAL.edit = ''; await calSave(f.dataset.id, row, 'calendar_edited'); } else { const r = await DB.insert('calendar_items', row); audit('calendar_added', { id: r.id, title: r.title, is_public: !!r.is_public }); CAL.y = +row.start_date.slice(0, 4); CAL.typed = false; CAL.edit = ''; await refresh(['calendar_items']); }
+  toast(pub ? 'Saved. Families can see it.' : 'Saved');
 };
 
 // ---------- Planning an event (22 Dec 2026, Mark; rebuilt 30 Dec 2026, Tate) ----------
