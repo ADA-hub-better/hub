@@ -73,7 +73,7 @@ begin
           and not exists (select 1 from trials z where z.family_id = x.family_id and z.id <> x.id and (z.pass_start > x.pass_end or (z.pass_end >= t and z.status in ('booked', 'attended')))) chase from x
     ), due as (
       -- before the first class: one message for each class, whoever is in it
-      select 'trial_booked_email' key, y.*, first_class_id::text || pass_start slot from y where status = 'booked' and starts > loc and made between loc - interval '6 hours' and loc - interval '10 minutes'
+      select 'trial_booked_email' key, y.*, first_class_id::text || pass_start slot from y where status = 'booked' and starts > loc and made between loc - interval '13 hours' and loc - interval '10 minutes'
       union all select 'trial_day_before', y.*, first_class_id::text || pass_start from y where status = 'booked' and pass_start = t + 1 and h >= 17 and not studio_closed(pass_start)
       union all select 'trial_two_hours', y.*, first_class_id::text || pass_start from y where status = 'booked' and starts > loc and starts <= loc + interval '2 hours' and made < starts - interval '1 day' and not studio_closed(pass_start)
       -- afterwards: one message for the family
