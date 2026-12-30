@@ -705,3 +705,15 @@ button.pwk-c{cursor:pointer}button.pwk-c:hover{border-color:var(--brand)}.pwk-c.
 @media (max-width:600px){.td-c{flex-wrap:wrap}.td-c .grow{flex:1 1 60%}.td-go{width:100%;padding-left:14px}.td-go .btn{flex:1;min-height:40px}.ln-now .btn{min-height:40px}.ln-list:not(.two) .ln-card:has(.s){flex-wrap:wrap;gap:0 12px}
   .roll .item{display:grid;grid-template-columns:auto 1fr auto}.roll .item .grow{display:contents}.roll .item .s{grid-column:1/-1;line-height:1.9}.roll .mark{grid-area:1/3}.roll .mark button{min-height:40px;padding:6px 12px}}
 @media print{.ln-crumbs,.ln-step,.ln-lv,.ln-ghl,.ln-vid,.ln-with,.ln-near{display:none!important}.ln-tab{overflow:visible}.ln-tab table{font-size:11px}.ln-tab td{min-width:0;padding:4px 6px}.ln-body{max-width:none;border:0;padding:0}}
+/* 31 Dec 2026: the menu folds by heading, Settings has its own side menu, and lists sit evenly in their cards */
+button.nav-hd{display:flex;align-items:center;gap:8px;width:100%;min-height:34px;margin-top:6px;padding:6px 10px;border:0;border-radius:9px;background:none;font-family:inherit;text-align:left;cursor:pointer}button.nav-hd:hover{background:var(--panel-2);color:var(--ink)}
+.nav button.nav-hd svg{width:14px;height:14px;transition:transform .15s}button.nav-hd[aria-expanded=true] svg{transform:rotate(90deg)}button.nav-hd>svg:not(.count~svg){margin-left:auto}
+.nav-hd .count{letter-spacing:0}.more-h{margin:14px 0 8px;font-size:13px;font-weight:600;color:var(--ink-3)}.more-end{margin-top:14px}
+@media (min-width:861px){.nav a.shut{display:none}
+.set{display:grid;grid-template-columns:180px minmax(0,1fr);gap:24px;align-items:start}.set>.tabs{flex-direction:column;gap:2px;border:0;margin:0;overflow:visible;position:sticky;top:16px}.set>.tabs h2{margin:14px 10px 4px;font-size:13px;font-weight:600;color:var(--ink-3)}.set>.tabs h2:first-child{margin-top:0}
+.set>.tabs button{border:0;border-radius:9px;text-align:left;color:var(--ink-2);padding:8px 10px}.set>.tabs button:hover{background:var(--panel-2)}.set>.tabs button.on{background:var(--brand-soft);color:var(--brand-2);font-weight:600}}
+@media (max-width:860px){button.nav-hd,.set>.tabs h2{display:none}}
+.card>.list>.item:first-child{padding-top:0}.card>.list>.item:last-child{padding-bottom:0}.card>p.empty:only-child{padding:0;margin:0}
+.sheet .grid3 a{min-width:0;padding-left:4px;padding-right:4px;font-size:12.5px}
+
+.item select.pk1{width:auto;flex:0 1 45%;min-width:0;max-width:280px}

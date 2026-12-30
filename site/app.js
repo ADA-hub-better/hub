@@ -159,6 +159,7 @@ const may = need => !!S.me && need.split('|').some(x => x.split('+').every(y => 
 // what opens each screen, and each tab in Settings
 const SETTINGS_TABS = [['studio', 'Studio', 'settings.studio:read|settings.closures:read'], ['staff', 'Staff access', 'settings.staff:read'], ['certs', 'Certificates', 'settings.certs:read'], ['plans', 'Membership plans', 'settings.plans:read'], ['classes', 'Classes', 'timetable.classes'], ['skills', 'Skills', 'progress.skills:read'],
   ['scripts', 'Call scripts', 'settings.scripts:read'], ['checks', 'Checklists', 'settings.checklists:read'], ['efc', 'EFC', 'settings.efc:read'], ['ghl', 'GHL', 'settings.ghl:read'], ['privacy', 'Privacy', 'settings.privacy:read|mail.optouts:read']];
+const SET_GROUPS = [['General', ['studio', 'classes', 'skills', 'checks', 'scripts']], ['Staff', ['staff', 'certs']], ['Memberships', ['plans', 'jterms', 'payments']], ['Connections', ['efc', 'ghl', 'limits', 'privacy']]];
 const APPROVALS = 'roster.review|memberships.holds_approve|memberships.cancels_approve|events.approve|events.cards_approve|prints.approve|progress.moves_approve|ideas.approve';
 const SCREEN_NEED = {
   approvals: APPROVALS, inbox: 'inbox.chats:read', care: 'care.missing:read|care.fresh:read|care.overdue:read', families: 'families.list:read', family: 'families.list:read',
@@ -505,10 +506,14 @@ async function sweep() {
 }
 
 // ---------- shell & router ----------
+// Headings fold away in the admin hub's menu (navFold). An empty heading starts the ones that always show at the bottom.
 const NAV = [['today', 'My Day', 'Today'], ['approvals', 'Approvals', 'Approvals'], ['inbox', 'Inbox', 'Inbox'], ['care', 'Keep in touch', 'Keep in touch'],
-  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['trial', 'Book a trial', 'Trial'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['recommend', 'Recommendations', 'Recommend'], ['privates', 'Private lessons', 'Privates'], ['progress', 'Progress', 'Progress'], ['learn', 'Lessons', 'Lessons'], ['events', 'Events', 'Events'], ['ideas', 'Ideas', 'Ideas'],
-  ['hd', 'Sending'], ['automations', 'Texts & emails', 'Texts & emails'], ['workflows', 'Workflows', 'Workflows'], ['mail', 'Family emails', 'Emails'], ['messages', 'Automatic messages', 'Auto texts'],
-  ['hd', 'Studio'], ['calendar', 'Yearly calendar', 'Calendar'], ['dashboard', 'Dashboard', 'Dashboard'], ['incidents', 'Incidents', 'Incidents'], ['roster', 'Roster & hours', 'Roster'], ['parties', 'Birthday parties', 'Parties'], ['shop', 'Shop & stock', 'Shop'], ['prints', 'Print requests', 'Prints'], ['problems', 'Report a problem', 'Problems'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV']];
+  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['memberships', 'Holds & cancels', 'Holds'], ['privates', 'Private lessons', 'Privates'], ['progress', 'Progress', 'Progress'], ['learn', 'Lessons', 'Lessons'],
+  ['hd', 'New families'], ['trial', 'Book a trial', 'Trial'], ['passes', 'Class passes', 'Passes'], ['recommend', 'Recommendations', 'Recommend'],
+  ['hd', 'Events'], ['calendar', 'Yearly calendar', 'Calendar'], ['events', 'Events', 'Events'], ['ideas', 'Ideas', 'Ideas'], ['parties', 'Birthday parties', 'Parties'],
+  ['hd', 'Messages'], ['automations', 'Texts & emails', 'Texts & emails'], ['workflows', 'Workflows', 'Workflows'], ['mail', 'Family emails', 'Emails'], ['messages', 'Automatic messages', 'Auto texts'],
+  ['hd', 'Studio'], ['roster', 'Roster & hours', 'Roster'], ['incidents', 'Incidents', 'Incidents'], ['shop', 'Shop & stock', 'Shop'], ['prints', 'Print requests', 'Prints'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV'],
+  ['hd', ''], ['dashboard', 'Dashboard', 'Dashboard'], ['problems', 'Report a problem', 'Problems'], ['settings', 'Settings', 'Settings']];
 const MOBILE_NAV = ['today', 'timetable', 'families', 'inbox'];
 function route() { const h = location.hash.replace(/^#\/?/, '').split('/'); return { name: h[0] || 'today', args: h.slice(1).map(decodeURIComponent) }; }
 function counts() {
@@ -537,8 +542,9 @@ function shell(inner) {
   return `${DB.demo ? `<div class="demo">Demo: sample families stored in this browser only. Nothing is sent. <button data-act="demo-reset">Reset demo</button></div>` : ''}
   <header class="topbar"><img src="img/logo.png" alt="Ascendance Academy">${hubSwitch()}<button class="qs-btn" data-act="qs-open">${icon('search')}<span>Search families, classes…</span></button></header>
   <div class="shell"><aside class="side"><div class="logo"><img src="img/logo.png" alt="Ascendance Academy"></div>${hubSwitch()}<button class="qs-btn" data-act="qs-open" title="Search (Ctrl K)">${icon('search')}<span>Search</span><kbd>${/Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd></button><nav class="nav">
-  ${navList().map(([k, t, sh]) => k === 'hd' ? `<div class="nav-hd">${t}</div>` :
-    `<a href="#/${k}" class="${navOn(r, k) ? 'on' : ''} ${mobNav().includes(k) ? '' : 'mob-hide'}">${icon(k)}<span class="l">${t}</span><span class="sh">${sh}</span>${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join('')}
+  ${navGroups().map(([g, items]) => { const shut = navShut(g) && !items.some(x => navOn(r, x[0])), sum = shut ? items.reduce((a, x) => a + (n[x[0]] || 0), 0) : 0;
+    return (g === null ? '' : !g ? '<div class="sep"></div>' : navFolds() ? `<button type="button" class="nav-hd" data-act="nav-fold" data-g="${g}" aria-expanded="${!shut}">${g}${sum ? `<span class="count">${sum > 99 ? '99+' : sum}</span>` : ''}${icon('chev')}</button>` : `<div class="nav-hd">${g}</div>`) + items.map(([k, t, sh]) =>
+    `<a href="#/${k}" class="${navOn(r, k) ? 'on' : ''} ${mobNav().includes(k) ? '' : 'mob-hide'} ${shut ? 'shut' : ''}">${icon(k)}<span class="l">${t}</span><span class="sh">${sh}</span>${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join(''); }).join('')}
   <a href="javascript:void 0" class="more ${mobNav().includes(r.name) || ['family', 'class'].includes(r.name) ? '' : 'on'}" data-act="more-open">${icon('more')}<span class="sh">More</span>${navList().filter(x => x[0] !== 'hd' && !mobNav().includes(x[0])).some(x => n[x[0]]) ? '<span class="count">•</span>' : ''}</a>
   </nav><div class="me"><div class="b">${esc(S.me.name)}</div><div class="muted tiny">${esc(S.me.role)}</div><div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" data-act="push-open">Phone alerts</button>${DB.demo || !window.PublicKeyCredential ? '' : '<button class="btn sm" data-act="pk-open">Passkeys</button>'}<button class="btn sm" data-act="pin-mine">My PIN</button>${DB.demo ? '' : '<button class="btn sm" data-act="signout">Sign out</button>'}</div>${installBtn()}${UX.look()}</div></aside>
   <main class="main" id="main">${inner}</main></div>`;
@@ -992,7 +998,7 @@ SCREENS.messages = () => {
   const tab = UI.msgTab || 'queued';
   const rows = S.outbox.filter(o => o.status === tab);
   const n = k => S.outbox.filter(o => o.status === k).length;
-  return head('Automatic messages', 'Every text and email the hub prepares. Nothing reaches a family until a flow is switched to Send in Automations.') +
+  return head('Automatic messages', 'Every text and email the hub prepares. Nothing reaches a family until it is switched on in Texts & emails.') +
     `<div class="tabs">${[['queued', 'Ready to send'], ['recorded', 'Record only'], ['sent', 'Sent'], ['failed', 'Failed'], ['skipped', 'Skipped']].map(([k, l]) => `<button data-act="msg-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l} (${n(k)})</button>`).join('')}</div>
     ${tab === 'recorded' ? '<p class="muted small">Record only: what the hub would have sent while a flow is being checked. Compare these with what actually went out before switching the flow on.</p>' : ''}
     ${tab === 'queued' ? `<p class="muted small">${ghlSends() ? 'Sending through GHL is on: approved flows go out by themselves between 8am and 8pm. You can also send one now.' : 'Send each one through GHL, or open it on the studio phone or email and tap "Mark sent". Switch on automatic sending in Settings → GHL.'}</p>` : ''}
@@ -1016,7 +1022,8 @@ SCREENS.messages = () => {
 SCREENS.settings = () => {
   const mine = SETTINGS_TABS.filter(x => may(x[2])).map(x => x.slice(0, 2)).concat(isOwner() ? [['payments', 'Payments'], ['limits', 'Daily limits'], ['jterms', 'Joining terms']] : []);
   const tab = mine.some(x => x[0] === UI.setTab) ? UI.setTab : (mine[0] || [''])[0];
-  const tabs = `<div class="tabs">${mine.map(([k, l]) => `<button data-act="set-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}${k === 'privacy' && openPriv().length ? ` (${openPriv().length})` : ''}</button>`).join('')}</div>`;
+  const groups = SET_GROUPS.map(([g, ks]) => [g, mine.filter(x => ks.includes(x[0]))]).filter(x => x[1].length), other = mine.filter(x => !SET_GROUPS.some(g => g[1].includes(x[0]))); if (other.length) groups.push(['Other', other]);
+  const tabs = `<div class="tabs">${groups.map(([g, l]) => `<h2>${g}</h2>${l.map(([k, l]) => `<button data-act="set-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}${k === 'privacy' && openPriv().length ? ` (${openPriv().length})` : ''}</button>`).join('')}`).join('')}</div>`;
   let body = '';
   if (tab === 'studio') {
     const s = S.studio;
@@ -1078,7 +1085,7 @@ SCREENS.settings = () => {
   if (tab === 'checks') body = checksSettings();
   if (tab === 'privacy') body = privacySettings();
   if (!tab) return head('No access', '') + `<div class="card"><p class="muted" style="margin:0">${NO_PERM}</p></div>`;
-  return head('Settings', esc(S.studio.name)) + tabs + body;
+  return head('Settings', '') + `<div class="set">${tabs}<div class="set-b">${body}</div></div>`;
 };
 
 // ---------- Check-in tablet ----------
@@ -1410,7 +1417,7 @@ function joinForm(sid, tid) {
   const s = S._students[sid];
   modal('Start membership: ' + sname(s), `<form class="form" data-form="join" data-s="${sid}" data-t="${tid || ''}">${field('Plan', `<select name="plan_id" required>${S.plans.filter(p => p.active).map(p => opt(p.id, p.name + (seePrices() ? ` · ${money(p.weekly_price)}/wk` : ''), joinPlan(s))).join('')}</select>`)}${field('Starts', inp('start_date', today(), 'date', 'required'))}
     <div class="full"><div class="f" style="font-size:13px;font-weight:500;color:var(--ink-2)">Regular classes (optional: members can change times and days whenever they like)</div><div style="max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:4px">
-    ${S.classes.filter(c => c.active && eligible(s, c) && c.age_group !== 'star').map(c => `<label class="check"><input type="checkbox" name="class_id" value="${c.id}" ${S.enrolments.some(e => e.student_id === s.id && e.class_id === c.id && (!e.end_date || e.end_date >= today())) ? 'checked' : ''}> ${DAYS[c.day].slice(0, 3)} ${fmtT(c.start_time)} · ${esc(c.name)} <span class="muted small">${regularCount(c.id)}/${c.capacity}</span></label>`).join('')}</div></div>
+    ${S.classes.filter(c => c.active && eligible(s, c) && c.age_group !== 'star').map(c => `<label class="check"><input type="checkbox" name="class_id" value="${c.id}" ${joinCls(s).includes(c.id) || S.enrolments.some(e => e.student_id === s.id && e.class_id === c.id && (!e.end_date || e.end_date >= today())) ? 'checked' : ''}> ${DAYS[c.day].slice(0, 3)} ${fmtT(c.start_time)} · ${esc(c.name)} <span class="muted small">${regularCount(c.id)}/${c.capacity}</span></label>`).join('')}</div></div>
     <div class="full"><button class="btn pri">Start membership</button></div></form>`);
 }
 function classForm(c) {
@@ -1626,7 +1633,8 @@ document.addEventListener('change', e => {
     const first = S.classes.filter(c => c.active && g.includes(c.age_group)).map(c => ({ c, d: nextDate(c.day, start) })).sort((a, b) => a.d.localeCompare(b.d) || a.c.start_time.localeCompare(b.c.start_time))[0];
     if (first) sel.value = first.c.id;
   }
-  if (k === 'efc-pk') { if (!may('settings.plans')) return toast(NO_PERM); guard(async () => { await DB.update('plans', el.dataset.id, { efc_package: el.value || null }); await refresh(['plans']); }, 'Saved'); }
+  if (k === 'efc-pk-all') { if (!may('settings.plans')) return toast(NO_PERM); guard(async () => { for (const p of S.plans.filter(p => p.active && (p.efc_package || '') !== el.value)) await DB.update('plans', p.id, { efc_package: el.value || null }); UI.keepScroll = true; await refresh(['plans']); }, 'Saved'); return; }
+  if (k === 'efc-pk') { UI.efcPkOpen = true; if (!may('settings.plans')) return toast(NO_PERM); guard(async () => { await DB.update('plans', el.dataset.id, { efc_package: el.value || null }); await refresh(['plans']); }, 'Saved'); }
   if (k === 'progClass') swapTo('#/progress/' + el.value);
   if (k === 'tkClass') swapTo('#/progress/t/' + el.value);
   if (k === 'pr-fam') { if (!may('settings.privacy')) return toast(NO_PERM); guard(async () => { await DB.update('privacy_requests', el.dataset.id, { family_id: el.value || null }); await refresh(['privacy_requests']); prOpen(el.dataset.id); }); }
@@ -2179,7 +2187,7 @@ Object.assign(ACT, {
   'more-open': () => {
     const n = counts(), r = route();
     const m = document.createElement('div'); m.className = 'sheet'; m.id = 'modal';
-    m.innerHTML = `<div class="box"><div class="grab"></div><button class="qs-btn" data-act="qs-open" style="margin-bottom:12px">${icon('search')}<span>Search families, classes…</span></button><div class="grid3">${navList().filter(x => x[0] !== 'hd' && !mobNav().includes(x[0])).map(([k, t]) => `<a href="#/${k}" data-act="close-go" data-v="${k}" style="${navOn(r, k) ? 'outline:2px solid var(--brand)' : ''}">${icon(k)}${esc(t)}${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join('')}</div>
+    m.innerHTML = `<div class="box"><div class="grab"></div><button class="qs-btn" data-act="qs-open" style="margin-bottom:12px">${icon('search')}<span>Search families, classes…</span></button>${navGroups().map(([g, l]) => [g, l.filter(x => !mobNav().includes(x[0]))]).filter(x => x[1].length).map(([g, l]) => `${g ? `<h3 class="more-h">${g}</h3>` : ''}<div class="grid3${g === '' ? ' more-end' : ''}">${l.map(([k, t]) => `<a href="#/${k}" data-act="close-go" data-v="${k}" style="${navOn(r, k) ? 'outline:2px solid var(--brand)' : ''}">${icon(k)}${esc(t)}${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join('')}</div>`).join('')}
       <div class="row between" style="margin-top:14px"><span class="small muted">${esc(S.me.name)} · ${esc(S.me.role)}</span><span class="row" style="gap:6px"><button class="btn sm" data-act="push-open">Phone alerts</button><button class="btn sm" data-act="pin-mine">My PIN</button>${DB.demo ? '' : '<button class="btn sm" data-act="signout">Sign out</button>'}</span></div><div class="row between" style="margin-top:12px"><span class="small muted">Light or dark</span>${UX.look()}</div></div>`;
     m.addEventListener('mousedown', e => { if (e.target === m) closeModal(); });
     document.body.appendChild(m);
@@ -2818,6 +2826,13 @@ function navList() {
   NAV.forEach(x => { if (x[0] === 'hd') out.push(x); else if (ok(x[0])) out.push(x); });
   return out.filter((x, i) => x[0] !== 'hd' || (out[i + 1] && out[i + 1][0] !== 'hd'));
 }
+/** The menu as [heading, screens]: null for the ones at the top, '' for the ones at the bottom. */
+const navGroups = () => navList().reduce((out, x) => { if (x[0] === 'hd') out.push([x[1], []]); else out[out.length - 1][1].push(x); return out; }, [[null, []]]).filter(x => x[1].length);
+// The admin hub has about 30 screens, so its groups fold. This device remembers which; the group you're in is always open.
+const navFolds = () => hubNow() === 'admin' && navList().filter(x => x[0] !== 'hd').length > 12;
+const navFold = () => { try { return JSON.parse(localStorage.getItem('nav-fold')) || {}; } catch (e) { return UI.navFold || {}; } };
+const navShut = g => !!g && navFolds() && (navFold()[g] ?? !['Students', 'New families'].includes(g));
+ACT['nav-fold'] = (d, b) => { const f = { ...navFold(), [d.g]: b.getAttribute('aria-expanded') === 'true' }; UI.navFold = f; try { localStorage.setItem('nav-fold', JSON.stringify(f)); } catch (e) {} draw(); const again = document.querySelector(`.nav-hd[data-g="${d.g}"]`); if (again) again.focus({ preventScroll: true }); };
 const mobNav = () => (hubNow() === 'instructor' ? ['today', 'timetable', 'progress', 'learn'] : MOBILE_NAV).filter(canOpen);
 // Who takes a class comes from the published roster (shifts.class_ids, 0072): the person rostered that day, so covers and swaps show by
 // themselves. A week with no classes rostered yet uses the usual teacher set on the class. (Other statuses, and waiting changes, are not shown to staff.)
@@ -3529,13 +3544,15 @@ Object.assign(ACT, {
 // a family's own EFC payment link, made when they sign the joining form (the paylink function, 0073)
 const payMode = () => { const m = (((S.settings || []).find(x => x.key === 'efc_join') || {}).value || {}).mode; return ['test', 'on'].includes(m) ? m : 'off'; }, payAuto = () => payMode() === 'on';
 function payLinkCard() {
-  const m = payMode(), pk = UI.efcPk || [], own = isOwner(), ps = S.plans.filter(p => p.active), left = ps.filter(p => !p.efc_package).length;
+  const m = payMode(), pk = UI.efcPk || [], own = isOwner(), ps = S.plans.filter(p => p.active), left = ps.filter(p => !p.efc_package).length, pick = pk.length && may('settings.plans'), ids = new Set(ps.map(p => p.efc_package || '')), one = ids.size === 1 ? [...ids][0] : '', fee = Number(S.studio.joining_fee) || 0;
   return `<div class="card" style="margin-top:14px"><div class="row between"><div><h2 style="margin:0">Payment links ${m === 'on' ? chip('On', 'ok') : m === 'test' ? chip('Test only', 'warn') : chip('Off')}</h2>
-    <p class="muted small" style="margin:4px 0 0">When a family signs the joining form, the hub adds them to EFC and gives them their own payment link. The first payment is the joining fee plus the first week. Families already in EFC stay with the office.</p></div>
+    <p class="muted small" style="margin:4px 0 0">When a family signs the joining form, the hub adds them to EFC and gives them their own payment link. Once they've paid, each child is enrolled in EFC on the programs of their classes. The first payment is the joining fee plus the first week. Families already in EFC stay with the office.</p></div>
     ${own ? `<div class="seg" role="group" aria-label="Payment links">${[['off', 'Off'], ['test', 'Test only'], ['on', 'On']].map(([k, l]) => `<button data-act="efc-pay-mode" data-v="${k}" aria-pressed="${m === k}" class="${m === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}</div>
     <p class="muted small">Test only: just for children with "test" in their name.</p>
-    <div class="row between" style="margin-top:10px"><b>EFC package for each membership</b>${DB.demo ? '' : '<button class="btn sm" data-act="efc-packages">Get packages from EFC</button>'}</div>${left ? `<p class="small">${left} membership${left === 1 ? ' has' : 's have'} no package yet, so the office sets up those payments.</p>` : ''}
-    <div class="list">${ps.map(p => `<div class="item"><div class="grow">${esc(p.name)}</div>${pk.length && may('settings.plans') ? `<select data-input="efc-pk" data-id="${p.id}" aria-label="EFC package for ${esc(p.name)}">${opt('', 'None', p.efc_package || '')}${pk.map(x => opt(x.id, x.name, p.efc_package)).join('')}</select>` : p.efc_package ? chip('Chosen', 'ok') : chip('None')}</div>`).join('')}</div><p id="efcPayMsg" class="small" role="status"></p></div>`;
+    <div class="row between" style="margin-top:10px"><b>EFC package</b><button class="btn sm" data-act="efc-packages">Get packages from EFC</button></div>${left ? `<p class="small">${left} membership${left === 1 ? ' has' : 's have'} no package yet, so the office sets up those payments.</p>` : one ? '<p class="small">Every membership uses the same package.</p>' : ''}
+    <p class="muted small">One package can cover every membership: each family's link has the amounts below, with any fees you adjusted, not the package's own price.</p>
+    ${pick ? field('Use one package for every membership', `<select data-input="efc-pk-all">${opt('', one ? 'None' : 'Choose a package', one)}${pk.map(x => opt(x.id, x.name, one)).join('')}</select>`) : ''}
+    <details ${UI.efcPkOpen ? 'open' : ''} style="margin-top:12px"><summary>Each membership and its amounts</summary><div class="list">${ps.map(p => `<div class="item"><div class="grow"><div class="t">${esc(p.name)}</div>${seePrices() && p.weekly_price != null ? `<div class="s">${money(p.weekly_price)} a week, first payment ${money(Number(p.weekly_price) + fee)}</div>` : ''}</div>${pick ? `<select class="pk1" data-input="efc-pk" data-id="${p.id}" aria-label="EFC package for ${esc(p.name)}">${opt('', 'None', p.efc_package || '')}${pk.map(x => opt(x.id, x.name, p.efc_package)).join('')}</select>` : p.efc_package ? chip('Chosen', 'ok') : chip('None')}</div>`).join('')}</div></details><p id="efcPayMsg" class="small" role="status"></p></div>`;
 }
 function efcSyncCard() {
   const e = S.efc || {}, r = e.last_sync_result || {}, t = r.to_efc && typeof r.to_efc === 'object' ? r.to_efc : null;
@@ -3550,8 +3567,8 @@ function efcSyncCard() {
 Object.assign(ACT, {
   'efc-sync': (d, b) => guard(async () => { const m = $('#efcSyncMsg'); b.disabled = true; m.textContent = 'Syncing with EFC…'; const r = await DB.fn('efc', { act: 'sync' }); b.disabled = false;
     if (!r.ok) { m.textContent = r.error; return; } await refresh(['attendance', 'settings']); toast(`${r.from_efc} new from EFC` + (r.to_efc && r.to_efc.checked_in ? `, ${r.to_efc.checked_in} checked in on EFC` : '')); }),
-  'efc-packages': (d, b) => guard(async () => { const m = $('#efcPayMsg'); b.disabled = true; m.textContent = 'Asking EFC…'; const r = await DB.fn('paylink', { act: 'packages' }); b.disabled = false; if (!r.ok) { m.textContent = r.error; return; } UI.efcPk = r.packages; UI.keepScroll = true; draw(); }),
-  'efc-pay-mode': d => guard(async () => { if (d.v === 'on' && !confirm('Every new family who signs will be added to EFC and given a payment link. Turn it on?')) return; await DB.upsert('settings', { key: 'efc_join', value: { mode: d.v } }, 'key'); audit('efc_pay_links', { mode: d.v }); await refresh(['settings']); toast('Saved'); }),
+  'efc-packages': (d, b) => guard(async () => { const m = $('#efcPayMsg'); b.disabled = true; m.textContent = 'Asking EFC…'; const r = await DB.fn('paylink', { act: 'packages' }); b.disabled = false; if (!r.ok) { m.textContent = r.error; return; } UI.efcPk = r.packages; if (!r.packages.length) { m.textContent = 'EFC sent back no packages. Make one in EFC, then press the button again.'; return; } UI.keepScroll = true; draw(); }),
+  'efc-pay-mode': d => guard(async () => { if (d.v === 'on' && !confirm('Every new family who signs will be added to EFC and given a payment link, then enrolled in their classes there once they pay. Turn it on?')) return; await DB.upsert('settings', { key: 'efc_join', value: { mode: d.v } }, 'key'); audit('efc_pay_links', { mode: d.v }); await refresh(['settings']); toast('Saved'); }),
   'efc-writecheck': (d, b) => guard(async () => { b.disabled = true; const r = await DB.fn('efc', { act: 'writecheck' }); await refresh(['settings']); toast(r.write ? 'The EFC key can write check-ins' : 'The EFC key is read only'); }),
   'efc-push': d => guard(async () => {
     if (d.v && !confirm('From now on, children marked here in the hub (roll or kiosk) will also be checked in on EFC, and booked into the class there if needed. Turn it on?')) return;
@@ -3998,14 +4015,14 @@ SCREENS.memberships = () => {
   const seen = [['holds', 'memberships.holds:read|memberships.holds_approve'], ['cancels', 'memberships.cancels:read|memberships.cancels_approve'], ['changes', 'memberships.changes:read']].filter(x => may(x[1])).map(x => x[0]).concat('hist');
   const tab = seen.includes(UI.memTab) ? UI.memTab : seen[0];
   const nH = S.holds.filter(h => { const g = holdStage(h); return g && g !== 'onhold'; }).length, nC = S.cancellations.filter(c => cxStage(c)).length, nM = S.changes.filter(c => ['sent', 'signed'].includes(c.status)).length;
-  const T = (k, l, n) => !seen.includes(k) ? '' : `<button type="button" class="tg" data-act="mem-tab" data-v="${k}" aria-pressed="${tab === k}">${l}${n ? ` <small>${n}</small>` : ''}</button>`;
+  const T = (k, l, n) => !seen.includes(k) ? '' : `<button type="button" data-act="mem-tab" data-v="${k}" class="${tab === k ? 'on' : ''}" aria-pressed="${tab === k}">${l}${n ? ` (${n})` : ''}</button>`;
   let body;
   if (tab === 'changes') {
     const rows = S.changes.filter(r => UI.memHist ? !['sent', 'signed'].includes(r.status) : ['sent', 'signed'].includes(r.status)).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
     body = `<div class="row between"><button class="btn pri" data-act="pick-family" data-then="change-new">New plan change</button><div class="seg"><button data-act="mem-hist" data-v="" class="${UI.memHist ? '' : 'on'}">Open</button><button data-act="mem-hist" data-v="1" class="${UI.memHist ? 'on' : ''}">History</button></div></div>
       <div class="card" style="margin-top:10px">${rows.length ? `<div class="list">${rows.map(r => recordItem(r, 'change', true)).join('')}</div>` : '<p class="empty">Nothing here.</p>'}</div>`;
   } else body = tab === 'holds' ? holdsSection() : tab === 'cancels' ? cancelsSection() : historySection();
-  return `<div class="hcx">${head({ holds: 'Holds', cancels: 'Cancels', changes: 'Plan changes', hist: 'Holds & cancels: history' }[tab], '')}${efcNotice()}<div class="chips">${T('holds', 'Holds', nH)}${T('cancels', 'Cancels', nC)}${T('changes', 'Plan changes', nM)}${T('hist', 'History')}</div>${body}</div>`;
+  return `<div class="hcx">${head('Holds & cancels', '')}${efcNotice()}<div class="tabs">${T('holds', 'Holds', nH)}${T('cancels', 'Cancels', nC)}${T('changes', 'Plan changes', nM)}${T('hist', 'History')}</div>${body}</div>`;
 };
 
 // ---------- actions ----------
@@ -5628,7 +5645,7 @@ const joinTerms = () => ((S.settings || []).find(x => x.key === 'join_terms') ||
 const joinOld = j => j.status === 'open' && Date.now() - Date.parse(j.created_at) > 60 * 864e5;
 const joinsOpen = () => (S.joins || []).filter(j => (j.status === 'open' && !joinOld(j)) || (j.status === 'signed' && !j.done_at)).sort((a, b) => (a.status === 'signed' ? 0 : 1) - (b.status === 'signed' ? 0 : 1) || b.created_at.localeCompare(a.created_at));
 const joinOpenFor = fid => joinsOpen().find(j => j.family_id === fid);
-const joinPlan = s => { const j = (S.joins || []).filter(x => x.family_id === s.family_id && x.status === 'signed').sort((a, b) => b.signed_at.localeCompare(a.signed_at))[0], k = j && j.kids.find(x => x.student_id === s.id); return k && k.plan_id; };
+const joinSigned = s => (S.joins || []).filter(x => x.family_id === s.family_id && x.status === 'signed' && x.kids.some(k => k.student_id === s.id)).sort((a, b) => b.signed_at.localeCompare(a.signed_at))[0], joinPlan = s => { const j = joinSigned(s), k = j && j.kids.find(x => x.student_id === s.id); return k && k.plan_id; }, joinCls = s => { const j = joinSigned(s); return (j && !j.done_at && ((j.facts || {}).cls || {})[s.id]) || []; }; // the classes suggested on their form
 const joinBtn = fid => joinOpenFor(fid) ? `<a class="btn sm" href="#/family/${fid}">${joinOpenFor(fid).why ? 'Recommendation' : 'Joining form'}</a>` : `<button class="btn sm" data-act="rm-new" data-f="${fid}">Recommend</button><button class="btn sm" data-act="jf-new" data-f="${fid}">Joining form</button>`;
 const joinSt = j => j.status === 'signed' ? (j.done_at ? ['Finished', 'ok'] : ['Signed', 'ok']) : j.status === 'void' ? ['Withdrawn', ''] : joinOld(j) ? ['Expired', ''] : j.step ? [`Started: step ${j.step + 1} of 4`, 'warn'] : j.opened_at ? ['Opened', 'brand'] : ['Not opened yet', ''];
 function joinItem(j, named) {
