@@ -9,6 +9,7 @@ const pr = new Deno.Command(Deno.env.get("POSTGREST") || "postgrest", { stdout: 
 Deno.addSignalListener("SIGTERM", () => { pr.kill(); Deno.exit(); });
 Deno.env.set("SUPABASE_URL", "http://supabase.test"); Deno.env.set("SUPABASE_ANON_KEY", await jwt({ role: "anon" })); Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", await jwt({ role: "service_role" }));
 const people = new Map<string, { id: string; email: string; phone?: string; firstName?: string; tags: string[] }>([["g-has", { id: "g-has", email: "mia@example.com", tags: ["Ada Staff Full Access", "other"] }], ["g-family", { id: "g-family", email: "family@example.com", phone: "+61411222333", firstName: "Pat", tags: [] }]]);
+const NOON = Math.floor(Date.now() / 864e5) * 86400 + 7200 /* early afternoon in Sydney */, rosters = new Map<number, Record<string, unknown>>(), s_ = (v: unknown) => String(v ?? "");
 const real = globalThis.fetch, made = new Map<string, Record<string, string>>(), sent: unknown[] = [], codes = new Map<string, string>(), events = new Map<string, Record<string, string>>();
 globalThis.fetch = async (i: string | URL | Request, o?: RequestInit) => {
   const r = new Request(i, o), u = new URL(r.url);
@@ -62,6 +63,16 @@ globalThis.fetch = async (i: string | URL | Request, o?: RequestInit) => {
   }
   if (u.host === "api.anthropic.com") { const q = await r.json(), t = JSON.stringify(q); sent.push(q); if (t.includes("CLAUDE-SAYS-NO")) return Response.json({ error: { message: "Overloaded" } }, { status: 529 }); if (t.includes("CLAUDE-HANGS")) throw new DOMException("Timed out", "TimeoutError"); if (t.includes("CLAUDE-SLOW")) await new Promise((x) => setTimeout(x, 1500));
     return Response.json({ usage: { input_tokens: 1000, output_tokens: t.includes("CLAUDE-DEAR") ? 200000 : 500 }, content: [{ type: "text", text: JSON.stringify({ strengths: "{child} shone.", working_on: "{child} can stretch.", comment: "Well done {child}!" }) }] }); }
+  if (u.host === "studio.au.deputy.com") { // pretend Deputy: remembers its shifts; staff records carry a pay rate, which must never come back out
+    const p = u.pathname.slice(7), b = r.method === "POST" ? await r.json() : null; sent.push({ dep: r.method + " " + p, ...b }); if (r.headers.get("Authorization") !== "Bearer deputy-key") return Response.json({}, { status: 401 });
+    if (p === "/me") return Response.json({ Name: "Studio Manager", PayRate: 99.55 });
+    const one = p.match(/^\/resource\/Roster\/(\d+)$/); if (one) return rosters.has(+one[1]) ? Response.json(rosters.get(+one[1])) : Response.json({}, { status: 404 });
+    if (p === "/supervise/roster/discard") { b.intRosterArray.forEach((i: number) => rosters.delete(i)); return Response.json({}); }
+    if (p === "/supervise/roster") { if (s_(b.strComment).includes("DEPUTY-NO")) return Response.json({ error: { message: "Overlaps another shift" } }, { status: 400 }); const id = b.intRosterId || 500 + rosters.size + 1; rosters.set(id, { Id: id, Employee: b.intRosterEmployee, StartTime: b.intStartTimestamp, EndTime: b.intEndTimestamp, Published: !!b.blnPublish, Comment: b.strComment, OperationalUnit: b.intOpunitId, Cost: 123.45 }); return s_(b.strComment).includes("NO-ANSWER") ? new Response("") : Response.json(rosters.get(id)); }
+    const q = (p.match(/^\/resource\/(\w+)\/QUERY$/) || [])[1], T: Record<string, Record<string, unknown>[]> = { Employee: [{ Id: 11, DisplayName: "T. Teacher", Contact: 1, Active: true, PayRate: 99.55 }, { Id: 12, DisplayName: "test desk", Contact: 2, Active: true }, { Id: 13, DisplayName: "Someone Else", Contact: 3, Active: true }], Contact: [{ Id: 1, Email: "Teacher@Example.com" }, { Id: 2, Mobile: "" }, { Id: 3 }], OperationalUnit: [{ Id: 7, OperationalUnitName: "Studio", Active: true }],
+      Leave: [{ Id: 1, Employee: 11, Start: NOON + 864000, End: NOON + 864000 + 3600, Status: 1, AllDay: true, Comment: "private reason" }, { Id: 2, Employee: 11, Start: NOON + 864000, End: NOON + 864000 + 3600, Status: 0, AllDay: true }], EmployeeAvailability: [], Roster: [...rosters.values()] };
+    if (q && T[q]) return Response.json(T[q].filter((x) => q !== "Roster" || Object.values(b.search as Record<string, { field: string; type: string; data: unknown }>).every((c) => c.type === "eq" ? x[c.field] === c.data : c.type === "in" ? (c.data as unknown[]).map(Number).includes(Number(x[c.field])) : true)));
+  }
   throw new Error("The tests don't go online: " + u.host);
 };
 const serve = Deno.serve;

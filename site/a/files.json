@@ -1,9 +1,9 @@
 {
  "version": "2026-12-31d",
  "files": {
-  "demo.js": "demo.3d7a7dc4.js",
+  "demo.js": "demo.b3eea33b.js",
   "game.js": "game.c43b2d5e.js",
-  "config.js": "config.08cdce9f.js",
+  "config.js": "config.7694798c.js",
   "ui.js": "ui.966f10d7.js",
   "supabase.js": "supabase.cd6b2c20.js",
   "db.js": "db.ed068113.js",
@@ -12,8 +12,8 @@
   "booking.js": "booking.bce875ea.js",
   "back.js": "back.a92b3b7a.js",
   "calendar.js": "calendar.1cf70a96.js",
-  "app.js": "app.9de512e1.js",
-  "app.css": "app.ad56723f.css",
+  "app.js": "app.8408c23f.js",
+  "app.css": "app.6bc72a21.css",
   "parent.css": "parent.ba6a5df8.css",
   "booking.css": "booking.f4356b61.css",
   "calendar.css": "calendar.4579208c.css"
