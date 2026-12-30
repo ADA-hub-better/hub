@@ -12,7 +12,7 @@ do $$ declare d text := pg_get_functiondef('public.perm_defaults()'::regprocedur
 create table public.calendar_items (
   id uuid primary key default gen_random_uuid(),
   title text not null check (length(trim(title)) between 1 and 120),
-  kind text not null default 'studio' check (kind in ('studio', 'watch', 'dress', 'rehearsal', 'deadline', 'school', 'holiday', 'staff')),
+  kind text not null default 'studio' check (kind in ('studio', 'watch', 'dress', 'rehearsal', 'deadline', 'school', 'holiday', 'staff', 'theme')), -- theme: "January is the month of ...", dated the 1st
   start_date date not null,
   end_date date,
   start_time time,
@@ -22,6 +22,7 @@ create table public.calendar_items (
   blurb text check (length(blurb) <= 1200),           -- for families
   notes text check (length(notes) <= 1200),           -- for staff: never leaves the hub
   link text check (link ~ '^https://[^\s"<>]+$' and length(link) <= 400),
+  photo text check (photo ~ '^[a-z]{2,20}$'),         -- one of the studio's own photos in site/img/trial/
   is_public boolean not null default false,
   cancelled boolean not null default false,
   created_by uuid references public.staff(id) on delete set null,
@@ -30,9 +31,11 @@ create table public.calendar_items (
   updated_at timestamptz not null default now(),
   check (end_date is null or (end_date >= start_date and end_date <= start_date + 366)),
   check (end_time is null or start_time is not null),
-  check (not (is_public and kind = 'staff'))
+  check (not (is_public and kind = 'staff')),
+  check (kind <> 'theme' or (extract(day from start_date) = 1 and end_date is null))
 );
 create index on public.calendar_items (start_date);
+create unique index calendar_items_theme on public.calendar_items (start_date) where kind = 'theme';
 
 create or replace function public.calendar_items_stamp() returns trigger language plpgsql security definer set search_path = public as $$
 begin
@@ -95,20 +98,26 @@ declare y0 date := date_trunc('year', syd_today())::date; list jsonb; r text;
 begin
   with x as (
     select 'i-' || i.id id, i.kind, i.title, i.start_date f, coalesce(i.end_date, i.start_date) t, null::jsonb days, to_char(i.start_time, 'HH24:MI') s, to_char(i.end_time, 'HH24:MI') e,
-      null::text times, i.place, i.ages, i.blurb, i.link url, false book, false "full", i.cancelled
+      null::text times, i.place, i.ages, i.blurb, i.link url, false book, false "full", i.cancelled,
+      i.photo, null::text price, null::int "left", null::text includes, null::text bring
     from calendar_items i where i.is_public
     union all
     select 'e-' || v.id, v.kind, v.name, least(v.date, g.lo), greatest(coalesce(v.end_date, v.date), g.hi), g.days, case when g.n = 1 then g.s end, case when g.n = 1 then g.e end,
-      v.details ->> 'times', v.venue, v.details ->> 'ages', v.details ->> 'tagline', case when v.pack = 'live' and v.slug is not null then '/e/?s=' || v.slug end, v.pack = 'live' and v.slug is not null,
-      v.pack = 'live' and v.slug is not null and coalesce((select bool_and((q ->> 'left')::int < 1) from jsonb_array_elements(event_public(v.slug) -> 'sessions') q), false), false
+      v.details ->> 'times', v.venue, v.details ->> 'ages', coalesce(case when o.live then nullif(v.details ->> 'about', '') end, v.details ->> 'tagline'), case when o.live then '/e/?s=' || v.slug end, o.live, o.live and coalesce(p.full, false), false,
+      case when v.details ->> 'cover' ~ '^https://[^\s"<>]+$' then v.details ->> 'cover' end,
+      -- the rest is what its booking page already says, so only once that is live
+      case when o.live then v.details ->> 'price_note' end, case when o.live and p.free between 1 and 5 then p.free end, case when o.live then v.details ->> 'includes' end, case when o.live then v.details ->> 'bring' end
     from events v left join lateral (select min(date) lo, max(date) hi, jsonb_agg(distinct date) filter (where date is not null) days, count(distinct (start_time, end_time)) filter (where start_time is not null) n,
         to_char(min(start_time), 'HH24:MI') s, to_char(max(end_time), 'HH24:MI') e from event_groups where event_id = v.id) g on true
+      cross join lateral (select v.pack = 'live' and v.slug is not null live) o
+      -- places left over the days still to come; no number when any day has no limit
+      left join lateral (select bool_and(coalesce((q ->> 'left')::int, 1) < 1) "full", case when bool_and(q ->> 'left' is not null) then sum((q ->> 'left')::int)::int end free from jsonb_array_elements(event_public(v.slug) -> 'sessions') q where o.live) p on true
     where v.show_public or v.pack = 'live'
     union all
-    select 'c-' || (c ->> 'from') || '-' || (c ->> 'to'), 'closed', c ->> 'name', (c ->> 'from')::date, (c ->> 'to')::date, null, null, null, null, null, null, null, null, false, false, false
+    select 'c-' || (c ->> 'from') || '-' || (c ->> 'to'), 'closed', c ->> 'name', (c ->> 'from')::date, (c ->> 'to')::date, null, null, null, null, null, null, null, null, false, false, false, null, null, null, null, null
     from settings z, jsonb_array_elements(closures_public(z.value)) c where z.key = 'closures')
   select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', id, 'kind', kind, 'title', title, 'from', f, 'to', t, 'days', days, 'start', s, 'end', e, 'times', times, 'place', place, 'ages', ages, 'blurb', blurb, 'url', url,
-      'book', nullif(book, false), 'full', nullif("full", false), 'cancelled', nullif(cancelled, false))) order by f, t, title), '[]'::jsonb)
+      'book', nullif(book, false), 'full', nullif("full", false), 'cancelled', nullif(cancelled, false), 'photo', photo, 'price', price, 'left', "left", 'includes', includes, 'bring', bring)) order by f, t, title), '[]'::jsonb)
     into list from (select * from x where f is not null and t >= y0 and f < y0 + interval '3 years' order by f, t, title limit 600) k;
   r := md5(list::text || syd_today()::text);
   if r = p_rev then return jsonb_build_object('rev', r); end if;
