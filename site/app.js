@@ -155,6 +155,7 @@ const may = need => !!S.me && need.split('|').some(x => x.split('+').every(y => 
 // what opens each screen, and each tab in Settings
 const SETTINGS_TABS = [['studio', 'Studio', 'settings.studio:read|settings.closures:read'], ['staff', 'Staff access', 'settings.staff:read'], ['certs', 'Certificates', 'settings.certs:read'], ['plans', 'Membership plans', 'settings.plans:read'], ['classes', 'Classes', 'timetable.classes'], ['skills', 'Skills', 'progress.skills:read'],
   ['scripts', 'Call scripts', 'settings.scripts:read'], ['checks', 'Checklists', 'settings.checklists:read'], ['efc', 'EFC', 'settings.efc:read'], ['ghl', 'GHL', 'settings.ghl:read'], ['privacy', 'Privacy', 'settings.privacy:read|mail.optouts:read']];
+const SET_GROUPS = [['General', ['studio', 'classes', 'skills', 'checks', 'scripts']], ['Staff', ['staff', 'certs']], ['Memberships', ['plans', 'jterms', 'payments']], ['Connections', ['efc', 'ghl', 'limits', 'privacy']]];
 const APPROVALS = 'roster.review|memberships.holds_approve|memberships.cancels_approve|events.approve|events.cards_approve|prints.approve|progress.moves_approve';
 const SCREEN_NEED = {
   approvals: APPROVALS, inbox: 'inbox.chats:read', care: 'care.missing:read|care.fresh:read|care.overdue:read', families: 'families.list:read', family: 'families.list:read',
@@ -500,10 +501,14 @@ async function sweep() {
 }
 
 // ---------- shell & router ----------
+// Headings fold away in the admin hub's menu (navFold). An empty heading starts the ones that always show at the bottom.
 const NAV = [['today', 'My Day', 'Today'], ['approvals', 'Approvals', 'Approvals'], ['inbox', 'Inbox', 'Inbox'], ['care', 'Keep in touch', 'Keep in touch'],
-  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['trial', 'Book a trial', 'Trial'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['recommend', 'Recommendations', 'Recommend'], ['privates', 'Private lessons', 'Privates'], ['progress', 'Progress', 'Progress'], ['learn', 'Lessons', 'Lessons'], ['events', 'Events', 'Events'],
-  ['hd', 'Sending'], ['automations', 'Texts & emails', 'Texts & emails'], ['workflows', 'Workflows', 'Workflows'], ['mail', 'Family emails', 'Emails'], ['messages', 'Automatic messages', 'Auto texts'],
-  ['hd', 'Studio'], ['calendar', 'Yearly calendar', 'Calendar'], ['dashboard', 'Dashboard', 'Dashboard'], ['incidents', 'Incidents', 'Incidents'], ['roster', 'Roster & hours', 'Roster'], ['parties', 'Birthday parties', 'Parties'], ['shop', 'Shop & stock', 'Shop'], ['prints', 'Print requests', 'Prints'], ['problems', 'Report a problem', 'Problems'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV']];
+  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['memberships', 'Holds & cancels', 'Holds'], ['privates', 'Private lessons', 'Privates'], ['progress', 'Progress', 'Progress'], ['learn', 'Lessons', 'Lessons'],
+  ['hd', 'New families'], ['trial', 'Book a trial', 'Trial'], ['passes', 'Class passes', 'Passes'], ['recommend', 'Recommendations', 'Recommend'],
+  ['hd', 'Events'], ['calendar', 'Yearly calendar', 'Calendar'], ['events', 'Events', 'Events'], ['parties', 'Birthday parties', 'Parties'],
+  ['hd', 'Messages'], ['automations', 'Texts & emails', 'Texts & emails'], ['workflows', 'Workflows', 'Workflows'], ['mail', 'Family emails', 'Emails'], ['messages', 'Automatic messages', 'Auto texts'],
+  ['hd', 'Studio'], ['roster', 'Roster & hours', 'Roster'], ['incidents', 'Incidents', 'Incidents'], ['shop', 'Shop & stock', 'Shop'], ['prints', 'Print requests', 'Prints'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV'],
+  ['hd', ''], ['dashboard', 'Dashboard', 'Dashboard'], ['problems', 'Report a problem', 'Problems'], ['settings', 'Settings', 'Settings']];
 const MOBILE_NAV = ['today', 'timetable', 'families', 'inbox'];
 function route() { const h = location.hash.replace(/^#\/?/, '').split('/'); return { name: h[0] || 'today', args: h.slice(1).map(decodeURIComponent) }; }
 function counts() {
@@ -530,8 +535,9 @@ function shell(inner) {
   return `${DB.demo ? `<div class="demo">Demo: sample families stored in this browser only. Nothing is sent. <button data-act="demo-reset">Reset demo</button></div>` : ''}
   <header class="topbar"><img src="img/logo.png" alt="Ascendance Academy">${hubSwitch()}<button class="qs-btn" data-act="qs-open">${icon('search')}<span>Search families, classes…</span></button></header>
   <div class="shell"><aside class="side"><div class="logo"><img src="img/logo.png" alt="Ascendance Academy"></div>${hubSwitch()}<button class="qs-btn" data-act="qs-open" title="Search (Ctrl K)">${icon('search')}<span>Search</span><kbd>${/Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd></button><nav class="nav">
-  ${navList().map(([k, t, sh]) => k === 'hd' ? `<div class="nav-hd">${t}</div>` :
-    `<a href="#/${k}" class="${navOn(r, k) ? 'on' : ''} ${mobNav().includes(k) ? '' : 'mob-hide'}">${icon(k)}<span class="l">${t}</span><span class="sh">${sh}</span>${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join('')}
+  ${navGroups().map(([g, items]) => { const shut = navShut(g) && !items.some(x => navOn(r, x[0])), sum = shut ? items.reduce((a, x) => a + (n[x[0]] || 0), 0) : 0;
+    return (g === null ? '' : !g ? '<div class="sep"></div>' : navFolds() ? `<button type="button" class="nav-hd" data-act="nav-fold" data-g="${g}" aria-expanded="${!shut}">${g}${sum ? `<span class="count">${sum > 99 ? '99+' : sum}</span>` : ''}${icon('chev')}</button>` : `<div class="nav-hd">${g}</div>`) + items.map(([k, t, sh]) =>
+    `<a href="#/${k}" class="${navOn(r, k) ? 'on' : ''} ${mobNav().includes(k) ? '' : 'mob-hide'} ${shut ? 'shut' : ''}">${icon(k)}<span class="l">${t}</span><span class="sh">${sh}</span>${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join(''); }).join('')}
   <a href="javascript:void 0" class="more ${mobNav().includes(r.name) || ['family', 'class'].includes(r.name) ? '' : 'on'}" data-act="more-open">${icon('more')}<span class="sh">More</span>${navList().filter(x => x[0] !== 'hd' && !mobNav().includes(x[0])).some(x => n[x[0]]) ? '<span class="count">•</span>' : ''}</a>
   </nav><div class="me"><div class="b">${esc(S.me.name)}</div><div class="muted tiny">${esc(S.me.role)}</div><div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" data-act="push-open">Phone alerts</button>${DB.demo || !window.PublicKeyCredential ? '' : '<button class="btn sm" data-act="pk-open">Passkeys</button>'}<button class="btn sm" data-act="pin-mine">My PIN</button>${DB.demo ? '' : '<button class="btn sm" data-act="signout">Sign out</button>'}</div>${installBtn()}${UX.look()}</div></aside>
   <main class="main" id="main">${inner}</main></div>`;
@@ -985,7 +991,7 @@ SCREENS.messages = () => {
   const tab = UI.msgTab || 'queued';
   const rows = S.outbox.filter(o => o.status === tab);
   const n = k => S.outbox.filter(o => o.status === k).length;
-  return head('Automatic messages', 'Every text and email the hub prepares. Nothing reaches a family until a flow is switched to Send in Automations.') +
+  return head('Automatic messages', 'Every text and email the hub prepares. Nothing reaches a family until it is switched on in Texts & emails.') +
     `<div class="tabs">${[['queued', 'Ready to send'], ['recorded', 'Record only'], ['sent', 'Sent'], ['failed', 'Failed'], ['skipped', 'Skipped']].map(([k, l]) => `<button data-act="msg-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l} (${n(k)})</button>`).join('')}</div>
     ${tab === 'recorded' ? '<p class="muted small">Record only: what the hub would have sent while a flow is being checked. Compare these with what actually went out before switching the flow on.</p>' : ''}
     ${tab === 'queued' ? `<p class="muted small">${ghlSends() ? 'Sending through GHL is on: approved flows go out by themselves between 8am and 8pm. You can also send one now.' : 'Send each one through GHL, or open it on the studio phone or email and tap "Mark sent". Switch on automatic sending in Settings → GHL.'}</p>` : ''}
@@ -1009,7 +1015,8 @@ SCREENS.messages = () => {
 SCREENS.settings = () => {
   const mine = SETTINGS_TABS.filter(x => may(x[2])).map(x => x.slice(0, 2)).concat(isOwner() ? [['payments', 'Payments'], ['limits', 'Daily limits'], ['jterms', 'Joining terms']] : []);
   const tab = mine.some(x => x[0] === UI.setTab) ? UI.setTab : (mine[0] || [''])[0];
-  const tabs = `<div class="tabs">${mine.map(([k, l]) => `<button data-act="set-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}${k === 'privacy' && openPriv().length ? ` (${openPriv().length})` : ''}</button>`).join('')}</div>`;
+  const groups = SET_GROUPS.map(([g, ks]) => [g, mine.filter(x => ks.includes(x[0]))]).filter(x => x[1].length), other = mine.filter(x => !SET_GROUPS.some(g => g[1].includes(x[0]))); if (other.length) groups.push(['Other', other]);
+  const tabs = `<div class="tabs">${groups.map(([g, l]) => `<h2>${g}</h2>${l.map(([k, l]) => `<button data-act="set-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}${k === 'privacy' && openPriv().length ? ` (${openPriv().length})` : ''}</button>`).join('')}`).join('')}</div>`;
   let body = '';
   if (tab === 'studio') {
     const s = S.studio;
@@ -1071,7 +1078,7 @@ SCREENS.settings = () => {
   if (tab === 'checks') body = checksSettings();
   if (tab === 'privacy') body = privacySettings();
   if (!tab) return head('No access', '') + `<div class="card"><p class="muted" style="margin:0">${NO_PERM}</p></div>`;
-  return head('Settings', esc(S.studio.name)) + tabs + body;
+  return head('Settings', '') + `<div class="set">${tabs}<div class="set-b">${body}</div></div>`;
 };
 
 // ---------- Check-in tablet ----------
@@ -2172,7 +2179,7 @@ Object.assign(ACT, {
   'more-open': () => {
     const n = counts(), r = route();
     const m = document.createElement('div'); m.className = 'sheet'; m.id = 'modal';
-    m.innerHTML = `<div class="box"><div class="grab"></div><button class="qs-btn" data-act="qs-open" style="margin-bottom:12px">${icon('search')}<span>Search families, classes…</span></button><div class="grid3">${navList().filter(x => x[0] !== 'hd' && !mobNav().includes(x[0])).map(([k, t]) => `<a href="#/${k}" data-act="close-go" data-v="${k}" style="${navOn(r, k) ? 'outline:2px solid var(--brand)' : ''}">${icon(k)}${esc(t)}${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join('')}</div>
+    m.innerHTML = `<div class="box"><div class="grab"></div><button class="qs-btn" data-act="qs-open" style="margin-bottom:12px">${icon('search')}<span>Search families, classes…</span></button>${navGroups().map(([g, l]) => [g, l.filter(x => !mobNav().includes(x[0]))]).filter(x => x[1].length).map(([g, l]) => `${g ? `<h3 class="more-h">${g}</h3>` : ''}<div class="grid3${g === '' ? ' more-end' : ''}">${l.map(([k, t]) => `<a href="#/${k}" data-act="close-go" data-v="${k}" style="${navOn(r, k) ? 'outline:2px solid var(--brand)' : ''}">${icon(k)}${esc(t)}${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join('')}</div>`).join('')}
       <div class="row between" style="margin-top:14px"><span class="small muted">${esc(S.me.name)} · ${esc(S.me.role)}</span><span class="row" style="gap:6px"><button class="btn sm" data-act="push-open">Phone alerts</button><button class="btn sm" data-act="pin-mine">My PIN</button>${DB.demo ? '' : '<button class="btn sm" data-act="signout">Sign out</button>'}</span></div><div class="row between" style="margin-top:12px"><span class="small muted">Light or dark</span>${UX.look()}</div></div>`;
     m.addEventListener('mousedown', e => { if (e.target === m) closeModal(); });
     document.body.appendChild(m);
@@ -2808,6 +2815,13 @@ function navList() {
   NAV.forEach(x => { if (x[0] === 'hd') out.push(x); else if (ok(x[0])) out.push(x); });
   return out.filter((x, i) => x[0] !== 'hd' || (out[i + 1] && out[i + 1][0] !== 'hd'));
 }
+/** The menu as [heading, screens]: null for the ones at the top, '' for the ones at the bottom. */
+const navGroups = () => navList().reduce((out, x) => { if (x[0] === 'hd') out.push([x[1], []]); else out[out.length - 1][1].push(x); return out; }, [[null, []]]).filter(x => x[1].length);
+// The admin hub has about 30 screens, so its groups fold. This device remembers which; the group you're in is always open.
+const navFolds = () => hubNow() === 'admin' && navList().filter(x => x[0] !== 'hd').length > 12;
+const navFold = () => { try { return JSON.parse(localStorage.getItem('nav-fold')) || {}; } catch (e) { return UI.navFold || {}; } };
+const navShut = g => !!g && navFolds() && (navFold()[g] ?? !['Students', 'New families'].includes(g));
+ACT['nav-fold'] = (d, b) => { const f = { ...navFold(), [d.g]: b.getAttribute('aria-expanded') === 'true' }; UI.navFold = f; try { localStorage.setItem('nav-fold', JSON.stringify(f)); } catch (e) {} draw(); const again = document.querySelector(`.nav-hd[data-g="${d.g}"]`); if (again) again.focus({ preventScroll: true }); };
 const mobNav = () => (hubNow() === 'instructor' ? ['today', 'timetable', 'progress', 'learn'] : MOBILE_NAV).filter(canOpen);
 // Who takes a class comes from the published roster (shifts.class_ids, 0072): the person rostered that day, so covers and swaps show by
 // themselves. A week with no classes rostered yet uses the usual teacher set on the class. (Other statuses, and waiting changes, are not shown to staff.)
@@ -3988,14 +4002,14 @@ SCREENS.memberships = () => {
   const seen = [['holds', 'memberships.holds:read|memberships.holds_approve'], ['cancels', 'memberships.cancels:read|memberships.cancels_approve'], ['changes', 'memberships.changes:read']].filter(x => may(x[1])).map(x => x[0]).concat('hist');
   const tab = seen.includes(UI.memTab) ? UI.memTab : seen[0];
   const nH = S.holds.filter(h => { const g = holdStage(h); return g && g !== 'onhold'; }).length, nC = S.cancellations.filter(c => cxStage(c)).length, nM = S.changes.filter(c => ['sent', 'signed'].includes(c.status)).length;
-  const T = (k, l, n) => !seen.includes(k) ? '' : `<button type="button" class="tg" data-act="mem-tab" data-v="${k}" aria-pressed="${tab === k}">${l}${n ? ` <small>${n}</small>` : ''}</button>`;
+  const T = (k, l, n) => !seen.includes(k) ? '' : `<button type="button" data-act="mem-tab" data-v="${k}" class="${tab === k ? 'on' : ''}" aria-pressed="${tab === k}">${l}${n ? ` (${n})` : ''}</button>`;
   let body;
   if (tab === 'changes') {
     const rows = S.changes.filter(r => UI.memHist ? !['sent', 'signed'].includes(r.status) : ['sent', 'signed'].includes(r.status)).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
     body = `<div class="row between"><button class="btn pri" data-act="pick-family" data-then="change-new">New plan change</button><div class="seg"><button data-act="mem-hist" data-v="" class="${UI.memHist ? '' : 'on'}">Open</button><button data-act="mem-hist" data-v="1" class="${UI.memHist ? 'on' : ''}">History</button></div></div>
       <div class="card" style="margin-top:10px">${rows.length ? `<div class="list">${rows.map(r => recordItem(r, 'change', true)).join('')}</div>` : '<p class="empty">Nothing here.</p>'}</div>`;
   } else body = tab === 'holds' ? holdsSection() : tab === 'cancels' ? cancelsSection() : historySection();
-  return `<div class="hcx">${head({ holds: 'Holds', cancels: 'Cancels', changes: 'Plan changes', hist: 'Holds & cancels: history' }[tab], '')}${efcNotice()}<div class="chips">${T('holds', 'Holds', nH)}${T('cancels', 'Cancels', nC)}${T('changes', 'Plan changes', nM)}${T('hist', 'History')}</div>${body}</div>`;
+  return `<div class="hcx">${head('Holds & cancels', '')}${efcNotice()}<div class="tabs">${T('holds', 'Holds', nH)}${T('cancels', 'Cancels', nC)}${T('changes', 'Plan changes', nM)}${T('hist', 'History')}</div>${body}</div>`;
 };
 
 // ---------- actions ----------
