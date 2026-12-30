@@ -8,16 +8,7 @@
 
 -- ---------- 1. on the public calendar ----------
 alter table public.events add column if not exists show_public boolean not null default false;
-create or replace function public.events_public_guard() returns trigger language plpgsql security definer set search_path = public as $$
-begin
-  if auth.uid() is null or public.can_do('events.approve', 'write') then return new; end if;
-  if new.show_public and (tg_op = 'INSERT' or not old.show_public) then raise exception 'Only an owner can put an event on the public calendar.'; end if;
-  if tg_op = 'UPDATE' and old.show_public and not new.show_public then raise exception 'Only an owner can take an event off the public calendar.'; end if;
-  return new;
-end $$;
-revoke all on function public.events_public_guard() from public, anon, authenticated;
-drop trigger if exists events_public_guard on public.events;
-create trigger events_public_guard before insert or update of show_public on public.events for each row execute function public.events_public_guard();
+-- only someone with events.approve can turn it on or off: events_show_public_guard in 0080, which went live first
 
 -- someone who can't see prices can plan an event, but it can't take bookings as "free" by accident
 create or replace function public.events_price_guard() returns trigger language plpgsql set search_path = public as $$
