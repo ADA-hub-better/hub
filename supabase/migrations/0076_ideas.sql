@@ -101,7 +101,7 @@ begin
 end $$;
 
 -- ---------- the owner's side ----------
--- An event has to be built before it can be approved: idea_link ties the two together, and approving the event makes this a yes (0093).
+-- An event has to be built before it can be approved: idea_link ties the two together, and approving the event makes this a yes (0099).
 create or replace function public.idea_yes(p_id uuid, p_text text, p_tell boolean) returns void language plpgsql security definer set search_path = public as $$
 declare i ideas; me uuid := my_staff_id();
 begin
