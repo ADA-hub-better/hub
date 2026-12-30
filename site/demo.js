@@ -494,7 +494,7 @@
         const pr = parentRpc(n, a || {}); if (key && pr !== undefined) { D.sent_keys.push(n + key); save(); }
         if (pr !== undefined) return pr;
         if (n === 'link_me') return D.staff[0];
-        if (/^clock_/.test(n)) { // the same answers as 0086_staff_clock.sql, simpler. Any PIN works here except 0000
+        if (/^clock_/.test(n)) { // the same answers as 0087_staff_clock.sql, simpler. Any PIN works here except 0000
           const T = Date.now(), I = v => new Date(v).toISOString(), at = (x, k) => new Date(`${x.date}T${x[k].slice(0, 5)}`).getTime(), hm = v => { const d = new Date(v), h = d.getHours(); return `${h % 12 || 12}:${pad(d.getMinutes()).slice(-2)}${h > 11 ? 'pm' : 'am'}`; }, me = D.staff[0].id;
           const live = D.shifts.filter(x => x.date === today() && (!x.status || x.status === 'published')), done = x => D.time_entries.some(e => e.shift_id === x.id);
           const of = id => { const e = D.time_entries.find(x => x.staff_id === id && !x.clock_out && T - Date.parse(x.clock_in) < 576e5);

@@ -1,4 +1,4 @@
-// Clocking in and out: the database rules (0086) with a fixed clock, then My Day and the check-in tablet on the demo hub. Run: npm run test:features
+// Clocking in and out: the database rules (0087) with a fixed clock, then My Day and the check-in tablet on the demo hub. Run: npm run test:features
 import { test, before, after, beforeEach } from 'node:test'; import assert from 'node:assert/strict'; import { createRequire } from 'node:module'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { serve } from '../serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const env = { ...process.env, PGHOST: '127.0.0.1', PGPORT: process.env.PGPORT || '54329', PGUSER: 'postgres', PGDATABASE: 'hub_test' }, q = s => execFileSync('psql', ['-XqAt', '-v', 'ON_ERROR_STOP=1', '-c', s], { env, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();

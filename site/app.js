@@ -1040,7 +1040,7 @@ SCREENS.settings = () => {
 
 // ---------- Check-in tablet ----------
 // Like AMA OS: type your name, then check in to your class, or (staff) clock in and out with your own PIN.
-// The database checks every PIN and does the clocking (clock_board and clock_tablet in 0086).
+// The database checks every PIN and does the clocking (clock_board and clock_tablet in 0087).
 const K = { view: 'idle', typed: '', board: null, at: 0 };
 const ckClean = () => ({ view: 'idle', typed: '', kid: null, all: false, staff: null, pin: '', err: '', busy: false, boss: false, mgr: null, pick: '', cover: null, why: '', how: '', step: '', start: '', until: '', msg: '', sub: '' });
 Object.assign(K, ckClean());
@@ -2715,7 +2715,7 @@ const entryHrs = x => x.clock_out ? Math.max(0, Date.parse(x.clock_out) - Date.p
 const hrs = n => (Math.round(n * 4) / 4).toString().replace(/\.0$/, '') + 'h';
 const tOf = ts => fmtT(new Date(ts).toTimeString().slice(0, 5));
 const teDay = x => iso(new Date(x.clock_in)); // the studio's day, not the UTC one
-const teOpen = x => !x.clock_out && Date.now() - Date.parse(x.clock_in) < 16 * 36e5; // longer than that and they forgot: clock_of() in 0086 says the same
+const teOpen = x => !x.clock_out && Date.now() - Date.parse(x.clock_in) < 16 * 36e5; // longer than that and they forgot: clock_of() in 0087 says the same
 const teCheck = () => (S.time_entries || []).filter(x => (x.flag === 'over' && x.clock_out) || (!x.clock_out && !teOpen(x)));
 const pubShift = x => !x.status || x.status === 'published'; // a roster still being written isn't anyone's shift yet
 const teCounts = x => !['asked', 'declined'].includes(x.flag); // an extra shift only counts once a manager approves it
