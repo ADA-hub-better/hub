@@ -20,7 +20,7 @@
     const now = () => new Date().toISOString();
     const pad = n => String(n).padStart(4, '0');
     const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-    const keys = { text_suppress: ['mobile9'], mail_suppress: ['email'], student_skills: ['student_id', 'skill_id'], settings: ['key'], automations: ['key'], age_groups: ['id'] };
+    const keys = { text_suppress: ['mobile9'], mail_suppress: ['email'], student_skills: ['student_id', 'skill_id'], settings: ['key'], automations: ['key'], age_groups: ['id'], staff_certs: ['staff_id'] };
     async function ready() {
       if (D) return;
       const s = localStorage.getItem(KEY);
@@ -199,6 +199,10 @@
       D.shifts = []; D.time_entries = [];
       D.staff.forEach((p, i) => [0, 1, 2, 3, 4, 5].forEach(n => { if ((n + i) % 3 !== 2) D.shifts.push({ id: uid(), staff_id: p.id, date: dd(n), start_time: n === 5 ? '08:00:00' : '15:30:00', end_time: n === 5 ? '13:00:00' : '19:30:00', note: i === 0 || i === 3 ? 'Front desk' : null, class_ids: [], status: 'published', created_at: now() }); }));
       D.shifts.filter(x => !x.note).forEach(x => { const day = (new Date(x.date + 'T12:00:00').getDay() + 6) % 7, taken = D.shifts.filter(y => y.date === x.date).flatMap(y => y.class_ids); let at = x.start_time; D.classes.filter(c => c.active && c.day === day && !taken.includes(c.id)).sort((p, q) => p.start_time.localeCompare(q.start_time)).forEach(c => { if (c.start_time >= at && c.end_time <= x.end_time) { x.class_ids.push(c.id); at = c.end_time; } }); });
+      { const on = n => { const x = new Date(); x.setDate(x.getDate() + n); return { date: x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0') }; }, kids = D.students.filter(s => s.status === 'active'), who = D.staff.find(s => s.role === 'teacher') || D.staff[0];
+        D.private_types = [[30, 40], [45, 55], [60, 70]].map(([mins, price], i) => ({ id: uid(), name: mins === 60 ? '1 hour' : mins + ' minutes', mins, price, active: true, sort: i + 1 }));
+        D.private_times = [3, 5, 10, 12, 17].map(n => ({ id: uid(), staff_id: who.id, ...on(n), start_time: '12:00:00', end_time: '14:00:00' }));
+        D.private_bookings = [[3, 'booked', false], [-4, 'done', false], [-11, 'done', true]].map(([n, status, paid], i) => ({ id: uid(), staff_id: who.id, student_id: kids[i].id, type_name: '45 minutes', ...on(n), start_time: '12:00:00', end_time: '12:45:00', price: 55, status, paid, notes: i ? null : 'Back walkover', booked_by: D.staff[0].id, created_at: now() })); }
       D.parties = [{ id: uid(), family_id: null, contact_name: 'Sophie Lee', mobile: '0412 555 666', email: null, child_name: 'Mila', child_age: 7, date: dd(12), start_time: '13:00:00', package: 'Acro party', guests: 14, room: 'Studio 1', total: 450, deposit: 100, deposit_paid: false, paid: false, status: 'booked', notes: 'Unicorn theme, one nut allergy', created_at: now() },
         { id: uid(), family_id: null, contact_name: 'Ben Ortiz', mobile: '0413 777 888', email: null, child_name: 'Theo', child_age: 9, date: null, start_time: null, package: 'Circus party', guests: null, room: null, total: null, deposit: null, deposit_paid: false, paid: false, status: 'enquiry', notes: 'Wants a Saturday in February', created_at: now() }];
       const A = (key, flow, name, description, body, sort) => { if (!D.automations.some(x => x.key === key)) D.automations.push({ key, flow, name, description, channel: 'sms', audience: 'family', subject: null, body, mode: 'record', approved_by: null, approved_at: null, sort }); };
@@ -523,7 +527,7 @@
     const unreadT = t => t.seen_at === '1970-01-01T00:00:00Z' || (t.last_in && (t.seen_at ? t.seen_at < t.last_at : t.unread > 0));
     const DEF = { events: { status: 'upcoming', kind: 'concert' }, event_groups: { fee: 0, sort: 0 }, event_entries: { costume_status: 'to_order', paid: false }, incidents: { status: 'open', severity: 'minor', kind: 'injury', parent_told: false }, families: { status: 'lead' }, students: { status: 'trial' }, memberships: { status: 'active' }, trials: { status: 'booked' },
       holds: { status: 'sent', cert_needed: false }, cancellations: { status: 'sent' }, changes: { status: 'sent' }, makeups: { status: 'owed' }, tasks: { done: false },
-      staff: { active: true, role: 'teacher' }, mail_jobs: { status: 'draft', design: {}, audience: {}, links: [], total: 0, html: '' }, classes: { active: true, capacity: 12 }, plans: { active: true, sort: 0 }, automations: { mode: 'record', marketing: true }, reenrol: { status: 'sent', round: '2027' }, waitlist: { status: 'waiting' }, pass_requests: { status: 'new', kind: 'pass' }, referrals: { status: 'pending' }, parties: { status: 'enquiry', deposit_paid: false, paid: false }, products: { stock: 0, low_at: 2, active: true, category: 'Uniform' } };
+      staff: { active: true, role: 'teacher' }, mail_jobs: { status: 'draft', design: {}, audience: {}, links: [], total: 0, html: '' }, classes: { active: true, capacity: 12 }, plans: { active: true, sort: 0 }, automations: { mode: 'record', marketing: true }, reenrol: { status: 'sent', round: '2027' }, problems: { status: 'new' }, private_types: { active: true, sort: 0 }, private_bookings: { status: 'booked', paid: false }, waitlist: { status: 'waiting' }, pass_requests: { status: 'new', kind: 'pass' }, referrals: { status: 'pending' }, parties: { status: 'enquiry', deposit_paid: false, paid: false }, products: { stock: 0, low_at: 2, active: true, category: 'Uniform' } };
     function defaults(t, r) {
       r = Object.assign({}, DEF[t] || {}, r);
       if (!keys[t] && !r.id) r.id = uid();
@@ -575,6 +579,7 @@
         if (n.startsWith('idea_')) return ideaRpc(n, a);
         if (n === 'calendar_public') { demoCal(); return calPublic(a.p_rev); }
         if (n === 'link_me') return D.staff[0];
+        if (n === 'private_book') { const ty = D.private_types.find(x => x.id === a.p_type), [h, m] = a.p_start.split(':').map(Number), e = h * 60 + m + ty.mins; const r = defaults('private_bookings', { staff_id: a.p_staff, student_id: a.p_student, type_name: ty.name, date: a.p_date, start_time: a.p_start + ':00', end_time: String(Math.floor(e / 60)).padStart(2, '0') + ':' + String(e % 60).padStart(2, '0') + ':00', price: ty.price, notes: a.p_notes, booked_by: D.staff[0].id }); D.private_bookings.push(r); save(); return r.id; }
         if (/^clock_/.test(n)) { // the same answers as 0087_staff_clock.sql, simpler. Any PIN works here except 0000
           const T = Date.now(), I = v => new Date(v).toISOString(), at = (x, k) => new Date(`${x.date}T${x[k].slice(0, 5)}`).getTime(), hm = v => { const d = new Date(v), h = d.getHours(); return `${h % 12 || 12}:${pad(d.getMinutes()).slice(-2)}${h > 11 ? 'pm' : 'am'}`; }, me = D.staff[0].id;
           const live = D.shifts.filter(x => x.date === today() && (!x.status || x.status === 'published')), done = x => D.time_entries.some(e => e.shift_id === x.id);
@@ -617,7 +622,7 @@
           const q = D.privacy_requests.find(x => x.id === a.p_request), fid = q.family_id, f = D.families.find(x => x.id === fid), ks = D.students.filter(x => x.family_id === fid).map(x => x.id);
           if (D.memberships.some(m => ks.includes(m.student_id) && m.status !== 'ended')) throw new Error('They still have a membership in the hub. Finish that first.');
           const agr = ['holds', 'cancellations', 'changes'].reduce((t, k) => t + (D[k] || []).filter(x => x.family_id === fid).length, 0) + D.memberships.filter(m => ks.includes(m.student_id)).length, inc = (D.incidents || []).filter(x => x.family_id === fid).length;
-          ['notes', 'tasks', 'outbox', 'checkins', 'trials', 'waitlist'].forEach(k => D[k] = (D[k] || []).filter(x => x.family_id !== fid)); ['enrolments', 'attendance', 'makeups', 'student_skills', 'event_entries', 'report_cards', 'grading_videos'].forEach(k => D[k] = (D[k] || []).filter(x => !ks.includes(x.student_id)));
+          ['notes', 'tasks', 'outbox', 'checkins', 'trials', 'waitlist'].forEach(k => D[k] = (D[k] || []).filter(x => x.family_id !== fid)); ['enrolments', 'attendance', 'makeups', 'student_skills', 'event_entries', 'report_cards', 'private_bookings', 'grading_videos'].forEach(k => D[k] = (D[k] || []).filter(x => !ks.includes(x.student_id)));
           if (f && (agr || inc)) { Object.assign(f, { email: null, mobile: null, mobile2: null, suburb: null, source: null, notes: null, status: 'past', portal_token: uid() + uid(), erased_at: now() }); D.students.filter(s => s.family_id === fid).forEach(s => Object.assign(s, { dob: null, school_year: null, medical: null, media_ok: false, photo: null, status: 'past' })); }
           else { D.students = D.students.filter(s => s.family_id !== fid); D.families = D.families.filter(x => x !== f); }
           q.kept = Object.assign({}, agr ? { agreements: agr } : {}, inc ? { incidents: inc } : {}); q.erased_at = now(); q.note = null; q.steps = Object.assign({}, q.steps, { hub: now() }); save(); return { ok: true, kept: q.kept, photos: [] };
