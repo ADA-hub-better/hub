@@ -9,7 +9,7 @@ const pr = new Deno.Command(Deno.env.get("POSTGREST") || "postgrest", { stdout: 
 Deno.addSignalListener("SIGTERM", () => { pr.kill(); Deno.exit(); });
 Deno.env.set("SUPABASE_URL", "http://supabase.test"); Deno.env.set("SUPABASE_ANON_KEY", await jwt({ role: "anon" })); Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", await jwt({ role: "service_role" }));
 const people = new Map<string, { id: string; email: string; phone?: string; firstName?: string; tags: string[] }>([["g-has", { id: "g-has", email: "mia@example.com", tags: ["Ada Staff Full Access", "other"] }], ["g-family", { id: "g-family", email: "family@example.com", phone: "+61411222333", firstName: "Pat", tags: [] }]]);
-const real = globalThis.fetch, made = new Map<string, Record<string, string>>(), sent: unknown[] = [], codes = new Map<string, string>();
+const real = globalThis.fetch, made = new Map<string, Record<string, string>>(), sent: unknown[] = [], codes = new Map<string, string>(), events = new Map<string, Record<string, string>>();
 globalThis.fetch = async (i: string | URL | Request, o?: RequestInit) => {
   const r = new Request(i, o), u = new URL(r.url);
   if (u.pathname.startsWith("/storage/v1/object/event-art/")) return r.headers.get("Authorization")?.includes(".") && !u.pathname.includes("gone") ? new Response("photo-bytes") : new Response("no", { status: 404 });
@@ -30,6 +30,12 @@ globalThis.fetch = async (i: string | URL | Request, o?: RequestInit) => {
     if (had && JSON.stringify({ ...had }) !== JSON.stringify(form)) return Response.json({ error: { message: "Keys for idempotent requests can only be used with the same parameters." } }, { status: 400 });
     made.set(key, form); const n = [...made.keys()].indexOf(key) + 1; return Response.json({ id: "cs_" + n, url: "https://checkout.test/" + n });
   }
+  if (u.host === "services.leadconnectorhq.com" && (u.pathname.startsWith("/calendars/") || u.pathname.endsWith("/appointments"))) { // a small pretend GHL calendar
+    const b = r.method === "GET" || r.method === "DELETE" ? {} : await r.json(), id = u.pathname.split("/").pop()!; if (r.method !== "GET") sent.push({ cal: r.method, id: r.method === "POST" ? undefined : id, ...b });
+    if (r.method === "GET") return Response.json(u.pathname === "/calendars/" ? { calendars: [{ id: "cal-b", name: "Passes" }, { id: "cal-a", name: "Free trials" }, { id: "cal-x", name: "Old", isActive: false }] } : { events: [...events].filter(([, e]) => u.pathname.includes(e.contactId)).map(([id, e]) => ({ id, ...e })) });
+    if (r.method === "POST") { if (b.title.startsWith("Nope")) return Response.json({ message: "no" }, { status: 422 }); const n = "ev-" + (events.size + 1); events.set(n, b); if (b.title.startsWith("Lost")) return Response.json({}, { status: 502 }); return Response.json({ id: n }); }
+    if (!events.has(id)) return Response.json({ message: "not found" }, { status: 404 }); if (r.method === "DELETE") events.delete(id); else Object.assign(events.get(id)!, b); return Response.json({ id });
+  }
   // pretend GoHighLevel and pretend Claude: nothing is sent, everything asked of them is kept to look at (/__sent)
   if (u.host === "services.leadconnectorhq.com") {
     const b = r.method === "GET" ? null : await r.json(); if (String(b?.message).includes("GHL-SAYS-NO")) return Response.json({ message: "no" }, { status: 422 }); if (String(b?.message).includes("GHL-FALLS-OVER")) return Response.json({}, { status: 502 }); if (u.pathname === "/conversations/messages") sent.push(b);
@@ -42,8 +48,11 @@ globalThis.fetch = async (i: string | URL | Request, o?: RequestInit) => {
     }
     return Response.json(u.pathname === "/contacts/" ? { contact: { id: "c-" + (b.phone || b.email) } } : u.pathname === "/conversations/messages" ? { messageId: "m" + sent.length } : {});
   }
-  if (u.host === "api.efcaquila.com") { // pretend EFC, for observations
-    sent.push(r.method + " " + u.pathname); if (u.pathname.endsWith("/identity")) return Response.json({ locations: [{ id: "L1" }] });
+  if (u.host === "api.efcaquila.com" || u.host === "api.efcaquila.net") { // pretend EFC, for observations. Like the studio's real key, this one only works on the second address
+    sent.push(r.method + " " + u.pathname); if (u.host.endsWith(".com")) return Response.json({ message: "Unauthorized" }, { status: 401 }); if (u.pathname.endsWith("/identity")) return Response.json({ locations: [{ id: "L1" }] });
+    if (r.method === "POST") { const b = await r.json(), t = String(b.content), k = r.headers.get("Idempotency-Key"); sent.push({ key: k, ...b });
+      if (t.includes("NO-WRITE")) return Response.json({}, { status: 403 }); if (t.includes("EFC-SLOW")) throw new DOMException("Timed out", "TimeoutError");
+      return Response.json([{ id: "new1", content: b.content, memberIds: b.memberIds, media: [], published: b.published || t.includes("AUTO-PUBLISH"), author: { kind: "school", name: "Hub key" }, createdOn: "2026-12-30T03:00:00Z" }], { status: 201 }); }
     if (u.pathname.includes("/no-role/")) return Response.json({ message: "observationsRead" }, { status: 403 }); if (u.pathname.includes("/slow/")) throw new DOMException("Timed out", "TimeoutError");
     return Response.json([{ id: "o1", content: "Great cartwheel", memberIds: ["m1", "other-child"], published: true, author: { kind: "school", name: "Kay Teacher" }, createdOn: "2026-12-01T03:00:00Z", media: [{ kind: "image", state: "ready", url: "https://media.test/a.jpg", thumbnailUrl: "https://media.test/t.jpg", fileName: "a.jpg" }, { kind: "video", state: "processing", url: null }, { kind: "image", state: "ready", url: "javascript:alert(1)" }] }, { id: "o2", content: null, memberIds: ["m1"], published: false, author: { kind: "automated", name: null }, createdOn: "2026-11-01T03:00:00Z", media: [] }]);
   }

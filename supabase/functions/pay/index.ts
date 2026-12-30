@@ -1,4 +1,4 @@
-// Ascendance Hub: Stripe card payments for event bookings (22 Dec 2026, Mark).
+// Ascendance Hub: Stripe card payments for event bookings (22 Dec 2026, Mark) and the 7-day class pass (30 Dec 2026; its refs are P and 11 letters or numbers).
 //  - POST {act:"checkout", ref}: the public event page asks for a Stripe Checkout page for its booking (amounts come from the database,
 //    never from the page). Families pay on Stripe's own page.
 //  - POST from Stripe (the webhook, signed): checkout.session.completed marks the booking paid and puts the children on the event.
@@ -6,6 +6,7 @@
 // Keys live only in Supabase secrets: STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
+const PASS = /^P[0-9A-F]{11}$/; // a class pass; event bookings have shorter ones
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, stripe-signature", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 type Row = Record<string, unknown>;
@@ -36,9 +37,9 @@ Deno.serve(async (req) => {
     if ((ev.type === "checkout.session.completed" || ev.type === "checkout.session.async_payment_succeeded") && obj.payment_status === "paid") {
       const ref = s((obj.metadata as Row)?.ref); if (ref) {
         // the database checks the amount. If it can't save, say so, and Stripe tries again later
-        const { data, error } = await db.rpc("event_paid", { p_ref: ref, p_session: s(obj.id), p_cents: s(obj.currency) === "aud" ? Number(obj.amount_total) || 0 : 0 });
-        if (error) { console.log("event_paid " + error.message.slice(0, 200)); return json({ ok: false }, 500); }
-        await db.from("audit").insert({ action: "event_paid", detail: { ref, rows: data, amount: Number(obj.amount_total) / 100 } }); }
+        const paid = PASS.test(ref) ? "pass_paid" : "event_paid", { data, error } = await db.rpc(paid, { p_ref: ref, p_session: s(obj.id), p_cents: s(obj.currency) === "aud" ? Number(obj.amount_total) || 0 : 0 });
+        if (error) { console.log(paid + " " + error.message.slice(0, 200)); return json({ ok: false }, 500); }
+        await db.from("audit").insert({ action: paid, detail: { ref, rows: data, amount: Number(obj.amount_total) / 100 } }); }
     }
     return json({ ok: true });
   }
@@ -52,25 +53,27 @@ Deno.serve(async (req) => {
     if (b.act === "checkout") {
       if (!SK() || !WH()) return json({ ok: false, error: "Card payment isn't set up yet. Your booking is saved: please pay at the studio." });
       const ref = s(b.ref).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
-      const { data: rows } = await db.from("event_bookings").select("id, amount, email, event_id, group_id").eq("ref", ref).eq("status", "pending").order("id");
+      const pass = PASS.test(ref);
+      const { data: rows } = pass ? await db.from("pass_requests").select("id, amount, email").eq("pay_ref", ref).eq("pay_status", "pending").neq("status", "declined").order("id") : await db.from("event_bookings").select("id, amount, email, event_id, group_id").eq("ref", ref).eq("status", "pending").order("id");
       const gone = () => json({ ok: false, error: "That booking has already been paid, or has expired. Please book again." });
       if (!rows?.length) return gone();
       const { data: page, error: pageErr } = await db.rpc("checkout_get", { p_ref: ref });
       if (pageErr || !page) throw new Error("Card payment is busy. Please try again in a minute.");
       if (page.state === "open") return json({ ok: true, url: s(page.url) }); // back, then pay again: the same payment page
       if (page.state !== "new") return gone();
-      const { data: ev } = await db.from("events").select("name, slug").eq("id", rows[0].event_id).single();
-      const { data: gs } = await db.from("event_groups").select("id, name").in("id", rows.map((r) => r.group_id));
+      const { data: ev } = pass ? { data: null } : await db.from("events").select("name, slug").eq("id", (rows[0] as Row).event_id).single();
+      const { data: gs } = pass ? { data: null } : await db.from("event_groups").select("id, name").in("id", rows.map((r) => (r as Row).group_id));
       const gName = (id: unknown) => s((gs ?? []).find((g) => g.id === id)?.name);
       const { data: set } = await db.from("settings").select("value").eq("key", "ghl").maybeSingle();
       const hub = s((set?.value as Row)?.hub_url) || "https://hub.ascendance-online.com";
+      const page_ = pass ? `${hub}/book/?` : `${hub}/e/?s=${encodeURIComponent(s(ev?.slug))}&`;
       const form: Record<string, string> = { mode: "payment", customer_email: s(rows[0].email), "metadata[ref]": ref, "payment_intent_data[metadata][ref]": ref,
-        success_url: `${hub}/e/?s=${encodeURIComponent(s(ev?.slug))}&paid=${ref}`, cancel_url: `${hub}/e/?s=${encodeURIComponent(s(ev?.slug))}&cancelled=${ref}`,
+        success_url: `${page_}paid=${ref}`, cancel_url: `${page_}cancelled=${ref}`,
         expires_at: s(page.expires) };
       rows.forEach((r, i) => {
         form[`line_items[${i}][quantity]`] = "1"; form[`line_items[${i}][price_data][currency]`] = "aud";
         form[`line_items[${i}][price_data][unit_amount]`] = String(Math.round(Number(r.amount) * 100));
-        form[`line_items[${i}][price_data][product_data][name]`] = `${s(ev?.name)}: ${gName(r.group_id)}`.slice(0, 250);
+        form[`line_items[${i}][price_data][product_data][name]`] = pass ? "7-day Unlimited Class Pass" : `${s(ev?.name)}: ${gName((r as Row).group_id)}`.slice(0, 250);
       });
       const cs = await stripe("checkout/sessions", form, `hub-${ref}-${s(page.try)}`);
       const { error: putErr } = await db.rpc("checkout_put", { p_ref: ref, p_try: page.try, p_session: s(cs.id), p_url: s(cs.url) });

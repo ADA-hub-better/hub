@@ -92,7 +92,7 @@ const PERMS = [
   ['families', 'Families', [
     ['list', 'Families and their contact details', 'rw', 'wwr'], ['children', 'Children: details, medical and photo permission', 'rw', 'wwr'], ['photos', 'Children\'s profile photos', 'rw', 'wwr'],
     ['notes', 'Family notes', 'rw', 'wwr'], ['membership', 'Memberships', 'rw', 'wwr'], ['classes', 'Which classes a child is in', 'rw', 'wwr'],
-    ['app', 'Parent app link', 'rw', 'wwr'], ['efc', 'EFC details and billing', 'r', 'rrr'], ['observations', 'Observations from EFC', 'r', 'rrr']]],
+    ['app', 'Parent app link', 'rw', 'wwr'], ['efc', 'EFC details and billing', 'r', 'rrr'], ['observations', 'Observations: read them, and add new ones to EFC', 'rw', 'www'], ['sharing', 'Share a new observation with parents', 'w', 'ww-']]],
   ['timetable', 'Timetable and rolls', [
     ['view', 'Timetable', 'r', 'rrr'], ['roll', 'Class rolls and make-ups', 'rw', 'www'], ['waitlist', 'Class waitlists', 'rw', 'www'], ['classes', 'Add and change classes', 'w', 'w--'], ['kiosk', 'Check-in kiosk', 'w', 'www'], ['tv', 'Foyer TV', 'r', 'rr-']]],
   ['passes', 'Class passes', [
@@ -153,7 +153,7 @@ const NEED = {
   'in-take': 'inbox.chats', 'in-done': 'inbox.chats', 'in-unread': 'inbox.chats', 'in-send': 'inbox.send', 'text-family': 'inbox.send', 'email-family': 'inbox.send', 'portal-text': 'inbox.send', 're-text': 'inbox.send',
   'care-log@k=missing': 'care.missing', 'care-log@k=new': 'care.fresh', 'care-log@k=overdue': 'care.overdue',
   'family-new': 'families.list', 'family-edit': 'families.list', 'student-new': 'families.children', 'student-edit': 'families.children', 'photo-pick@k=students': 'families.photos', 'photo-del@k=students': 'families.photos',
-  'enrol-add': 'families.classes', 'enrol-end': 'families.classes', 'portal-copy': 'families.app:read', 'portal-new': 'families.app', 'efc-import-all': 'families.list+families.children',
+  'obs-add': 'families.observations', 'enrol-add': 'families.classes', 'enrol-end': 'families.classes', 'portal-copy': 'families.app:read', 'portal-new': 'families.app', 'efc-import-all': 'families.list+families.children',
   roll: 'timetable.roll', 'roll-all': 'timetable.roll', 'roll-add': 'timetable.roll', 'roll-pick': 'timetable.roll', checkin: 'timetable.kiosk', 'class-new': 'timetable.classes', 'class-edit': 'timetable.classes',
   'wl-add': 'timetable.waitlist', 'wl-offer': 'timetable.waitlist', 'wl-enrol': 'timetable.waitlist', 'wl-del': 'timetable.waitlist',
   'pass-new': 'passes.list', 'bk-again': 'passes.list', 'bk-fam': 'passes.list', 'bk-kid': 'passes.list', 'bk-prog': 'passes.list', 'bk-day': 'passes.list', 'bk-time': 'passes.list', 'bk-same': 'passes.list', 'bk-move': 'passes.list', 'ghl-pass': 'passes.list', 'web-book': 'passes.list+passes.web', join: 'passes.outcome|families.membership+families.classes+families.children+families.list', 'pass-no': 'passes.outcome', 'web-wait': 'passes.web', 'web-no': 'passes.web', 'ref-given': 'passes.referrals',
@@ -183,12 +183,13 @@ const NEED = {
   'pr-open': 'settings.privacy:read', 'priv-new': 'settings.privacy', 'pr-step': 'settings.privacy', 'pr-erase': 'settings.privacy', 'pr-done': 'settings.privacy', 'pr-no': 'settings.privacy'
 };
 const FORM_NEED = {
+  obs: 'families.observations',
   task: 'today.tasks', checks: 'settings.checklists', script: 'settings.scripts', 'text-family': 'inbox.send', 'email-family': 'inbox.send', 'in-note': 'inbox.chats', 'care-log@k=missing': 'care.missing', 'care-log@k=new': 'care.fresh', 'care-log@k=overdue': 'care.overdue',
   family: 'families.list', student: 'families.children', note: 'families.notes', enrol: 'families.classes', class: 'timetable.classes', 'wl-add': 'timetable.waitlist', pass: 'passes.list', trial: 'passes.list', 'pass-no': 'passes.outcome', join: NEED.join,
   hold: 'memberships.holds', cancel: 'memberships.cancels', change: 'memberships.changes', 'rec@k=hold': 'memberships.holds', 'rec@k=cancel': 'memberships.cancels', skill: 'progress.skills', level: 'progress.levels', levelskill: 'progress.levels', lvpaste: 'progress.levels', move: 'progress.ready', lesson: 'learn.lessons', lsection: 'learn.lessons', joinform: 'passes.joining',
   ev: 'events.list', 'ev-group': 'events.list', 'ws-guest': 'events.students', rc: 'events.cards|events.cards_approve', 'evp-edit': 'events.build', auto: 'automations.wording', wf: 'workflows.list', 'wf-step': 'workflows.list', 'ai-wf': 'claude.use+workflows.list',
   'opt-add': 'mail.optouts', 'sup-add': 'mail.optouts', inc: 'incidents.reports', shift: 'roster.shifts', te: 'roster.hours', party: 'parties.list', product: 'shop.products', stock: 'shop.stock', 'pr-new': 'prints.requests', 'pr-ordered': 'prints.order',
-  studio: 'settings.studio', staff: 'settings.staff', staffedit: 'settings.staff', plan: 'settings.plans', 'ghl-loc': 'settings.ghl', 'cl-new': 'settings.closures'
+  studio: 'settings.studio', staff: 'settings.staff', staffedit: 'settings.staff', plan: 'settings.plans', 'ghl-loc': 'settings.ghl', 'ghl-cals': 'settings.ghl', 'cl-new': 'settings.closures'
 };
 /** The permission a button or form needs, given its data attributes. */
 const needOf = (map, k, d) => { const s = Object.keys(map).find(x => { const [n, c] = x.split('@'); return c && n === k && d[c.split('=')[0]] === c.split('=')[1]; }); return map[s || k]; };
@@ -709,7 +710,7 @@ const obsCard = s => may('families.observations:read') ? `<section class="card" 
 function obsHtml(id) {
   const o = OBS[id], all = o && o.open, L = (o && o.list) || [];
   const item = x => `<article class="obs-i"><div class="obs-h"><b>${esc(x.by || 'EFC')}</b><span>${x.at ? `${fmtD(iso(new Date(x.at)))} ${new Date(x.at).getFullYear()}` : ''}${x.group ? ' · for the class' : ''}${x.family ? ' · from the family' : ''}</span>${x.shared ? '' : chip('Not shared with parents')}</div>${x.text ? `<p>${esc(x.text)}</p>` : ''}${x.media.length ? `<div class="obs-m">${x.media.map(m => `<a href="${esc(m.url)}" target="_blank" rel="noopener" aria-label="Open the ${m.kind === 'video' ? 'video' : 'photo'}">${m.thumb ? `<img src="${esc(m.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${m.kind === 'video' ? '<span>Video</span>' : ''}</a>`).join('')}</div>` : ''}</article>`;
-  return `<div class="row between"><h3>Observations${L.length ? ` <span class="muted small">${L.length}${o.capped ? '+' : ''}</span>` : ''}</h3>${L.length > 3 ? `<button class="btn sm" data-act="obs-all" data-id="${id}" aria-expanded="${!!all}">${all ? 'Show fewer' : 'Show all'}</button>` : ''}</div>` +
+  return `<div class="row between"><h3>Observations${L.length ? ` <span class="muted small">${L.length}${o.capped ? '+' : ''}</span>` : ''}</h3><div class="row">${L.length > 3 ? `<button class="btn sm" data-act="obs-all" data-id="${id}" aria-expanded="${!!all}">${all ? 'Show fewer' : 'Show all'}</button>` : ''}${may('families.observations') && o && o.list && o.linked !== false ? `<button class="btn sm" data-act="obs-add" data-id="${id}">${icon('plus')} Add observation</button>` : ''}</div></div>` +
     (!o || o.busy ? '<p class="muted small" role="status">Getting them from EFC…</p>' : o.error ? `<p class="muted small" role="status">${esc(o.error)}</p><button class="btn sm" data-act="obs-retry" data-id="${id}">Try again</button>`
       : L.length ? (all ? L : L.slice(0, 3)).map(item).join('') + (all && o.capped ? '<p class="muted small">These are the latest 200. Older ones are in EFC.</p>' : '') : `<p class="muted small">${o.linked === false ? 'Not linked to EFC yet, so there are none to show.' : 'None written in EFC yet.'}</p>`);
 }
@@ -793,7 +794,7 @@ const bkNames = k => { if (k.web && k.name === k.web.name) return { first: k.web
 /** The days this child can come in the next four weeks the studio is open, with the classes on each: right age, right style, studio open, not started yet. */
 function bkDays(k) {
   const g = groupsFor(k.year) || [], t = today(), now = nowHM(), out = [];
-  for (let i = 0, open = 0; i <= 62 && open < 28; i++) { const d = addDays(t, i); if (closedOn(d)) continue; open++;
+  for (let i = 0, open = 0; i <= 126; i++) { const d = addDays(t, i); if ((i > 62 || open >= 28) && !(k.far && d <= k.far)) break; if (closedOn(d)) continue; open++; // further ahead when they asked for a later day on the website
     const cs = S.classes.filter(c => c.active && c.day === dow(d) && g.includes(c.age_group) && (!k.prog || c.program_id === k.prog) && (i || c.start_time.slice(0, 5) > now)).sort((a, b) => a.start_time.localeCompare(b.start_time));
     if (cs.length) out.push({ d, cs }); }
   return out;
@@ -840,7 +841,7 @@ SCREENS.trial = () => {
   const run = f && bkRunText(f.id), pickN = (id, l, val, list) => `<label class="f">${l}<select id="${id}" data-bkpick="${id}">${list.map(([k, t]) => opt(k, t, val)).join('')}</select></label>`;
   return head('Book a trial', '', '<button class="btn" data-act="bk-again">Start again</button>') +
     `<section class="card bk bk-find"><label class="f">Find a family<input id="bk-q" type="search" data-bk="q" autocomplete="off" placeholder="Name, mobile or email: see their trials" value="${esc(BK.q)}"></label><div id="bkFound">${bkFound()}</div></section>
-    ${BK.web ? `<p class="hf-warn" id="bkWeb" style="margin:0 0 12px"><b>Booked on the website ${fmtTS(BK.web.created_at)}.</b> Check it, then tap Book the trial.${BK.web.note ? ` They wrote: "${esc(BK.web.note)}"` : ''}</p>` : ''}
+    ${BK.web ? `<p class="hf-warn" id="bkWeb" style="margin:0 0 12px"><b>Booked on the website ${fmtTS(BK.web.created_at)}.</b> Check it, then tap Book the trial.${BK.kids.some(k => k.pay) ? ' ' + BK.kids.filter(k => k.pay).map(k => `${esc(k.web.first)}: ${k.pay}`).join(' ') : ''}${BK.web.note ? ` They wrote: "${esc(BK.web.note)}"` : ''}</p>` : ''}
     <form class="card hf bk" data-form="trial" novalidate>
     ${part('Parent', f ? `<div class="hf-fam"><div class="hf-fh"><b>${esc(fname(f))}</b><button type="button" class="btn sm" data-act="bk-fam" data-f="">Someone new instead</button></div><div class="muted small">${esc([f.mobile, f.email].filter(Boolean).join(' · '))}</div>${run ? `<p class="hf-warn">Already booked. ${esc(run)}</p>` : ''}</div>` :
       `<div class="hf-2">${bkIn('parent_first', 'Parent first name', v.parent_first, 'text', 'autocomplete="off"')}${bkIn('parent_last', 'Parent last name', v.parent_last, 'text', 'autocomplete="off"')}${bkIn('mobile', 'Mobile', v.mobile, 'tel', 'autocomplete="off" placeholder="04xx xxx xxx"')}${bkIn('email', 'Email', v.email, 'email', 'autocomplete="off"')}</div>
@@ -850,16 +851,16 @@ SCREENS.trial = () => {
     <div class="hf-foot"><button class="btn pri" id="bkGo">${BK.ask ? 'Book anyway' : 'Book the trial'}</button><p id="bkMsg" class="small ${BK.ask ? 'hf-warn' : ''}" style="margin:8px 0 0" role="status">${esc(BK.ask || '')}</p></div></form>`;
 };
 function bkDraw() { const at = [...document.querySelectorAll('.bk-days')].map(x => x.scrollLeft); UI.keepScroll = true; draw(); document.querySelectorAll('.bk-days').forEach((x, i) => { x.scrollLeft = at[i] || 0; const on = x.querySelector('[aria-pressed=true]'); if (!on) return; const p = on.getBoundingClientRect(), q = x.getBoundingClientRect(); if (p.left < q.left || p.right > q.right) x.scrollLeft += p.left - q.left - 8; }); }
-/** A free trial booked on the website: the same screen, filled in. Children sent by the same parent come together. */
+/** A free trial or class pass booked on the website: the same screen, filled in. Children sent by the same parent come together. */
 function bkWeb(id) {
-  const one = S.pass_requests.find(x => x.id === id), rs = webNew().filter(r => r.kind === 'one' && m9(r.mobile) === m9(one.mobile)).sort((a, b) => a.created_at.localeCompare(b.created_at)).slice(0, 4), r = rs[0], f = famBy9(m9(r.mobile));
-  bkReset(); BK.fid = f ? f.id : ''; BK.web = r; BK.v = { parent_first: r.parent_first, parent_last: r.parent_last || '', mobile: r.mobile, email: r.email || '', consent: !!r.consent_at, source: r.referrer_family_id ? 'Friend or family' : r.source || 'Website' };
+  const one = S.pass_requests.find(x => x.id === id), rs = webNew().filter(r => (r.kind === 'one') === (one.kind === 'one') && m9(r.mobile) === m9(one.mobile)).sort((a, b) => a.created_at.localeCompare(b.created_at)).slice(0, 4), r = rs[0], f = famBy9(m9(r.mobile));
+  bkReset(); BK.fid = f ? f.id : ''; BK.web = r; BK.kind = one.kind === 'one' ? 'one' : 'pass'; BK.v = { parent_first: r.parent_first, parent_last: r.parent_last || '', mobile: r.mobile, email: r.email || '', consent: !!r.consent_at, source: r.referrer_family_id ? 'Friend or family' : r.source || 'Website' };
   BK.kids = rs.map(r => { const last = r.child_last || (f ? f.parent_last : r.parent_last) || '', name = (r.child_first + ' ' + last).trim(), s = f && kids(f.id).find(x => sname(x).toLowerCase() === name.toLowerCase()), k = bkKid(s), c = cls(r.class_id);
-    Object.assign(k, { req: r.id, photo: r.photo_ok, web: { first: r.child_first, last, name }, year: r.school_year || k.year, medical: r.medical || '', prog: c ? c.program_id : '', day: r.start_date || '' }); if (!s) k.name = name;
+    Object.assign(k, { req: r.id, photo: r.photo_ok, pay: webPay(r), web: { first: r.child_first, last, name }, year: r.school_year || k.year, medical: r.medical || '', far: r.start_date || '', prog: c ? c.program_id : '', day: r.start_date || '' }); if (!s) k.name = name;
     if (c && bkDays(k).some(x => x.d === r.start_date && x.cs.some(y => y.id === c.id))) Object.assign(k, { cls: c.id, date: r.start_date }); return k; });
   goTo('#/trial');
 }
-const bkKeep = (was, k) => was && was.req ? Object.assign(k, { req: was.req, photo: was.photo, web: was.web, name: k.name || was.web.name, year: k.year || was.year, medical: was.medical, prog: was.prog, day: was.day, cls: was.cls, date: was.date }) : k;
+const bkKeep = (was, k) => was && was.req ? Object.assign(k, { req: was.req, photo: was.photo, pay: was.pay, far: was.far, web: was.web, name: k.name || was.web.name, year: k.year || was.year, medical: was.medical, prog: was.prog, day: was.day, cls: was.cls, date: was.date }) : k;
 function bkOpen(fid) {
   const f = fid && S._families[fid];
   if (f || BK.done || BK.move || BK.web) bkReset();
@@ -976,8 +977,9 @@ SCREENS.settings = () => {
       <div class="row"><button class="btn" data-act="ghl-check">Check connection</button><button class="btn pri" data-act="ghl-pull">Pull contacts from GHL</button></div></div><p id="ghlMsg" class="small"></p>
       <div class="item" style="margin:10px 0"><div class="grow"><div class="t">Send messages through GHL ${S.ghl && S.ghl.send_on ? chip('On', 'ok') : chip('Off')}</div><div class="s">When on, messages from flows set to Send (and approved in Automations) go out by themselves from GHL, 8am to 8pm. Record-only flows never send.</div></div>${may('automations.sending') ? `<button class="btn sm ${S.ghl && S.ghl.send_on ? 'danger' : 'pri'}" data-act="ghl-send-on" data-v="${S.ghl && S.ghl.send_on ? '' : '1'}">${S.ghl && S.ghl.send_on ? 'Turn off' : 'Turn on'}</button>` : ''}</div>
       <form class="form" data-form="ghl-loc">${field('GHL location ID', inp('location_id', (S.ghl || {}).location_id || '', 'text', 'required'))}<div class="full"><button class="btn">Save location ID</button></div></form>
+      ${ghlCals()}
       ${(() => { const y = ((S.settings || []).find(x => x.key === 'ghl_sync') || {}).value; return y && y.last ? `<p class="small">Inbox: last synced ${fmtTS(y.last)}${y.left ? `, ${y.left} conversations still importing` : ''}${y.hist_done ? ', full history in' : ', history still importing'}.</p>` : '<p class="small muted">Inbox: the first import starts within 2 minutes of the token working.</p>'; })()}
-      <p class="muted small">The private integration in GHL needs these scopes: View Contacts, Edit Contacts, View Conversations, View Conversation Messages, Edit Conversation Messages, View Users. The token stays in Supabase and is never shown here.</p></div>
+      <p class="muted small">The private integration in GHL needs these scopes: View Contacts, Edit Contacts, View Conversations, View Conversation Messages, Edit Conversation Messages, View Users, View Calendars, View Calendar Events, Edit Calendar Events. The token stays in Supabase and is never shown here.</p></div>
       ${(S.ghl_contacts || []).length ? `<h3 style="margin:16px 0 8px">Enquiries not in the hub yet</h3><div class="row" style="margin-bottom:10px"><div class="seg">${[['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['all', 'All']].map(([k, l]) => `<button data-act="ghl-f" data-v="${k}" class="${(UI.ghlF || '30') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div class="card">${leads.length ? `<div class="list">${leads.slice(0, 400).map(c => `<div class="item"><div class="grow"><div class="t">${esc(c.name || 'No name')} ${(c.tags || []).map(x => chip(x)).join(' ')}</div><div class="s">${c.phone ? esc(c.phone) : 'no mobile'}${c.email ? ' · ' + esc(c.email) : ''}${c.source ? ' · ' + esc(c.source) : ''} · added ${c.added_at ? fmtD(c.added_at.slice(0, 10)) : 'unknown'}</div></div>${c.phone ? `<button class="btn sm" data-act="ghl-pass" data-id="${esc(c.id)}">Book pass</button>` : ''}</div>`).join('')}</div>` : '<p class="muted small">Everyone in this range is already in the hub.</p>'}</div>${S.ghl && S.ghl.contacts > S.ghl_contacts.length ? `<p class="muted small">${S.ghl.contacts - S.ghl_contacts.length} contacts are hidden here because we've had nothing to do with them for 12 months. They're still in GHL.</p>` : ''}` : ''}`;
   } else {
@@ -1272,6 +1274,15 @@ const data = form => { const o = {}; new FormData(form).forEach((v, k) => { if (
 const blank = v => v === '' || v === undefined ? null : v;
 FORMS['text-family'] = async (f, v) => { if (/\p{Extended_Pictographic}/u.test(v.text)) throw new Error('Texts can\'t contain emoji.'); const r = await DB.fn('ghl', { act: 'text', family_id: f.dataset.id, text: v.text }); await refresh(['outbox']); if (!r.ok) throw new Error(r.error); closeModal(); toast('Text sent'); };
 FORMS['email-family'] = async (f, v) => { const r = await DB.fn('ghl', { act: 'email', family_id: f.dataset.id, subject: v.subject, text: v.text }); await refresh(['outbox']); if (!r.ok) throw new Error(r.error); closeModal(); toast('Email sent'); };
+// which GHL calendar free trials and class passes go into (the 2-minute timer books them: 0057_ghl_calendar.sql)
+async function calLoad() { UI.calsT = {}; try { UI.calsT = await DB.fn('ghl', { act: 'calendars' }); } catch (e) { UI.calsT = { error: e.message }; } if (route().name === 'settings' && UI.setTab === 'ghl') { UI.keepScroll = true; draw(); } }
+function ghlCals() {
+  const g = S.ghl || {}, r = UI.calsT; if (!r) calLoad(); const list = (r && r.list) || [];
+  const pick = (k, l) => { const v = g['cal_' + k] || ''; return field(l, `<select name="cal_${k}">${opt('', 'Don\'t add them', v)}${v && !list.some(c => c.id === v) ? opt(v, g['cal_' + k + '_name'] || 'The one chosen before', v) : ''}${list.map(c => opt(c.id, c.name, v)).join('')}</select>`); };
+  return `<form class="form" data-form="ghl-cals" style="margin:16px 0"><div class="full"><h3 style="margin:0">Calendar</h3><p class="muted small" style="margin:4px 0 0">New bookings go into GHL's calendar within a few minutes, and move or cancel there when they change here. Class passes paid online go in once they're paid. GHL sends the family nothing when they're added.</p></div>
+    ${pick('one', 'Free trials go in')}${pick('pass', 'Class passes go in')}${r && r.error ? `<p class="full small err-t" style="margin:0">${esc(r.error)}</p>` : ''}<div class="full"><button class="btn" ${list.length ? '' : 'disabled'}>${r && (r.list || r.error) ? 'Save calendars' : 'Loading calendars…'}</button></div></form>`;
+}
+FORMS['ghl-cals'] = async (f, v) => { const nm = id => ((UI.calsT.list || []).find(c => c.id === id) || {}).name || ''; await DB.upsert('settings', { key: 'ghl', value: Object.assign({}, S.ghl, { cal_one: v.cal_one, cal_one_name: nm(v.cal_one), cal_pass: v.cal_pass, cal_pass_name: nm(v.cal_pass) }) }, 'key'); await refresh(['settings']); toast('Calendars saved'); };
 FORMS['ghl-loc'] = async (f, v) => { await DB.upsert('settings', { key: 'ghl', value: Object.assign({}, S.ghl, { location_id: v.location_id.trim() }) }, 'key'); await refresh(['settings']); toast('Saved'); };
 FORMS.studio = async (f, v) => { await DB.upsert('settings', { key: 'studio', value: Object.assign({}, S.studio, v, { notice_days: Number(v.notice_days) || 30, notice: (Number(v.notice_days) || 30) + ' days', hold_max_weeks: Number(v.hold_max_weeks) || 6, daily_email: !!v.daily_email, daily_to: (v.daily_to || '').trim() }) }, 'key'); await refresh(['settings']); toast('Saved'); };
 FORMS.plan = async (f, v) => { const row = { name: v.name, classes_per_week: v.classes_per_week ? Number(v.classes_per_week) : null, weekly_price: Number(v.weekly_price) }; if (f.dataset.id) await DB.update('plans', f.dataset.id, Object.assign(row, { active: !!v.active })); else await DB.insert('plans', Object.assign(row, { sort: S.plans.length + 1 })); await refresh(['plans']); toast('Saved'); };
@@ -1312,7 +1323,7 @@ FORMS.pass = async (f, v) => {
   await queue('pass_welcome', fm, vars(fm, [s], { pass_start: fmtD(tr.pass_start), pass_end: fmtD(tr.pass_end), first_class: c ? `${c.name}, ${fmtD(nextDate(c.day, tr.pass_start))} at ${fmtT(c.start_time)}` : 'any class that suits' }), 'pass_welcome:' + tr.id);
   const req = f.dataset.req && (S.pass_requests || []).find(x => x.id === f.dataset.req);
   if (req) {
-    await DB.update('pass_requests', req.id, { status: 'booked', family_id: fm.id });
+    await DB.update('pass_requests', req.id, { status: 'booked', family_id: fm.id, trial_id: tr.id });
     await webReferral(req, fm);
   }
   audit('pass_booked', { trial: tr.id }); closeModal(); await refresh(); toast('Class pass booked for ' + s.first);
@@ -1350,7 +1361,7 @@ FORMS.trial = async f => {
       if (was && typeof k.photo === 'boolean' && was.media_ok !== k.photo && (was.media_ok == null || !k.photo)) await DB.update('students', was.id, { media_ok: k.photo });
       if (was && ['past', 'trial'].includes(was.status)) await DB.update('students', was.id, { status: 'trial', school_year: k.year });
       made.push({ s, was, t: await DB.insert('trials', { family_id: fm.id, student_id: s.id, first_class_id: k.cls, pass_start: k.date, pass_end: bkEnd(k.date), created_by: S.me.id }) });
-      if (k.req) await DB.update('pass_requests', k.req, { status: 'booked', family_id: fm.id });
+      if (k.req) await DB.update('pass_requests', k.req, { status: 'booked', family_id: fm.id, trial_id: made[made.length - 1].t.id });
     }
     if (web) await webReferral(web, fm);
     const facts = !may('families.notes') ? [] : [...BK_FACTS, ...BK_REC].filter(([id]) => txt(v[id])).map(([id, l]) => { const q = l.replace(/ \(.*\)$/, ''); return `${q}${q.endsWith('?') ? '' : ':'} ${txt(v[id])}`; })
@@ -2335,9 +2346,10 @@ function passTabs(tab, sets) {
   return `<div class="tabs">${[['running', 'Running'], ['follow', 'Follow up'], ['joined', 'Joined'], ['no', 'Not joining']].filter(x => seen.includes(x[0])).map(([k, l]) => `<button data-act="pass-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l} (${sets[k].length})</button>`).join('')}
     ${seen.includes('forms') ? `<button data-act="pass-tab" data-v="forms" class="${tab === 'forms' ? 'on' : ''}">Joining forms${joinsOpen().length ? ` (${joinsOpen().length})` : ''}</button>` : ''}${seen.includes('web') ? `<button data-act="pass-tab" data-v="web" class="${tab === 'web' ? 'on' : ''}">From the website${webNew().length ? ` (${webNew().length})` : ''}</button>` : ''}${seen.includes('refer') ? `<button data-act="pass-tab" data-v="refer" class="${tab === 'refer' ? 'on' : ''}">Referrals${rewardsDue().length ? ` (${rewardsDue().length})` : ''}</button>` : ''}</div>`;
 }
+const webPay = r => r.pay_status === 'paid' ? chip(`Paid ${money(r.amount)} by card`, 'ok') : r.pay_status === 'pending' ? chip(`${money(r.amount)} not paid yet`, 'warn') : r.pay_status === 'studio' ? chip(`${money(r.amount)} to pay at the studio`) : '';
 function webItem(r) {
   const c = cls(r.class_id), one = r.kind === 'one', full = c && (one && r.start_date ? r.status === 'new' && bkLeft(c, r.start_date) < 1 : regularCount(c.id) >= c.capacity), refF = r.referrer_family_id && S._families[r.referrer_family_id];
-  return `<div class="item stack-m"><span class="av">${esc(((r.child_first || '?')[0] + ((r.child_last || '')[0] || '')).toUpperCase())}</span><div class="grow"><div class="t">${esc(r.child_first)} ${esc(r.child_last || '')} <span class="muted small" style="font-weight:400">${esc(yearLabel(r.school_year))}</span> ${chip(one ? 'Free trial' : 'Class pass', 'brand')} ${r.status === 'new' ? '' : st(r.status === 'waitlist' ? 'Waitlist' : r.status === 'declined' ? 'Not now' : r.status)} ${full ? chip('Class full', 'err') : ''}</div>
+  return `<div class="item stack-m"><span class="av">${esc(((r.child_first || '?')[0] + ((r.child_last || '')[0] || '')).toUpperCase())}</span><div class="grow"><div class="t">${esc(r.child_first)} ${esc(r.child_last || '')} <span class="muted small" style="font-weight:400">${esc(yearLabel(r.school_year))}</span> ${chip(one ? 'Free trial' : 'Class pass', 'brand')} ${r.status === 'new' ? '' : st(r.status === 'waitlist' ? 'Waitlist' : r.status === 'declined' ? 'Not now' : r.status)} ${full ? chip('Class full', 'err') : ''} ${webPay(r)}</div>
     <div class="s">${c ? 'Wants ' + esc(c.name) + ' ' + (one && r.start_date ? fmtD(r.start_date) : DAYS[c.day].slice(0, 3)) + ' ' + fmtT(c.start_time) : 'No class picked'}${r.start_date && !(one && c) ? (one ? ' on ' : ' from ') + fmtD(r.start_date) : ''} · ${esc(r.parent_first)} ${esc(r.parent_last || '')} · <a href="tel:${esc(r.mobile)}">${esc(r.mobile)}</a>${r.email ? ' · ' + esc(r.email) : ''}</div>
     <div class="s">${r.source ? esc(r.source) + ' · ' : ''}${r.utm ? 'link: ' + esc(r.utm) + ' · ' : ''}${refF ? `${icon('gift').replace('<svg', '<svg style="width:14px;height:14px;vertical-align:-2px"')} referred by <a href="#/family/${refF.id}">${esc(fname(refF))}</a> · ` : r.ref_code ? 'code ' + esc(r.ref_code) + ' · ' : ''}received ${fmtTS(r.created_at)} · ${r.consent_at ? 'parent agreed' : 'parent\'s OK not recorded'}${r.medical ? ' · ' + chip('Medical: ' + r.medical, 'err') : ''}${r.photo_ok === false ? ' · no photos' : ''}${r.marketing_ok === false ? ' · no news or offers' : ''}${r.note ? ' · "' + esc(r.note) + '"' : ''}</div></div>
     ${r.status === 'new' ? `<div class="acts"><button class="btn sm pri" data-act="web-book" data-id="${r.id}">${one ? 'Book trial' : 'Book pass'}</button>${c ? `<button class="btn sm" data-act="web-wait" data-id="${r.id}">Waitlist</button>` : ''}<button class="btn sm" data-act="web-no" data-id="${r.id}">Not now</button></div>` : r.family_id ? `<a class="btn sm" href="#/family/${r.family_id}">Family</a>` : ''}</div>`;
@@ -2423,7 +2435,7 @@ Object.assign(ACT, {
     <input readonly id="adOut" onclick="this.select()" aria-label="Link for this ad" style="margin-top:10px"><div class="row" style="margin-top:10px"><button class="btn" data-act="ad-copy">Copy ad link</button></div>`, { nofocus: true }); adLink(); },
   'ad-copy': () => { const x = $('#adLink [name=ad]'); if (!x.value.trim()) return UX.bad($('#adLink'), [[x, 'Give this ad a name first.']]); copyText($('#adOut').value, 'Ad link copied'); },
   'copy-url': d => copyText(d.u),
-  'web-book': d => { const r = S.pass_requests.find(x => x.id === d.id); if (r.kind === 'one') return bkWeb(r.id); passForm({ req: r.id, parent_first: r.parent_first, parent_last: r.parent_last || '', mobile: r.mobile, email: r.email || '', consent: r.consent_at, source: r.referrer_family_id ? 'Friend or family' : (r.source || 'Website'), first: r.child_first, last: r.child_last || '', school_year: r.school_year || '', medical: r.medical || '', pass_start: r.start_date, first_class_id: r.class_id }); },
+  'web-book': d => bkWeb(d.id),
   'web-wait': d => guard(async () => {
     const r = S.pass_requests.find(x => x.id === d.id), f = famBy9(m9(r.mobile));
     await DB.insert('waitlist', { class_id: r.class_id, family_id: f ? f.id : null, name: r.child_first + ' ' + (r.child_last || r.parent_last || ''), mobile: r.mobile, note: `Website booking. Parent ${r.parent_first}${r.school_year ? ', ' + yearLabel(r.school_year) : ''}` });
@@ -4199,16 +4211,19 @@ SCREENS.approvals = () => {
 ICON.approvals = '<path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/>';
 ICON.build = '<path d="M12 5v14M5 12h14"/>';
 
-// ---------- Settings → Payments: Stripe card payments for event bookings (owners) ----------
+// ---------- Settings → Payments: Stripe card payments for event bookings and the class pass, and the pass price (owners) ----------
 async function payStatus() { try { UI.payS = await DB.fn('pay', { act: 'status' }); } catch (e) { UI.payS = { ok: false, error: e.message }; } UI.keepScroll = true; draw(); }
 function paymentsCard() {
   const on = !!(((S.settings || []).find(x => x.key === 'stripe') || {}).value || {}).stripe_on, ps = UI.payS;
   if (!ps && !DB.demo) payStatus();
-  return `<div class="card"><h2 style="margin-top:0">Card payments (Stripe)</h2><p class="muted small">Families pay for event bookings by card on Stripe's own page. ADA's Stripe keys stay in Supabase, never in the hub.</p>
+  return `<div class="card"><h2 style="margin-top:0">Card payments (Stripe)</h2><p class="muted small">Families pay for event bookings and the 7-day class pass by card on Stripe's own page. ADA's Stripe keys stay in Supabase, never in the hub.</p>
     <div class="list"><div class="item"><div class="grow"><div class="t">Stripe key ${ps && ps.key ? chip(ps.live ? 'Saved (live)' : 'Saved (test)', 'ok') : chip('Not saved', 'warn')}</div><div class="s">Supabase → Edge Functions → Secrets: STRIPE_SECRET_KEY</div></div></div>
     <div class="item"><div class="grow"><div class="t">Payment confirmations ${ps && ps.webhook ? chip('Saved', 'ok') : chip('Not saved', 'warn')}</div><div class="s">In Stripe: Developers → Webhooks → add endpoint <code>${esc((ps && ps.hook_url) || '…/functions/v1/pay')}</code> for <code>checkout.session.completed</code>, then save its signing secret as STRIPE_WEBHOOK_SECRET</div></div></div>
-    <div class="item"><div class="grow"><div class="t">Card payments on event pages ${on ? chip('On', 'ok') : chip('Off: families pay at the studio')}</div></div>${isOwner() ? `<button class="btn sm ${on ? '' : 'pri'}" data-act="pay-on" data-v="${on ? '' : '1'}" ${!on && !(ps && ps.key && ps.webhook) ? 'disabled title="Save both keys first"' : ''}>${on ? 'Switch off' : 'Switch on'}</button>` : ''}</div></div></div>`;
+    <div class="item"><div class="grow"><div class="t">Card payments on the event and class pass pages ${on ? chip('On', 'ok') : chip('Off: families pay at the studio')}</div></div>${isOwner() ? `<button class="btn sm ${on ? '' : 'pri'}" data-act="pay-on" data-v="${on ? '' : '1'}" ${!on && !(ps && ps.key && ps.webhook) ? 'disabled title="Save both keys first"' : ''}>${on ? 'Switch off' : 'Switch on'}</button>` : ''}</div></div></div>
+    <div class="card" style="margin-top:16px"><h2 style="margin-top:0">7-day class pass price</h2><p class="muted small">Shown on the class pass page, for each child. Leave it empty to show no price and take no payment.</p>
+    <form class="form" data-form="passprice">${field('Price per child ($)', inp('price', (((S.settings || []).find(x => x.key === 'pass') || {}).value || {}).price || '', 'number', 'min="0" max="999" step="0.01" inputmode="decimal"'))}<div class="full"><button class="btn pri">Save price</button></div></form></div>`;
 }
+FORMS.passprice = async (f, v) => { const n = Math.round((Number(v.price) || 0) * 100) / 100; await DB.upsert('settings', { key: 'pass', value: n ? { price: n } : {} }, 'key'); await refresh(['settings']); toast(n ? 'Price saved' : 'Price removed'); };
 Object.assign(ACT, { 'pay-on': d => guard(async () => { await DB.upsert('settings', { key: 'stripe', value: { stripe_on: !!d.v } }, 'key'); await refresh(['settings']); }, d.v ? 'Card payments on' : 'Card payments off') });
 
 // ---------- Settings → Daily limits (owners): today's use, and the off switches. The rules are in the database (0042_limits.sql) ----------
@@ -4581,6 +4596,8 @@ function lnLesson(id) {
     <div class="row between" style="margin-top:14px">${step(all[i - 1], '‹ Previous')}${step(all[i + 1], 'Next ›')}</div>`;
 }
 Object.assign(ACT, {
+  'obs-add': d => { const s = S._students[d.id], sh = may('families.sharing'); modal(`Observation for ${esc(s.first)}`, `<form class="form" data-form="obs" data-id="${d.id}" data-key="${crypto.randomUUID()}">${field('What did you see?', '<textarea name="text" rows="6" maxlength="3800" required placeholder="What they did well, and what comes next"></textarea>', 'full')}
+    ${sh ? `<label class="check full"><input type="checkbox" name="share"> Share with parents now (EFC tells the family)</label>` : ''}<p class="muted small full" style="margin:0">Saved in EFC with your name on it. ${sh ? 'Leave the box empty to keep it for staff only.' : 'It is for staff only.'} If EFC is set to publish observations by itself, parents see it straight away.</p><div class="full"><button class="btn pri">Save</button></div></form>`); },
   'obs-all': d => { OBS[d.id].open = !OBS[d.id].open; obsShow(d.id); }, 'obs-retry': d => { delete OBS[d.id]; obsShow(d.id); obsLoad(); },
 });
 Object.assign(ACT, {
@@ -4593,6 +4610,11 @@ Object.assign(ACT, {
   'ln-del': d => { const sec = d.t === 'learn_sections', x = S[d.t].find(y => y.id === d.id); if (sec && (lnSubs(x.id).length || lnIn(x.id).length)) return toast('Move or delete what is inside it first, or hide it instead');
     if (!confirm(`Delete "${x.title}"? This can't be undone. Hide keeps it.`)) return; guard(async () => { await DB.del(d.t, d.id); closeModal(); const up = sec ? x.parent_id : x.section_id; await load([d.t]); swapTo('#/learn' + (up ? '/' + up : '')); draw(); toast('Deleted'); }); },
 });
+FORMS.obs = async (f, v) => {
+  const id = f.dataset.id, r = await DB.fn('observations', { act: 'add', id, text: v.text, share: !!v.share, key: f.dataset.key }); if (!r.ok) throw new Error(r.error);
+  const o = OBS[id] || {}; OBS[id] = { ...o, ok: true, linked: true, error: '', busy: false, t: Date.now(), list: [r.item, ...(o.list || []).filter(x => x.id !== r.item.id)] };
+  closeModal(); obsShow(id); toast(r.auto ? 'Saved. EFC publishes observations by itself, so parents can see it.' : r.item.shared ? 'Saved and shared with parents' : 'Saved for staff only');
+};
 const lnEnd = l => l.length ? Math.max(...l.map(x => x.sort)) + 1 : 0;
 FORMS.lsection = async (f, v) => { const row = { title: v.title.trim(), about: blank(v.about.trim()) }, p = f.dataset.p || null; if (f.dataset.id) await DB.update('learn_sections', f.dataset.id, row); else await DB.insert('learn_sections', Object.assign(row, { parent_id: p, sort: lnEnd(lnSubs(p)), published: true })); closeModal(); await refresh(['learn_sections']); toast('Saved'); };
 FORMS.lesson = async (f, v) => { const row = { title: v.title.trim(), video: https(v.video, 'video link'), body: blank(v.body.replace(/\r/g, '').trim()), updated_at: new Date().toISOString() }, s = f.dataset.s; if (f.dataset.id) await DB.update('learn_lessons', f.dataset.id, row); else await DB.insert('learn_lessons', Object.assign(row, { section_id: s, sort: lnEnd(lnIn(s)), published: true })); closeModal(); await refresh(['learn_lessons']); toast('Saved'); };

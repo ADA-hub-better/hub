@@ -8,84 +8,18 @@
 <link rel="icon" href="../img/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fsnholfgynnksapwqpyx.supabase.co" crossorigin>
 <script>try{const t=localStorage.getItem('ada-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
-<script src="/a/config.d3c3cc91.js" defer></script>
+<script src="/a/config.d12c2dd9.js" defer></script>
 <script src="/a/ui.966f10d7.js" defer></script>
 <script src="/a/pub.7dba512a.js" defer></script>
 <script src="/a/parent.1f17456f.js" defer></script>
+<script src="/a/booking.4dc4c770.js" defer></script>
 <link rel="stylesheet" href="/a/app.a6fa6aa9.css">
 <link rel="stylesheet" href="/a/parent.ba6a5df8.css">
+<link rel="stylesheet" href="/a/booking.8cb2f0f3.css">
+<link rel="preload" href="/fonts/fredoka-v17-latin.woff2" as="font" type="font/woff2" crossorigin>
 </head>
 <body>
 <div class="wrap" id="root"><p class="muted">Loading…</p></div>
-<script type="module">
-(async () => {
-  const { esc, qs, DAYS, time, date, longDate, year, YEARS, groupsFor, busy, show, done, contact } = P;
-  P.utm(); let r;
-  try { r = await DB.rpc('public_classes', {}); } catch (e) { r = null; }
-  if (!r) { show('<div class="card"><h1>Booking is not available right now</h1><p>Please call us on 0432 997 949 and we will book you in.</p></div>'); return; }
-  const studio = r.studio || {}, classes = r.classes || [];
-  const ref = (qs.get('ref') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
-  const pre = qs.get('class') || '';
-  const today = new Date(); const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  const shut = new Set(r.closed || []), plus = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return iso(x); }, open = d => { while (shut.has(d)) d = plus(d, 1); return d; };
-  const now = iso(today), t0 = open(now), max = iso(new Date(Date.now() + 120 * 864e5));
-  const nextOn = (day, from) => { const d = new Date(from + 'T12:00:00'); while (((d.getDay() + 6) % 7) !== day || shut.has(iso(d))) d.setDate(d.getDate() + 1); return iso(d); }; // never a closed day
-  show(`<div class="card"><h1>Book a 7-day class pass</h1><p class="muted">Try every class for your child's age for a whole week: dance, acro and circus. Pick a first class and we will text you to confirm. <a href="#faq">Common questions</a></p>
-    <p class="small" style="margin-top:-4px">Just want to try one class? <a href="../trial/?${ref ? 'ref=' + ref : ''}${P.demoQ}">Book a free trial</a>.</p>
-    ${t0 > now ? `<p class="hf-warn" id="back" style="margin:0 0 16px">We're on a break right now. Classes start again on ${longDate(t0)}, and you can book now for then.</p>` : ''}
-    ${ref ? `<p class="small">${P.STAR.replace('<svg', '<svg style="width:16px;height:16px;color:var(--star);vertical-align:-3px"')} A friend sent you here (code <b>${esc(ref)}</b>).</p>` : ''}
-    <form id="f" class="stack" novalidate>
-      <h2 style="margin-top:6px">Your child</h2>
-      <div class="grid two" style="gap:10px"><label class="f">First name<input name="child_first" required autocomplete="off"></label><label class="f">Last name<input name="child_last" autocomplete="off"></label></div>
-      <label class="f">School year<select name="school_year" id="yr" required><option value="">Choose…</option>${YEARS.map(y => `<option value="${y}">${year(y)}</option>`).join('')}</select></label>
-      <label class="f">Medical or allergies (if any)<input name="medical"><small class="muted">So their teacher can keep them safe. Leave it empty if there's nothing.</small></label>
-      <h2 style="margin-top:6px">First class</h2>
-      <div class="grid two" style="gap:10px"><label class="f">Start date<input name="start_date" id="sd" type="date" min="${t0}" max="${max}" value="${t0}"></label><label class="f">Class<select name="class_id" id="cls"><option value="">Pick a school year first</option></select></label></div>
-      <p class="small muted" id="clsNote" style="margin:0"></p>
-      <h2 style="margin-top:6px">You</h2>
-      <div class="grid two" style="gap:10px"><label class="f">First name<input name="parent_first" required autocomplete="given-name"></label><label class="f">Last name<input name="parent_last" autocomplete="family-name"></label></div>
-      <div class="grid two" style="gap:10px"><label class="f">Mobile<input name="mobile" type="tel" required autocomplete="tel" inputmode="tel"></label><label class="f">Email<input name="email" type="email" autocomplete="email"></label></div>
-      <label class="f">How did you hear about us?<select name="source">${['', 'Google', 'Instagram', 'Facebook', 'Friend or family', 'Drove past', 'School flyer', 'Birthday party', 'Other'].map(x => `<option ${ref && x === 'Friend or family' ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
-      <label class="f">Anything else we should know?<textarea name="note" rows="2"></textarea></label>
-      <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
-      ${P.consent()}
-      <button class="btn pri big">Book the class pass</button><p id="msg" class="small"></p>
-    </form></div>
-    <div class="card faq" id="faq"><h2>Common questions</h2><details><summary>What do we get with the class pass?</summary><p>Seven days to try every class for your child's age: dance, acro and circus. Start with one class, then come to as many more as you like that week.</p></details><details><summary>What should my child wear and bring?</summary><p>Comfy clothes they can move in, hair tied up, and a water bottle.</p></details><details><summary>What happens after I book?</summary><p>We'll text you to confirm the first class. If the time doesn't suit, just reply and we'll find another.</p></details><details><summary>What if the class I want is full?</summary><p>You can still pick it. We'll add you to its waitlist and suggest another time for the pass.</p></details><details><summary>Can we start at any time of year?</summary><p>Yes. Classes run all year, so you can join any week.</p></details><details><summary>If we join and miss a class, do we lose it?</summary><p>No. Tell us in the parent app before class starts and you get a free make-up class to use in any class for your child's age.</p></details><details><summary>Where are you?</summary><p>${esc(studio.address || '9A Resolution Drive, Caringbah')}. <a target="_blank" rel="noopener" href="https://maps.google.com/?q=${encodeURIComponent(studio.address || '9A Resolution Drive, Caringbah NSW')}">Get directions</a></p></details>
-      <p class="muted small">Something else? ${contact(studio)}.</p></div>
-    <p class="foot">${esc(studio.name || 'Ascendance Academy')} · ${esc(studio.address || '')}</p>`);
-  const f = document.getElementById('f'), yr = f.school_year, sd = f.start_date, cls = f.class_id, note = document.getElementById('clsNote');
-  // the day the pass starts: never before today, and a closed day moves on to the day we're back
-  const start = () => open(sd.value && sd.value > t0 ? sd.value : t0), moved = () => shut.has(sd.value) ? `We're closed on ${date(sd.value)}, so the pass starts when we're back, on ${date(start())}. ` : '';
-  const first = () => { const c = classes.find(x => x.id === cls.value); return c && nextOn(c.day, start()); };
-  // a break in the middle of the week would cost them days
-  const cut = d => { for (let i = 1; i < 7; i++) if (shut.has(plus(d, i))) return `We're closed from ${date(plus(d, i))}, so a pass from ${date(d)} would miss some days. Start on ${date(open(plus(d, i)))} for the full week. `; return ''; };
-  const fill = () => {
-    const g = groupsFor(yr.value);
-    if (!g) { cls.innerHTML = '<option value="">Pick a school year first</option>'; note.textContent = ''; return; }
-    const from = start();
-    const list = classes.filter(c => g.includes(c.age_group)).map(c => ({ c, d: nextOn(c.day, from) })).sort((a, b) => a.d.localeCompare(b.d) || a.c.start.localeCompare(b.c.start));
-    const keep = cls.value || pre;
-    cls.innerHTML = '<option value="">Any class that suits, please call me</option>' + list.map(({ c, d }) => `<option value="${c.id}">${date(d)} ${time(c.start)} · ${esc(c.name)}${c.full ? ' (full: waitlist)' : ''}</option>`).join('');
-    const pick = list.find(x => x.c.id === keep) || list.find(x => !x.c.full);
-    if (pick) cls.value = pick.c.id;
-    note.textContent = moved() + cut(from) + (list.length ? `${list.length} classes suit ${year(yr.value).toLowerCase()}. The pass covers all of them for 7 days.` : 'We will call you to find the right class.');
-  };
-  if (P.draft.fill('pass', f)) { const c = (P.draft.load('pass') || {}).extra; fill(); if (c && [...cls.options].some(o => o.value === c)) cls.value = c; }
-  if (sd.value) sd.value = start(); // a day kept from an earlier visit
-  ['input', 'change'].forEach(t => f.addEventListener(t, () => setTimeout(() => P.draft.save('pass', f, cls.value))));
-  yr.addEventListener('change', fill); sd.addEventListener('change', fill); sd.addEventListener('blur', () => { if (sd.value) sd.value = start(); }); // once they've finished typing cls.addEventListener('change', () => { const c = classes.find(x => x.id === cls.value); if (c && c.full) note.textContent = 'That class is full right now. We will add you to its waitlist and suggest another time for the pass.'; });
-  f.addEventListener('submit', e => {
-    e.preventDefault(); const m = document.getElementById('msg');
-    if (UX.bad(f, [P.blank(f.child_first, 'Please add your child\'s first name.'), P.blank(yr, 'Please choose their school year.'), P.blank(f.parent_first, 'Please add your first name.'), P.noMobile(f.mobile), P.noEmail(f.email), P.agree(f)], m)) return;
-    const v = Object.fromEntries(new FormData(f)); const on = first(); v.start_date = on && on > plus(start(), 6) ? on : start(); v.ref = ref; v.consent = true; v.consent_v = P.CONSENT_V; v.utm = P.utm();
-    busy(f.querySelector('button.pri'), m, async () => {
-      v.key = P.once('pass', v); const out = await DB.rpc('pass_request', { p: v }); P.draft.drop('pass');
-      const c = classes.find(x => x.id === v.class_id);
-      done('Thanks, ' + esc(v.parent_first.trim()) + '!', out && out.full ? `${esc(c ? c.name : 'That class')} is full right now, so we have noted it for the waitlist. We will text you shortly to book the pass into another class.` : `We have your booking for ${esc(v.child_first.trim())}${c ? ` starting ${esc(date(on))} at ${time(c.start)} (${esc(c.name)})` : ''}. We will text you to confirm. Wear comfy clothes, hair tied up, and bring a water bottle.`);
-    });
-  });
-})();
-</script>
+<script type="module">Booking('pass');</script>
 </body>
 </html>

@@ -17,7 +17,7 @@ test('a phone with the old release saved: parent pages open without errors, then
     try { const b = old ? execFileSync('git', ['show', `${OLD}:site${p}`], { maxBuffer: 1e8, stdio: ['ignore', 'pipe', 'ignore'] }) : readFileSync('site' + p); r.writeHead(200, { 'content-type': T[p.split('.').pop()] || 'text/plain', 'cache-control': 'no-cache' }).end(b); } catch { r.writeHead(404).end(); } });
   await new Promise(k => s.listen(0, '127.0.0.1', k)); const U = 'http://localhost:' + s.address().port, b = await chromium.launch(), c = await b.newContext(), p = await c.newPage();
   try {
-    await p.goto(U + '/?demo=1'); await p.waitForSelector('nav'); await p.evaluate(() => navigator.serviceWorker.ready); await p.reload(); await p.waitForSelector('nav');
+    await p.goto(U + '/?demo=1'); await p.waitForSelector('nav'); await p.waitForFunction(() => navigator.serviceWorker.controller); await p.waitForTimeout(500); /* the first visit reloads itself once */ await p.reload(); await p.waitForSelector('nav');
     for (const u of ['/book/?demo=1', '/me/?demo=1', '/e/?demo=1']) { await p.goto(U + u); await p.waitForTimeout(500); }
     old = false;
     for (const u of ['/book/?demo=1', '/me/?demo=1', '/e/?demo=1']) { const q = await c.newPage(), errs = []; await q.goto(U + u); await q.waitForTimeout(1500); q.on('pageerror', e => errs.push(e.message)); assert.ok(await q.evaluate(() => !!P.draft), u); await q.reload(); await q.waitForTimeout(600); assert.deepEqual(errs, [], u); await q.close(); }
