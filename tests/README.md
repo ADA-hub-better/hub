@@ -1,4 +1,6 @@
 # Tests
+`npm test` runs every suite below, four files at a time, in about 3 minutes. It needs everything the security suite needs, and the full git history. A file still running after 5 minutes is stopped and counts as failed (`TEST_LIMIT=600` allows 600 seconds).
+
 `npm run test:security` checks the rules in the database, the payment and messaging functions, and the screens. Everything runs on this computer with made-up people: nothing touches Supabase, Stripe or GHL.
 
 Needs Postgres 16, Playwright, and these on the PATH (or named in `DENO` and `POSTGREST`): deno, postgrest.
@@ -19,5 +21,5 @@ Each suite makes its own database, so to run them side by side give each its own
 ## Releasing
 
 1. Edit files in `site/`, then `npm install` (once) and `npm run build 2026-12-23a` (today's date and a letter). It writes `site/a/`, the smaller copies the pages load.
-2. Run the tests and commit.
-3. `tools/release.sh`: puts the new `site/a/` files live first, waits for them, then the pages, so no visitor gets a page without its scripts.
+2. Run the tests (`npm test`) and commit.
+3. `tools/release.sh`: runs every test first and stops, with nothing released, if one fails or the tests cannot run on this computer. Then it puts the new `site/a/` files live first, waits for them, then the pages, so no visitor gets a page without its scripts.
