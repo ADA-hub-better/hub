@@ -153,7 +153,7 @@ const NEED = {
   'in-take': 'inbox.chats', 'in-done': 'inbox.chats', 'in-unread': 'inbox.chats', 'in-send': 'inbox.send', 'text-family': 'inbox.send', 'email-family': 'inbox.send', 'portal-text': 'inbox.send', 're-text': 'inbox.send',
   'care-log@k=missing': 'care.missing', 'care-log@k=new': 'care.fresh', 'care-log@k=overdue': 'care.overdue',
   'family-new': 'families.list', 'family-edit': 'families.list', 'student-new': 'families.children', 'student-edit': 'families.children', 'photo-pick@k=students': 'families.photos', 'photo-del@k=students': 'families.photos',
-  'obs-add': 'families.observations', 'enrol-add': 'families.classes', 'enrol-end': 'families.classes', 'portal-copy': 'families.app:read', 'portal-new': 'families.app', 'efc-import-all': 'families.list+families.children',
+  'obs-add': 'families.observations', 'obs-pic': 'families.observations', 'enrol-add': 'families.classes', 'enrol-end': 'families.classes', 'portal-copy': 'families.app:read', 'portal-new': 'families.app', 'efc-import-all': 'families.list+families.children',
   roll: 'timetable.roll', 'roll-all': 'timetable.roll', 'roll-add': 'timetable.roll', 'roll-pick': 'timetable.roll', checkin: 'timetable.kiosk', 'class-new': 'timetable.classes', 'class-edit': 'timetable.classes',
   'wl-add': 'timetable.waitlist', 'wl-offer': 'timetable.waitlist', 'wl-enrol': 'timetable.waitlist', 'wl-del': 'timetable.waitlist',
   'pass-new': 'passes.list', 'bk-again': 'passes.list', 'bk-fam': 'passes.list', 'bk-kid': 'passes.list', 'bk-prog': 'passes.list', 'bk-day': 'passes.list', 'bk-time': 'passes.list', 'bk-same': 'passes.list', 'bk-move': 'passes.list', 'ghl-pass': 'passes.list', 'web-book': 'passes.list+passes.web', join: 'passes.outcome|families.membership+families.classes+families.children+families.list', 'pass-no': 'passes.outcome', 'web-wait': 'passes.web', 'web-no': 'passes.web', 'ref-given': 'passes.referrals',
@@ -4597,7 +4597,13 @@ function lnLesson(id) {
 }
 Object.assign(ACT, {
   'obs-add': d => { const s = S._students[d.id], sh = may('families.sharing'); modal(`Observation for ${esc(s.first)}`, `<form class="form" data-form="obs" data-id="${d.id}" data-key="${crypto.randomUUID()}">${field('What did you see?', '<textarea name="text" rows="6" maxlength="3800" required placeholder="What they did well, and what comes next"></textarea>', 'full')}
+    <div class="full">${s.media_ok === false ? `<p class="muted small" style="margin:0">${chip('No photos', 'warn')} The parent said no to photos, so you can only add words.</p>` : `<div class="obs-p" id="obsPics"></div><div class="row"><button type="button" class="btn sm" data-act="obs-pic">${icon('plus')} Add photos</button>${s.media_ok == null ? '<span class="muted small">The parent hasn\'t been asked about photos yet.</span>' : ''}</div>`}</div>
     ${sh ? `<label class="check full"><input type="checkbox" name="share"> Share with parents now (EFC tells the family)</label>` : ''}<p class="muted small full" style="margin:0">Saved in EFC with your name on it. ${sh ? 'Leave the box empty to keep it for staff only.' : 'It is for staff only.'} If EFC is set to publish observations by itself, parents see it straight away.</p><div class="full"><button class="btn pri">Save</button></div></form>`); },
+  'obs-pic': () => { const f = $('#modal [data-form=obs]'), i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = true;
+    i.onchange = () => guard(async () => { const L = f._pics = f._pics || [], all = [...i.files], fs = all.slice(0, 6 - L.length); $('#modal')._typed = true;
+      try { for (const x of fs) { const blob = await shrink(x, 1800, 900e3); L.push({ blob, url: URL.createObjectURL(blob) }); } } finally { obsPics(f); } if (all.length > fs.length) toast('Six photos at most for each observation'); });
+    i.click(); },
+  'obs-picdel': (d, b) => { const f = b.closest('form'); URL.revokeObjectURL(f._pics.splice(+d.n, 1)[0].url); obsPics(f); },
   'obs-all': d => { OBS[d.id].open = !OBS[d.id].open; obsShow(d.id); }, 'obs-retry': d => { delete OBS[d.id]; obsShow(d.id); obsLoad(); },
 });
 Object.assign(ACT, {
@@ -4610,8 +4616,11 @@ Object.assign(ACT, {
   'ln-del': d => { const sec = d.t === 'learn_sections', x = S[d.t].find(y => y.id === d.id); if (sec && (lnSubs(x.id).length || lnIn(x.id).length)) return toast('Move or delete what is inside it first, or hide it instead');
     if (!confirm(`Delete "${x.title}"? This can't be undone. Hide keeps it.`)) return; guard(async () => { await DB.del(d.t, d.id); closeModal(); const up = sec ? x.parent_id : x.section_id; await load([d.t]); swapTo('#/learn' + (up ? '/' + up : '')); draw(); toast('Deleted'); }); },
 });
+const obsPics = f => { const e = f.querySelector('.obs-p'), L = f._pics || []; if (e) e.innerHTML = L.map((x, n) => `<div><img src="${x.url}" alt="Photo ${n + 1}"><button type="button" class="btn sm" data-act="obs-picdel" data-n="${n}" aria-label="Take out photo ${n + 1}">✕</button></div>`).join(''); const b = f.querySelector('[data-act=obs-pic]'); if (b) b.disabled = L.length >= 6; };
 FORMS.obs = async (f, v) => {
-  const id = f.dataset.id, r = await DB.fn('observations', { act: 'add', id, text: v.text, share: !!v.share, key: f.dataset.key }); if (!r.ok) throw new Error(r.error);
+  const id = f.dataset.id, a = { act: 'add', id, text: v.text, share: !!v.share, key: f.dataset.key }, pics = f._pics || []; let send = a;
+  if (pics.length) { send = new FormData(); for (const k in a) send.append(k, a[k]); pics.forEach((x, n) => send.append('photo', x.blob, `photo-${n + 1}.jpg`)); toast(pics.length > 1 ? 'Sending the photos…' : 'Sending the photo…'); }
+  const r = await (pics.length ? Back.uploading(DB.fn('observations', send)) : DB.fn('observations', send)); if (!r.ok) throw new Error(r.error);
   const o = OBS[id] || {}; OBS[id] = { ...o, ok: true, linked: true, error: '', busy: false, t: Date.now(), list: [r.item, ...(o.list || []).filter(x => x.id !== r.item.id)] };
   closeModal(); obsShow(id); toast(r.auto ? 'Saved. EFC publishes observations by itself, so parents can see it.' : r.item.shared ? 'Saved and shared with parents' : 'Saved for staff only');
 };
