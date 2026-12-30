@@ -54,3 +54,6 @@ do $$ declare d text; n text; begin
 end $$;
 revoke all on function public.pay_link_mode(), public.pay_link_claim(text), public.pay_link_save(uuid, text, text, timestamptz, text) from public, anon, authenticated;
 grant execute on function public.pay_link_mode(), public.pay_link_claim(text), public.pay_link_save(uuid, text, text, timestamptz, text) to service_role;
+
+-- staff read plans through see_plans (0070), which is made again to include the new column
+select private.money_views();

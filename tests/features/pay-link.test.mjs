@@ -1,4 +1,4 @@
-// The family's own EFC payment link (0069, the paylink function) and who may adjust fees (0070), with the test database and a pretend EFC. Needs deno.
+// The family's own EFC payment link (0073, the paylink function) and who may adjust fees (0074), with the test database and a pretend EFC. Needs deno.
 import { test, before, after } from 'node:test'; import assert from 'node:assert/strict'; import { spawn, execFileSync } from 'node:child_process'; import { createServer } from 'node:http'; import { writeFileSync, mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { fileURLToPath } from 'node:url';
 const env = { ...process.env, PGHOST: '127.0.0.1', PGPORT: process.env.PGPORT || '54329', PGUSER: 'postgres', PGDATABASE: 'hub_test' }, U = x => '00000000-0000-0000-0000-0000000000' + x, PKG = '11111111-2222-3333-4444-555555555555';
 const sql = (q, sub) => execFileSync('psql', ['-XqAt', '-v', 'ON_ERROR_STOP=1'], { env, input: sub ? `begin; set local role authenticated; set local request.jwt.claims = '${JSON.stringify({ role: 'authenticated', sub })}'; ${q}; commit;` : q, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
@@ -9,6 +9,7 @@ const reset = (o = {}) => { calls = []; say = {}; members = []; sql(`delete from
 const ask = b => fetch(`http://127.0.0.1:${port + 1}`, { method: 'POST', body: JSON.stringify(b) }).then(r => r.json());
 before(async () => {
   execFileSync(fileURLToPath(new URL('../security/db.sh', import.meta.url)), { env, stdio: 'ignore' });
+  sql(`insert into settings values ('access', '{"money.prices":{"admin":"read","desk":"read","teacher":"read"}}')`); // joining forms show prices, so they need See prices
   srv = createServer(async (q, r) => { let b = ''; for await (const c of q) b += c; b = b ? JSON.parse(b) : null; const send = (c, x) => { r.writeHead(c, { 'content-type': 'application/json' }); r.end(x === undefined ? '' : JSON.stringify(x)); }, p = q.url;
     if (p.startsWith('/db/rest/v1/rpc/')) { const f = p.split('/').pop(); if (f === 'can_do') return send(200, q.headers.authorization === 'Bearer boss');
       if (q.headers.authorization !== 'Bearer svc') return send(401, {}); try { const x = sql(`set role service_role; select ${f}(${Object.entries(b).map(([k, v]) => `${k} => ${v == null ? 'null' : `'${String(v).replace(/'/g, "''")}'`}`).join(', ')})`); return send(200, x ? JSON.parse(x) : null); } catch (e) { return send(500, { e: String(e.stderr) }); } }
