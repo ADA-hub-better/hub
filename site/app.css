@@ -698,3 +698,5 @@ button.pwk-c{cursor:pointer}button.pwk-c:hover{border-color:var(--brand)}.pwk-c.
 @media (max-width:600px){.td-c{flex-wrap:wrap}.td-c .grow{flex:1 1 60%}.td-go{width:100%;padding-left:14px}.td-go .btn{flex:1;min-height:40px}.ln-now .btn{min-height:40px}.ln-list:not(.two) .ln-card:has(.s){flex-wrap:wrap;gap:0 12px}
   .roll .item{display:grid;grid-template-columns:auto 1fr auto}.roll .item .grow{display:contents}.roll .item .s{grid-column:1/-1;line-height:1.9}.roll .mark{grid-area:1/3}.roll .mark button{min-height:40px;padding:6px 12px}}
 @media print{.ln-crumbs,.ln-step,.ln-lv,.ln-ghl,.ln-vid,.ln-with,.ln-near{display:none!important}.ln-tab{overflow:visible}.ln-tab table{font-size:11px}.ln-tab td{min-width:0;padding:4px 6px}.ln-body{max-width:none;border:0;padding:0}}
+
+.item select.pk1{width:auto;flex:0 1 45%;min-width:0;max-width:280px}
