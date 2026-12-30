@@ -14,6 +14,12 @@ const real = globalThis.fetch, made = new Map<string, Record<string, string>>(),
 globalThis.fetch = async (i: string | URL | Request, o?: RequestInit) => {
   const r = new Request(i, o), u = new URL(r.url);
   if (u.pathname.startsWith("/storage/v1/object/event-art/")) return r.headers.get("Authorization")?.includes(".") && !u.pathname.includes("gone") ? new Response("photo-bytes") : new Response("no", { status: 404 });
+  if (u.pathname.startsWith("/storage/v1/object/") && u.pathname.includes("grading")) { // a pretend folder for grading videos: what a test names "arrived" is there
+    const b = r.body ? await r.json().catch(() => ({})) : {}, p = u.pathname.slice(19); sent.push({ store: r.method + " " + p, ...b });
+    if (p.startsWith("upload/sign/")) return Response.json({ url: "/object/" + p + "?token=one-off" });
+    if (p.startsWith("list/")) return Response.json(sent.some((x) => (x as { arrived?: string }).arrived === b.search) ? [{ name: b.search }] : []);
+    return Response.json([]);
+  }
   // pretend sign-in service: logins are the test database's auth.users (through test_login in stubs.sql); every call is kept to look at
   if (u.host === "supabase.test" && u.pathname.startsWith("/auth/v1/")) {
     const b = r.method === "GET" ? {} : await r.json(), key = (r.headers.get("Authorization") || "").replace("Bearer ", ""), admin = key === Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), p = u.pathname.slice(9); sent.push({ auth: r.method + " " + p, ...b });
@@ -80,6 +86,6 @@ globalThis.fetch = async (i: string | URL | Request, o?: RequestInit) => {
 };
 const serve = Deno.serve;
 // deno-lint-ignore no-explicit-any
-(Deno as any).serve = (h: (r: Request) => Promise<Response>) => serve({ port: Number(Deno.env.get("PORT")), hostname: "127.0.0.1", onListen() {} }, (r) => new URL(r.url).pathname === "/__made" ? Response.json([...made.values()]) : new URL(r.url).pathname === "/__sent" ? Response.json(sent) : h(r));
+(Deno as any).serve = (h: (r: Request) => Promise<Response>) => serve({ port: Number(Deno.env.get("PORT")), hostname: "127.0.0.1", onListen() {} }, (r) => new URL(r.url).pathname === "/__made" ? Response.json([...made.values()]) : new URL(r.url).pathname === "/__arrived" ? (sent.push({ arrived: new URL(r.url).search.slice(1) }), new Response("ok")) : new URL(r.url).pathname === "/__sent" ? Response.json(sent) : h(r));
 for (let i = 0; i < 50; i++) { try { await (await real(`http://127.0.0.1:${rest}/`)).body?.cancel(); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
 await import(new URL(`../../supabase/functions/${name}/index.ts`, import.meta.url).href);

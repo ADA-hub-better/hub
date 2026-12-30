@@ -610,6 +610,10 @@ div.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink-
 button.pwk-c{cursor:pointer}button.pwk-c:hover{border-color:var(--brand)}.pwk-c.on{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}.pwk-c.on small{color:inherit}.pwk-c.no{background:none;border-color:var(--line);color:var(--ink-3)}.pwk-c.no small{color:inherit;font-weight:400}.pwk-c[aria-busy]{opacity:.6}
 @media (max-width:760px){.pwk{grid-template-columns:minmax(0,1fr);gap:16px}.pwk-d>div{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+/* gradings: the sheet, and marking a video */
+.gd-c{width:22px;height:22px;flex:none}.item>label.grow{cursor:pointer;padding:6px 0}.item>label.grow .s{display:block}.gd-add{margin-top:12px;flex-wrap:nowrap}.gd-add input{flex:1;min-width:0}.gd-r{gap:12px;min-height:46px}.gd-r input{width:22px}
+.gv-box video{aspect-ratio:auto;max-height:70vh}.gv-box p{margin:0;padding:40px 16px;text-align:center;border-radius:var(--r);background:var(--panel-2)}
+.gv-res{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px 20px}.gv-res legend{padding:0;margin-bottom:6px;font-weight:600}.gv-res .check{min-height:44px}
 /* choosing a hub, and the switch in the menu (the top bar on a phone) */
 .hub-sw{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px;padding:9px 10px;border-radius:9px;background:var(--brand-soft);color:var(--brand-2);font-weight:600;text-decoration:none}.hub-sw:hover{outline:1px solid var(--brand)}.hub-sw i{font-style:normal}.hub-sw svg{width:16px;height:16px;flex:none}
 .hubs{max-width:480px;min-height:100vh;margin:0 auto;padding:calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:center;gap:16px}.hubs h1,.hubs p{margin:0}.hubs>.btn{align-self:flex-start}.hubs:has(#hubQ){justify-content:flex-start}
