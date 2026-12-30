@@ -85,7 +85,7 @@ function index() {
 // The database enforces the same list (perm_defaults and can_do); a test checks the two match.
 const PERMS = [
   ['money', 'Money', [
-    ['prices', 'See prices: memberships, shop, events, class pass and joining fee', 'r', '---'], ['paid', 'See what families pay and owe: overdue amounts, bookings, parties, print costs and takings', 'r', '---']]],
+    ['prices', 'See prices: memberships, shop, events, class pass and joining fee', 'r', 'rr-'], ['paid', 'See what families pay and owe: overdue amounts, bookings and parties', 'r', 'rr-'], ['business', 'See business money: weekly earnings, takings, totals and costs', 'r', '---']]],
   ['today', 'My Day', [
     ['tasks', 'To-dos', 'rw', 'www'], ['checklist', 'Opening and closing checklists', 'rw', 'www']]],
   ['inbox', 'Inbox', [
@@ -153,7 +153,7 @@ const SCREEN_NEED = {
   mail: 'mail.drafts:read|mail.send', dashboard: 'dashboard.numbers:read', incidents: 'incidents.reports:read', roster: 'roster.shifts:read|roster.hours:read|roster.clock', parties: 'parties.list:read', shop: 'shop.stock:read|shop.products',
   prints: 'prints.requests:read|prints.approve|prints.order', settings: SETTINGS_TABS.map(x => x[2]).join('|') };
 /** Money: say it only to people allowed to see it. */
-const seePrices = () => may('money.prices:read'), seePaid = () => may('money.paid:read');
+const seePrices = () => may('money.prices:read'), seePaid = () => may('money.paid:read'), seeBiz = () => may('money.business:read'); // seeBiz: totals and what the studio earns or spends, not one family's amount
 // yes or no, without the amount (has_fee, owes and has_deposit come from the database; the demo has only the amounts)
 const hasFee = g => g.has_fee ?? Number(g.fee) > 0, owes = m => m.owes ?? Number(m.overdue) > 0, hasDeposit = x => x.has_deposit ?? Number(x.deposit) > 0;
 const canOpen = name => !SCREEN_NEED[name] || may(SCREEN_NEED[name]);
@@ -2090,7 +2090,7 @@ const evGroups = id => (S.event_groups || []).filter(x => x.event_id === id).sor
 function evStats(id) {
   const es = evEntries(id), gs = Object.fromEntries(evGroups(id).map(g => [g.id, g]));
   return { kids: uniq(es.map(e => e.student_id)).length, toOrder: es.filter(e => e.costume_status === 'to_order').length, noSize: es.filter(e => e.costume_status !== 'none' && !e.size && (gs[e.group_id] || {}).costume).length,
-    unpaid: es.filter(e => !e.paid && hasFee(gs[e.group_id] || {})), owed: !seePrices() ? 0 : es.filter(e => !e.paid).reduce((a, e) => a + Number((gs[e.group_id] || {}).fee || 0), 0) };
+    unpaid: es.filter(e => !e.paid && hasFee(gs[e.group_id] || {})), owed: !(seeBiz() && seePrices()) ? 0 : es.filter(e => !e.paid).reduce((a, e) => a + Number((gs[e.group_id] || {}).fee || 0), 0) };
 }
 // students who have every star in a level and no passing exam result for it yet
 function examReady() {
@@ -2293,7 +2293,7 @@ SCREENS.dashboard = () => {
     <details class="small"><summary class="muted">Show as a table</summary><table class="tbl"><thead><tr><th>Week of</th><th>Joined</th><th>Gave notice</th></tr></thead><tbody>${series.map(s => `<tr><td>${fmtD(s.w)}</td><td>${s.join}</td><td>${s.leave}</td></tr>`).join('')}</tbody></table></details></div>`;
   const tw = series.reduce((a, s) => a + s.join, 0), tl = series.reduce((a, s) => a + s.leave, 0);
   return head('Dashboard', 'How the studio is tracking. Owner and admins only.') +
-    `<div class="kpis">${tile(active.length, 'students', `${fams.length} active families`)}${seePrices() && seePaid() ? tile(money(weekly), 'a week in memberships', 'not counting holds') : ''}${tile(closedP ? Math.round(100 * joinedP / closedP) + '%' : '—', 'class passes joined', `last 90 days, ${joinedP} of ${closedP}`)}${tile(saves90, 'families saved', `vs ${cx90.length} cancellations (90 days)`)}${tile(attW(wk0), 'check-ins this week', `${attW(addDays(wk0, -7))} last week`)}${seePaid() ? tile(money(overdue), 'overdue in EFC', (S.efc_members || []).length ? '' : 'connect EFC to see this') : ''}</div>
+    `<div class="kpis">${tile(active.length, 'students', `${fams.length} active families`)}${seeBiz() && seePrices() ? tile(money(weekly), 'a week in memberships', 'not counting holds') : ''}${tile(closedP ? Math.round(100 * joinedP / closedP) + '%' : '—', 'class passes joined', `last 90 days, ${joinedP} of ${closedP}`)}${tile(saves90, 'families saved', `vs ${cx90.length} cancellations (90 days)`)}${tile(attW(wk0), 'check-ins this week', `${attW(addDays(wk0, -7))} last week`)}${seeBiz() && seePaid() ? tile(money(overdue), 'overdue in EFC', (S.efc_members || []).length ? '' : 'connect EFC to see this') : ''}</div>
     <section class="card" style="margin-bottom:14px"><div class="sec-title"><h2>Joining and leaving</h2><span class="muted small">Last 12 weeks: ${tw} joined, ${tl} gave notice (${tw - tl >= 0 ? '+' : ''}${tw - tl})</span></div>${chart}</section>
     <div class="grid two">
       <section class="card"><div class="sec-title"><h2>Fullest classes</h2><span class="muted small">regular students / spots</span></div>${fillList(fill.slice(0, 8))}</section>
@@ -2665,7 +2665,7 @@ SCREENS.parties = () => {
   const list = sets[tab].sort((a, b) => tab === 'done' || tab === 'cancelled' ? (b.date || '').localeCompare(a.date || '') : (a.date || '9').localeCompare(b.date || '9'));
   const dep = sets.booked.filter(x => hasDeposit(x) && !x.deposit_paid).length, month = ps.filter(x => ['booked', 'done'].includes(x.status) && (x.date || '').slice(0, 7) === t.slice(0, 7)).reduce((a, x) => a + Number(x.total || 0), 0);
   return head('Birthday parties', 'Enquiry, booked, done. Every party is a room full of future students: ask for parents\' details.', `<button class="btn pri" data-act="party-new">${icon('plus')} New party</button>`) +
-    `<div class="kpis"><div class="kpi ${sets.enquiry.length ? 'hot' : 'zero'}"><b>${sets.enquiry.length}</b><span>enquiries to follow up</span></div><div class="kpi"><b>${sets.booked.filter(x => (x.date || '') >= t).length}</b><span>booked and coming up</span></div><div class="kpi ${dep ? 'hot' : 'zero'}"><b>${dep}</b><span>deposits not paid</span></div>${seePaid() ? `<div class="kpi"><b>${money(month)}</b><span>parties this month</span></div>` : ''}</div>
+    `<div class="kpis"><div class="kpi ${sets.enquiry.length ? 'hot' : 'zero'}"><b>${sets.enquiry.length}</b><span>enquiries to follow up</span></div><div class="kpi"><b>${sets.booked.filter(x => (x.date || '') >= t).length}</b><span>booked and coming up</span></div><div class="kpi ${dep ? 'hot' : 'zero'}"><b>${dep}</b><span>deposits not paid</span></div>${seeBiz() && seePaid() ? `<div class="kpi"><b>${money(month)}</b><span>parties this month</span></div>` : ''}</div>
     <div class="tabs">${Object.entries(PARTY_ST).map(([k, [l]]) => `<button data-act="pt-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l} (${sets[k].length})</button>`).join('')}</div>
     <div class="card">${list.length ? `<div class="list">${list.map(partyItem).join('')}</div>` : emptyCard('gift', 'Nothing here', tab === 'enquiry' ? 'Party enquiries go here first, then move to Booked.' : '')}</div>`;
 };
@@ -2689,7 +2689,7 @@ SCREENS.shop = () => {
   const sold = moves.filter(m => m.reason === 'sale' && m.at.slice(0, 7) === t.slice(0, 7)).reduce((a, m) => a + -m.change * Number(pr(m.product_id).price || 0), 0);
   const low = ps.filter(x => x.active && x.stock <= x.low_at);
   return head('Shop & stock', 'Uniform, merch and costume stock. Tap Sold when something goes out the door.', may('shop.products') ? `<button class="btn pri" data-act="prod-new">${icon('plus')} Add product</button>` : '') +
-    `<div class="kpis"><div class="kpi ${low.length ? 'hot' : 'zero'}"><b>${low.length}</b><span>running low</span></div>${seePrices() && seePaid() ? `<div class="kpi"><b>${money(sold)}</b><span>sold this month</span></div><div class="kpi"><b>${money(ps.reduce((a, x) => a + Math.max(0, x.stock) * Number(x.price || 0), 0))}</b><span>stock on the shelf</span></div>` : ''}</div>
+    `<div class="kpis"><div class="kpi ${low.length ? 'hot' : 'zero'}"><b>${low.length}</b><span>running low</span></div>${seeBiz() && seePrices() ? `<div class="kpi"><b>${money(sold)}</b><span>sold this month</span></div><div class="kpi"><b>${money(ps.reduce((a, x) => a + Math.max(0, x.stock) * Number(x.price || 0), 0))}</b><span>stock on the shelf</span></div>` : ''}</div>
     ${ps.length ? cats.map(c => `<h3 style="margin:14px 0 8px">${esc(c)}</h3><div class="card"><div class="list">${ps.filter(x => x.category === c).sort((a, b) => a.name.localeCompare(b.name) || String(a.size || '').localeCompare(String(b.size || ''), undefined, { numeric: true })).map(x => `<div class="item stack-m"><div class="grow"><div class="t">${esc(x.name)}${x.size ? ' · ' + esc(x.size) : ''} ${x.active ? '' : chip('Not for sale')}</div><div class="s">${seePrices() ? money(x.price) : ''}</div></div>
       ${chip(x.stock + ' in stock', x.stock <= 0 ? 'err' : x.stock <= x.low_at ? 'warn' : 'ok')}<div class="acts"><button class="btn sm pri" data-act="stock" data-id="${x.id}" data-k="sale" ${x.stock > 0 ? '' : 'disabled'}>Sold</button><button class="btn sm" data-act="stock" data-id="${x.id}" data-k="restock">Restock</button>${may('shop.products') ? `<button class="btn sm" data-act="prod-edit" data-id="${x.id}">Edit</button>` : ''}</div></div>`).join('')}</div></div>`).join('')
       : `<div class="card">${emptyCard('shop', 'No products yet', may('shop.products') ? 'Add uniform items, merch or costume pieces with how many you have.' : 'The owner adds products here.')}</div>`}
@@ -3797,9 +3797,9 @@ SCREENS.prints = () => {
   const open = list.filter(x => ['requested', 'approved', 'ordered'].includes(x.status)), shown = tab === 'open' ? open : list;
   const row = x => { const [t, k] = PR_ST[x.status] || [x.status, ''];
     return `<div class="item stack-m"><span class="av">${icon('prints')}</span><div class="grow"><div class="t">${esc(x.title)} ${chip(t, k)} <span class="muted tiny">${esc(x.ref)}</span></div>
-      <div class="s">${[x.qty && 'Qty ' + esc(x.qty), x.size && esc(x.size), x.needed_by && 'Needed by ' + fmtD(x.needed_by), seePaid() && x.est_cost != null && 'About $' + Number(x.est_cost).toFixed(2)].filter(Boolean).join(' · ')}</div>
+      <div class="s">${[x.qty && 'Qty ' + esc(x.qty), x.size && esc(x.size), x.needed_by && 'Needed by ' + fmtD(x.needed_by), seeBiz() && x.est_cost != null && 'About $' + Number(x.est_cost).toFixed(2)].filter(Boolean).join(' · ')}</div>
       ${x.details ? `<div class="s">${esc(x.details)}</div>` : ''}${/^https?:\/\//i.test(x.link || '') ? `<div class="s"><a href="${esc(x.link)}" target="_blank" rel="noopener">The file or design</a></div>` : ''}
-      <div class="s muted">Asked by ${esc(staffNm2(x.requested_by))} ${fmtD((x.requested_at || '').slice(0, 10))}${x.decided_by ? ` · ${x.status === 'declined' ? 'Declined' : 'Approved'} by ${esc(staffNm2(x.decided_by))}${x.decision_note ? ': ' + esc(x.decision_note) : ''}` : ''}${x.ordered_at ? ` · Ordered by ${esc(staffNm2(x.ordered_by))} ${fmtD(x.ordered_at.slice(0, 10))}${x.order_no ? ' (#' + esc(x.order_no) + ')' : ''}${seePaid() && x.cost != null ? ', $' + Number(x.cost).toFixed(2) : ''}` : ''}${x.received_at ? ' · Received ' + fmtD(x.received_at.slice(0, 10)) : ''}</div></div>
+      <div class="s muted">Asked by ${esc(staffNm2(x.requested_by))} ${fmtD((x.requested_at || '').slice(0, 10))}${x.decided_by ? ` · ${x.status === 'declined' ? 'Declined' : 'Approved'} by ${esc(staffNm2(x.decided_by))}${x.decision_note ? ': ' + esc(x.decision_note) : ''}` : ''}${x.ordered_at ? ` · Ordered by ${esc(staffNm2(x.ordered_by))} ${fmtD(x.ordered_at.slice(0, 10))}${x.order_no ? ' (#' + esc(x.order_no) + ')' : ''}${seeBiz() && x.cost != null ? ', $' + Number(x.cost).toFixed(2) : ''}` : ''}${x.received_at ? ' · Received ' + fmtD(x.received_at.slice(0, 10)) : ''}</div></div>
       <div class="row" style="gap:6px;flex-wrap:wrap">${x.status === 'requested' && may('prints.approve') ? `<button class="btn sm pri" data-act="pr-decide" data-id="${x.id}" data-v="approved">Approve</button><button class="btn sm" data-act="pr-decide" data-id="${x.id}" data-v="declined">Decline</button>` : ''}
       ${x.status === 'approved' && may('prints.order') ? `<a class="btn sm" href="https://www.officeworks.com.au/" target="_blank" rel="noopener">Officeworks</a><button class="btn sm pri" data-act="pr-ordered" data-id="${x.id}">Mark ordered</button>` : ''}
       ${x.status === 'ordered' && may('prints.order') ? `<button class="btn sm" data-act="pr-recv" data-id="${x.id}">Received</button>` : ''}
@@ -3812,14 +3812,14 @@ Object.assign(ACT, {
   'pr-tab': d => { UI.prTab = d.v; draw(); },
   'pr-new': () => modal('New print request', `<form class="form" data-form="pr-new">${field('What needs printing', inp('title', '', 'text', 'required placeholder="e.g. Concert programmes"'), 'full')}
     ${field('Quantity', inp('qty', '', 'text', 'placeholder="e.g. 150"'))}${field('Size and paper', inp('size', '', 'text', 'placeholder="e.g. A5, colour, double-sided"'))}
-    ${field('Needed by', inp('needed_by', '', 'date'))}${seePaid() ? field('Rough cost ($, if known)', inp('est_cost', '', 'number', 'step="0.01" min="0"')) : ''}
+    ${field('Needed by', inp('needed_by', '', 'date'))}${seeBiz() ? field('Rough cost ($, if known)', inp('est_cost', '', 'number', 'step="0.01" min="0"')) : ''}
     ${field('Link to the file or design (Canva, Google Drive…)', inp('link', '', 'url', 'placeholder="https://"'), 'full')}${field('Anything else', '<textarea name="details" rows="3"></textarea>', 'full')}
     <div class="full"><button class="btn pri">Send to the owners</button></div></form>`, { wide: true }),
   'pr-decide': d => { const note = prompt(d.v === 'approved' ? 'Approve this request. Any note? (optional)' : 'Decline this request. Why?'); if (note === null) return;
     guard(async () => { await DB.update('print_requests', d.id, { status: d.v, decided_by: S.me.id, decided_at: new Date().toISOString(), decision_note: note || null }); audit('print_' + d.v, { id: d.id });
       const x = S.print_requests.find(r => r.id === d.id); if (x && d.v === 'approved' && x.requested_by && x.requested_by !== S.me.id) await DB.insert('tasks', { title: `Order the print: ${x.title} (${x.ref}) on Officeworks`, assigned_to: x.requested_by, created_by: S.me.id });
       await refresh(['print_requests', 'tasks']); }, d.v === 'approved' ? 'Approved' : 'Declined'); },
-  'pr-ordered': d => modal('Mark as ordered', `<form class="form" data-form="pr-ordered" data-id="${d.id}">${field('Officeworks order number', inp('order_no'))}${seePaid() ? field('Cost ($)', inp('cost', '', 'number', 'step="0.01" min="0"')) : ''}<div class="full"><button class="btn pri">Save</button></div></form>`),
+  'pr-ordered': d => modal('Mark as ordered', `<form class="form" data-form="pr-ordered" data-id="${d.id}">${field('Officeworks order number', inp('order_no'))}${seeBiz() ? field('Cost ($)', inp('cost', '', 'number', 'step="0.01" min="0"')) : ''}<div class="full"><button class="btn pri">Save</button></div></form>`),
   'pr-recv': d => guard(async () => { await DB.update('print_requests', d.id, { status: 'received', received_at: new Date().toISOString() }); await refresh(['print_requests']); }, 'Marked received'),
   'pr-cancel': d => { if (!confirm('Cancel this print request?')) return; guard(async () => { await DB.update('print_requests', d.id, { status: 'cancelled' }); await refresh(['print_requests']); }, 'Cancelled'); }
 });

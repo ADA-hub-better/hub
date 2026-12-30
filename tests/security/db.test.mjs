@@ -71,7 +71,7 @@ test('with everything switched off, staff can change nothing', async () => {
 test('read only means read only: notes, families and rolls', async () => {
   const s = access({ 'families.notes': { desk: 'read' }, 'families.list': { desk: 'read' } }) + `insert into notes (family_id, body) values ('${U('f1')}','hello');`;
   assert.equal(await allowed('desk', 'select count(*) from notes', s), '1'); assert.equal(await changed('desk', `update notes set body = 'x'`, `select body from notes where body in ('x','hello')`, s), 'hello');
-  await refused('desk', `update families set parent_last = 'Changed' where id = '${U('f1')}'`, 'family details', access({ 'families.list': { desk: 'read' }, 'memberships.holds': { desk: 'read' }, 'memberships.cancels': { desk: 'read' } }));
+  await refused('desk', `update families set parent_last = 'Changed' where id = '${U('f1')}'`, 'family details', access({ 'families.list': { desk: 'read' }, 'memberships.holds': { desk: 'read' }, 'memberships.cancels': { desk: 'read' }, 'recommend.plans': { desk: 'read' } }));
   assert.equal(await allowed('desk', 'select count(*) from notes', s + `update settings set value = '{"families.notes":{"desk":"none"}}' where key = 'access';`), '0'); });
 test('photos, a child\'s details, fees and the parent app link each need their own permission', async () => {
   const s = access({ 'families.children': { desk: 'read' }, 'events.fees': { desk: 'none' }, 'families.app': { desk: 'read' } }) + `insert into event_entries (id, event_id, group_id, student_id) values ('${U('99')}','${U('e2')}','${D2}','${U('c1')}');`;
