@@ -91,6 +91,9 @@ revoke all on function public.events_show_public_guard() from public, anon, auth
 drop trigger if exists events_show_public_guard on public.events;
 create trigger events_show_public_guard before insert or update on public.events for each row execute function public.events_show_public_guard();
 
+-- the money permissions (0070) keep a list of the columns staff may read: tell it about the new one
+do $$ begin if to_regprocedure('private.money_views()') is not null then perform private.money_views(); end if; end $$;
+
 -- ---------- 5. the public page ----------
 -- Only these fields, only for what is marked. It is asked every few seconds with the last rev it saw, and answers with just the rev when nothing changed.
 create or replace function public.calendar_public(p_rev text default null) returns jsonb language plpgsql stable security definer set search_path = public as $$

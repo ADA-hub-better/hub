@@ -29,7 +29,8 @@ async function keys(db: SupabaseClient, studio: Row) {
   return k.public;
 }
 
-type Alert = { title: string; body: string; url: string; who: "all" | "office" | "owners" | "staff"; tag: string; to?: string[] };
+type Alert = { title: string; body: string; url: string; who: "all" | "office" | "owners" | "staff"; tag: string; to?: string[]; need?: string };
+// need: the permission that opens what it is about (0070). Nobody is told about something they aren't allowed to see.
 // who: all = every staff member; office = owners, managers and front desk; owners = owners only; staff = only the people in `to`.
 async function sendAll(db: SupabaseClient, alerts: Alert[], onlyStaff?: string) {
   if (!alerts.length) return { sent: 0 };
@@ -37,6 +38,8 @@ async function sendAll(db: SupabaseClient, alerts: Alert[], onlyStaff?: string) 
   if (onlyStaff) q = q.eq("staff_id", onlyStaff);
   const { data: subs } = await q;
   let sent = 0, gone = 0;
+  const asked = new Map<string, boolean>();
+  const may = async (staff: string, need: string) => { const k = staff + need; if (!asked.has(k)) asked.set(k, (await db.rpc("staff_may", { p_staff: staff, p_do: need, p_level: "read" })).data === true); return asked.get(k)!; };
   for (const sub of (subs ?? []) as Row[]) {
     const st = (sub.staff ?? {}) as Row;
     if (st.active === false) continue;
@@ -44,6 +47,7 @@ async function sendAll(db: SupabaseClient, alerts: Alert[], onlyStaff?: string) 
       if (a.who === "office" && st.role === "teacher") continue;
       if (a.who === "owners" && st.role !== "owner") continue;
       if (a.who === "staff" && !(a.to ?? []).includes(s(sub.staff_id))) continue;
+      if (a.need && !(await may(s(sub.staff_id), a.need))) continue;
       try {
         await webpush.sendNotification({ endpoint: s(sub.endpoint), keys: { p256dh: s(sub.p256dh), auth: s(sub.auth) } }, JSON.stringify({ title: a.title, body: a.body, url: a.url, tag: a.tag }), { TTL: 6 * 3600 });
         sent++;
@@ -72,18 +76,18 @@ async function tick(db: SupabaseClient, studio: Row) {
   if (fresh.length) {
     const { data: th } = await db.from("msg_threads").select("id, name").in("id", [...new Set(fresh.map((m) => s(m.conv_id)))]);
     const name = new Map(((th ?? []) as Row[]).map((t) => [s(t.id), s(t.name) || "A family"]));
-    for (const m of fresh.slice(-5)) alerts.push({ title: `${name.get(s(m.conv_id)) ?? "A family"} (${m.channel === "email" ? "email" : "text"})`, body: cut(s(m.subject ? m.subject + ": " : "") + s(m.body), 140), url: "#/inbox", who: "office", tag: "msg-" + m.conv_id });
-    if (fresh.length > 5) alerts.push({ title: "Inbox", body: `${fresh.length - 5} more new messages`, url: "#/inbox", who: "office", tag: "msg-more" });
+    for (const m of fresh.slice(-5)) alerts.push({ title: `${name.get(s(m.conv_id)) ?? "A family"} (${m.channel === "email" ? "email" : "text"})`, body: cut(s(m.subject ? m.subject + ": " : "") + s(m.body), 140), url: "#/inbox", who: "office", need: "inbox.chats", tag: "msg-" + m.conv_id });
+    if (fresh.length > 5) alerts.push({ title: "Inbox", body: `${fresh.length - 5} more new messages`, url: "#/inbox", who: "office", need: "inbox.chats", tag: "msg-more" });
     fresh.forEach((m) => seen.add(s(m.id)));
   }
   const { data: reqs } = await db.from("pass_requests").select("child_first, parent_first").gt("created_at", since);
-  for (const r of (reqs ?? []) as Row[]) alerts.push({ title: "New class pass booking", body: `${s(r.child_first)}, booked by ${s(r.parent_first)} on the website`, url: "#/passes", who: "office", tag: "web" });
+  for (const r of (reqs ?? []) as Row[]) alerts.push({ title: "New class pass booking", body: `${s(r.child_first)}, booked by ${s(r.parent_first)} on the website`, url: "#/passes", who: "office", need: "passes.web", tag: "web" });
   const { data: tasks } = await db.from("tasks").select("title").gt("created_at", since).or("title.like.Message from the parent app%,title.like.Waitlist:%,title.like.Re-enrolment%,title.like.Privacy:%");
-  for (const t of (tasks ?? []) as Row[]) if (s(t.title).startsWith("Privacy:")) alerts.push({ title: "Privacy request", body: "A family asked us to delete their data. Open Settings, Privacy.", url: "#/settings", who: "office", tag: "privacy" }); else alerts.push({ title: s(t.title).startsWith("Message") ? "Parent app message" : s(t.title).startsWith("Waitlist") ? "Waitlist" : "Re-enrolment", body: cut(s(t.title).replace(/^Message from the parent app: /, ""), 140), url: "#/today", who: "office", tag: "task" });
+  for (const t of (tasks ?? []) as Row[]) if (s(t.title).startsWith("Privacy:")) alerts.push({ title: "Privacy request", body: "A family asked us to delete their data. Open Settings, Privacy.", url: "#/settings", who: "office", need: "settings.privacy", tag: "privacy" }); else alerts.push({ title: s(t.title).startsWith("Message") ? "Parent app message" : s(t.title).startsWith("Waitlist") ? "Waitlist" : "Re-enrolment", body: cut(s(t.title).replace(/^Message from the parent app: /, ""), 140), url: "#/today", who: "office", need: "today.tasks", tag: "task" });
   const { data: inc } = await db.from("incidents").select("severity").gt("created_at", since).in("severity", ["serious", "moderate"]);
-  for (const i of (inc ?? []) as Row[]) alerts.push({ title: i.severity === "serious" ? "Serious incident reported" : "Incident reported", body: "Open the hub to read it.", url: "#/incidents", who: "all", tag: "inc" });
+  for (const i of (inc ?? []) as Row[]) alerts.push({ title: i.severity === "serious" ? "Serious incident reported" : "Incident reported", body: "Open the hub to read it.", url: "#/incidents", who: "all", need: "incidents.reports", tag: "inc" });
   const { count: failed } = await db.from("outbox").select("id", { count: "exact", head: true }).eq("status", "failed");
-  if ((failed ?? 0) > (state.failed ?? 0)) alerts.push({ title: "Messages failed to send", body: `${(failed ?? 0) - (state.failed ?? 0)} text or email didn't go out. Open Automatic messages to retry.`, url: "#/messages", who: "office", tag: "failed" });
+  if ((failed ?? 0) > (state.failed ?? 0)) alerts.push({ title: "Messages failed to send", body: `${(failed ?? 0) - (state.failed ?? 0)} text or email didn't go out. Open Automatic messages to retry.`, url: "#/messages", who: "office", need: "automations.queue", tag: "failed" });
 
   // ---- 23 Dec 2026 (Mark): the alerts staff asked for ----
   const once = (k: string) => { if (seen.has(k)) return false; seen.add(k); return true; };
@@ -98,13 +102,13 @@ async function tick(db: SupabaseClient, studio: Row) {
   for (const x of (pw ?? []) as Row[]) if (once("pr-" + x.id)) alerts.push({ title: "Print request", body: cut(s(x.title), 140), url: "#/prints", who: "owners", tag: "appr-" + x.id });
   // 2. New enquiries and event bookings (office)
   const { data: leads } = await db.from("families").select("id, parent_first, source").eq("status", "lead").gt("created_at", since);
-  for (const f of (leads ?? []) as Row[]) if (!s(f.source).startsWith("Event:") && once("lead-" + f.id)) alerts.push({ title: "New enquiry", body: `${s(f.parent_first) || "A family"}${f.source ? " (" + s(f.source) + ")" : ""}`, url: "#/family/" + f.id, who: "office", tag: "lead" });
+  for (const f of (leads ?? []) as Row[]) if (!s(f.source).startsWith("Event:") && once("lead-" + f.id)) alerts.push({ title: "New enquiry", body: `${s(f.parent_first) || "A family"}${f.source ? " (" + s(f.source) + ")" : ""}`, url: "#/family/" + f.id, who: "office", need: "families.list", tag: "lead" });
   const { data: bk } = await db.from("event_bookings").select("ref, child_first, status, events:event_id(name)").in("status", ["paid", "pay_at_studio"]).gte("created_at", new Date(now.getTime() - 2 * 864e5).toISOString());
   const refs = new Map<string, Row[]>(); for (const b of (bk ?? []) as Row[]) refs.set(s(b.ref), [...(refs.get(s(b.ref)) ?? []), b]);
-  for (const [ref, rows] of refs) if (once("bk-" + ref)) alerts.push({ title: "Event booking", body: `${[...new Set(rows.map((r) => s(r.child_first)))].join(", ")} booked for ${s((rows[0].events as Row)?.name)}${rows[0].status === "paid" ? " (paid)" : " (to pay at the studio)"}`, url: "#/events", who: "office", tag: "bk-" + ref });
+  for (const [ref, rows] of refs) if (once("bk-" + ref)) alerts.push({ title: "Event booking", body: `${[...new Set(rows.map((r) => s(r.child_first)))].join(", ")} booked for ${s((rows[0].events as Row)?.name)}${rows[0].status === "paid" ? " (paid)" : " (to pay at the studio)"}`, url: "#/events", who: "office", need: "events.bookings", tag: "bk-" + ref });
   // 3. Class changes (office)
   const { data: ch } = await db.from("changes").select("id, ref").gt("created_at", since);
-  for (const c of (ch ?? []) as Row[]) if (once("ch-" + c.id)) alerts.push({ title: "Class change", body: `${s(c.ref)}: a family is changing classes. Check it in Holds & cancels.`, url: "#/memberships", who: "office", tag: "ch" });
+  for (const c of (ch ?? []) as Row[]) if (once("ch-" + c.id)) alerts.push({ title: "Class change", body: `${s(c.ref)}: a family is changing classes. Check it in Holds & cancels.`, url: "#/memberships", who: "office", need: "memberships.changes", tag: "ch" });
   // 4. Roll not marked: 15 minutes after a class ends with no attendance (the class teacher and the office); never on closed days
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short" }).formatToParts(now).map((x) => [x.type, x.value]));
   const today = `${parts.year}-${parts.month}-${parts.day}`, mins = Number(parts.hour) * 60 + Number(parts.minute);
@@ -117,8 +121,8 @@ async function tick(db: SupabaseClient, studio: Row) {
       const { data: att } = await db.from("attendance").select("class_id").eq("date", today).in("class_id", due.map((c) => c.id));
       const marked = new Set(((att ?? []) as Row[]).map((a) => s(a.class_id)));
       for (const c of due) if (!marked.has(s(c.id)) && once("roll-" + c.id + "-" + today)) {
-        alerts.push({ title: "Roll not marked", body: `${s(c.name)} finished at ${s(c.end_time).slice(0, 5)}. Please mark the roll.`, url: "#/class/" + c.id + "/" + today, who: "office", tag: "roll-" + c.id });
-        if (c.teacher_id) alerts.push({ title: "Roll not marked", body: `${s(c.name)} finished at ${s(c.end_time).slice(0, 5)}. Please mark the roll.`, url: "#/class/" + c.id + "/" + today, who: "staff", to: [s(c.teacher_id)], tag: "roll-" + c.id });
+        alerts.push({ title: "Roll not marked", body: `${s(c.name)} finished at ${s(c.end_time).slice(0, 5)}. Please mark the roll.`, url: "#/class/" + c.id + "/" + today, who: "office", need: "timetable.roll", tag: "roll-" + c.id });
+        if (c.teacher_id) alerts.push({ title: "Roll not marked", body: `${s(c.name)} finished at ${s(c.end_time).slice(0, 5)}. Please mark the roll.`, url: "#/class/" + c.id + "/" + today, who: "staff", need: "timetable.roll", to: [s(c.teacher_id)], tag: "roll-" + c.id });
       }
     }
   }
