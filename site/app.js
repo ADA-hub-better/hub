@@ -35,6 +35,7 @@ const ICON = {
   care: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   learn: '<path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2zM12 6.5v14"/>',
   pen: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
+  swap: '<path d="M4 8h15l-4-4M20 16H5l4 4"/>',
   chev: '<path d="m9 6 6 6-6 6"/>',
   phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', text: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8"/>', plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M5 12l5 5 9-10"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>', sign: '<path d="M4 20h16M6 16l9-9 3 3-9 9H6z"/>',
   roster: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><circle cx="12" cy="15" r="3"/><path d="M12 13.5V15l1 1"/>', parties: '<path d="M4 20l4-12 8 8z"/><path d="M13 3c1 2-1 3 0 5M18 6c-2 1-1 3-3 3M20 12c-2 0-2 2-4 1"/>', shop: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>', tv: '<rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/>',
@@ -117,7 +118,7 @@ const PERMS = [
   ['claude', 'Claude', [['use', 'Ask Claude for wording and ideas', 'w', 'w--']]],
   ['dashboard', 'Dashboard', [['numbers', 'Numbers', 'r', 'r--']]],
   ['incidents', 'Incidents', [['reports', 'Incident reports', 'rw', 'www'], ['delete', 'Delete a report', 'w', 'w--']]],
-  ['roster', 'Roster and hours', [['shifts', 'Roster', 'rw', 'wrr'], ['clock', 'Clock in and out', 'w', 'www'], ['hours', 'Everyone\'s hours', 'rw', 'w--'], ['submit', 'Submit the roster for review', 'w', 'w--'], ['review', 'Review the roster, put it in Deputy and publish it', 'w', '---'], ['money', 'See pay rates and roster cost', 'rw', '---']]],
+  ['roster', 'Roster and hours', [['shifts', 'Roster', 'rw', 'wrr'], ['clock', 'Clock in and out', 'w', 'www'], ['clockfor', 'Clock other staff in and out, and approve extra shifts', 'w', 'w--'], ['hours', 'Everyone\'s hours', 'rw', 'w--'], ['submit', 'Submit the roster for review', 'w', 'w--'], ['review', 'Review the roster, put it in Deputy and publish it', 'w', '---'], ['money', 'See pay rates and roster cost', 'rw', '---']]],
   ['parties', 'Birthday parties', [['list', 'Parties', 'rw', 'ww-']]],
   ['shop', 'Shop and stock', [['stock', 'Sell and restock', 'rw', 'ww-'], ['products', 'Products and prices', 'w', 'w--']]],
   ['prints', 'Print requests', [['requests', 'Print requests', 'rw', 'wr-'], ['approve', 'Approve or decline', 'w', '---'], ['order', 'Mark ordered and received', 'w', 'w--']]],
@@ -151,7 +152,7 @@ const SCREEN_NEED = {
   timetable: 'timetable.view:read', class: 'timetable.roll:read|timetable.waitlist:read', kiosk: 'timetable.kiosk', tv: 'timetable.tv:read', trial: 'passes.list', passes: 'passes.list:read|passes.joining:read|passes.web:read|passes.referrals:read',
   memberships: 'memberships.holds:read|memberships.cancels:read|memberships.changes:read|memberships.holds_approve|memberships.cancels_approve', recommend: 'recommend.plans:read', progress: 'progress.stars:read|progress.levels:read|progress.ready:read|progress.moves_approve',
   learn: 'learn.lessons:read', grading: 'grading.prep:read|grading.videos:read|grading.mark', events: 'events.list:read', build: 'events.build', eventpack: 'events.list:read+money.prices:read|events.approve+money.prices:read', automations: 'automations.wording:read|automations.approve|automations.sending', messages: 'automations.queue:read', workflows: 'workflows.list:read',
-  mail: 'mail.drafts:read|mail.send', dashboard: 'dashboard.numbers:read', incidents: 'incidents.reports:read', roster: 'roster.shifts:read|roster.hours:read|roster.clock|roster.submit|roster.review|roster.money:read', parties: 'parties.list:read', shop: 'shop.stock:read|shop.products',
+  member: 'families.app:read', mail: 'mail.drafts:read|mail.send', dashboard: 'dashboard.numbers:read', incidents: 'incidents.reports:read', roster: 'roster.shifts:read|roster.hours:read|roster.clock|roster.submit|roster.review|roster.money:read', parties: 'parties.list:read', shop: 'shop.stock:read|shop.products',
   prints: 'prints.requests:read|prints.approve|prints.order', settings: SETTINGS_TABS.map(x => x[2]).join('|') };
 /** Money: say it only to people allowed to see it. */
 const seePrices = () => may('money.prices:read'), seePaid = () => may('money.paid:read');
@@ -166,7 +167,7 @@ const NEED = {
   'care-log@k=missing': 'care.missing', 'care-log@k=new': 'care.fresh', 'care-log@k=overdue': 'care.overdue',
   'family-new': 'families.list', 'family-edit': 'families.list', 'student-new': 'families.children', 'student-edit': 'families.children', 'photo-pick@k=students': 'families.photos', 'photo-del@k=students': 'families.photos',
   'obs-add': 'families.observations', 'obs-pic': 'families.observations', 'enrol-add': 'families.classes', 'enrol-end': 'families.classes', 'portal-copy': 'families.app:read', 'portal-new': 'families.app', 'efc-import-all': 'families.list+families.children',
-  roll: 'timetable.roll', 'roll-all': 'timetable.roll', 'roll-add': 'timetable.roll', 'roll-pick': 'timetable.roll', checkin: 'timetable.kiosk', 'class-new': 'timetable.classes', 'class-edit': 'timetable.classes',
+  roll: 'timetable.roll', 'roll-all': 'timetable.roll', 'roll-add': 'timetable.roll', 'roll-pick': 'timetable.roll', 'class-new': 'timetable.classes', 'class-edit': 'timetable.classes',
   'wl-add': 'timetable.waitlist', 'wl-offer': 'timetable.waitlist', 'wl-enrol': 'timetable.waitlist', 'wl-del': 'timetable.waitlist',
   'pass-new': 'passes.list', 'bk-again': 'passes.list', 'bk-fam': 'passes.list', 'bk-kid': 'passes.list', 'bk-prog': 'passes.list', 'bk-day': 'passes.list', 'bk-time': 'passes.list', 'bk-same': 'passes.list', 'bk-move': 'passes.list', 'ghl-pass': 'passes.list', 'web-book': 'passes.list+passes.web', 'pass-week': 'passes.list:read', 'pass-week-set': 'passes.list', join: 'passes.outcome|families.membership+families.classes+families.children+families.list', 'pass-no': 'passes.outcome', 'web-wait': 'passes.web', 'web-no': 'passes.web', 'ref-given': 'passes.referrals',
   'jf-new': 'passes.joining', 'jf-void': 'passes.joining|recommend.plans', 'jf-done': 'passes.joining|recommend.plans', 'jf-text': 'passes.joining+inbox.send|recommend.plans+inbox.send', 'jf-copy': 'passes.joining:read|recommend.plans:read', 'jf-view': 'passes.joining:read',
@@ -188,7 +189,7 @@ const NEED = {
   'wf-new': 'workflows.list', 'wf-edit': 'workflows.list', 'wf-step': 'workflows.list', 'wf-del': 'workflows.list', 'wf-step-del': 'workflows.list', 'ai-wording': 'claude.use+automations.wording', 'ai-use': 'automations.wording', 'ai-wf': 'claude.use+workflows.list', 'ai-wf-add': 'workflows.list',
   'mail-new': 'mail.drafts', 'mail-start-from': 'mail.drafts', 'mail-copy': 'mail.drafts', 'mail-save': 'mail.drafts', 'mail-del': 'mail.drafts', 'mail-test': 'mail.drafts', 'mail-send': 'mail.send', 'mail-stop': 'mail.send', 'mail-resend': 'mail.send', 'opt-del': 'mail.optouts', 'sup-del': 'mail.optouts',
   'inc-new': 'incidents.reports', 'inc-told': 'incidents.reports', 'inc-close': 'incidents.reports', 'inc-del': 'incidents.delete',
-  'clock-in': 'roster.clock', 'clock-out': 'roster.clock', 'shift-new': 'roster.shifts|roster.review', 'shift-edit': 'roster.shifts|roster.review', 'shift-del': 'roster.shifts|roster.review', 'shift-undo': 'roster.shifts|roster.review', 'ro-add': 'roster.shifts|roster.review', 'ro-off': 'roster.shifts|roster.review', 'r-copy': 'roster.shifts', 'ro-submit': 'roster.submit', 'ro-take': 'roster.submit', 'ro-back': 'roster.review', 'ro-approve': 'roster.review', 'ro-push': 'roster.review', 'ro-publish': 'roster.review', 'ro-publish-go': 'roster.review', 'ro-sync': 'roster.review', 'ro-again': 'roster.review', 'te-edit': 'roster.hours',
+  'clock-in': 'roster.clock', 'clock-out': 'roster.clock', 'shift-new': 'roster.shifts|roster.review', 'shift-edit': 'roster.shifts|roster.review', 'shift-del': 'roster.shifts|roster.review', 'shift-undo': 'roster.shifts|roster.review', 'ro-add': 'roster.shifts|roster.review', 'ro-off': 'roster.shifts|roster.review', 'r-copy': 'roster.shifts', 'ro-submit': 'roster.submit', 'ro-take': 'roster.submit', 'ro-back': 'roster.review', 'ro-approve': 'roster.review', 'ro-push': 'roster.review', 'ro-publish': 'roster.review', 'ro-publish-go': 'roster.review', 'ro-sync': 'roster.review', 'ro-again': 'roster.review', 'te-edit': 'roster.hours', 'te-ok': 'roster.hours', 'ask-ok': 'roster.clockfor', 'ask-end': 'roster.clockfor', 'ck-key': 'timetable.kiosk', 'ck-pick': 'timetable.kiosk', 'ck-in': 'timetable.kiosk', 'ck-clock': 'timetable.kiosk', 'ck-set': 'timetable.kiosk', 'ck-pad': 'timetable.kiosk', 'ck-send': 'timetable.kiosk', 'ck-staff': 'timetable.kiosk', 'ck-more': 'timetable.kiosk', 'ck-home': 'timetable.kiosk',
   'party-new': 'parties.list', 'party-edit': 'parties.list', 'party-st': 'parties.list', 'party-del': 'parties.list', 'prod-new': 'shop.products', 'prod-edit': 'shop.products', 'prod-del': 'shop.products', stock: 'shop.stock',
   'pr-new': 'prints.requests', 'pr-cancel': 'prints.requests|prints.approve', 'pr-decide': 'prints.approve', 'pr-ordered': 'prints.order', 'pr-recv': 'prints.order',
   'daily-test': 'settings.studio', 'daily-preview': 'settings.studio', 'cl-new': 'settings.closures', 'cl-del': 'settings.closures', 'staff-active': 'settings.staff', 'staff-roster': 'settings.staff', 'staff-add': 'settings.staff', 'staff-course': 'settings.staff', 'staff-edit': 'settings.staff', 'pin-new': 'settings.staff', 'pin-text': 'settings.staff', 'photo-pick@k=staff': 'settings.staff', 'photo-del@k=staff': 'settings.staff',
@@ -324,7 +325,7 @@ const locked = () => sessionStorage.getItem('kiosk-lock') === '1' ? 'kiosk' : se
 function onScreen() {
   if (!S.me || !S.me.id) return; // not signed in yet
   if (locked() && route().name !== locked()) history.replaceState({ i: TRAIL.i }, '', '#/' + locked());
-  TRAIL.h[TRAIL.i] = location.hash; closeModal('kept'); if ($('#qs')) qsClose(); if (!location.hash.startsWith('#/kiosk')) UI.kq = '';
+  TRAIL.h[TRAIL.i] = location.hash; closeModal('kept'); if ($('#qs')) qsClose(); ckReset(true);
   draw();
 }
 window.addEventListener('hashchange', () => {
@@ -479,7 +480,7 @@ async function sweep() {
 
 // ---------- shell & router ----------
 const NAV = [['today', 'My Day', 'Today'], ['approvals', 'Approvals', 'Approvals'], ['inbox', 'Inbox', 'Inbox'], ['care', 'Keep in touch', 'Keep in touch'],
-  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['trial', 'Book a trial', 'Trial'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['recommend', 'Recommendations', 'Recommend'], ['progress', 'Progress', 'Progress'], ['learn', 'Instructor hub', 'Lessons'], ['events', 'Shows & exams', 'Shows'],
+  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['trial', 'Book a trial', 'Trial'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['recommend', 'Recommendations', 'Recommend'], ['progress', 'Progress', 'Progress'], ['learn', 'Lessons', 'Lessons'], ['events', 'Shows & exams', 'Shows'],
   ['hd', 'Sending'], ['automations', 'Texts & emails', 'Texts & emails'], ['workflows', 'Workflows', 'Workflows'], ['mail', 'Family emails', 'Emails'], ['messages', 'Automatic messages', 'Auto texts'],
   ['hd', 'Studio'], ['dashboard', 'Dashboard', 'Dashboard'], ['incidents', 'Incidents', 'Incidents'], ['roster', 'Roster & hours', 'Roster'], ['parties', 'Birthday parties', 'Parties'], ['shop', 'Shop & stock', 'Shop'], ['prints', 'Print requests', 'Prints'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV']];
 const MOBILE_NAV = ['today', 'timetable', 'families', 'inbox'];
@@ -504,8 +505,8 @@ function counts() {
 function shell(inner) {
   const r = route(), n = counts();
   return `${DB.demo ? `<div class="demo">Demo: sample families stored in this browser only. Nothing is sent. <button data-act="demo-reset">Reset demo</button></div>` : ''}
-  <header class="topbar"><img src="img/logo.png" alt="Ascendance Academy"><button class="qs-btn" data-act="qs-open">${icon('search')}<span>Search families, classes…</span></button></header>
-  <div class="shell"><aside class="side"><div class="logo"><img src="img/logo.png" alt="Ascendance Academy"></div><button class="qs-btn" data-act="qs-open" title="Search (Ctrl K)">${icon('search')}<span>Search</span><kbd>${/Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd></button><nav class="nav">
+  <header class="topbar"><img src="img/logo.png" alt="Ascendance Academy">${hubSwitch()}<button class="qs-btn" data-act="qs-open">${icon('search')}<span>Search families, classes…</span></button></header>
+  <div class="shell"><aside class="side"><div class="logo"><img src="img/logo.png" alt="Ascendance Academy"></div>${hubSwitch()}<button class="qs-btn" data-act="qs-open" title="Search (Ctrl K)">${icon('search')}<span>Search</span><kbd>${/Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd></button><nav class="nav">
   ${navList().map(([k, t, sh]) => k === 'hd' ? `<div class="nav-hd">${t}</div>` :
     `<a href="#/${k}" class="${navOn(r, k) ? 'on' : ''} ${mobNav().includes(k) ? '' : 'mob-hide'}">${icon(k)}<span class="l">${t}</span><span class="sh">${sh}</span>${n[k] ? `<span class="count">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}</a>`).join('')}
   <a href="javascript:void 0" class="more ${mobNav().includes(r.name) || ['family', 'class'].includes(r.name) ? '' : 'on'}" data-act="more-open">${icon('more')}<span class="sh">More</span>${navList().filter(x => x[0] !== 'hd' && !mobNav().includes(x[0])).some(x => n[x[0]]) ? '<span class="count">•</span>' : ''}</a>
@@ -529,9 +530,13 @@ function tabsKeep(was) {
 function draw() {
   const r = route();
   permCss();
-  if (r.name === 'kiosk' && canOpen('kiosk')) { sessionStorage.setItem('kiosk-lock', '1'); try { localStorage.setItem('kiosk-lock', '1'); } catch (e) {} qsClose(); $('#app').innerHTML = kiosk(r.args); return; }
+  if (r.name === 'kiosk' && canOpen('kiosk')) { sessionStorage.setItem('kiosk-lock', '1'); try { localStorage.setItem('kiosk-lock', '1'); } catch (e) {} qsClose(); $('#app').innerHTML = kiosk(); return; }
   if (r.name === 'tv' && canOpen('tv')) { sessionStorage.setItem('tv-lock', '1'); qsClose(); tvStart(); return; }
   tvStop();
+  if (r.name === 'hubs' && hubsFor().length > 1) return barePage(hubsPage());
+  if (r.name === 'member' && canOpen('member')) return barePage(memberPage());
+  // a link or a search result that lives in the admin hub takes them there, if they can use it
+  if (!inHub(r.name, hubNow()) && canOpen(r.name) && hubsFor().includes('admin')) hubSet('admin');
   const known = SCREENS[r.name] || ['kiosk', 'tv'].includes(r.name);
   const fn = !known ? SCREENS.today : canOpen(r.name) ? SCREENS[r.name] : () => head('No access', '') + `<div class="card"><p class="muted" style="margin:0">${NO_PERM}</p></div>`;
   let html; try { html = fn(...r.args); } catch (e) { console.error(e); html = `<div class="card">This screen hit a problem: ${esc(e.message)}</div>`; }
@@ -560,7 +565,7 @@ function nextOpen(day) { let d = nextDate(day); for (let i = 0; i < 20 && closed
 
 // ---------- My Day ----------
 SCREENS.today = () => {
-  if (isTeacher()) return teacherDay();
+  if (hubNow() === 'instructor') return teacherDay();
   const t = today(), d = dow(t), wk = addDays(t, 7);
   const shut = closedOn(t), todays = d < 6 && !shut ? S.classes.filter(c => c.active && c.day === d) : [];
   const studentsActive = S.students.filter(s => ['active', 'cancelling', 'hold'].includes(s.status)).length;
@@ -592,14 +597,15 @@ SCREENS.today = () => {
     [changesToApply, 'memberships', 'signed plan change' + (changesToApply === 1 ? '' : 's') + ' to apply', '#/memberships', 'memTab', 'changes'],
     [failed, 'messages', 'message' + (failed === 1 ? '' : 's') + ' failed to send', '#/messages', 'msgTab', 'failed'],
     [queued, 'messages', 'message' + (queued === 1 ? '' : 's') + ' ready to send', '#/messages', 'msgTab', 'queued'],
+    [may('roster.hours') ? teCheck().length : 0, 'clock', (teCheck().length === 1 ? 'clock-in' : 'clock-ins') + ' to check', '#/roster', 'rTab', 'hours'],
     [roMine() ? roWaiting().length : 0, 'roster', 'week' + (roWaiting().length === 1 ? '' : 's') + ' of the roster to review', '#/roster/' + (roWaiting()[0] || ''), '', ''],
     [dueTasks, 'check', 'to-do' + (dueTasks === 1 ? '' : 's') + ' due today', '#todo', '', '']
   ].filter(x => x[0] > 0 && (x[3] === '#todo' ? may('today.tasks:read') : canOpen(x[3].slice(2).split('/')[0])));
   const kpi = (n, label, href, k, v) => `<a class="kpi ${n ? '' : 'zero'}" href="${href}" ${k ? `data-act="go" data-k="${k}" data-v="${v}" data-h="${href}"` : ''}><b>${n}</b><span>${label}</span></a>`;
   return (shut ? `<div class="card" style="margin-bottom:12px;background:var(--star-soft, #fff6e0)"><b>The studio is closed today.</b> ${closedNote(shut)}. No classes, and the break doesn't count as anyone missing class.</div>` : '') + head(`${greet}, ${esc(S.me.name.split(' ')[0])}`, fmtLong(t), `<a class="btn" href="#/kiosk">${icon('kiosk')} Check-in kiosk</a><button class="btn pri" data-act="pass-new">${icon('plus')} Book a trial</button>`) +
-  `<section class="card need" style="margin-bottom:14px"><div class="sec-title"><h2>${need.length ? 'Needs you now' : 'All clear'}</h2>${need.length ? `<span class="muted small">${need.reduce((a, x) => a + x[0], 0)} things waiting</span>` : ''}</div>
+  shiftCard() + askCard() + `<section class="card need" style="margin-bottom:14px"><div class="sec-title"><h2>${need.length ? 'Needs you now' : 'All clear'}</h2>${need.length ? `<span class="muted small">${need.reduce((a, x) => a + x[0], 0)} things waiting</span>` : ''}</div>
     ${need.length ? `<div class="need-list">${need.map(([n, ic, l, h, k, v]) => `<a class="need-row" href="${h}" ${k ? `data-act="go" data-k="${k}" data-v="${v}" data-h="${h}"` : h === '#todo' ? 'data-act="go-todo"' : ''}><span class="ic">${icon(ic)}</span><b>${n}</b><span class="grow">${l}</span><span class="muted">›</span></a>`).join('')}</div>` : `<p class="muted" style="margin:0">Nothing is waiting on you. Replies, follow-ups and forms will show up here.</p>`}</section>
-  ${shiftCard()}${checkCard()}<div class="kpis">
+  ${checkCard()}<div class="kpis">
     ${kpi(studentsActive, 'students training', '#/families', 'famTab', 'current')}
     ${kpi(running.length, 'class passes running', '#/passes', 'passTab', 'running')}
     ${kpi(joined, 'joined from a pass this month', '#/passes', 'passTab', 'joined')}
@@ -1040,27 +1046,101 @@ SCREENS.settings = () => {
   return head('Settings', esc(S.studio.name)) + tabs + body;
 };
 
-// ---------- Check-in kiosk ----------
-function kiosk([cid]) {
-  const t = today(), d = dow(t), now = nowHM();
-  let cs = d < 6 && !closedOn(t) ? S.classes.filter(c => c.active && c.day === d) : [];
-  const soon = cs.filter(c => c.end_time.slice(0, 5) >= now && c.start_time.slice(0, 5) <= addMin(now, 90));
-  cs = soon.length ? soon : cs;
-  const c = cid && cls(cid);
-  const q = (UI.kq || '').toLowerCase().trim();
-  let list = [];
-  if (c) {
-    const rs = roster(c.id, t).map(r => r.s);
-    const others = q.length > 1 ? S.students.filter(s => s.status !== 'past' && !rs.includes(s) && sname(s).toLowerCase().includes(q)) : [];
-    list = rs.filter(s => !q || sname(s).toLowerCase().includes(q)).concat(others);
-  }
-  const here = new Set(S.attendance.filter(a => c && a.class_id === c.id && a.date === t && a.status !== 'absent').map(a => a.student_id));
-  return `<div class="kiosk"><div class="row between"><div><img src="img/logo.png" alt="Ascendance Academy" style="height:40px;background:#fff;border-radius:10px;padding:4px 8px"><h1 style="margin-top:14px">${c ? esc(c.name) + ' · ' + fmtT(c.start_time) : 'Welcome! Tap your class'}</h1><p class="muted">${c ? 'Tap your name to check in. Coming to a make-up? Search your name.' : fmtLong(t)}</p></div>
-    <div class="row">${c ? '<a class="btn" href="#/kiosk">All classes</a>' : ''}<button class="btn" data-act="kiosk-exit">${icon('kiosk')} Staff exit</button></div></div>
-    ${c ? `<input id="kq" data-input="kq" placeholder="Search your name" value="${esc(UI.kq || '')}" style="margin-top:18px;max-width:520px" aria-label="Search your name">
-      <div class="tiles">${list.map(s => `<button class="tile ${here.has(s.id) ? 'on' : ''}" data-act="checkin" data-s="${s.id}" data-c="${c.id}">${s.photo ? avS(s, 'big') : ''}${esc(s.first)} ${esc(s.last[0] || '')}.<small>${here.has(s.id) ? 'Checked in. Have fun!' : esc(yearLabel(s.school_year))}</small></button>`).join('') || '<p>No names match.</p>'}</div>`
-    : `<div class="tiles">${cs.map(x => `<a class="tile" style="text-decoration:none" href="#/kiosk/${x.id}">${esc(x.name)}<small>${fmtT(x.start_time)} · ${esc((S._age[x.age_group] || {}).name)}</small></a>`).join('') || '<p>No classes today.</p>'}</div>`}</div>`;
+// ---------- Check-in tablet ----------
+// Like AMA OS: type your name, then check in to your class, or (staff) clock in and out with your own PIN.
+// The database checks every PIN and does the clocking (clock_board and clock_tablet in 0087).
+const K = { view: 'idle', typed: '', board: null, at: 0 };
+const ckClean = () => ({ view: 'idle', typed: '', kid: null, all: false, staff: null, pin: '', err: '', busy: false, boss: false, mgr: null, pick: '', cover: null, why: '', how: '', step: '', start: '', until: '', msg: '', sub: '' });
+Object.assign(K, ckClean());
+let ckTimer = 0, ckLoading = null;
+const ckWait = sec => { clearTimeout(ckTimer); ckTimer = setTimeout(() => { if (route().name === 'kiosk') ckReset(); }, sec * 1000); };
+function ckReset(quiet) { clearTimeout(ckTimer); Object.assign(K, ckClean()); if (!quiet && route().name === 'kiosk') draw(); }
+const ckGo = o => { Object.assign(K, o); ckWait(K.view === 'done' ? 8 : K.view === 'staff' ? 120 : K.view === 'thanks' ? 15 : 60); draw(); };
+/** Staff, their shifts today and who can clock others in. Asked for again when it's a minute old. */
+function ckBoard(force) {
+  if (!ckLoading && (force || Date.now() - K.at > 6e4)) ckLoading = DB.rpc('clock_board', {}).then(r => { if (r && r.ok) K.board = r; }, e => console.error(e)).then(() => { ckLoading = null; K.at = Date.now(); if (['people', 'staff'].includes(K.view)) ckPaint(); });
+  return ckLoading;
 }
+const ckWords = (name, q) => { const n = String(name).toLowerCase().split(/[\s-]+/); return q.toLowerCase().trim().split(/\s+/).every(w => n.some(x => x.startsWith(w))); };
+const ckMe = () => ((K.board || {}).people || []).find(p => p.id === K.staff);
+const ckFirst = n => String(n || '').trim().split(' ')[0];
+const ckSpan = c => c.a ? tOf(c.a) + ' to ' + tOf(c.b) : '';
+const ckNow = () => { const t = today(); return dow(t) < 6 && !closedOn(t) ? S.classes.filter(c => c.active && c.day === dow(t)) : []; };
+const ckHere = (sid, cid) => S.attendance.some(a => a.student_id === sid && a.class_id === cid && a.date === today() && a.status !== 'absent');
+/** The classes a child is in today that haven't finished, or (all) any for their age. */
+const ckClasses = s => ckNow().filter(c => c.end_time.slice(0, 5) >= nowHM() && (roster(c.id, today()).some(r => r.s.id === s.id) || (K.all && eligible(s, c))));
+const ckName = s => `${esc(s.first)} ${esc((s.last || '')[0] || '')}.`;
+
+function kiosk() {
+  ckBoard(); const keys = ['idle', 'people'].includes(K.view);
+  return `<div class="kio"><header><img src="img/logo.png" alt="Ascendance Academy"><span>${fmtLong(today())}</span><button class="btn" data-act="ck-staff">Staff</button></header>
+    <main>${keys ? `<input id="kname" data-input="kname" inputmode="none" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="40" placeholder="Type your name" aria-label="Type your name" value="${esc(K.typed)}">` : ''}<div id="ckc">${ckBody()}</div></main>
+    ${keys ? `<div class="ck-kb">${['qwertyuiop', 'asdfghjkl', 'zxcvbnm'].map((r, i) => `<div>${[...r].map(k => `<button data-act="ck-key" data-k="${k}">${k.toUpperCase()}</button>`).join('')}${i === 2 ? '<button class="w" data-act="ck-key" data-k="del" aria-label="Delete">⌫</button>' : ''}</div>`).join('')}<div><button class="sp" data-act="ck-key" data-k=" ">Space</button><button class="w" data-act="ck-key" data-k="clear">Clear</button></div></div>` : ''}</div>`;
+}
+/** Only the part under the name box, so typing never loses its place. */
+function ckPaint() { const el = $('#ckc'); if (el) el.innerHTML = ckBody(); }
+function ckTyped() { const v = K.typed.replace(/\s/g, '').length > 1 ? 'people' : 'idle'; K.view = v; if (v === 'people') ckBoard(); ckPaint(); ckWait(45); }
+function ckBody() {
+  if (K.view === 'idle') return `<p class="ck-none">${closedOn(today()) ? 'The studio is closed today.' : 'Students check in to class. Staff clock in and out.'}</p>`;
+  if (K.view === 'people') {
+    const staff = ckFirst(K.typed).length > 2 ? ((K.board || {}).people || []).filter(p => ckWords(p.name, K.typed)).slice(0, 4) : [], ks = S.students.filter(s => s.status !== 'past' && ckWords(sname(s), K.typed)).sort((a, b) => sname(a).localeCompare(sname(b))).slice(0, 12);
+    return staff.map(p => `<button class="ck-row" data-act="ck-clock" data-id="${p.id}"><span class="av">${icon('clock')}</span><span class="grow"><b>${esc(p.name)} <em>Staff</em></b><small>${esc(p.can === 'out' ? 'Clocked in' + (p.since ? ' since ' + tOf(p.since) : '') + (p.asked ? ', waiting for a manager' : '') : p.rostered ? 'Your shift: ' + ckSpan(p) : 'No shift now')}</small></span><span class="btn ${p.can === 'out' ? '' : 'pri'}">Clock ${p.can}</span></button>`).join('') +
+      ks.map(s => `<button class="ck-row" data-act="ck-pick" data-id="${s.id}">${avS(s)}<span class="grow"><b>${ckName(s)}</b><small>${esc(yearLabel(s.school_year))}</small></span></button>`).join('') || `<p class="ck-none">${ckLoading && !K.board ? 'Looking…' : 'We couldn\'t find that name. Check the spelling, or ask a teacher.'}</p>`;
+  }
+  if (K.view === 'kid' || K.view === 'thanks') {
+    const s = S._students[K.kid], L = ckClasses(s), left = L.some(x => !ckHere(s.id, x.id));
+    return `${K.view === 'thanks' ? `<div class="ck-big"><h1>Thank you, ${esc(s.first)}</h1><p>${esc(K.msg)}</p></div>${left ? '<h2>Staying for another class?</h2>' : ''}` : `<h1>Hi ${esc(s.first)}</h1>`}${K.view === 'thanks' && !left ? '' : L.map(x => `<div class="ck-row"><span class="grow"><b>${esc(x.name)}</b><small>${fmtT(x.start_time)} to ${fmtT(x.end_time)}</small></span>${ckHere(s.id, x.id) ? chip('Checked in', 'ok') : `<button class="btn pri" data-act="ck-in" data-c="${x.id}">Check in</button>`}</div>`).join('') || `<p class="ck-none">You're not booked in to a class that's still to come today.</p>`}
+      <div class="row ck-foot">${K.view === 'kid' && !K.all ? '<button class="btn" data-act="ck-more">I\'m here for a different class</button>' : ''}<button class="btn" data-act="ck-home">${K.view === 'thanks' ? 'I\'m done' : 'Not me'}</button></div>`;
+  }
+  if (K.view === 'done' || K.view === 'stop') return `<div class="ck-big ${K.view}"><h1>${esc(K.msg)}</h1><p>${esc(K.sub)}</p><button class="btn" data-act="ck-home">OK</button></div>`;
+  if (K.view === 'gate') return `<div class="ck-pad"><h1>Staff</h1><p>Enter the tablet's staff PIN.</p>${ckPad()}</div>`;
+  if (K.view === 'staff') {
+    const P = (K.board || {}).people || [], now = P.filter(p => p.can === 'out' || p.rostered), row = p => `<div class="ck-row"><span class="grow"><b>${esc(p.name)}</b><small>${p.can === 'out' ? 'Clocked in' + (p.since ? ' since ' + tOf(p.since) : '') : p.rostered ? ckSpan(p) : 'No shift now'}</small></span><button class="btn ${p.can === 'out' ? '' : 'pri'}" data-act="ck-clock" data-id="${p.id}" data-boss="1">${p.can === 'out' ? 'Clock out' : 'Clock in'}</button></div>`;
+    return `<div class="row between"><h1>Staff</h1><div class="row"><button class="btn" data-act="ck-home">Back to check-in</button><button class="btn" data-act="kiosk-exit">Leave the tablet screen</button></div></div>${K.board ? `<h2>Clock staff in or out</h2><p class="muted">A manager enters their own PIN. Every change is kept with their name.</p>${now.map(row).join('') || '<p class="ck-none">Nobody is on the roster now.</p>'}<details><summary>Someone else</summary>${P.filter(p => !now.includes(p)).map(row).join('')}</details>` : '<p class="ck-none">Loading…</p>'}`;
+  }
+  return ckClock();
+}
+const ckPad = () => `<div class="ck-dots" aria-label="${K.pin.length} digits entered">${Array.from({ length: Math.max(4, K.pin.length) }, (_, i) => `<i class="${i < K.pin.length ? 'f' : ''}"></i>`).join('')}</div><p class="err-t" role="alert">${esc(K.err)}</p><div class="ck-nums">${['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'].map(k => `<button data-act="ck-pad" data-k="${k}" ${K.busy ? 'disabled' : ''} class="${k === 'ok' ? 'pri' : ''}" ${k === 'del' ? 'aria-label="Delete"' : ''}>${k === 'del' ? '⌫' : k === 'ok' ? 'OK' : k}</button>`).join('')}</div><button class="btn" data-act="ck-home">Cancel</button>`;
+/** The clock steps, in AMA OS's order: which shift or what happened, then who is doing it, then the PIN, then (a manager) the times. */
+function ckClock() {
+  const p = ckMe(); if (!p) return '<p class="ck-none">Loading…</p>';
+  const me = esc(ckFirst(p.name)), here = ckOn(p), cover = ((K.board || {}).cover || []).filter(x => x.staff !== p.id), pick = (k, v, b, small) => `<button class="ck-row" data-act="ck-set" data-k="${k}" data-v="${esc(v)}"><span class="grow"><b>${b}</b><small>${small}</small></span></button>`, box = (h, sub, body) => `<div class="ck-pad"><h1>${h}</h1><p>${sub}</p>${body}</div>`, cancel = '<button class="btn" data-act="ck-home">Cancel</button>';
+  if (p.can === 'in' && K.pick === 'cover' && !K.cover) return box(`Who are you covering, ${me}?`, cover.length ? 'People on today who haven\'t clocked in.' : 'Everyone on today has already clocked in.', cover.map(x => pick('cover', x.shift, esc(x.name), esc(ckSpan(x) + (x.note ? ', ' + x.note : '')))).join('') + cancel);
+  if (p.can === 'in' && !here && !K.pick) return box(`Clock in, ${me}?`, p.rostered ? `Your shift isn't until ${tOf(p.a)}. What are you here for now?` : 'You don\'t have a shift on the roster now. What are you here for?', pick('pick', 'cover', 'I\'m covering someone', 'Pick who. Their shift becomes yours.') + pick('pick', 'extra', 'This is an extra shift', 'A manager needs to approve it.') + cancel);
+  if (K.pick === 'extra' && !K.how && !K.boss && p.pin) return box('A manager needs to approve it', 'Is a manager here with you?', pick('how', 'pin', 'Yes, they\'ll enter their PIN', 'You\'re clocked in straight away.') + pick('how', 'send', 'No, send it to a manager', 'They get an alert and approve it in the hub.') + cancel);
+  if (p.can === 'out' && p.over && !K.why) return box(`Clock out, ${me}?`, `Your shift finished at ${tOf(p.b)}, ${shDur(p.over * 6e4)} ago. What happened?`, pick('why', 'forgot', 'I forgot to clock out', `You finished at ${tOf(p.b)}. Your own PIN.`) + pick('why', 'extended', 'My hours were extended', 'You finish now. A manager enters their PIN.') + cancel);
+  const send = ckAsk(p), boss = ckBoss(p), mgrs = (K.board || {}).managers || [], x = K.cover && cover.find(y => y.shift === K.cover);
+  if (K.step === 'time') {
+    const q = 9e5, now = Date.now(), o = (v, l) => `<option value="${v}">${l}</option>`, back = Array.from({ length: 24 }, (_, i) => Math.floor(now / q) * q - i * q).filter(v => v < now - 6e4 && iso(new Date(v)) === today()), on = Array.from({ length: 48 }, (_, i) => Math.ceil((now + q) / q) * q + i * q).filter(v => iso(new Date(v)) === today());
+    const until = `<label class="f">Finishes<select id="ckUntil">${o('', 'Not sure yet')}${on.map(v => o(new Date(v).toISOString(), tOf(v))).join('')}</select></label>`;
+    if (send) return box(`When do you finish, ${me}?`, 'Your time starts now. A manager gets an alert and approves it in the hub.', `${until}<p class="err-t" role="alert">${esc(K.err)}</p><button class="btn pri" data-act="ck-send" ${K.busy ? 'disabled' : ''}>Send to a manager</button>${cancel}`);
+    return box(`Clock in ${esc(p.name)}`, `When did ${me} start${here ? '' : ', and when do they finish'}?`, `<label class="f">Started<select id="ckStart">${o('', 'Now')}${p.late ? o(p.a, 'When the shift started, ' + tOf(p.a)) : ''}${back.map(v => o(new Date(v).toISOString(), tOf(v))).join('')}</select></label>${here ? '' : until}<p class="err-t" role="alert">${esc(K.err)}</p><button class="btn pri" data-act="ck-send" ${K.busy ? 'disabled' : ''}>Clock in</button>${cancel}`);
+  }
+  const what = x ? `Covering ${esc(x.name)}, ${ckSpan(x)}.` : p.can === 'out' ? (K.why === 'forgot' ? `You finished at ${tOf(p.b)}.` : K.why === 'extended' ? 'The shift is extended to now.' : p.since ? `Clocked in at ${tOf(p.since)}.` : '') : here ? `Shift: ${ckSpan(p)}.` : 'Extra shift.';
+  if (boss) return box(`Clock ${p.can} ${esc(p.name)}?`, `${what} ${p.pin ? '' : me + ' doesn\'t have a PIN. '}${mgrs.length ? K.mgr ? 'Manager, enter your own PIN, then OK.' : 'Manager, pick your name.' : 'No manager has a PIN yet. An owner can set one in Settings, Staff access.'}`, `<div class="row ck-chips">${mgrs.map(m => `<button class="btn ${m.id === K.mgr ? 'pri' : ''}" data-act="ck-set" data-k="mgr" data-v="${m.id}" aria-pressed="${m.id === K.mgr}">${esc(m.name)}</button>`).join('')}</div>${K.mgr ? ckPad() : cancel}`);
+  return box(`Clock ${p.can}, ${me}?`, `${what} Enter your own PIN, then OK.`, ckPad() + (p.can === 'in' && here && !x && cover.length ? '<button class="btn" data-act="ck-set" data-k="pick" data-v="cover">I\'m covering someone instead</button>' : '') + (mgrs.length && !send ? '<button class="btn" data-act="ck-set" data-k="boss" data-v="1">I\'m a manager, clocking them ' + p.can + '</button>' : ''));
+}
+/** A shift to clock in to now, not one that's hours away. */
+const ckOn = p => p.rostered && !p.early;
+const ckAsk = p => p.can === 'in' && K.pick === 'extra' && K.how === 'send' && !K.boss && p.pin;
+const ckBoss = p => !ckAsk(p) && (K.boss || !p.pin || K.pick === 'extra' || K.why === 'extended');
+async function ckSend() {
+  const p = ckMe(); if (!p || K.busy) return;
+  const boss = ckBoss(p), ask = ckAsk(p), check = (boss || ask) && p.can === 'in' && !K.cover && K.step !== 'time', val = id => ($(id) || {}).value || null;
+  if (boss && !K.mgr) return ckGo({ err: 'Pick your name first.' });
+  const body = { staff: p.id, op: p.can, pin: K.pin, why: K.why || null, cover: K.cover, mgr: boss ? K.mgr : null, ask, check, start: val('#ckStart'), until: val('#ckUntil') };
+  ckGo({ busy: true, err: check ? 'Checking…' : ask ? 'Sending…' : p.can === 'in' ? 'Clocking in…' : 'Clocking out…' });
+  let r; try { r = await DB.rpc('clock_tablet', { p: body }); } catch (e) { console.error(e); r = { net: true }; }
+  if (K.staff !== p.id) return; // they walked away and the screen went back to the start
+  if (r.net) return ckGo({ busy: false, err: 'That didn\'t go through. Check the internet and try again.' });
+  if (r.pin) return ckGo({ busy: false, err: r.pin, pin: '', step: '' });
+  if (r.ok && check) return ckGo({ busy: false, err: '', step: 'time' });
+  if (!r.ok && K.step === 'time') return ckGo({ busy: false, err: r.error });
+  ckBoard(true); ckGo({ ...ckClean(), view: r.ok ? 'done' : 'stop', msg: r.ok ? (r.asked ? 'Sent to a manager' : p.can === 'in' ? 'Clocked in' : 'Clocked out') : p.can === 'in' ? 'Not clocked in' : 'Not clocked out', sub: r.msg || r.error || '' });
+}
+const ckGate = () => { const pin = String(S.studio.kiosk_pin || '').trim(); if (K.pin === pin) { ckBoard(true); ckGo({ ...ckClean(), view: 'staff' }); } else ckGo({ pin: '', err: 'That PIN isn\'t right.' }); };
+const ckDigit = k => { if (K.busy) return; if (k === 'ok') { if (K.pin.length > 3) K.view === 'gate' ? ckGate() : ckSend(); return; } ckGo({ err: '', pin: k === 'del' ? K.pin.slice(0, -1) : (K.pin + k).slice(0, 8) }); };
+document.addEventListener('keydown', e => { if (route().name !== 'kiosk' || !$('.ck-nums')) return; const k = /^\d$/.test(e.key) ? e.key : { Backspace: 'del', Enter: 'ok' }[e.key]; if (k && !(k === 'ok' && e.target.closest('button'))) { e.preventDefault(); ckDigit(k); } });
 function addMin(hm, n) { const [h, m] = hm.split(':').map(Number); const x = Math.min(23 * 60 + 59, h * 60 + m + n); return p2(Math.floor(x / 60)) + ':' + p2(x % 60); }
 
 // ---------- writes ----------
@@ -1105,7 +1185,7 @@ const ACT = {
   close: () => closeModal('x'),
   'kept-open': () => keptOpen(),
   'nav-back': () => { if (TRAIL.i > 0) history.back(); else swapTo(parentOf(route())); },
-  signout: async () => { await DB.auth.out(); location.reload(); },
+  signout: async () => { hubSet(''); await DB.auth.out(); location.reload(); },
   'demo-reset': async () => { DB.reset(); await load(); await sweep(); draw(); toast('Demo reset'); },
   'tt-age': d => { UI.ttAge = d.v; draw(); }, 'tt-disc': d => { UI.ttDisc = d.v; draw(); },
   // tabs on a family: shown and hidden in place, so a half-written note stays
@@ -1124,12 +1204,6 @@ const ACT = {
     modal('Add a student to this class', `<input id="rollq" data-input="rollq" placeholder="Type a name" aria-label="Student name"><div id="rollres" class="list" style="margin-top:8px"></div>`);
   },
   'roll-pick': d => guard(async () => { const s = S._students[d.s]; await markAttendance(d.s, UI.rollAdd.cid, UI.rollAdd.date, 'present', s.status === 'trial' ? 'pass' : 'makeup'); closeModal(); await refresh(['attendance', 'makeups']); }, 'Added'),
-  checkin: d => guard(async () => {
-    const s = S._students[d.s]; const reg = roster(d.c, today()).find(r => r.s.id === s.id);
-    const ex = S.attendance.find(a => a.student_id === s.id && a.class_id === d.c && a.date === today() && a.status !== 'absent');
-    if (!ex) await markAttendance(s.id, d.c, today(), 'present', reg ? reg.kind : (s.status === 'trial' ? 'pass' : 'makeup'));
-    UI.kq = ''; await load(['attendance', 'makeups']); draw(); toast(`Welcome, ${s.first}!`);
-  }),
   'copy-link': d => { navigator.clipboard.writeText(signUrl(d.token)).then(() => toast('Link copied'), () => prompt('Copy this link', signUrl(d.token))); },
   'task-new': d => modal('Add a to-do', `<form class="form" data-form="task" data-f="${d.f || ''}">${field('What needs doing', inp('title', '', 'text', 'required'), 'full')}${field('Due', inp('due', today(), 'date'))}${field('For', `<select name="assigned_to">${opt('', 'Anyone')}${S.staff.filter(s => s.active).map(s => opt(s.id, s.name)).join('')}</select>`)}<div class="full"><button class="btn pri">Add</button></div></form>`),
   'task-done': (d, el) => guard(async () => { await DB.update('tasks', d.id, { done: el.checked, done_at: el.checked ? new Date().toISOString() : null }); await refresh(['tasks']); }),
@@ -1503,7 +1577,8 @@ document.addEventListener('input', e => {
   if (!k) return;
   if (k === 'famQ') { UI.famQ = el.value; draw(); }
   if (k === 'lnQ') { UI.lnQ = el.value; draw(); }
-  if (k === 'kq') { UI.kq = el.value; draw(); }
+  if (k === 'kname') { K.typed = el.value; ckTyped(); }
+  if (k === 'hubQ') { UI.hubQ = el.value; draw(); }
   if (k === 'rollq') $('#rollres').innerHTML = pickList(el.value, 'roll-pick');
   if (k === 'pickq') $('#pickres').innerHTML = pickList(el.value, 'pick-go');
 });
@@ -2080,13 +2155,29 @@ document.addEventListener('keydown', e => {
   if (e.key === '/' && !typing && !$('#modal') && !$('#qs') && route().name !== 'inbox' && route().name !== 'kiosk') { e.preventDefault(); qsOpen(); }
 });
 
+Object.assign(ACT, {
+  'ck-key': d => { K.typed = d.k === 'clear' ? '' : d.k === 'del' ? K.typed.slice(0, -1) : (K.typed + d.k).replace(/^\s+/, '').slice(0, 40); const i = $('#kname'); if (i) i.value = K.typed; ckTyped(); },
+  'ck-home': () => ckReset(),
+  'ck-pick': d => ckGo({ view: 'kid', kid: d.id, all: false }),
+  'ck-more': () => ckGo({ all: true }),
+  'ck-in': (d, b) => { b.disabled = true; guard(async () => {
+    const s = S._students[K.kid], c = cls(d.c), reg = roster(c.id, today()).find(r => r.s.id === s.id);
+    if (!ckHere(s.id, c.id)) await markAttendance(s.id, c.id, today(), 'present', reg ? reg.kind : s.status === 'trial' ? 'pass' : 'makeup');
+    await load(['attendance', 'makeups']); ckGo({ view: 'thanks', msg: `You're checked in to ${c.name}, ${fmtT(c.start_time)}.` }); }); },
+  'ck-clock': d => ckGo({ ...ckClean(), view: 'clock', staff: d.id, boss: !!d.boss, pick: d.boss && !ckOn(K.board.people.find(p => p.id === d.id) || {}) ? 'extra' : '' }),
+  'ck-set': d => ckGo({ [d.k]: d.v, pin: '', err: '' }),
+  'ck-pad': d => ckDigit(d.k),
+  'ck-send': () => ckSend(),
+  'ck-staff': () => { const set = String(S.studio.kiosk_pin || '').trim(); if (!set) ckBoard(true); ckGo({ ...ckClean(), view: set ? 'gate' : 'staff' }); }
+});
+
 // ---------- kiosk lock: children can't leave the check-in screen ----------
 // (the lock itself is in onScreen and navStart: back stays here, and the installed app opens here again until staff leave with the PIN)
 Object.assign(ACT, {
   'kiosk-exit': () => {
     const pin = String(S.studio.kiosk_pin || '').trim();
-    if (pin) { const v = prompt('Staff PIN to leave check-in'); if (v === null) return; if (v.trim() !== pin) { toast('Wrong PIN'); return; } }
-    else if (!confirm('Leave the check-in screen? (Set a staff PIN in Settings → Studio so children can\'t.)')) return;
+    if (pin && K.view !== 'staff') { const v = prompt('Staff PIN to leave check-in'); if (v === null) return; if (v.trim() !== pin) { toast('Wrong PIN'); return; } }
+    else if (!pin && !confirm('Leave the check-in screen? (Set a staff PIN in Settings → Studio so children can\'t.)')) return;
     sessionStorage.removeItem('kiosk-lock'); try { localStorage.removeItem('kiosk-lock'); } catch (e) {} swapTo('#/today');
   }
 });
@@ -2366,11 +2457,11 @@ let starting = false;
 async function start() {
   if (starting) return; starting = true;
   try {
-    const sess = await DB.auth.session(); if (!sess) return authScreen();
+    const sess = await DB.auth.session(); if (!sess) { hubSet(''); return authScreen(); }
     S.me = await DB.rpc('link_me', { p_name: null });
     if (!S.me || !S.me.id) return authScreen(`${esc(sess.user.email)} is not on the staff list yet. Ask the owner to add you in Settings → Staff access. <button class="btn sm" onclick="DB.auth.out().then(()=>location.reload())">Sign out</button>`);
     if (S.me.active === false) { S.me = null; return authScreen('Your sign-in is switched off. Ask an owner to turn it back on. <button class="btn sm" onclick="DB.auth.out().then(()=>location.reload())">Sign out</button>'); }
-    await load(); navStart(); draw(); window.scrollTo(0, TRAIL.y[TRAIL.i] || 0); sweep().then(() => { UI.keepScroll = true; draw(); });
+    await load(); hubStart(); navStart(); draw(); window.scrollTo(0, TRAIL.y[TRAIL.i] || 0); sweep().then(() => { UI.keepScroll = true; draw(); });
     setInterval(() => sweep().then(() => { if (!$('#modal') && !(UI.hf && !UI.hf.done) && !UI.hlOpen && !location.hash.startsWith('#/kiosk')) { UI.keepScroll = true; draw(); } }), 5 * 60 * 1000);
   } catch (e) { console.error(e); authScreen(!navigator.onLine || /failed to fetch|network/i.test(e.message) ? 'You\'re offline. The hub needs the internet to load classes and families. <button class="btn sm" onclick="location.reload()">Try again</button>' : 'Could not load: ' + esc(e.message)); }
   finally { if (!S.me || !S.me.id) starting = false; }
@@ -2509,15 +2600,61 @@ FORMS['wl-add'] = async (f, v) => {
 };
 document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.input === 'wlq') { $('#wlSid').value = ''; const q = e.target.value.toLowerCase().trim(); $('#wlres').innerHTML = q.length < 2 ? '' : S.students.filter(s => s.status !== 'past' && sname(s).toLowerCase().includes(q)).slice(0, 6).map(s => `<button type="button" class="item btn" style="justify-content:flex-start" data-act="wl-pick" data-s="${s.id}"><b>${esc(sname(s))}</b>&nbsp;<span class="muted small">${esc(yearLabel(s.school_year))} · ${esc(fname(fam(s.family_id)))}</span></button>`).join(''); } });
 
-// ---------- teacher mode ----------
-const isTeacher = () => S.me && S.me.role === 'teacher';
+// ---------- The hubs (30 Dec 2026): staff choose admin, instructor or member when they open the hub, and can switch any time ----------
+// There is no separate setting: which hubs someone gets comes from what Settings → Staff access already lets them open.
+// A new screen for teachers must be named in INSTRUCTOR. Every other screen is in the admin hub only.
+const INSTRUCTOR = ['today', 'timetable', 'class', 'progress', 'learn', 'grading', 'families', 'family', 'events', 'build', 'eventpack', 'incidents', 'roster', 'kiosk', 'tv'];
+const HUBS = { admin: ['Admin hub', 'Families, bookings, memberships, messages and settings', 'dashboard'], instructor: ['Instructor hub', 'Your classes, rolls, skills and lessons', 'learn'], member: ['Member hub', 'What families see in their own app', 'families'] };
+const inHub = (k, h) => h === 'admin' || !NAV.some(x => x[0] === k) || INSTRUCTOR.includes(k);
+function hubsFor() {
+  const out = [];
+  if (NAV.some(([k]) => k !== 'hd' && !INSTRUCTOR.includes(k) && canOpen(k))) out.push('admin');
+  if (S.me.role === 'teacher' || may('learn.lessons:read|timetable.roll:read|progress.stars:read')) out.push('instructor');
+  if (!out.length) out.push('admin'); // everything switched off: just My Day
+  if (canOpen('member')) out.push('member');
+  return out;
+}
+// kept for this tab until it's closed, so a refresh doesn't ask again but opening the hub does
+const hubSaved = () => { try { return sessionStorage.getItem('hub'); } catch (e) { return UI.hub; } };
+const hubSet = h => { UI.hub = h; try { if (h) sessionStorage.setItem('hub', h); else sessionStorage.removeItem('hub'); } catch (e) {} };
+/** The staff hub on screen, 'admin' or 'instructor'. Checked against their permissions each time, so a choice they've lost doesn't stick. */
+const hubNow = () => { const h = hubSaved(), l = hubsFor(); return h !== 'member' && l.includes(h) ? h : l[0]; };
+/** Opening the hub asks which one. A link to a certain screen goes straight there. */
+function hubStart() {
+  if (hubSaved()) return;
+  if (['', '#', '#/', '#/today'].includes(location.hash) && !locked() && hubsFor().length > 1) history.replaceState(history.state, '', '#/hubs'); else hubSet(hubNow());
+}
+function barePage(html) { const id = (document.activeElement || {}).id; $('#app').innerHTML = html; UI.keepScroll = false; Back.sync(); const el = id && document.getElementById(id); if (el) { el.focus(); if (el.value) el.setSelectionRange(el.value.length, el.value.length); } }
+const hubSwitch = () => hubsFor().length > 1 ? `<a class="hub-sw" href="#/hubs" aria-label="${HUBS[hubNow()][0]}. Switch hub"><span>${HUBS[hubNow()][0].replace(' hub', '<i> hub</i>')}</span>${icon('swap')}</a>` : '';
+function hubsPage() {
+  return `<main class="hubs" id="main"><img class="hubs-logo" src="img/logo.png" alt="Ascendance Academy"><h1>Hi ${esc(S.me.name.split(' ')[0])}, where to?</h1>
+    <nav class="hubs-list" aria-label="Choose a hub">${hubsFor().map(h => `<a class="hubs-go" href="${h === 'member' ? '#/member' : '#/today'}" data-act="${h === 'member' ? 'hub-member' : 'hub-go'}" data-h="${h}"><span class="ic">${icon(HUBS[h][2])}</span><span><b>${HUBS[h][0]}</b><small>${HUBS[h][1]}</small></span>${icon('chev')}</a>`).join('')}</nav>
+    ${DB.demo ? '' : '<button class="btn" data-act="signout">Sign out</button>'}</main>`;
+}
+// The member hub is each family's own app, so staff open their own family's, or look someone up
+const hubMine = f => { const me = m9(S.me.mobile), em = (S.me.email || '').trim().toLowerCase(); return (me.length === 9 && [f.mobile, f.mobile2].some(x => m9(x) === me)) || (!!em && (f.email || '').trim().toLowerCase() === em); };
+function memberPage() {
+  const all = S.families.filter(f => f.portal_token && f.status !== 'past'), mine = all.filter(hubMine), w = (UI.hubQ || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const found = w.length ? all.filter(f => { const t = (fname(f) + ' ' + kids(f.id).map(sname).join(' ')).toLowerCase(); return w.every(x => t.includes(x)); }) : [];
+  const row = (f, own) => `<a class="hubs-go" href="${esc(pageUrl('me', f.portal_token))}&staff=${own ? 'own' : '1'}"><span><b>${own ? 'Your family' : esc(fname(f))}</b><small>${esc(listNames(kids(f.id).map(s => s.first)) || 'No children yet')}</small></span>${icon('chev')}</a>`;
+  return `<main class="hubs" id="main"><a class="btn hubs-back" href="#/hubs">‹ All hubs</a><h1>Member hub</h1><p class="muted">Open a family's app the way they see it. It's the real one, so anything you book or change in there counts.</p>
+    <nav class="hubs-list" aria-label="Families">${mine.map(f => row(f, true)).join('')}</nav>
+    <label class="f">Find a family<input id="hubQ" type="search" data-input="hubQ" autocomplete="off" placeholder="Parent or child's name" value="${esc(UI.hubQ || '')}"></label>
+    <nav class="hubs-list" aria-label="Families found">${found.slice(0, 12).map(f => row(f)).join('')}</nav>${w.length ? `<p class="muted small" role="status">${!found.length ? 'No family with that name.' : found.length > 12 ? `Showing 12 of ${found.length}. Keep typing to narrow it down.` : ''}</p>` : ''}</main>`;
+}
+SCREENS.member = memberPage;
+Object.assign(ACT, {
+  'hub-go': (d, b, e) => { e.preventDefault(); hubSet(d.h); swapTo('#/today'); },
+  'hub-member': (d, b, e) => { e.preventDefault(); if (!hubSaved()) hubSet(hubNow()); goTo('#/member'); }
+});
+// ---------- the side menu, and the instructor hub's My Day ----------
 function navList() {
-  const ok = canOpen;
+  const h = hubNow(), ok = k => canOpen(k) && inHub(k, h);
   const out = [];
   NAV.forEach(x => { if (x[0] === 'hd') out.push(x); else if (ok(x[0])) out.push(x); });
   return out.filter((x, i) => x[0] !== 'hd' || (out[i + 1] && out[i + 1][0] !== 'hd'));
 }
-const mobNav = () => (isTeacher() ? ['today', 'timetable', 'progress', 'incidents'] : MOBILE_NAV).filter(canOpen);
+const mobNav = () => (hubNow() === 'instructor' ? ['today', 'timetable', 'progress', 'learn'] : MOBILE_NAV).filter(canOpen);
 // Who takes a class comes from the published roster (shifts.class_ids, 0072): the person rostered that day, so covers and swaps show by
 // themselves. A week with no classes rostered yet uses the usual teacher set on the class. (Other statuses, and waiting changes, are not shown to staff.)
 const clsShifts = (from, to) => (S.shifts || []).filter(x => x.date >= from && x.date <= to && (x.status || 'published') === 'published' && !x.replaces && (x.class_ids || []).length);
@@ -2545,7 +2682,7 @@ function teacherDay() {
   const week = my.days.map(x => [x, my.on(x)]).filter(x => x[1].length);
   const bdays = S.students.filter(s => s.dob && s.status !== 'past' && [0, 1, 2, 3, 4, 5, 6].some(i => addDays(t, i).slice(5) === s.dob.slice(5)) && (!mineAll.length || activeEnrol(s.id).some(e => mineAll.some(c => c.id === e.class_id))));
   return head(`${greet}, ${esc(S.me.name.split(' ')[0])}`, fmtLong(t), `<a class="btn" href="#/kiosk">${icon('kiosk')} Check-in kiosk</a><button class="btn pri" data-act="inc-new">${icon('incidents')} Report an incident</button>`) +
-    shiftCard() +
+    shiftCard() + askCard() +
     `<div class="grid two" style="align-items:start"><div class="stack"><section class="card"><h2>${my.by ? 'Your classes today' : 'Today\'s classes'}</h2>${todays.length ? `<div class="list">${todays.map(clsCard).join('')}</div>` : `<p class="empty">${d < 6 ? 'No classes for you today.' : 'No classes today. The studio runs Monday to Saturday.'}</p>`}
       ${my.by ? '' : `<p class="muted small">${my.rostered ? 'You aren\'t rostered on a class this week, so this shows them all.' : 'The roster for this week isn\'t out yet, so this shows every class.'}</p>`}</section>${checkCard()}${gdCard()}</div>
     <div class="stack">${week.length ? `<section class="card"><h2>${d === 6 ? 'Your week ahead' : 'Your week'}</h2><div class="list">${week.map(([x, cs]) => `<div class="td-day${x === t ? ' on' : ''}"><b>${DAYS[dow(x)]}</b><div>${cs.map(c => `<a href="#/class/${c.id}/${x}"><span>${fmtT(c.start_time)}</span> ${esc(c.name)}</a>`).join('')}</div></div>`).join('')}</div></section>` : ''}
@@ -2645,12 +2782,89 @@ const shiftHrs = x => Math.max(0, mins(x.end_time) - mins(x.start_time) - (x.bre
 const entryHrs = x => x.clock_out ? Math.max(0, Date.parse(x.clock_out) - Date.parse(x.clock_in)) / 36e5 : 0;
 const hrs = n => (Math.round(n * 4) / 4).toString().replace(/\.0$/, '') + 'h';
 const tOf = ts => fmtT(new Date(ts).toTimeString().slice(0, 5));
-const myOpen = () => (S.time_entries || []).filter(x => x.staff_id === S.me.id && !x.clock_out).sort((a, b) => b.clock_in.localeCompare(a.clock_in))[0];
+const teDay = x => iso(new Date(x.clock_in)); // the studio's day, not the UTC one
+const teOpen = x => !x.clock_out && Date.now() - Date.parse(x.clock_in) < 16 * 36e5; // longer than that and they forgot: clock_of() in 0087 says the same
+const teCheck = () => (S.time_entries || []).filter(x => (x.flag === 'over' && x.clock_out) || (!x.clock_out && !teOpen(x)));
+const pubShift = x => !x.status || x.status === 'published'; // a roster still being written isn't anyone's shift yet
+const teCounts = x => !['asked', 'declined'].includes(x.flag); // an extra shift only counts once a manager approves it
+const shAt = (x, k) => new Date(`${x.date}T${x[k].slice(0, 5)}`).getTime();
+const shDur = ms => { const m = Math.max(0, Math.round(ms / 6e4)), h = Math.floor(m / 60); return h ? h + 'h' + (m % 60 ? ' ' + m % 60 + 'm' : '') : m + ' min'; };
+const myOpen = () => (S.time_entries || []).filter(x => x.staff_id === S.me.id && teOpen(x)).sort((a, b) => b.clock_in.localeCompare(a.clock_in))[0];
+const myShifts = () => (S.shifts || []).filter(x => x.staff_id === S.me.id && pubShift(x)).sort((a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time));
+/** The clock-in for a shift: the one linked to it, or (from before they were linked) one around that time. */
+const entryFor = x => (S.time_entries || []).filter(e => e.staff_id === x.staff_id && (e.shift_id ? e.shift_id === x.id : !e.flag && !e.by && teDay(e) === x.date && Date.parse(e.clock_in) >= shAt(x, 'start_time') - 3 * 36e5 && Date.parse(e.clock_in) <= shAt(x, 'end_time'))).sort((a, b) => b.clock_in.localeCompare(a.clock_in))[0];
+// who is on with you, and whether they're in: from clock_day() in the database, every 3 minutes while My Day is open
+const CD = { at: 0, busy: false, team: {}, asks: [], extras: [], ends: {} };
+async function clockDay(force) {
+  if (CD.busy || (!force && Date.now() - CD.at < 18e4)) return; CD.busy = true;
+  try { const r = await DB.rpc('clock_day', {}); CD.team = Object.fromEntries(((r || {}).team || []).map(x => [x.shift, x])); CD.asks = (r || {}).asks || []; CD.extras = (r || {}).extras || []; } catch (e) { console.error(e); }
+  CD.busy = false; CD.at = Date.now(); shiftPaint();
+}
+function shiftPaint() { const el = $('#shiftCard'); if (el && S.me) el.outerHTML = shiftCard(); const a = $('#askCard'); if (a && !a.contains(document.activeElement && document.activeElement.closest('select'))) a.outerHTML = askCard(); }
+setInterval(() => { if (document.visibilityState === 'visible' && $('#shiftCard')) { shiftPaint(); clockDay(); } }, 6e4);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && $('#shiftCard')) clockDay(true); }); // back from a phone alert
+/** Extra shifts: the ones staff have asked for, and the ones running now, for whoever can approve them. A manager sets when they finish. */
+function askCard() {
+  const L = CD.asks.concat(CD.extras.map(a => ({ ...a, on: true })));
+  if (!S.me || !may('roster.clockfor') || !L.length) return '<div id="askCard"></div>';
+  const ends = a => { const q = 9e5, now = Date.now(), have = a.ends && Date.parse(a.ends) > now ? Date.parse(a.ends) : 0, pick = CD.ends[a.id], sel = pick === undefined ? have : Number(pick);
+    const at = Array.from({ length: 80 }, (_, i) => Math.floor(now / q) * q + (i + 1) * q).concat(have || [], sel || []).filter((v, i, all) => v > now && iso(new Date(v)) === today() && all.indexOf(v) === i).sort((x, y) => x - y);
+    return `<label class="ask-end">Finishes<select data-ask="${a.id}" aria-label="${esc(a.name)} finishes at">${a.on && have ? '' : `<option value="0">${a.on ? 'When they clock out' : 'Not sure yet'}</option>`}${at.map(v => `<option value="${v}" ${v === sel ? 'selected' : ''}>${tOf(v)}</option>`).join('')}</select></label>`; };
+  return `<section id="askCard" class="card" style="margin-bottom:14px"><div class="sec-title"><h2>${CD.asks.length ? `Extra shift${CD.asks.length > 1 ? 's' : ''} to approve` : 'Extra shifts on now'}</h2></div><div class="list">${L.map(a => { const d = iso(new Date(a.in)), live = !a.out && d === today();
+    return `<div class="item stack-m"><div class="grow"><div class="t">${esc(a.name)} ${a.on && CD.asks.length ? chip('Approved', 'ok') : ''}</div><div class="s">${d === today() ? 'Today' : fmtD(d)}, ${a.out ? `${tOf(a.in)} to ${tOf(a.out)}` : `started at ${tOf(a.in)}`}${a.on ? '' : '. Not on the roster'}</div></div>${live ? ends(a) : ''}<div class="acts">${a.on ? `<button class="btn sm" data-act="ask-end" data-id="${a.id}">Change finish</button>` : `<button class="btn sm pri" data-act="ask-ok" data-id="${a.id}" data-v="1">Approve</button><button class="btn sm" data-act="ask-ok" data-id="${a.id}">Decline</button>`}</div></div>`; }).join('')}</div></section>`;
+}
+document.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.ask) CD.ends[t.dataset.ask] = t.value; }); // kept while the card redraws
+
+/** The shift card on My Day, like AMA OS: when you're on, Clock in or out, what's on during the shift and who is on with you. */
 function shiftCard() {
-  const t = today(), mine = (S.shifts || []).filter(x => x.staff_id === S.me.id && x.date === t && roSt(x) === 'published').sort((a, b) => a.start_time.localeCompare(b.start_time)), open = myOpen();
-  if (!mine.length && !open) return '';
-  return `<section class="card row between" style="margin-bottom:14px"><div class="row" style="flex-wrap:nowrap"><span class="av">${icon('clock')}</span><div><b>${mine.length ? 'Your shift today: ' + mine.map(x => fmtT(x.start_time) + '–' + fmtT(x.end_time)).join(', ') : 'You are clocked in'}</b><div class="muted small">${open ? 'Clocked in at ' + tOf(open.clock_in) : 'Not clocked in yet'}</div></div></div>
-    ${open ? `<button class="btn" data-act="clock-out" data-id="${open.id}">Clock out</button>` : '<button class="btn pri" data-act="clock-in">Clock in</button>'}</section>`;
+  if (!S.me || !(may('roster.clock') || may('roster.shifts:read'))) return '';
+  setTimeout(clockDay);
+  const t = today(), now = Date.now(), mine = myShifts(), open = myOpen(), clock = may('roster.clock');
+  const on = mine.filter(x => x.date === t && (shAt(x, 'end_time') > now || (open && entryFor(x) === open))), next = mine.filter(x => x.date > t && x.date <= addDays(t, 7)), extra = open && !on.some(x => entryFor(x) === open);
+  const span = x => `${fmtT(x.start_time)} to ${fmtT(x.end_time)}`;
+  const outBtn = `<button class="btn sh-out" data-act="clock-out">Clock out</button>`;
+  let h = extra ? `<section class="card sh-card on"><div class="sh-row"><div><h2>You've been working ${shDur(now - Date.parse(open.clock_in))}</h2><p>Clocked in at ${tOf(open.clock_in)}. ${open.flag === 'asked' ? 'A manager still needs to approve this extra shift.' : ''}</p></div>${outBtn}</div></section>` : '';
+  h += on.map((x, i) => {
+    const a = shAt(x, 'start_time'), b = shAt(x, 'end_time'), live = now >= a && now < b, e = entryFor(x), inNow = e && teOpen(e);
+    const status = inNow ? `Clocked in at ${tOf(e.clock_in)}, working ${shDur(now - Date.parse(e.clock_in))}` : e ? `Clocked out at ${tOf(e.clock_out)}` : live ? 'Not clocked in yet' : `Starts in ${shDur(a - now)}`;
+    const btn = !clock ? '' : inNow ? outBtn : !e && !open && now >= a - 30 * 6e4 && now < b ? '<button class="btn pri sh-in" data-act="clock-in">Clock in</button>' : !e && !open && now < a ? `<span class="muted small">Clock in from ${tOf(a - 30 * 6e4)}</span>` : '';
+    return `<section class="card sh-card ${inNow || live ? 'on' : ''}"><div class="sh-row"><div><h2>${inNow && now > b ? 'Your shift has finished' : live ? 'You\'re on now' : 'You\'re on today'}</h2><p><b>${span(x)}</b>${live ? `, ${shDur(b - now)} left` : ''}</p><p class="${live && !e ? 'err-t' : 'muted'}">${status}</p></div>${btn}</div>
+      ${live ? `<div class="sh-bar" aria-hidden="true"><i style="width:${Math.round((now - a) * 100 / (b - a))}%"></i></div>` : ''}${x.note ? `<p class="sh-note"><b>Shift note</b> ${esc(x.note)}</p>` : ''}${i === 0 ? shiftOn(x) + shiftTeam(x) : ''}</section>`; }).join('');
+  if (!h) { const n = next[0], can = clock && !closedOn(t);
+    h = `<section class="card sh-card"><div class="sh-row"><div><h2>${mine.some(x => x.date === t) ? 'You\'re done for today' : 'You\'re not on today'}</h2><p class="muted">${n ? `Next shift: ${fmtD(n.date)}, ${span(n)}` : 'No shifts in the next week.'}</p></div>${can ? '<button class="btn" data-act="clock-in">Clock in anyway</button>' : ''}</div>${(S.time_entries || []).some(x => x.staff_id === S.me.id && x.flag === 'declined' && teDay(x) === t) ? '<p class="sh-note">Your extra shift today wasn\'t approved, so the time isn\'t counted. Talk to a manager if that\'s wrong.</p>' : ''}</section>`; }
+  const later = on.length || extra ? next : next.slice(1);
+  return `<div id="shiftCard" class="sh-wrap ${later.length ? '' : 'one'}"><div class="stack">${h}</div>${later.length ? `<section class="card sh-card"><h3>Later this week</h3>${later.map(x => `<div class="sh-wk"><b>${fmtD(x.date)}</b><span>${span(x)}</span></div>`).join('')}</section>` : ''}</div>`;
+}
+/** What's on during a shift, in time order: the classes it covers, free trials and first classes, and parties. */
+function shiftOn(x) {
+  const from = x.start_time.slice(0, 5), to = x.end_time.slice(0, 5), within = v => v && v.slice(0, 5) >= from && v.slice(0, 5) < to, L = [];
+  if (!closedOn(x.date)) {
+    (x.class_ids || []).map(cls).filter(Boolean).forEach(c => L.push([c.start_time, c.name, `${roster(c.id, x.date).length} booked`, `#/class/${c.id}/${x.date}`]));
+    S.trials.filter(k => k.pass_start === x.date && ['booked', 'attended'].includes(k.status) && k.first_class_id).forEach(k => { const c = cls(k.first_class_id), s = S._students[k.student_id]; if (c && s && within(c.start_time)) L.push([c.start_time, `${sname(s)}'s first class`, `${c.name}${oneClass(k) ? ', free trial' : ', class pass'}`, `#/class/${c.id}/${x.date}`]); });
+    (S.parties || []).filter(p => p.status === 'booked' && p.date === x.date && within(p.start_time)).forEach(p => L.push([p.start_time, `${p.child_name || p.contact_name}'s party`, [p.package, p.guests && p.guests + ' guests', p.room].filter(Boolean).join(', '), '#/parties']));
+  }
+  if (!L.length) return '';
+  L.sort((a, b) => a[0].localeCompare(b[0])); const now = nowHM();
+  return `<h3>On your shift</h3><div class="sh-tl">${L.map(([at, t, sub, href]) => `<a href="${href}" class="${x.date === today() && addMin(at, 45) < now ? 'past' : ''}"><span>${fmtT(at)}</span><b>${esc(t)}</b><small>${esc(sub)}</small></a>`).join('')}</div>`;
+}
+function shiftTeam(x) {
+  if (!may('roster.shifts:read')) return '';
+  const L = (S.shifts || []).filter(y => y.date === x.date && y.staff_id !== S.me.id && pubShift(y) && y.start_time < x.end_time && y.end_time > x.start_time && S._staff[y.staff_id]).sort((a, b) => a.start_time.localeCompare(b.start_time));
+  if (!L.length) return '';
+  return `<h3>On with you</h3><div class="sh-team">${L.map(y => { const c = CD.team[y.id] || {}, late = c.arrived ? Math.round((Date.parse(c.arrived) - shAt(y, 'start_time')) / 6e4) : 0;
+    return `<div><i class="${c.in ? 'in' : ''}" title="${c.in ? 'Clocked in' : 'Not clocked in'}"></i><span><b>${esc(S._staff[y.staff_id].name)}</b><small>${fmtT(y.start_time)} to ${fmtT(y.end_time)}${c.in ? ', here' : ''}</small>${c.arrived ? `<small class="${late > 5 ? 'err-t' : ''}">Arrived ${tOf(c.arrived)}${late > 5 ? `, ${late} min late` : ''}</small>` : ''}</span></div>`; }).join('')}</div>`;
+}
+/** Clock yourself in or out. The database decides the time and the shift; it asks what happened when the shift finished a while ago. */
+async function clockGo(op, why, btn) {
+  if (op === 'in') { const now = Date.now(), x = myShifts().find(y => y.date === today() && shAt(y, 'end_time') > now && !entryFor(y));
+    if (!x && !confirm('You aren\'t on the roster right now. Clock in anyway? A manager will need to approve it.')) return; }
+  if (btn) btn.disabled = true;
+  await guard(async () => {
+    const r = await DB.rpc('clock_me', { p_op: op, p_why: why || null });
+    if (r.ask) return modal('Clock out', `<p>Your shift finished at <b>${esc(r.end)}</b>, ${shDur(r.over * 6e4)} ago. What happened?</p><div class="stack"><button class="btn" data-act="clock-out" data-why="forgot">I forgot to clock out. I finished at ${esc(r.end)}</button><button class="btn" data-act="clock-out" data-why="extended">I worked later. Clock me out now, and a manager will check it</button></div>`);
+    closeModal(); await refresh(['time_entries', 'shifts']); clockDay(true); toast(r.msg || r.error);
+  });
+  if (btn && btn.isConnected) btn.disabled = false;
 }
 SCREENS.roster = week => {
   if (/^\d{4}-\d\d-\d\d$/.test(week || '') && UI.rArg !== week) { UI.rArg = week; UI.rWeek = monday(week); UI.rTab = 'week'; UI.rDay = 0; }
@@ -2661,12 +2875,12 @@ SCREENS.roster = week => {
   if (tab === 'week') return roWeek(wk, days, tabs, nav);
   if (tab === 'setup') return head('Roster & hours', '') + tabs + roSetup();
   const from = UI.hFrom || addDays(monday(today()), -7), to = addDays(from, 13), people = may('roster.hours:read') ? staff : staff.filter(p => p.id === S.me.id);
-  const te = (S.time_entries || []).filter(x => x.clock_in.slice(0, 10) >= from && x.clock_in.slice(0, 10) <= to);
-  return head('Roster & hours', 'Clocked hours against the roster, two weeks at a time (for pay runs).', `<button class="btn" data-act="h-from" data-v="${addDays(from, -14)}">‹</button><span class="b">${fmtD(from)} – ${fmtD(to)}</span><button class="btn" data-act="h-from" data-v="${addDays(from, 14)}">›</button>`) + tabs +
-    `<div class="stack">${people.map(p => { const es = te.filter(x => x.staff_id === p.id).sort((a, b) => a.clock_in.localeCompare(b.clock_in)), ro = sh.filter(x => x.staff_id === p.id && x.date >= from && x.date <= to).reduce((a, x) => a + shiftHrs(x), 0), wk = es.reduce((a, x) => a + entryHrs(x), 0);
-      return `<section class="card"><div class="sec-title"><h2>${esc(p.name)}</h2><span>${chip(hrs(wk) + ' worked', 'brand')} ${chip(hrs(ro) + ' rostered')}</span></div>${es.length ? `<div class="list">${es.map(x => `<div class="item"><div class="grow"><div class="t">${fmtD(x.clock_in.slice(0, 10))}: ${tOf(x.clock_in)} – ${x.clock_out ? tOf(x.clock_out) : chip('Still clocked in', 'warn')}</div>${x.note ? `<div class="s">${esc(x.note)}</div>` : ''}</div><b>${x.clock_out ? hrs(entryHrs(x)) : ''}</b>${may('roster.hours') ? `<button class="btn sm" data-act="te-edit" data-id="${x.id}">Fix</button>` : ''}</div>`).join('')}</div>` : '<p class="empty">No clock-ins in these two weeks.</p>'}</section>`; }).join('')}</div>`;
+  const te = (S.time_entries || []).filter(x => teDay(x) >= from && teDay(x) <= to), sees = may('roster.hours:read');
+  return head('Roster & hours', sees ? 'Clocked hours against the roster, two weeks at a time.' : 'Your clocked hours against your roster, two weeks at a time.', `<button class="btn" data-act="h-from" data-v="${addDays(from, -14)}">‹</button><span class="b">${fmtD(from)} – ${fmtD(to)}</span><button class="btn" data-act="h-from" data-v="${addDays(from, 14)}">›</button>`) + tabs +
+    `<div class="stack">${people.map(p => { const es = te.filter(x => x.staff_id === p.id).sort((a, b) => a.clock_in.localeCompare(b.clock_in)), ro = sh.filter(x => pubShift(x) && x.staff_id === p.id && x.date >= from && x.date <= to).reduce((a, x) => a + shiftHrs(x), 0), wk = es.filter(teCounts).reduce((a, x) => a + entryHrs(x), 0);
+      return `<section class="card"><div class="sec-title"><h2>${esc(p.name)}</h2><span>${chip(hrs(wk) + ' worked', 'brand')} ${chip(hrs(ro) + ' rostered')}</span></div>${es.length ? `<div class="list">${es.map(x => `<div class="item"><div class="grow"><div class="t">${fmtD(teDay(x))}: ${tOf(x.clock_in)} – ${x.clock_out ? tOf(x.clock_out) : chip(teOpen(x) ? 'Still clocked in' : 'Never clocked out', teOpen(x) ? 'ok' : 'warn')} ${x.flag ? chip({ over: 'Finished late', asked: 'Waiting for approval', declined: 'Not approved' }[x.flag], 'warn') : ''}</div>${x.note || x.by ? `<div class="s">${esc([x.note, x.by && (x.flag === 'declined' ? 'Declined by ' : 'Clocked or approved by ') + ((S._staff[x.by] || {}).name || 'a manager')].filter(Boolean).join('. '))}</div>` : ''}</div><b>${x.clock_out && teCounts(x) ? hrs(entryHrs(x)) : ''}</b>${x.flag === 'asked' ? (may('roster.clockfor') ? `<button class="btn sm pri" data-act="ask-ok" data-id="${x.id}" data-v="1">Approve</button><button class="btn sm" data-act="ask-ok" data-id="${x.id}">Decline</button>` : '') : may('roster.hours') ? `${x.flag === 'over' && x.clock_out ? `<button class="btn sm" data-act="te-ok" data-id="${x.id}">OK</button>` : ''}<button class="btn sm" data-act="te-edit" data-id="${x.id}">Fix</button>` : ''}</div>`).join('')}</div>` : '<p class="empty">No clock-ins in these two weeks.</p>'}</section>`; }).join('')}</div>`;
 };
-FORMS.te = async (f, v) => { const at = (d, t) => t ? new Date(d + 'T' + t).toISOString() : null; const out = at(v.date, v.out); if (out && out <= at(v.date, v.in)) throw new Error('Clock out must be after clock in.'); await DB.update('time_entries', f.dataset.id, { clock_in: at(v.date, v.in), clock_out: out, note: blank(v.note) }); closeModal(); await refresh(['time_entries']); };
+FORMS.te = async (f, v) => { const at = (d, t) => t ? new Date(d + 'T' + t).toISOString() : null; const out = at(v.date, v.out); if (out && out <= at(v.date, v.in)) throw new Error('Clock out must be after clock in.'); await DB.update('time_entries', f.dataset.id, { clock_in: at(v.date, v.in), clock_out: out, note: blank(v.note), flag: null }); closeModal(); await refresh(['time_entries']); };
 // ---------- the roster: who is on each class (30 Dec 2026, Tate) ----------
 // Build the week, submit it, a reviewer approves it (it goes into Deputy, still hidden), then they publish it. The steps are database functions
 // (0072_roster.sql); staff only ever get published shifts. A change to an approved or published shift is a second row that 'replaces' it.
@@ -2921,8 +3135,11 @@ function tvStart() { if (!TV) { TV = { i: 0, t: setInterval(() => { TV.i++; tvDr
 function tvStop() { if (TV) { clearInterval(TV.t); clearInterval(TV.r); TV = null; } }
 
 Object.assign(ACT, {
-  'clock-in': () => guard(async () => { await DB.insert('time_entries', { staff_id: S.me.id }); await refresh(['time_entries']); }, 'Clocked in. Have a great shift!'),
-  'clock-out': d => guard(async () => { await DB.update('time_entries', d.id, { clock_out: new Date().toISOString() }); await refresh(['time_entries']); }, 'Clocked out. Thanks!'),
+  'clock-in': (d, b) => clockGo('in', null, b),
+  'clock-out': (d, b) => clockGo('out', d.why, b),
+  'ask-ok': (d, b) => { const el = b.closest('#askCard') && $(`#askCard [data-ask="${d.id}"]`); b.disabled = true; guard(async () => { const r = await DB.rpc('clock_decide', { p_entry: d.id, p_ok: !!d.v, p_until: d.v && el ? (Number(el.value) ? new Date(Number(el.value)).toISOString() : 'infinity') : null }); if (r.ok) { CD.asks = CD.asks.filter(a => a.id !== d.id); delete CD.ends[d.id]; } await refresh(['time_entries', 'shifts']); clockDay(true); toast(r.msg || r.error); }).finally(() => { b.disabled = false; }); },
+  'ask-end': (d, b) => { const v = Number($(`#askCard [data-ask="${d.id}"]`).value); if (!v) return toast('Pick a finish time first'); b.disabled = true; guard(async () => { const r = await DB.rpc('clock_finish', { p_entry: d.id, p_until: new Date(v).toISOString() }); if (r.ok) delete CD.ends[d.id]; await refresh(['time_entries', 'shifts']); clockDay(true); toast(r.msg || r.error); }).finally(() => { b.disabled = false; }); },
+  'te-ok': d => guard(async () => { await DB.update('time_entries', d.id, { flag: null }); await refresh(['time_entries']); }, 'Checked'),
   'r-tab': d => { UI.rTab = d.v; draw(); }, 'r-week': d => { UI.rWeek = d.v; draw(); }, 'h-from': d => { UI.hFrom = d.v; draw(); },
   'te-edit': d => { const x = S.time_entries.find(y => y.id === d.id), hm = ts => ts ? new Date(ts).toTimeString().slice(0, 5) : ''; modal('Fix clock times', `<form class="form" data-form="te" data-id="${x.id}">${field('Date', inp('date', iso(new Date(x.clock_in)), 'date', 'required'))}${field('In', inp('in', hm(x.clock_in), 'time', 'required'))}${field('Out', inp('out', hm(x.clock_out), 'time'))}${field('Note', inp('note', x.note), 'full')}<div class="full"><button class="btn pri">Save</button></div></form>`); },
   'pt-tab': d => { UI.ptTab = d.v; draw(); },
@@ -2966,7 +3183,7 @@ async function pushModal() {
   else if (!pushOk()) body = isIOS && !PWA.standalone ? '<p>On an iPhone, alerts only work once the hub is on your Home Screen.</p><ol class="small"><li>Tap the Share button in Safari.</li><li>Choose <b>Add to Home Screen</b>.</li><li>Open the hub from the new icon and come back here.</li></ol>' : '<p>This browser cannot show alerts. Try Chrome, Edge or Safari, or install the hub to your phone.</p>';
   else {
     const sub = await pushSub(), denied = Notification.permission === 'denied';
-    body = `<p class="small muted">Get a buzz on this device when a parent replies, someone books a class pass on the website, a parent messages from the parent app, an incident is reported or a message fails to send.${S.me.role === 'teacher' ? ' Teachers get incident alerts only.' : ''}</p>
+    body = `<p class="small muted">Get a buzz on this device when a parent replies, someone books a class pass on the website, a parent messages from the parent app, an incident is reported or a message fails to send.${may('roster.clockfor') ? ' You also get one when someone asks you to approve an extra shift.' : ''}${S.me.role === 'teacher' ? ' Teachers get incident alerts only.' : ''}</p>
       ${denied ? '<p class="err-t">Alerts are blocked for the hub on this device. Allow notifications for this site in your browser or phone settings, then try again.</p>' : ''}
       <div class="row" style="margin-top:12px">${sub ? `${chip('On for this device', 'ok')}<button class="btn" data-act="push-test">Send a test</button><button class="btn" data-act="push-off">Turn off here</button>` : `<button class="btn pri" data-act="push-on" ${denied ? 'disabled' : ''}>Turn on alerts on this device</button>`}</div><p class="small muted" id="pushMsg" style="margin-top:10px"></p>`;
   }
