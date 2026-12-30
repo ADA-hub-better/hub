@@ -35,7 +35,7 @@ const unix = (date: string, time: string) => { const want = Date.parse(`${date}T
 const plus = (d: string, n: number) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 
 async function sync(db: SupabaseClient, user: SupabaseClient) {
-  const staff = (await must(db.from("staff").select("id, name, email, mobile").eq("active", true))) as Row[];
+  const staff = (await must(db.from("staff").select("id, name, email, mobile").eq("on_roster", true))) as Row[];
   const [emps, units] = [await all("Employee"), await all("OperationalUnit")];
   const contacts = new Map((await all("Contact")).map((c) => [c.Id, c])), old = new Map(((await must(db.from("deputy_people").select("deputy_id, staff_id"))) as Row[]).map((p) => [Number(p.deputy_id), p.staff_id]));
   const d9 = (v: unknown) => s(v).replace(/\D/g, "").slice(-9), low = (v: unknown) => s(v).trim().toLowerCase(), taken = new Set([...old.values()].filter(Boolean)), now = new Date().toISOString();

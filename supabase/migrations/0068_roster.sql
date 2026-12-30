@@ -57,6 +57,9 @@ do $$ declare p record; c text := $c$((status = 'draft' and (select can_any('ros
   execute 'create policy perm_delete on public.shifts for delete to authenticated using ' || c;
 end $$;
 
+-- who can be put on the roster, separate from who can sign in: someone with no hub login still teaches classes
+alter table public.staff add column on_roster boolean not null default true;
+
 -- ---------- 3. the week's notes, pay rates, and what we know from Deputy ----------
 create table public.roster_weeks (
   week date primary key check (extract(isodow from week) = 1),
@@ -86,13 +89,13 @@ create policy roster_update on public.settings for update to authenticated using
 
 -- ---------- 4. problems that stop a roster (the screen shows these and the softer warnings; ROSTER checks in site/app.js) ----------
 create or replace function private.roster_errors(p_from date, p_to date) returns text[] language sql stable security definer set search_path = public as $$
-  with x as (select s.*, st.name who, st.active ok from shifts s join staff st on st.id = s.staff_id
+  with x as (select s.*, st.name who, st.on_roster ok from shifts s join staff st on st.id = s.staff_id
       where s.date between p_from and p_to and not s.removing and not exists (select 1 from shifts r where r.replaces = s.id)),
   k as (select x.*, c.name class, c.start_time cs, c.end_time ce, c.day cday, c.active con, c.id cid from x cross join unnest(x.class_ids) i left join classes c on c.id = i),
   e as (
     select a.date d, a.who || ' is on two shifts at the same time on ' || to_char(a.date, 'FMDy FMDD FMMon') m from x a join x b on a.staff_id = b.staff_id and a.date = b.date and a.id < b.id and a.start_time < b.end_time and b.start_time < a.end_time
     union select date, 'The studio is closed on ' || to_char(date, 'FMDy FMDD FMMon') from x where studio_closed(date)
-    union select date, who || ' is no longer on staff' from x where not ok
+    union select date, who || ' isn''t on the roster list any more' from x where not ok
     union select date, who || ' has a class on ' || to_char(date, 'FMDy FMDD FMMon') || ' that isn''t on that day' from k where cid is null or not con or cday <> extract(isodow from date)::int - 1
     union select a.date, a.who || ' has two classes at the same time on ' || to_char(a.date, 'FMDy FMDD FMMon') || ': ' || a.class || ' and ' || b.class from k a join k b on a.id = b.id and a.cid < b.cid and a.cs < b.ce and b.cs < a.ce
       and (a.class, a.cs, a.ce) is distinct from (b.class, b.cs, b.ce)) -- one class for two age groups is fine
