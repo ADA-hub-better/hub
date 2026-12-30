@@ -2,7 +2,7 @@
 //  - POST {t}: the joining page, once the form is signed. The token is the only thing taken from the page: the amounts, the package and who it is
 //    for come from the database (pay_link_claim, 0073), which also says when the office sets it up instead.
 //  - POST {act:"state", t}: the joining page, while EFC's page is open: has EFC finished their sign-up? (pay_link_state, 0090)
-//  - POST {act:"tick", cron}: the database timer. Families who paid after shutting the page, and children to enrol in EFC (0095, enrol.ts).
+//  - POST {act:"tick", cron}: the database timer. Families who paid after shutting the page, and children to enrol in EFC (0096, enrol.ts).
 //  - POST {act:"packages"} (staff who can see Settings, EFC): what the studio sells in EFC, to match to the hub's memberships.
 // The joining fee goes in the first payment, so nothing is taken at sign-up. EFC's own send is never used: the page shows the link.
 // Needs a key (EFC_KEY) that may read members and packages, and add members, notes and sign-ups.

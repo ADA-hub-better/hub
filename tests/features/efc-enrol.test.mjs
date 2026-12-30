@@ -1,4 +1,4 @@
-// Once a family has paid: each child is put on the right programs in EFC (0095, the paylink function's timer), with the test database and a pretend EFC. Needs deno.
+// Once a family has paid: each child is put on the right programs in EFC (0096, the paylink function's timer), with the test database and a pretend EFC. Needs deno.
 import { test, before, after } from 'node:test'; import assert from 'node:assert/strict'; import { spawn, execFileSync } from 'node:child_process'; import { createServer } from 'node:http'; import { writeFileSync, mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { fileURLToPath } from 'node:url';
 const env = { ...process.env, PGHOST: '127.0.0.1', PGPORT: process.env.PGPORT || '54329', PGUSER: 'postgres', PGDATABASE: 'hub_test' }, U = x => '00000000-0000-0000-0000-0000000000' + x;
 const sql = (q, sub) => execFileSync('psql', ['-XqAt', '-v', 'ON_ERROR_STOP=1'], { env, input: sub ? `begin; set local role authenticated; set local request.jwt.claims = '${JSON.stringify({ role: 'authenticated', sub })}'; ${q}; commit;` : q, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
