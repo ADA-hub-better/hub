@@ -8,7 +8,7 @@
 
 -- ---------- 1. on the public calendar ----------
 alter table public.events add column if not exists show_public boolean not null default false;
--- only someone with events.approve can turn it on or off: events_show_public_guard in 0080, which went live first
+-- only someone with events.approve can turn it on: events_show_public_guard in 0080, which went live first
 
 -- someone who can't see prices can plan an event, but it can't take bookings as "free" by accident
 create or replace function public.events_price_guard() returns trigger language plpgsql set search_path = public as $$
