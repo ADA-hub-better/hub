@@ -58,6 +58,23 @@
       });
       save();
     }
+    // the yearly calendar's sample dates (made once), and what the public page gets: the same rules as calendar_public() in 0080
+    function demoCal() {
+      if (D.calendar_items) return; const y = +addD(today(), 31).slice(0, 4), it = (title, kind, a, b, o) => Object.assign({ id: uid(), title, kind, start_date: a, end_date: b || null, start_time: null, end_time: null, place: null, ages: null, blurb: null, notes: null, link: null, photo: null, is_public: false, cancelled: false }, o), P = { is_public: true };
+      D.calendar_items = [it('Confidence', 'theme', y + '-01-01', null, P), it('Teamwork', 'theme', y + '-03-01', null, P), it('Performance', 'theme', y + '-06-01', null, P), it('Celebration', 'theme', y + '-12-01', null, P), it('Autumn school holidays', 'school', '2027-04-12', '2027-04-23', P), it('Winter school holidays', 'school', '2027-07-05', '2027-07-16', P), it('Spring school holidays', 'school', '2027-09-27', '2027-10-08', P), it('Good Friday', 'holiday', '2027-03-26', null, P), it('Easter Monday', 'holiday', '2027-03-29', null, P), it('Anzac Day', 'holiday', '2027-04-25', null, P), it("King's Birthday", 'holiday', '2027-06-14', null, P), it('Labour Day', 'holiday', '2027-10-04', null, P),
+        it('Parent watch week', 'watch', y + '-03-15', y + '-03-20', { ...P, blurb: 'Come in and watch your child\'s class. All classes, all week.', ages: 'All families' }), it('Pyjama week', 'dress', y + '-06-21', y + '-06-26', { ...P, blurb: 'Dance in your favourite pyjamas.' }), it('Concert costume money due', 'deadline', y + '-08-27', null, { ...P, notes: 'Chase from the Monday after.' }), it('Teacher training day', 'staff', y + '-02-06', null, { start_time: '09:00', end_time: '13:00', notes: 'First aid refresher.' })];
+      save();
+    }
+    function calPublic(rev) {
+      const t5 = t => t ? t.slice(0, 5) : undefined, y0 = today().slice(0, 4) + '-01-01', tidy = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== false && v !== ''));
+      const items = D.calendar_items.filter(i => i.is_public).map(i => ({ id: 'i-' + i.id, kind: i.kind, title: i.title, from: i.start_date, to: i.end_date || i.start_date, start: t5(i.start_time), end: t5(i.end_time), place: i.place, ages: i.ages, blurb: i.blurb, url: i.link, cancelled: i.cancelled, photo: i.photo }))
+        .concat(D.events.filter(e => e.show_public || e.pack === 'live').map(e => { const g = D.event_groups.filter(x => x.event_id === e.id), days = [...new Set(g.map(x => x.date).filter(Boolean))].sort(), ts = [...new Set(g.filter(x => x.start_time).map(x => t5(x.start_time) + '|' + (t5(x.end_time) || '')))], all = days.concat(e.date || [], e.end_date || []).sort(), one = ts.length === 1 ? ts[0].split('|') : [], z = e.details || {}, live = e.pack === 'live' && !!e.slug, on = v => live && v || null;
+          return { id: 'e-' + e.id, kind: e.kind, title: e.name, from: all[0], to: all[all.length - 1], days: days.length ? days : null, start: one[0], end: one[1], times: z.times, place: e.venue, ages: z.ages, blurb: on(z.about) || z.tagline, photo: /^https:/.test(z.cover || '') ? z.cover : null, price: on(z.price_note), includes: on(z.includes), bring: on(z.bring), url: live ? '/e/?s=' + e.slug : null, book: live }; }),
+        (((D.settings.find(x => x.key === 'closures') || {}).value) || []).filter(c => c.public === true).map(c => ({ id: `c-${c.from}-${c.to}`, kind: 'closed', title: c.name, from: c.from, to: c.to })))
+        .filter(i => i.from && i.to >= y0).map(tidy).sort((a, b) => a.from.localeCompare(b.from)), r = JSON.stringify(items) + today();
+      return r === rev ? { rev: r } : { rev: r, today: today(), studio: (D.settings.find(s => s.key === 'studio') || {}).value, items };
+    }
+    addEventListener('storage', e => { if (e.key === KEY) D = null; }); // changed in another tab: the public calendar beside the hub follows it
     // sample concert, exam and incidents for the demo (made once)
     function demoExtra() {
       if (D.events) return;
@@ -473,8 +490,8 @@
     const matches = (x, m) => typeof m === 'string' ? x.id === m : Object.entries(m).every(([k, v]) => x[k] === v);
     return {
       demo: true,
-      async all(t, o) { await ready(); demoExtra(); demoParents(); demoEfc(); if (t.startsWith('learn_')) demoLearn(); return applyOpts(D[t] || [], o); },
-      async insert(t, row) { await ready(); D[t] = D[t] || []; const rows = (Array.isArray(row) ? row : [row]).map(r => defaults(t, r)); D[t].push(...rows); save(); return Array.isArray(row) ? rows : rows[0]; },
+      async all(t, o) { await ready(); demoExtra(); demoParents(); demoEfc(); if (t.startsWith('learn_')) demoLearn(); if (t === 'calendar_items') demoCal(); return applyOpts(D[t] || [], o); },
+      async insert(t, row) { await ready(); if (t === 'calendar_items') demoCal(); D[t] = D[t] || []; const rows = (Array.isArray(row) ? row : [row]).map(r => defaults(t, r)); D[t].push(...rows); save(); return Array.isArray(row) ? rows : rows[0]; },
       async update(t, m, patch) { await ready(); const out = []; (D[t] || []).forEach(x => { if (matches(x, m)) { Object.assign(x, patch); out.push(x); } }); if (t === 'trials' || t === 'pass_requests') passFollow(t, out, patch); save(); return out; },
       async upsert(t, row, onConflict) {
         await ready(); const cols = (onConflict || 'id').split(',');
@@ -495,7 +512,35 @@
         const key = a && (a.p_key || (['pass_request', 'trial_request'].includes(n) && a.p && a.p.key)); if (key) { D.sent_keys = D.sent_keys || []; if (D.sent_keys.includes(n + key)) { const l = D.pass_requests.filter(x => x.pay_ref && x.booking_key === key); return { ok: true, again: true, plan: ((D.pass_requests || []).find(x => x.booking_key === key && !x.wait) || {}).plan_token, ...(l.length ? { ref: l[0].pay_ref, total: l[0].amount * l.length, pay: l[0].pay_status === 'pending', paid: l[0].pay_status === 'paid' } : {}) }; } }
         const pr = parentRpc(n, a || {}); if (key && pr !== undefined) { D.sent_keys.push(n + key); save(); }
         if (pr !== undefined) return pr;
+        if (n === 'calendar_public') { demoCal(); return calPublic(a.p_rev); }
         if (n === 'link_me') return D.staff[0];
+        if (/^clock_/.test(n)) { // the same answers as 0087_staff_clock.sql, simpler. Any PIN works here except 0000
+          const T = Date.now(), I = v => new Date(v).toISOString(), at = (x, k) => new Date(`${x.date}T${x[k].slice(0, 5)}`).getTime(), hm = v => { const d = new Date(v), h = d.getHours(); return `${h % 12 || 12}:${pad(d.getMinutes()).slice(-2)}${h > 11 ? 'pm' : 'am'}`; }, me = D.staff[0].id;
+          const live = D.shifts.filter(x => x.date === today() && (!x.status || x.status === 'published')), done = x => D.time_entries.some(e => e.shift_id === x.id);
+          const of = id => { const e = D.time_entries.find(x => x.staff_id === id && !x.clock_out && T - Date.parse(x.clock_in) < 576e5);
+            if (e) { const x = live.find(y => y.id === e.shift_id), over = x && T > at(x, 'end_time') + 6e5 ? Math.round((T - at(x, 'end_time')) / 6e4) : 0; return { can: 'out', entry: e.id, since: e.clock_in, shift: x && x.id, a: x && I(at(x, 'start_time')), b: x && I(at(x, 'end_time')), rostered: !!x, over, asked: e.flag === 'asked' }; }
+            const x = live.filter(y => y.staff_id === id && at(y, 'end_time') > T && !done(y)).sort((p, q) => p.start_time.localeCompare(q.start_time))[0]; return { can: 'in', shift: x && x.id, a: x && I(at(x, 'start_time')), b: x && I(at(x, 'end_time')), rostered: !!x, late: !!x && at(x, 'start_time') < T, early: !!x && at(x, 'start_time') > T + 108e5 }; };
+          const end = (c, why, by) => { const e = D.time_entries.find(x => x.id === c.entry), f = c.over && why === 'forgot'; Object.assign(e, { clock_out: f ? c.b : I(T), by: by || e.by || null, flag: c.over && !f && !by ? 'over' : e.flag || null }); return f ? 'Clocked out at your rostered finish, ' + hm(c.b) + '.' : 'Clocked out at ' + hm(T) + '.'; };
+          const add = o => D.time_entries.push(Object.assign({ id: uid(), clock_in: I(T), clock_out: null, note: null, flag: null, by: null, shift_id: null, created_at: now() }, o));
+          const cover = live.filter(x => at(x, 'end_time') > T && !done(x) && of(x.staff_id).can === 'in').map(x => ({ shift: x.id, staff: x.staff_id, name: D.staff.find(p => p.id === x.staff_id).name, a: I(at(x, 'start_time')), b: I(at(x, 'end_time')), note: x.note }));
+          if (n === 'clock_day') return { me: of(me), team: live.filter(x => x.staff_id !== me).map(x => { const e = D.time_entries.find(y => y.shift_id === x.id); return Object.assign({ shift: x.id, in: !!e && !e.clock_out }, e ? { arrived: e.clock_in } : {}); }), asks: D.time_entries.filter(e => e.flag === 'asked').map(e => ({ id: e.id, name: (D.staff.find(y => y.id === e.staff_id) || {}).name, in: e.clock_in, out: e.clock_out, ends: e.ends })), extras: D.time_entries.filter(e => e.extra && !e.flag && !e.clock_out).map(e => { const x = D.shifts.find(y => y.id === e.shift_id); return { id: e.id, name: (D.staff.find(y => y.id === e.staff_id) || {}).name, in: e.clock_in, ends: x ? I(at(x, 'end_time')) : null }; }) };
+          const extra = (who, a, b) => { const h = v => { const d = new Date(v); return `${pad(d.getHours()).slice(-2)}:${pad(d.getMinutes()).slice(-2)}:00`; }, id = uid(); D.shifts.push({ id, staff_id: who, date: today(), start_time: h(a), end_time: h(b), note: 'Extra shift', status: 'published', class_ids: [], created_at: now() }); return id; };
+          if (n === 'clock_decide') { const e = D.time_entries.find(x => x.id === a.p_entry); if (!a.p_ok) Object.assign(e, { flag: 'declined', by: me, clock_out: e.clock_out || I(T) }); else { const f = e.clock_out || (a.p_until === 'infinity' ? null : a.p_until || e.ends); Object.assign(e, { flag: null, by: me, shift_id: f ? extra(e.staff_id, e.clock_in, f) : null }); } save(); return { ok: true, msg: a.p_ok ? 'Approved.' : 'Declined.' }; }
+          if (n === 'clock_finish') { const e = D.time_entries.find(x => x.id === a.p_entry), d = new Date(a.p_until); if (e.shift_id) D.shifts.find(x => x.id === e.shift_id).end_time = `${pad(d.getHours()).slice(-2)}:${pad(d.getMinutes()).slice(-2)}:00`; else e.shift_id = extra(e.staff_id, e.clock_in, a.p_until); save(); return { ok: true, msg: 'Now finishes at ' + hm(a.p_until) + '.' }; }
+          if (n === 'clock_board') return { ok: true, cover, people: D.staff.filter(p => p.active).map(p => Object.assign({ id: p.id, name: p.name, pin: true }, of(p.id))), managers: D.staff.filter(p => p.active && ['owner', 'admin'].includes(p.role)).map(p => ({ id: p.id, name: p.name })) };
+          const own = n === 'clock_me', p = own ? { staff: me, op: a.p_op, why: a.p_why } : a.p, c = of(p.staff), out = r => { save(); return r; };
+          if (!own && p.pin === '0000') return { ok: false, pin: 'That PIN isn\'t right.' }; if (p.check) return { ok: true };
+          if (p.op === 'out') { if (c.can !== 'out') return { ok: false, error: 'Not clocked in.' }; if (c.over && !p.why) return own ? { ok: false, ask: true, end: hm(c.b), over: c.over } : { ok: false, error: 'The shift has finished.' };
+            if (c.over && p.why === 'extended' && p.mgr) { const d = new Date(T); D.shifts.find(x => x.id === c.shift).end_time = `${pad(d.getHours()).slice(-2)}:${pad(d.getMinutes()).slice(-2)}:00`; } return out({ ok: true, msg: end(c, p.why, p.mgr) }); }
+          if (c.can === 'out') return { ok: true, msg: 'Already clocked in.' };
+          let sid = own || !c.early ? c.shift || null : null, was = '', st = p.start || I(T); if (own && sid && Date.parse(c.a) > T + 18e5) return { ok: false, error: `Your shift starts at ${hm(c.a)}. You can clock in from ${hm(Date.parse(c.a) - 18e5)}.` };
+          if (p.cover) { const x = D.shifts.find(y => y.id === p.cover); was = D.staff.find(y => y.id === x.staff_id).name; x.staff_id = p.staff; sid = x.id; }
+          if (!sid && !own && p.ask) { add({ staff_id: p.staff, flag: 'asked', extra: true, ends: p.until || null }); return out({ ok: true, asked: true, msg: `Your time starts at ${hm(T)} and counts once a manager approves it. Clock out here when you finish.` }); }
+          if (!sid && !own && !p.mgr) return { ok: false, error: 'A manager needs to clock you in.' };
+          if (!sid && p.until) sid = extra(p.staff, st, p.until);
+          add({ staff_id: p.staff, clock_in: st, extra: !was && !(own || !c.early ? c.shift : null), shift_id: sid, by: p.mgr || null, flag: own && !sid ? 'asked' : null, note: was ? 'Covering ' + was : null });
+          return out({ ok: true, msg: `Clocked in at ${hm(st)}${was ? ', covering ' + was : ''}.` });
+        }
         if (n === 'staff_access') { const P = D.pins || {}; return Object.fromEntries(D.staff.map(x => [x.id, Object.assign({ pin: false, link: null, mine: true }, P[x.id])])); } // the demo keeps that there is a PIN, never the PIN
         if (n === 'pin_set') { D.pins = Object.assign({}, D.pins, { [a.p_staff]: { pin: true, set_at: now() } }); save(); return null; }
         if (n === 'pin_link') { D.pins = Object.assign({}, D.pins, { [a.p_staff]: Object.assign({}, (D.pins || {})[a.p_staff], { link: new Date(Date.now() + 3 * 864e5).toISOString() }) }); save(); return 'demo'.repeat(12); }
