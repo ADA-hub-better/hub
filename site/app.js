@@ -92,7 +92,7 @@ const PERMS = [
   ['families', 'Families', [
     ['list', 'Families and their contact details', 'rw', 'wwr'], ['children', 'Children: details, medical and photo permission', 'rw', 'wwr'], ['photos', 'Children\'s profile photos', 'rw', 'wwr'],
     ['notes', 'Family notes', 'rw', 'wwr'], ['membership', 'Memberships', 'rw', 'wwr'], ['classes', 'Which classes a child is in', 'rw', 'wwr'],
-    ['app', 'Parent app link', 'rw', 'wwr'], ['efc', 'EFC details and billing', 'r', 'rrr'], ['observations', 'Observations from EFC', 'r', 'rrr']]],
+    ['app', 'Parent app link', 'rw', 'wwr'], ['efc', 'EFC details and billing', 'r', 'rrr'], ['observations', 'Observations: read them, and add new ones to EFC', 'rw', 'www'], ['sharing', 'Share a new observation with parents', 'w', 'ww-']]],
   ['timetable', 'Timetable and rolls', [
     ['view', 'Timetable', 'r', 'rrr'], ['roll', 'Class rolls and make-ups', 'rw', 'www'], ['waitlist', 'Class waitlists', 'rw', 'www'], ['classes', 'Add and change classes', 'w', 'w--'], ['kiosk', 'Check-in kiosk', 'w', 'www'], ['tv', 'Foyer TV', 'r', 'rr-']]],
   ['passes', 'Class passes', [
@@ -153,7 +153,7 @@ const NEED = {
   'in-take': 'inbox.chats', 'in-done': 'inbox.chats', 'in-unread': 'inbox.chats', 'in-send': 'inbox.send', 'text-family': 'inbox.send', 'email-family': 'inbox.send', 'portal-text': 'inbox.send', 're-text': 'inbox.send',
   'care-log@k=missing': 'care.missing', 'care-log@k=new': 'care.fresh', 'care-log@k=overdue': 'care.overdue',
   'family-new': 'families.list', 'family-edit': 'families.list', 'student-new': 'families.children', 'student-edit': 'families.children', 'photo-pick@k=students': 'families.photos', 'photo-del@k=students': 'families.photos',
-  'enrol-add': 'families.classes', 'enrol-end': 'families.classes', 'portal-copy': 'families.app:read', 'portal-new': 'families.app', 'efc-import-all': 'families.list+families.children',
+  'obs-add': 'families.observations', 'enrol-add': 'families.classes', 'enrol-end': 'families.classes', 'portal-copy': 'families.app:read', 'portal-new': 'families.app', 'efc-import-all': 'families.list+families.children',
   roll: 'timetable.roll', 'roll-all': 'timetable.roll', 'roll-add': 'timetable.roll', 'roll-pick': 'timetable.roll', checkin: 'timetable.kiosk', 'class-new': 'timetable.classes', 'class-edit': 'timetable.classes',
   'wl-add': 'timetable.waitlist', 'wl-offer': 'timetable.waitlist', 'wl-enrol': 'timetable.waitlist', 'wl-del': 'timetable.waitlist',
   'pass-new': 'passes.list', 'bk-again': 'passes.list', 'bk-fam': 'passes.list', 'bk-kid': 'passes.list', 'bk-prog': 'passes.list', 'bk-day': 'passes.list', 'bk-time': 'passes.list', 'bk-same': 'passes.list', 'bk-move': 'passes.list', 'ghl-pass': 'passes.list', 'web-book': 'passes.list+passes.web', join: 'passes.outcome|families.membership+families.classes+families.children+families.list', 'pass-no': 'passes.outcome', 'web-wait': 'passes.web', 'web-no': 'passes.web', 'ref-given': 'passes.referrals',
@@ -183,6 +183,7 @@ const NEED = {
   'pr-open': 'settings.privacy:read', 'priv-new': 'settings.privacy', 'pr-step': 'settings.privacy', 'pr-erase': 'settings.privacy', 'pr-done': 'settings.privacy', 'pr-no': 'settings.privacy'
 };
 const FORM_NEED = {
+  obs: 'families.observations',
   task: 'today.tasks', checks: 'settings.checklists', script: 'settings.scripts', 'text-family': 'inbox.send', 'email-family': 'inbox.send', 'in-note': 'inbox.chats', 'care-log@k=missing': 'care.missing', 'care-log@k=new': 'care.fresh', 'care-log@k=overdue': 'care.overdue',
   family: 'families.list', student: 'families.children', note: 'families.notes', enrol: 'families.classes', class: 'timetable.classes', 'wl-add': 'timetable.waitlist', pass: 'passes.list', trial: 'passes.list', 'pass-no': 'passes.outcome', join: NEED.join,
   hold: 'memberships.holds', cancel: 'memberships.cancels', change: 'memberships.changes', 'rec@k=hold': 'memberships.holds', 'rec@k=cancel': 'memberships.cancels', skill: 'progress.skills', level: 'progress.levels', levelskill: 'progress.levels', move: 'progress.ready', lesson: 'learn.lessons', lsection: 'learn.lessons', joinform: 'passes.joining',
@@ -709,7 +710,7 @@ const obsCard = s => may('families.observations:read') ? `<section class="card" 
 function obsHtml(id) {
   const o = OBS[id], all = o && o.open, L = (o && o.list) || [];
   const item = x => `<article class="obs-i"><div class="obs-h"><b>${esc(x.by || 'EFC')}</b><span>${x.at ? `${fmtD(iso(new Date(x.at)))} ${new Date(x.at).getFullYear()}` : ''}${x.group ? ' · for the class' : ''}${x.family ? ' · from the family' : ''}</span>${x.shared ? '' : chip('Not shared with parents')}</div>${x.text ? `<p>${esc(x.text)}</p>` : ''}${x.media.length ? `<div class="obs-m">${x.media.map(m => `<a href="${esc(m.url)}" target="_blank" rel="noopener" aria-label="Open the ${m.kind === 'video' ? 'video' : 'photo'}">${m.thumb ? `<img src="${esc(m.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}${m.kind === 'video' ? '<span>Video</span>' : ''}</a>`).join('')}</div>` : ''}</article>`;
-  return `<div class="row between"><h3>Observations${L.length ? ` <span class="muted small">${L.length}${o.capped ? '+' : ''}</span>` : ''}</h3>${L.length > 3 ? `<button class="btn sm" data-act="obs-all" data-id="${id}" aria-expanded="${!!all}">${all ? 'Show fewer' : 'Show all'}</button>` : ''}</div>` +
+  return `<div class="row between"><h3>Observations${L.length ? ` <span class="muted small">${L.length}${o.capped ? '+' : ''}</span>` : ''}</h3><div class="row">${L.length > 3 ? `<button class="btn sm" data-act="obs-all" data-id="${id}" aria-expanded="${!!all}">${all ? 'Show fewer' : 'Show all'}</button>` : ''}${may('families.observations') && o && o.list && o.linked !== false ? `<button class="btn sm" data-act="obs-add" data-id="${id}">${icon('plus')} Add observation</button>` : ''}</div></div>` +
     (!o || o.busy ? '<p class="muted small" role="status">Getting them from EFC…</p>' : o.error ? `<p class="muted small" role="status">${esc(o.error)}</p><button class="btn sm" data-act="obs-retry" data-id="${id}">Try again</button>`
       : L.length ? (all ? L : L.slice(0, 3)).map(item).join('') + (all && o.capped ? '<p class="muted small">These are the latest 200. Older ones are in EFC.</p>' : '') : `<p class="muted small">${o.linked === false ? 'Not linked to EFC yet, so there are none to show.' : 'None written in EFC yet.'}</p>`);
 }
@@ -4546,6 +4547,8 @@ function lnLesson(id) {
     <div class="row between" style="margin-top:14px">${step(all[i - 1], '‹ Previous')}${step(all[i + 1], 'Next ›')}</div>`;
 }
 Object.assign(ACT, {
+  'obs-add': d => { const s = S._students[d.id], sh = may('families.sharing'); modal(`Observation for ${esc(s.first)}`, `<form class="form" data-form="obs" data-id="${d.id}" data-key="${crypto.randomUUID()}">${field('What did you see?', '<textarea name="text" rows="6" maxlength="3800" required placeholder="What they did well, and what comes next"></textarea>', 'full')}
+    ${sh ? `<label class="check full"><input type="checkbox" name="share"> Share with parents now (EFC tells the family)</label>` : ''}<p class="muted small full" style="margin:0">Saved in EFC with your name on it. ${sh ? 'Leave the box empty to keep it for staff only.' : 'It is for staff only.'} If EFC is set to publish observations by itself, parents see it straight away.</p><div class="full"><button class="btn pri">Save</button></div></form>`); },
   'obs-all': d => { OBS[d.id].open = !OBS[d.id].open; obsShow(d.id); }, 'obs-retry': d => { delete OBS[d.id]; obsShow(d.id); obsLoad(); },
 });
 Object.assign(ACT, {
@@ -4558,6 +4561,11 @@ Object.assign(ACT, {
   'ln-del': d => { const sec = d.t === 'learn_sections', x = S[d.t].find(y => y.id === d.id); if (sec && (lnSubs(x.id).length || lnIn(x.id).length)) return toast('Move or delete what is inside it first, or hide it instead');
     if (!confirm(`Delete "${x.title}"? This can't be undone. Hide keeps it.`)) return; guard(async () => { await DB.del(d.t, d.id); closeModal(); const up = sec ? x.parent_id : x.section_id; await load([d.t]); swapTo('#/learn' + (up ? '/' + up : '')); draw(); toast('Deleted'); }); },
 });
+FORMS.obs = async (f, v) => {
+  const id = f.dataset.id, r = await DB.fn('observations', { act: 'add', id, text: v.text, share: !!v.share, key: f.dataset.key }); if (!r.ok) throw new Error(r.error);
+  const o = OBS[id] || {}; OBS[id] = { ...o, ok: true, linked: true, error: '', busy: false, t: Date.now(), list: [r.item, ...(o.list || []).filter(x => x.id !== r.item.id)] };
+  closeModal(); obsShow(id); toast(r.auto ? 'Saved. EFC publishes observations by itself, so parents can see it.' : r.item.shared ? 'Saved and shared with parents' : 'Saved for staff only');
+};
 const lnEnd = l => l.length ? Math.max(...l.map(x => x.sort)) + 1 : 0;
 FORMS.lsection = async (f, v) => { const row = { title: v.title.trim(), about: blank(v.about.trim()) }, p = f.dataset.p || null; if (f.dataset.id) await DB.update('learn_sections', f.dataset.id, row); else await DB.insert('learn_sections', Object.assign(row, { parent_id: p, sort: lnEnd(lnSubs(p)), published: true })); closeModal(); await refresh(['learn_sections']); toast('Saved'); };
 FORMS.lesson = async (f, v) => { const row = { title: v.title.trim(), video: https(v.video, 'video link'), body: blank(v.body.replace(/\r/g, '').trim()), updated_at: new Date().toISOString() }, s = f.dataset.s; if (f.dataset.id) await DB.update('learn_lessons', f.dataset.id, row); else await DB.insert('learn_lessons', Object.assign(row, { section_id: s, sort: lnEnd(lnIn(s)), published: true })); closeModal(); await refresh(['learn_lessons']); toast('Saved'); };

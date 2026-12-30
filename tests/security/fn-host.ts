@@ -44,6 +44,9 @@ globalThis.fetch = async (i: string | URL | Request, o?: RequestInit) => {
   }
   if (u.host === "api.efcaquila.com" || u.host === "api.efcaquila.net") { // pretend EFC, for observations. Like the studio's real key, this one only works on the second address
     sent.push(r.method + " " + u.pathname); if (u.host.endsWith(".com")) return Response.json({ message: "Unauthorized" }, { status: 401 }); if (u.pathname.endsWith("/identity")) return Response.json({ locations: [{ id: "L1" }] });
+    if (r.method === "POST") { const b = await r.json(), t = String(b.content), k = r.headers.get("Idempotency-Key"); sent.push({ key: k, ...b });
+      if (t.includes("NO-WRITE")) return Response.json({}, { status: 403 }); if (t.includes("EFC-SLOW")) throw new DOMException("Timed out", "TimeoutError");
+      return Response.json([{ id: "new1", content: b.content, memberIds: b.memberIds, media: [], published: b.published || t.includes("AUTO-PUBLISH"), author: { kind: "school", name: "Hub key" }, createdOn: "2026-12-30T03:00:00Z" }], { status: 201 }); }
     if (u.pathname.includes("/no-role/")) return Response.json({ message: "observationsRead" }, { status: 403 }); if (u.pathname.includes("/slow/")) throw new DOMException("Timed out", "TimeoutError");
     return Response.json([{ id: "o1", content: "Great cartwheel", memberIds: ["m1", "other-child"], published: true, author: { kind: "school", name: "Kay Teacher" }, createdOn: "2026-12-01T03:00:00Z", media: [{ kind: "image", state: "ready", url: "https://media.test/a.jpg", thumbnailUrl: "https://media.test/t.jpg", fileName: "a.jpg" }, { kind: "video", state: "processing", url: null }, { kind: "image", state: "ready", url: "javascript:alert(1)" }] }, { id: "o2", content: null, memberIds: ["m1"], published: false, author: { kind: "automated", name: null }, createdOn: "2026-11-01T03:00:00Z", media: [] }]);
   }
