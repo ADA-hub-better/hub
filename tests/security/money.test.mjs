@@ -33,7 +33,7 @@ test('out of the box only owners get any money when the hub opens', async () => 
   assert.ok((await allowed('owner', load)).split('7777').length > 15);
   for (const w of ['manager', 'desk', 'teacher', 'stranger']) assert.ok(!(await allowed(w, load)).includes('7777'), w); });
 test('every other permission together still shows no money', async () => { const s = all({ 'money.prices': { admin: 'none', desk: 'none', teacher: 'none' }, 'money.paid': { admin: 'none', desk: 'none', teacher: 'none' } });
-  for (const w of ['manager', 'desk', 'teacher']) { assert.ok(!(await allowed(w, load, s)).includes('7777'), w); for (const t of ['tasks', 'audit', 'settings', ...TABLES.map(t => 'see_' + t)]) assert.ok(!(await allowed(w, `select json_agg(x) from ${t} x`, s)).includes('7777'), w + ' ' + t); } });
+  for (const w of ['manager', 'desk', 'teacher']) { assert.ok(!(await allowed(w, load, s)).includes('7777'), w); for (const t of ['tasks', 'audit', 'settings', ...TABLES.filter(t => !t.startsWith('private_')).map(t => 'see_' + t)] /* lesson prices go with booking lessons: features/privates */) assert.ok(!(await allowed(w, `select json_agg(x) from ${t} x`, s)).includes('7777'), w + ' ' + t); } });
 test('the money columns cannot be read from the tables, by anyone signed in, in any way', async () => {
   const cols = (await psql('select t || \'.\' || col from masked.money_cols()')).out.split('\n'); assert.ok(cols.length >= 12);
   for (const c of cols) { const [t, k] = c.split('.'); for (const w of ['teacher', 'manager', 'anon']) for (const q of [`select ${k} from ${t}`, `select * from ${t}`, `select count(*) from ${t} where ${k} is not null`, `select 1 from ${t} order by ${k}`]) assert.match(await refused(w, q, c), /permission denied/);
@@ -51,7 +51,7 @@ test('people who can\'t see money can\'t change it, and saving the rest leaves i
   assert.equal((await psql(`begin; ${MONEY} ${as('desk')} update parties set guests = 9; reset role; select distinct total from parties; rollback;`)).out, '7777.00');
   await allowed('desk', 'update parties set total = 1', access({ 'money.paid': { desk: 'read' } })); });
 test('what needs a price is off until See prices is on, whatever its own switch says', async () => {
-  const ask = `select string_agg(k, ' ' order by k) from unnest(array['memberships.changes','passes.joining','recommend.plans','settings.plans','shop.products','events.build','privates.types']) k where can_do(k, 'write')`, js = new Function(APP.match(/const NEEDS_PRICES = .*;/)[0] + ';return NEEDS_PRICES')();
+  const ask = `select string_agg(k, ' ' order by k) from unnest(array['memberships.changes','passes.joining','recommend.plans','settings.plans','shop.products','events.build']) k where can_do(k, 'write')`, js = new Function(APP.match(/const NEEDS_PRICES = .*;/)[0] + ';return NEEDS_PRICES')();
   assert.deepEqual(js, (await psql(`select array_to_string(perm_needs_prices(), ' ')`)).out.split(' ')); for (const w of ['manager', 'desk']) assert.equal(await allowed(w, ask), '');
   assert.equal(await allowed('manager', ask, access({ 'money.prices': { admin: 'read' } })), [...js].sort().join(' ')); });
 test('a tab opened before this can\'t put the joining fee back where everyone reads it', async () => assert.equal(await allowed('owner', `update settings set value = value || '{"joining_fee":7777}' where key = 'studio'; select value ? 'joining_fee' from settings where key = 'studio'`), 'f'));

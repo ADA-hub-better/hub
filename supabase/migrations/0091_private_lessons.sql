@@ -1,12 +1,10 @@
 -- Private lessons, 31 Dec 2026 (Tate). Teachers give the times they are free, the office books a student into one, and each lesson is marked done and paid.
 -- Nothing here texts or emails a family. Checked by tests/features/privates.test.mjs.
---   privates.book   everyone's lessons and free times    privates.mine  only your own    privates.types  lesson types and prices (needs See prices too)
--- Prices follow the two money switches: a type's price is money.prices, what a booking costs is money.paid (0070).
+--   privates.book   everyone's lessons and free times    privates.mine  only your own    privates.types  lesson lengths and prices
+-- Prices show to whoever can see everyone's lessons, since they tell the family (Tate, 31 Dec: only payroll and pay rates need hiding). Teachers with only their own don't get them.
 do $$ declare d text := pg_get_functiondef('public.perm_defaults()'::regprocedure); n text; begin
   n := replace(d, '"problems.report":"www"', '"problems.report":"www", "privates.book":"ww-", "privates.mine":"www", "privates.types":"w--"');
   if n = d then raise exception 'perm_defaults: place not found'; end if; execute n;
-  d := pg_get_functiondef('public.perm_needs_prices()'::regprocedure); n := replace(d, '''events.build''', '''events.build'', ''privates.types''');
-  if n = d then raise exception 'perm_needs_prices: place not found'; end if; execute n;
   -- being able to report a problem, see certificates or set lesson types is no reason to read families
   d := pg_get_functiondef('public.sees_people(boolean)'::regprocedure); n := replace(replace(d, '''automations'')', '''automations'', ''problems'')'), '''settings.ghl'')', '''settings.ghl'', ''settings.certs'', ''privates.types'')');
   if n = d or n not like '%''problems''%' or n not like '%''privates.types''%' then raise exception 'sees_people: place not found'; end if; execute n;
@@ -110,9 +108,9 @@ end $$;
 revoke all on function public.private_guard() from public, anon;
 create trigger private_guard before update on public.private_bookings for each row execute function public.private_guard();
 
--- money: the same two switches as everything else
+-- money: kept out of the tables like every other price, and given to whoever books lessons
 do $$ declare d text := pg_get_functiondef('masked.money_cols()'::regprocedure); n text; tb text; begin
-  n := replace(d, '(''print_requests'', ''cost'', ''money.paid:read'')', '(''print_requests'', ''cost'', ''money.paid:read''), (''private_types'', ''price'', ''money.prices:read''), (''private_bookings'', ''price'', ''money.paid:read'')');
+  n := replace(d, '(''parties'', ''total'', ''money.paid:read'')', '(''parties'', ''total'', ''money.paid:read''), (''private_types'', ''price'', ''money.prices:read privates.book:read''), (''private_bookings'', ''price'', ''money.paid:read privates.book:read'')');
   if n = d then raise exception 'money_cols: place not found'; end if; execute n;
   foreach tb in array array['private_types', 'private_bookings'] loop execute format('create trigger money_guard before insert or update on public.%I for each row execute function public.money_guard()', tb); end loop;
 end $$;
