@@ -13,4 +13,4 @@ pv-tab pv-show pv-type pv-who pv-more pv-pick
 gd-retry gv-use gv-aion
 cal-retry cal-year cal-set cal-mo cal-early cal-close cal-day cal-open
 hub-go hub-member
-ro-view ro-day ro-checks ro-fix ro-who ro-money
+ro-view ro-day ro-checks ro-fix ro-who ro-money ro-team ro-go
