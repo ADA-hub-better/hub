@@ -55,7 +55,7 @@ test('opening the hub: each person gets only what they may see, and signed out g
 });
 test('reporting a problem is no reason to read families', () => {
   const keys = yes('owner', 'reset role; select string_agg(k, \' \') from jsonb_object_keys(perm_defaults()) k').split(' '), only = k => `insert into settings values ('access', '${JSON.stringify(Object.fromEntries(keys.map(x => [x, { teacher: x === k ? 'write' : 'none' }])))}') on conflict (key) do update set value = excluded.value;`, n = 'select count(*) from families';
-  for (const k of ['problems.report', 'problems.handle', 'settings.certs', 'privates.types']) assert.equal(yes('teacher', n, only(k)), '0', k); assert.notEqual(yes('teacher', n, only('privates.mine')), '0');
+  for (const k of ['problems.report', 'problems.handle', 'settings.certs', 'privates.types', 'privates.mine']) assert.equal(yes('teacher', n, only(k)), '0', k); assert.notEqual(yes('teacher', n, only('privates.book')), '0');
 });
 test('deleting a family\'s data removes unpaid lessons and keeps paid ones by name only', () => {
   const erase = paid => yes('owner', `select family_erase('${U('95')}'); reset role; select count(*), count(notes) from private_bookings where student_id = '${KIDS[0]}'; select count(*) from families where id = '${U('f1')}' and mobile is null`,

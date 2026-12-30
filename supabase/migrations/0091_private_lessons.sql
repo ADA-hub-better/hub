@@ -5,8 +5,8 @@
 do $$ declare d text := pg_get_functiondef('public.perm_defaults()'::regprocedure); n text; begin
   n := replace(d, '"problems.report":"www"', '"problems.report":"www", "privates.book":"ww-", "privates.mine":"www", "privates.types":"w--"');
   if n = d then raise exception 'perm_defaults: place not found'; end if; execute n;
-  -- being able to report a problem, see certificates or set lesson types is no reason to read families
-  d := pg_get_functiondef('public.sees_people(boolean)'::regprocedure); n := replace(replace(d, '''automations'')', '''automations'', ''problems'')'), '''settings.ghl'')', '''settings.ghl'', ''settings.certs'', ''privates.types'')');
+  -- being able to report a problem, see certificates, set lesson types or give your own lessons is no reason to read families
+  d := pg_get_functiondef('public.sees_people(boolean)'::regprocedure); n := replace(replace(d, '''automations'')', '''automations'', ''problems'')'), '''settings.ghl'')', '''settings.ghl'', ''settings.certs'', ''privates.types'', ''privates.mine'')');
   if n = d or n not like '%''problems''%' or n not like '%''privates.types''%' then raise exception 'sees_people: place not found'; end if; execute n;
 end $$;
 

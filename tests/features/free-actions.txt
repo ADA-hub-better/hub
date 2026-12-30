@@ -10,5 +10,6 @@ tt-disc pass-tab mem-hist set-tab prog-tab prog-disc r-week h-from jf-terms jt-a
  obs-all obs-retry obs-picdel fam-sec fam-kid
 tk-open tk-by
 pv-tab pv-show pv-type pv-who pv-more pv-pick
+cal-retry cal-year cal-set cal-mo cal-early cal-close cal-day cal-open
 hub-go hub-member
 ro-view ro-day ro-checks ro-fix
