@@ -578,6 +578,18 @@ div.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink-
 .pwk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:8px}.pwk-d h4{margin:0 0 8px;font-size:14px;font-weight:600}.pwk-d>div{display:grid;gap:8px}.pwk-d p{margin:0}.pwk-c{display:block;width:100%;padding:8px;border:1px solid var(--line-2);border-radius:10px;background:var(--panel);color:var(--ink);font:inherit;font-size:14px;line-height:1.35;text-align:left}.pwk-c b{display:block;font-weight:600;overflow-wrap:anywhere}.pwk-c span,.pwk-c small{display:block}.pwk-c small{font-size:13px;color:var(--brand-2);font-weight:600}
 button.pwk-c{cursor:pointer}button.pwk-c:hover{border-color:var(--brand)}.pwk-c.on{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}.pwk-c.on small{color:inherit}.pwk-c.no{background:none;border-color:var(--line);color:var(--ink-3)}.pwk-c.no small{color:inherit;font-weight:400}.pwk-c[aria-busy]{opacity:.6}
 @media (max-width:760px){.pwk{grid-template-columns:minmax(0,1fr);gap:16px}.pwk-d>div{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* choosing a hub, and the switch in the menu (the top bar on a phone) */
+.hub-sw{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px;padding:9px 10px;border-radius:9px;background:var(--brand-soft);color:var(--brand-2);font-weight:600;text-decoration:none}.hub-sw:hover{outline:1px solid var(--brand)}.hub-sw i{font-style:normal}.hub-sw svg{width:16px;height:16px;flex:none}
+.hubs{max-width:480px;min-height:100vh;margin:0 auto;padding:calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:center;gap:16px}.hubs h1,.hubs p{margin:0}.hubs>.btn{align-self:flex-start}.hubs:has(#hubQ){justify-content:flex-start}
+.hubs-logo{height:46px;align-self:flex-start}.hubs-list{display:grid;gap:10px}.hubs-list:empty{display:none}.hubs #hubQ{font-size:16px;padding:10px 12px}
+.hubs-go{display:flex;align-items:center;gap:14px;padding:16px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--panel);color:var(--ink);text-decoration:none}.hubs-go:hover{border-color:var(--brand);background:var(--panel-2)}.hubs-go>span:not(.ic){flex:1}.hubs-go b{display:block;font-size:17px;font-weight:600}.hubs-go small{color:var(--ink-2);font-size:14px}.hubs-go svg{width:20px;height:20px;flex:none;color:var(--ink-3)}
+.hubs-go .ic{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;background:var(--brand-soft)}.hubs-go .ic svg{width:24px;height:24px;color:var(--brand-2)}
+.staff-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;background:var(--panel);border-bottom:1px solid var(--line);font-size:14px}.staff-bar+.ph .ph-hero{padding-top:16px}
+.hubs :focus-visible,.hub-sw:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+@media (max-width:860px){.topbar .qs-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.topbar .qs-btn svg{flex:none}.side .hub-sw{display:none}.topbar .hub-sw{margin:0;min-height:40px;white-space:nowrap;flex:none}.topbar .hub-sw i{display:none}}
+:root[data-theme=dark] .hubs-logo{filter:brightness(0) invert(1)}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .hubs-logo{filter:brightness(0) invert(1)}}
+
 /* lessons: by style, one level of a plan at a time; the teacher's home screen */
 .lv-dot{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:8px;vertical-align:-2px;box-shadow:inset 0 0 0 1px rgba(128,128,128,.45);flex:none}
 .ln-sec{margin-top:24px}.ln-sec>h2{margin-bottom:12px}.ln-now{margin-top:4px}
