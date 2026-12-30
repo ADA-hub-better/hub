@@ -238,7 +238,7 @@ function groupsFor(y) {
   if (n <= 8) return ['future', 'futureall', 'y3to12', 'open'];
   return ['all', 'futureall', 'y3to12', 'open'];
 }
-/** A date of birth that can't be right, in words. Every form that asks for one uses this, and the database refuses them too (0088). */
+/** A date of birth that can't be right, in words. Every form that asks for one uses this, and the database refuses them too (0089). */
 const dobBad = d => !d ? '' : d > today() ? 'That date of birth is in the future.' : d < addDays(today(), -36525) ? 'Check the year in the date of birth.' : '';
 /** The school years a child with this birthday could be in on a day, by the NSW rule (turning 5 by 31 July can start, everyone starts by 6). Under 3 and a half, or finished school: none. */
 function yearsFor(dob, on = today()) {
