@@ -531,7 +531,7 @@
       async fn(name, body) {
         await ready();
         if (name === 'pay' && body && body.act === 'checkout' && String(body.ref).startsWith('P')) { D.pass_requests.filter(x => x.pay_ref === body.ref).forEach(x => { x.pay_status = 'paid'; x.paid_at = now(); }); save(); return { ok: true, url: '../book/?demo=1&paid=' + body.ref }; } // the demo pays by itself
-        if (name === 'ghl' && body && body.act === 'calendars') return { ok: true, list: [{ id: 'demo-cal-1', name: 'Free trials' }, { id: 'demo-cal-2', name: '7-day class pass' }] };
+        if (name === 'ghl' && body && body.act === 'calendars') return { ok: true, list: ['Tiny', 'Shooting', 'Shining', 'Future', 'All'].map((n, i) => ({ id: 'demo-cal-' + (i + 1), name: n + ' Stars Trial Class' })) };
         if (name === 'staff-pin') return { ok: false, error: 'The demo never sends texts.' };
         if (name === 'ghl' && body && body.act === 'reply') { // the demo never sends: it only adds the reply to this browser's sample
           const t = D.msg_threads.find(x => x.id === body.conv); if (!t) return { ok: false, error: 'Conversation not found.' };
