@@ -42,8 +42,8 @@ globalThis.fetch = async (i: string | URL | Request, o?: RequestInit) => {
     }
     return Response.json(u.pathname === "/contacts/" ? { contact: { id: "c-" + (b.phone || b.email) } } : u.pathname === "/conversations/messages" ? { messageId: "m" + sent.length } : {});
   }
-  if (u.host === "api.efcaquila.com") { // pretend EFC, for observations
-    sent.push(r.method + " " + u.pathname); if (u.pathname.endsWith("/identity")) return Response.json({ locations: [{ id: "L1" }] });
+  if (u.host === "api.efcaquila.com" || u.host === "api.efcaquila.net") { // pretend EFC, for observations. Like the studio's real key, this one only works on the second address
+    sent.push(r.method + " " + u.pathname); if (u.host.endsWith(".com")) return Response.json({ message: "Unauthorized" }, { status: 401 }); if (u.pathname.endsWith("/identity")) return Response.json({ locations: [{ id: "L1" }] });
     if (u.pathname.includes("/no-role/")) return Response.json({ message: "observationsRead" }, { status: 403 }); if (u.pathname.includes("/slow/")) throw new DOMException("Timed out", "TimeoutError");
     return Response.json([{ id: "o1", content: "Great cartwheel", memberIds: ["m1", "other-child"], published: true, author: { kind: "school", name: "Kay Teacher" }, createdOn: "2026-12-01T03:00:00Z", media: [{ kind: "image", state: "ready", url: "https://media.test/a.jpg", thumbnailUrl: "https://media.test/t.jpg", fileName: "a.jpg" }, { kind: "video", state: "processing", url: null }, { kind: "image", state: "ready", url: "javascript:alert(1)" }] }, { id: "o2", content: null, memberIds: ["m1"], published: false, author: { kind: "automated", name: null }, createdOn: "2026-11-01T03:00:00Z", media: [] }]);
   }
