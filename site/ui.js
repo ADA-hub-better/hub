@@ -57,5 +57,7 @@ window.UX = (function () {
   const LV = { pink: '#ff5fa8', purple: '#8a4fd0', rainbow: 'linear-gradient(90deg,#f0433a,#ff9f1c,#ffd93b,#37b24d,#2f80ed,#8a4fd0)', yellow: '#ffd21f', green: '#2fa84f', blue: '#2f80ed', orange: '#ff8a1f', navy: '#1d2f6f', red: '#e0322b' };
   const levelName = g => String(g || '').replace(/\s*\(stage \d+\)\s*$/i, '').replace(/\s+/g, ' ').trim();
   const level = (g, p) => { const n = levelName(g), c = n.toLowerCase().split(' ').filter(w => LV[w]).map(w => LV[w]), h = x => String(x).replace(/[&<>"']/g, m => `&#${m.charCodeAt(0)};`); return `<span class="chip lv">${c.length ? `<i style="background:${c.length > 1 ? `linear-gradient(90deg,${c[0]} 50%,${c[1]} 50%)` : c[0]}"></i>` : ''}${p ? h(p) + ': ' : ''}${h(n)}</span>`; };
-  return { level, levelName, look, setTheme, toMain, bad, clear, password, hidePw, still: () => matchMedia('(prefers-reduced-motion:reduce)').matches };
+  // skills written as "Pirouette: At barre" sit together under "Pirouette"
+  const skillGroups = list => { const out = []; list.forEach(k => { const m = /^([^:]{2,40}):\s+(\S.*)$/.exec(k.name), t = m ? m[1].trim() : '', g = out.find(x => x.t === t); (g || (out.push({ t, list: [] }), out[out.length - 1])).list.push(Object.assign({}, k, { short: m ? m[2] : k.name })); }); return out; };
+  return { skillGroups, level, levelName, look, setTheme, toMain, bad, clear, password, hidePw, still: () => matchMedia('(prefers-reduced-motion:reduce)').matches };
 })();
