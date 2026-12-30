@@ -83,6 +83,26 @@
       if (n === 'event_take_off') { const en = D.event_entries.find(x => x.id === a.p_entry), b = en ? D.event_bookings.find(x => x.group_id === en.group_id && x.student_id === en.student_id && x.status !== 'cancelled') : D.event_bookings.find(x => x.id === a.p_booking), refund = !!(en && en.paid); if (b) b.status = 'cancelled'; D.event_entries = D.event_entries.filter(x => x !== en); if (refund) D.tasks.push(defaults('tasks', { title: 'Refund or credit to check: ' + ((D.students.find(s => s.id === en.student_id) || {}).first || '') })); save(); return { ok: true, refund }; }
       if (n === 'event_move') { const en = D.event_entries.find(x => x.id === a.p_entry), b = D.event_bookings.find(x => x.group_id === en.group_id && x.student_id === en.student_id && x.status !== 'cancelled'), g = D.event_groups.find(x => x.id === a.p_group); if (evLeft(g) === 0) throw new Error('That day is full.'); if (b) b.group_id = g.id; Object.assign(en, { group_id: g.id, in_at: null, out_at: null, out_to: null }); save(); return { ok: true }; }
     }
+    // teachers' requests, and the answers (the real ones are in 0076)
+    function demoIdeas() {
+      if (D.ideas) return; const ask = (D.staff.find(x => x.role === 'teacher') || D.staff[1] || D.staff[0]).id, d = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), c = D.classes.find(x => x.active) || {}, show = D.events.find(e => e.kind === 'concert') || {};
+      const add = (n, x) => Object.assign({ id: uid(), status: 'sent', talk: [], asked_by: ask, created_at: new Date(Date.now() - n * 864e5).toISOString(), decided_by: null, decided_at: null, event_id: null, needs: null }, x);
+      D.ideas = [add(1, { kind: 'event', title: 'Aerial Silks Workshop', about: 'Two hours on the silks: climbs, a foot lock and a short sequence to finish. I would teach it.', needs: 'One more teacher to spot, and the crash mats out.', data: { type: 'workshop', from: d(45), start: '10:00', end: '12:00', ages: '8 to 12', cap: 12 } }),
+        add(2, { kind: 'routine', title: 'City Lights', about: 'Upbeat jazz with kicks and a turn section. About two and a half minutes.', needs: 'Black pants and a silver top.', data: { class: c.id, class_name: c.name, show: show.id, song: 'City Lights', from: d(7) } })];
+    }
+    function ideaRpc(n, a) {
+      demoIdeas(); const me = D.staff[0].id, say = (i, what, text) => i.talk.push({ by: me, at: now(), what, text });
+      if (n === 'idea_to') { D.settings = D.settings.filter(x => x.key !== 'ideas').concat({ key: 'ideas', value: { to: a.p_staff } }); save(); return null; }
+      const i = D.ideas.find(x => x.id === (a.p ? a.p.id : a.p_id));
+      if (n === 'idea_send') { const p = a.p, x = { title: p.title, about: p.about, needs: p.needs || null, data: Object.fromEntries(Object.entries(p.data).filter(y => y[1])) };
+        if (x.data.to && x.data.from && x.data.to < x.data.from) throw new Error('The last day must be on or after the first day.'); if (x.data.start && x.data.end && x.data.end <= x.data.start) throw new Error('It has to finish after it starts.');
+        if (!i) D.ideas.push(Object.assign({ id: p.id, kind: p.kind, status: 'sent', talk: [], asked_by: me, created_at: now(), event_id: null }, x)); else { Object.assign(i, x); if (p.note) { say(i, 'answer', p.note); i.status = 'sent'; } } }
+      if (n === 'idea_answer') { say(i, 'answer', a.p_text); i.status = 'sent'; }
+      if (n === 'idea_withdraw') i.status = 'withdrawn';
+      if (n === 'idea_decide') { if (!['sent', 'question'].includes(i.status)) throw new Error('It has been answered already. Refresh to see it.'); say(i, a.p_what, a.p_text || ''); i.status = a.p_what; if (a.p_what !== 'question') Object.assign(i, { decided_by: me, decided_at: now() }); }
+      if (n === 'idea_link') i.event_id = a.p_event;
+      save(); return i ? i.id : a.p.id;
+    }
     // the yearly calendar's sample dates (made once), and what the public page gets: the same rules as calendar_public() in 0080
     function demoCal() {
       if (D.calendar_items) return; const y = +addD(today(), 31).slice(0, 4), it = (title, kind, a, b, o) => Object.assign({ id: uid(), title, kind, start_date: a, end_date: b || null, start_time: null, end_time: null, place: null, ages: null, blurb: null, notes: null, link: null, photo: null, is_public: false, cancelled: false }, o), P = { is_public: true };
@@ -526,7 +546,7 @@
     const matches = (x, m) => typeof m === 'string' ? x.id === m : Object.entries(m).every(([k, v]) => x[k] === v);
     return {
       demo: true,
-      async all(t, o) { await ready(); demoExtra(); demoParents(); demoEfc(); if (t.startsWith('learn_')) demoLearn(); if (t === 'calendar_items') demoCal(); if (t === 'grading_todos') demoGrade(); return applyOpts(D[t] || [], o); },
+      async all(t, o) { await ready(); demoExtra(); demoParents(); demoEfc(); if (t.startsWith('learn_')) demoLearn(); if (t === 'calendar_items') demoCal(); if (t === 'grading_todos') demoGrade(); if (t === 'ideas') demoIdeas(); return applyOpts(D[t] || [], o); },
       async insert(t, row) { await ready(); if (t === 'calendar_items') demoCal(); D[t] = D[t] || []; const rows = (Array.isArray(row) ? row : [row]).map(r => defaults(t, r)); D[t].push(...rows); save(); return Array.isArray(row) ? rows : rows[0]; },
       async update(t, m, patch) { await ready(); const out = []; (D[t] || []).forEach(x => { if (matches(x, m)) { Object.assign(x, patch); out.push(x); } }); if (t === 'trials' || t === 'pass_requests') passFollow(t, out, patch); save(); return out; },
       async upsert(t, row, onConflict) {
@@ -550,6 +570,7 @@
         const pr = parentRpc(n, a || {}); if (key && pr !== undefined) { D.sent_keys.push(n + key); save(); }
         if (pr !== undefined) return pr;
         if (n.startsWith('event_')) return eventRpc(n, a);
+        if (n.startsWith('idea_')) return ideaRpc(n, a);
         if (n === 'calendar_public') { demoCal(); return calPublic(a.p_rev); }
         if (n === 'link_me') return D.staff[0];
         if (/^clock_/.test(n)) { // the same answers as 0087_staff_clock.sql, simpler. Any PIN works here except 0000

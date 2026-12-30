@@ -106,6 +106,11 @@ async function tick(db: SupabaseClient, studio: Row) {
     const { data: weeks } = await db.from("roster_weeks").select("week, submitted_at").is("decision", null).not("submitted_at", "is", null);
     for (const w of (weeks ?? []) as Row[]) { const last = new Date(Date.parse(s(w.week)) + 6 * 864e5).toISOString().slice(0, 10); if (ro.some((x) => s(x.date) >= s(w.week) && s(x.date) <= last) && once("ros-" + w.week + "-" + w.submitted_at)) alerts.push({ title: "Roster to review", body: `Week of ${new Date(s(w.week)).toLocaleDateString("en-AU", { day: "numeric", month: "long", timeZone: "UTC" })}`, url: "#/roster/" + w.week, who: boss ? "staff" : "owners", to: [boss], tag: "ros-" + w.week }); }
   }
+  // teachers asking to run an event or teach a routine: to the person an owner picked on the Ideas screen, or everyone who can approve. A new answer counts as new.
+  const { data: iw } = await db.from("ideas").select("id, kind, title, talk").eq("status", "sent");
+  if (iw?.length) { const { data: it } = await db.from("settings").select("value").eq("key", "ideas").maybeSingle(), to = s((it?.value as Row)?.to);
+    const ok = to ? (await db.rpc("staff_may", { p_staff: to, p_do: "ideas.approve", p_level: "write" })).data === true : false;
+    for (const x of iw as Row[]) { const n = ((x.talk ?? []) as Row[]).length; if (once("idea-" + x.id + "-" + n)) alerts.push({ title: n ? "A teacher answered your question" : x.kind === "event" ? "A teacher wants to run an event" : "A teacher wants to teach a new routine", body: cut(s(x.title), 140), url: "#/ideas", ...(ok ? { who: "staff" as const, to: [to] } : { who: "all" as const }), need: "ideas.approve", tag: "idea-" + x.id }); } }
   // 2. New enquiries and event bookings (office)
   const { data: leads } = await db.from("families").select("id, parent_first, source").eq("status", "lead").gt("created_at", since);
   for (const f of (leads ?? []) as Row[]) if (!s(f.source).startsWith("Event:") && once("lead-" + f.id)) alerts.push({ title: "New enquiry", body: `${s(f.parent_first) || "A family"}${f.source ? " (" + s(f.source) + ")" : ""}`, url: "#/family/" + f.id, who: "office", need: "families.list", tag: "lead" });
