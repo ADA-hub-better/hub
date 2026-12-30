@@ -1,11 +1,13 @@
 -- Staff clock in and out the way AMA OS does it, 30 Dec 2026: on My Day, or on the check-in tablet with their own PIN.
 -- Times are always the database's, never the phone's, so nobody can clock themselves in earlier or change their own hours afterwards.
--- On the tablet someone can cover another person's shift. A manager's own PIN adds an extra shift, confirms extended hours, or sets a start
--- that was missed. Clocking in on My Day with no shift, or finishing late, is marked for a manager to check on Hours.
+-- On the tablet someone can cover another person's shift. With no shift, a manager's own PIN adds an extra one, or the person sends it to the
+-- managers: their time starts, and it only counts once a manager approves it on My Day. Clocking in on My Day with no shift asks the same way.
+-- A manager's PIN also confirms extended hours or sets a start that was missed. Finishing late on My Day is marked for a manager to check.
 -- No pay rates or money anywhere in here. Checked by tests/features/clock.test.mjs.
 alter table public.time_entries add column shift_id uuid references public.shifts(id) on delete set null,
-  add column flag text check (flag in ('unrostered', 'over')), -- a manager still has to look at it
-  add column by uuid references public.staff(id) on delete set null, -- the manager who did it for them
+  add column flag text check (flag in ('asked', 'declined', 'over')), -- asked: an extra shift waiting for a manager; declined: not approved, so it doesn't count; over: finished late, a manager checks it
+  add column ends timestamptz, -- when someone asking for an extra shift expects to finish
+  add column by uuid references public.staff(id) on delete set null, -- the manager who did it for them, or decided
   add column deputy_id bigint; -- filled in once hours are sent to Deputy
 create index time_entries_shift on public.time_entries (shift_id);
 create index time_entries_open on public.time_entries (staff_id) where clock_out is null;
@@ -35,25 +37,39 @@ begin
   -- left open for 16 hours or more: they forgot. A manager fixes it on Hours, and it doesn't stop them starting today.
   select * into e from time_entries where staff_id = p_staff and clock_out is null and clock_in > t - interval '16 hours' order by clock_in desc limit 1;
   if e.id is not null then
-    select x.id, x.note, x.a, x.b into s from clock_shifts() x where x.staff_id = p_staff and (x.id = e.shift_id or (e.shift_id is null and x.a <= e.clock_in + interval '3 hours' and x.b >= e.clock_in)) order by (x.id = e.shift_id) desc nulls last, x.a limit 1;
+    select x.id, x.note, x.a, x.b into s from clock_shifts() x where x.staff_id = p_staff and (x.id = e.shift_id or (e.shift_id is null and e.flag is null and e."by" is null and x.a <= e.clock_in + interval '3 hours' and x.b >= e.clock_in)) order by (x.id = e.shift_id) desc nulls last, x.a limit 1;
     if s.b is not null and t > s.b + interval '10 minutes' and s.b > e.clock_in then over := round(extract(epoch from t - s.b) / 60); end if;
-    return jsonb_build_object('can', 'out', 'entry', e.id, 'since', e.clock_in, 'shift', s.id, 'a', s.a, 'b', s.b, 'note', s.note, 'rostered', s.id is not null, 'over', over);
+    return jsonb_build_object('can', 'out', 'entry', e.id, 'since', e.clock_in, 'shift', s.id, 'a', s.a, 'b', s.b, 'note', s.note, 'rostered', s.id is not null, 'over', over, 'asked', coalesce(e.flag = 'asked', false));
   end if;
   select x.id, x.note, x.a, x.b into s from clock_shifts() x where x.staff_id = p_staff and x.b > t and not exists (select 1 from time_entries y where y.shift_id = x.id) order by x.a limit 1;
-  return jsonb_build_object('can', 'in', 'shift', s.id, 'a', s.a, 'b', s.b, 'note', s.note, 'rostered', s.id is not null, 'late', coalesce(s.a < t, false));
+  return jsonb_build_object('can', 'in', 'shift', s.id, 'a', s.a, 'b', s.b, 'note', s.note, 'rostered', s.id is not null, 'late', coalesce(s.a < t, false), 'early', coalesce(s.a > t + interval '3 hours', false)); -- early: that shift isn't what they're here for
 end $$;
 /** Who the tablet knows: staff with a sign-in, and people without one while they have a shift today or are clocked in (a manager clocks those). */
 create or replace function private.clock_who(s public.staff) returns boolean language sql stable security definer set search_path = public, private as $$
   select s.active or (coalesce((to_jsonb(s) ->> 'on_roster')::boolean, true) and (exists (select 1 from clock_shifts() x where x.staff_id = s.id) or clock_of(s.id) ->> 'can' = 'out'))
 $$;
+/** Put an extra shift a manager agreed to on the roster. */
+create or replace function private.clock_extra(p_staff uuid, p_a timestamptz, p_b timestamptz, p_by uuid) returns uuid language plpgsql security definer set search_path = public, private as $$
+declare a timestamp := date_trunc('minute', p_a at time zone 'Australia/Sydney'); b timestamp := date_trunc('minute', p_b at time zone 'Australia/Sydney'); id uuid;
+begin
+  if b::date > a::date then b := a::date + time '23:59'; end if; -- a shift stays within its day
+  if b <= a then return null; end if;
+  perform set_config('hub.clock', 'on', true); -- the roster lets these changes to today's shifts through
+  insert into shifts (staff_id, date, start_time, end_time, note) values (p_staff, a::date, a::time, b::time, 'Extra shift, added by ' || (select name from staff where staff.id = p_by)) returning shifts.id into id;
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'shifts' and column_name = 'status') then execute 'update public.shifts set status = ''published'' where id = $1' using id; end if;
+  insert into audit (action, detail, by) values ('clock_extra', jsonb_build_object('staff', p_staff, 'shift', id), p_by);
+  return id;
+end $$;
 /** Clock out: now, or at the rostered finish when they forgot. */
 create or replace function private.clock_end(p_staff uuid, c jsonb, p_why text, p_by uuid) returns text language plpgsql security definer set search_path = public, private as $$
-declare t timestamptz := clock_now(); fin timestamptz := (c ->> 'b')::timestamptz; forgot boolean := (c ->> 'over')::int > 0 and p_why = 'forgot';
+declare t timestamptz := clock_now(); fin timestamptz := (c ->> 'b')::timestamptz; forgot boolean := (c ->> 'over')::int > 0 and p_why = 'forgot'; e time_entries;
 begin
   update time_entries set clock_out = case when forgot then fin else greatest(t, clock_in) end, by = coalesce(p_by, by),
     note = nullif(concat_ws('. ', note, case when forgot then 'Forgot to clock out: finished at the rostered time' when (c ->> 'over')::int > 0 then 'Finished ' || (c ->> 'over') || ' min after the rostered ' || t12(fin) end), ''),
     flag = case when (c ->> 'over')::int > 0 and not forgot and p_by is null then 'over' else flag end
-    where id = (c ->> 'entry')::uuid;
+    where id = (c ->> 'entry')::uuid returning * into e;
+  -- an extra shift a manager agreed to with no finish time: now there is one
+  if e.shift_id is null and e.flag is null and e."by" is not null then update time_entries set shift_id = clock_extra(p_staff, e.clock_in, e.clock_out, e."by") where id = e.id; end if;
   return case when forgot then 'Clocked out at your rostered finish, ' || t12(fin) || '.' else 'Clocked out at ' || t12(t) || '.' end;
 end $$;
 
@@ -73,17 +89,41 @@ begin
   elsif p_op = 'in' then
     if c ->> 'can' = 'out' then return jsonb_build_object('ok', true, 'msg', 'You''re already clocked in, since ' || t12((c ->> 'since')::timestamptz) || '.'); end if;
     if (c ->> 'a')::timestamptz > t + interval '30 minutes' then return jsonb_build_object('ok', false, 'error', 'Your shift starts at ' || t12((c ->> 'a')::timestamptz) || '. You can clock in from ' || t12((c ->> 'a')::timestamptz - interval '30 minutes') || '.'); end if;
-    insert into time_entries (staff_id, clock_in, shift_id, flag) values (me, t, (c ->> 'shift')::uuid, case when c ->> 'shift' is null then 'unrostered' end);
+    insert into time_entries (staff_id, clock_in, shift_id, flag) values (me, t, (c ->> 'shift')::uuid, case when c ->> 'shift' is null then 'asked' end);
     insert into audit (action, detail, by) values ('clock_in', jsonb_build_object('on', 'my day', 'shift', c -> 'shift'), me);
-    return jsonb_build_object('ok', true, 'msg', 'Clocked in at ' || t12(t) || case when c ->> 'shift' is null then '. You aren''t on the roster now, so a manager will check it.' else '. Have a great shift!' end);
+    return jsonb_build_object('ok', true, 'msg', 'Clocked in at ' || t12(t) || case when c ->> 'shift' is null then '. You aren''t on the roster now, so a manager needs to approve it.' else '. Have a great shift!' end);
   end if;
   return jsonb_build_object('ok', false, 'error', 'Clock in or out?');
 end $$;
-/** For the card on My Day: my own clock, and who is on today. When someone arrived is only for people who can see everyone's hours. */
+/** For My Day: my own clock, who is on today, and the extra shifts waiting for a manager. When someone arrived is only for people who can see everyone's hours. */
 create or replace function public.clock_day() returns jsonb language sql stable security definer set search_path = public, private as $$
   select case when not is_staff() then '{}'::jsonb else jsonb_build_object('me', clock_of(my_staff_id()), 'team', case when can_do('roster.shifts', 'read') then coalesce((
     select jsonb_agg(jsonb_build_object('shift', x.id, 'in', e.id is not null and e.clock_out is null) || case when can_do('roster.hours', 'read') and e.id is not null then jsonb_build_object('arrived', e.clock_in) else '{}' end)
-    from clock_shifts() x left join lateral (select y.* from time_entries y where y.shift_id = x.id and y.staff_id = x.staff_id order by y.clock_in desc limit 1) e on true where x.staff_id <> my_staff_id()), '[]') else '[]'::jsonb end) end
+    from clock_shifts() x left join lateral (select y.* from time_entries y where y.shift_id = x.id and y.staff_id = x.staff_id order by y.clock_in desc limit 1) e on true where x.staff_id <> my_staff_id()), '[]') else '[]'::jsonb end,
+    'asks', case when can_do('roster.clockfor', 'write') then coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'name', s.name, 'in', e.clock_in, 'out', e.clock_out, 'ends', e.ends) order by e.clock_in)
+      from time_entries e join staff s on s.id = e.staff_id where e.flag = 'asked'), '[]') else '[]'::jsonb end) end
+$$;
+
+/** A manager approves or declines an extra shift someone asked for. Approved, it goes on the roster (at clock-out if they didn't say when they finish). */
+create or replace function public.clock_decide(p_entry uuid, p_ok boolean) returns jsonb language plpgsql security definer set search_path = public, private as $$
+declare e time_entries; me uuid := my_staff_id(); who text; fin timestamptz;
+begin
+  if me is null or not can_do('roster.clockfor', 'write') then return jsonb_build_object('ok', false, 'error', 'Your permissions don''t include approving extra shifts.'); end if;
+  select * into e from time_entries where id = p_entry for update; select split_part(trim(name), ' ', 1) into who from staff where id = e.staff_id;
+  if e.flag is distinct from 'asked' then return jsonb_build_object('ok', false, 'error', 'Someone has already decided this one.'); end if;
+  insert into audit (action, detail, by) values ('clock_decide', jsonb_build_object('entry', e.id, 'staff', e.staff_id, 'ok', p_ok), me);
+  if p_ok is not true then
+    update time_entries set flag = 'declined', by = me, clock_out = coalesce(clock_out, clock_now()) where id = e.id;
+    return jsonb_build_object('ok', true, 'msg', 'Declined. ' || who || '''s time isn''t counted.');
+  end if;
+  fin := coalesce(e.clock_out, case when e.ends > clock_now() then e.ends end);
+  update time_entries set flag = null, by = me, shift_id = case when fin is not null then clock_extra(e.staff_id, e.clock_in, fin, me) end where id = e.id;
+  return jsonb_build_object('ok', true, 'msg', 'Approved. ' || who || case when fin is null then '''s shift goes on the roster when they clock out.' else '''s shift is on the roster.' end);
+end $$;
+/** For the phone alerts function: what is waiting, and which staff can approve it. */
+create or replace function public.clock_alerts() returns table (id uuid, name text, started text, managers uuid[]) language sql stable security definer set search_path = public, private as $$
+  select e.id, s.name, t12(e.clock_in), array(select m.id from staff m where m.active and m.id <> e.staff_id and level_of(m, 'roster.clockfor') = 2)
+  from time_entries e join staff s on s.id = e.staff_id where e.flag = 'asked' and e.clock_in > clock_now() - interval '1 day'
 $$;
 
 -- ---------- the check-in tablet ----------
@@ -110,9 +150,10 @@ begin
 end $$;
 
 /** Clock in or out on the tablet. p: staff, op (in, out), pin, why (forgot, extended), cover (a shift to take over),
- *  and for a manager doing it: mgr, start (when they really started), until (when an extra shift finishes), check (only check the PIN). */
+ *  ask (send an extra shift to the managers), until (when an extra shift finishes), check (only check the PIN),
+ *  and for a manager doing it: mgr, start (when they really started). */
 create or replace function public.clock_tablet(p jsonb) returns jsonb language plpgsql security definer set search_path = public, private as $$
-declare who staff; boss staff; c jsonb; t timestamptz := clock_now(); why text := p ->> 'why'; bad text; x record; sid uuid; st timestamptz; fin timestamptz; flg text; nt text; first text; done text; msg text; d date; was text;
+declare who staff; boss staff; c jsonb; t timestamptz := clock_now(); why text := p ->> 'why'; bad text; x record; sid uuid; st timestamptz; fin timestamptz; nt text; first text; done text; msg text; was text; ask boolean := coalesce((p ->> 'ask')::boolean, false) and p ->> 'mgr' is null and p ->> 'cover' is null;
 begin
   if not can_do('timetable.kiosk', 'write') then return jsonb_build_object('ok', false, 'error', 'Your permissions don''t include the check-in tablet.'); end if;
   select * into who from staff where id = (p ->> 'staff')::uuid; if who.id is null or not clock_who(who) then return jsonb_build_object('ok', false, 'error', 'That person isn''t on the staff list.'); end if;
@@ -145,7 +186,8 @@ begin
   elsif coalesce(p ->> 'op', '') <> 'in' then return jsonb_build_object('ok', false, 'error', 'Clock in or out?'); end if;
 
   if c ->> 'can' = 'out' then return jsonb_build_object('ok', true, 'msg', first || ' is already clocked in.'); end if;
-  sid := (c ->> 'shift')::uuid; st := t; fin := (c ->> 'b')::timestamptz;
+  if not (c ->> 'early')::boolean then sid := (c ->> 'shift')::uuid; fin := (c ->> 'b')::timestamptz; end if; st := t;
+  if ask and sid is not null then return jsonb_build_object('ok', false, 'error', 'You have a shift on the roster now. Search your name again and clock in to it.'); end if;
   if p ->> 'cover' is not null then
     perform 1 from shifts where id = (p ->> 'cover')::uuid for update;
     select y.*, s.name into x from clock_shifts() y join staff s on s.id = y.staff_id where y.id = (p ->> 'cover')::uuid and y.b > t and y.staff_id <> who.id and not exists (select 1 from time_entries z where z.shift_id = y.id) and clock_of(y.staff_id) ->> 'can' = 'in';
@@ -153,35 +195,34 @@ begin
     update shifts set staff_id = who.id where id = x.id;
     insert into audit (action, detail, by) values ('clock_cover', jsonb_build_object('staff', who.id, 'shift', x.id, 'was', x.staff_id), coalesce(boss.id, who.id));
     sid := x.id; fin := x.b; was := x.name; nt := 'Covering ' || x.name;
-  elsif boss.id is null then
-    if sid is null then return jsonb_build_object('ok', false, 'error', 'You aren''t on the roster now, so a manager needs to clock you in.'); end if;
-    if (c ->> 'a')::timestamptz > t + interval '3 hours' then return jsonb_build_object('ok', false, 'error', 'Your shift starts at ' || t12((c ->> 'a')::timestamptz) || '. It''s too early to clock in.'); end if;
+  elsif boss.id is null and sid is null and not ask then return jsonb_build_object('ok', false, 'error', 'You aren''t on the roster now, so a manager needs to approve it.');
   end if;
   if boss.id is not null and p ->> 'start' is not null then
     st := least((p ->> 'start')::timestamptz, t);
     if st < t - interval '10 hours' then return jsonb_build_object('ok', false, 'error', 'The start time has to be within the last 10 hours.'); end if;
-    if exists (select 1 from time_entries where staff_id = who.id and clock_out > st and clock_in < t) then return jsonb_build_object('ok', false, 'error', first || ' was already clocked in for part of that time. Pick a later start.'); end if;
+    if exists (select 1 from time_entries where staff_id = who.id and flag is distinct from 'declined' and clock_out > st and clock_in < t) then return jsonb_build_object('ok', false, 'error', first || ' was already clocked in for part of that time. Pick a later start.'); end if;
   end if;
-  if sid is null then
-    if p ->> 'until' is null then flg := 'unrostered';
-    else -- an extra shift: it goes on the roster
-      fin := (p ->> 'until')::timestamptz; d := (st at time zone 'Australia/Sydney')::date;
-      if fin < t + interval '10 minutes' then return jsonb_build_object('ok', false, 'error', 'The finish time has to be later than now.'); end if;
-      if d <> (t at time zone 'Australia/Sydney')::date or (fin at time zone 'Australia/Sydney')::date <> d then return jsonb_build_object('ok', false, 'error', 'The shift has to start and finish today.'); end if;
-      insert into shifts (staff_id, date, start_time, end_time, note) values (who.id, d, date_trunc('minute', st at time zone 'Australia/Sydney')::time, date_trunc('minute', fin at time zone 'Australia/Sydney')::time, 'Extra shift, added by ' || boss.name) returning id into sid;
-      if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'shifts' and column_name = 'status') then execute 'update public.shifts set status = ''published'' where id = $1' using sid; end if;
-      insert into audit (action, detail, by) values ('clock_extra', jsonb_build_object('staff', who.id, 'shift', sid), boss.id);
-    end if;
+  if sid is null and p ->> 'until' is not null then
+    fin := (p ->> 'until')::timestamptz;
+    if fin < t + interval '10 minutes' then return jsonb_build_object('ok', false, 'error', 'The finish time has to be later than now.'); end if;
+    if (st at time zone 'Australia/Sydney')::date <> (t at time zone 'Australia/Sydney')::date or (fin at time zone 'Australia/Sydney')::date <> (t at time zone 'Australia/Sydney')::date then return jsonb_build_object('ok', false, 'error', 'The shift has to start and finish today.'); end if;
+    if not ask then sid := clock_extra(who.id, st, fin, boss.id); end if;
   end if;
-  insert into time_entries (staff_id, clock_in, shift_id, flag, by, note) values (who.id, st, sid, flg, boss.id, nt);
+  if ask then
+    insert into time_entries (staff_id, clock_in, flag, ends) values (who.id, t, 'asked', fin);
+    insert into audit (action, detail, by) values ('clock_ask', jsonb_build_object('on', 'tablet', 'staff', who.id), who.id);
+    return jsonb_build_object('ok', true, 'asked', true, 'msg', 'Thanks, ' || first || '. Your time starts at ' || t12(t) || ' and counts once a manager approves it. Clock out here when you finish.');
+  end if;
+  insert into time_entries (staff_id, clock_in, shift_id, by, note) values (who.id, st, sid, boss.id, nt);
   insert into audit (action, detail, by) values ('clock_in', jsonb_build_object('on', 'tablet', 'staff', who.id, 'shift', sid, 'start', st), coalesce(boss.id, who.id));
   return jsonb_build_object('ok', true, 'msg', case when boss.id is null then 'Clocked in at ' || t12(st) else first || ' is clocked in from ' || t12(st) end
-    || case when was is not null then ', covering ' || was else '' end || case when fin is not null then ', on until ' || t12(fin) || '.' else '. There''s no finish time, so a manager will check it.' end
+    || case when was is not null then ', covering ' || was else '' end || case when fin is not null then ', on until ' || t12(fin) || '.' else '.' end
     || case when boss.id is null then ' Have a great shift, ' || first || '!' else done end);
 end $$;
 
 do $$ declare f text; begin
-  foreach f in array array['private.clock_now()', 'private.t12(timestamptz)', 'private.clock_shifts()', 'private.clock_of(uuid)', 'private.clock_who(public.staff)', 'private.clock_end(uuid,jsonb,text,uuid)', 'private.pin_is(uuid,text)', 'public.clock_me(text,text)', 'public.clock_day()', 'public.clock_board()', 'public.clock_tablet(jsonb)']
+  foreach f in array array['private.clock_now()', 'private.t12(timestamptz)', 'private.clock_shifts()', 'private.clock_of(uuid)', 'private.clock_who(public.staff)', 'private.clock_extra(uuid,timestamptz,timestamptz,uuid)', 'private.clock_end(uuid,jsonb,text,uuid)', 'private.pin_is(uuid,text)', 'public.clock_me(text,text)', 'public.clock_day()', 'public.clock_decide(uuid,boolean)', 'public.clock_alerts()', 'public.clock_board()', 'public.clock_tablet(jsonb)']
     loop execute 'revoke all on function ' || f || ' from public, anon, authenticated'; end loop;
 end $$;
-grant execute on function public.clock_me(text, text), public.clock_day(), public.clock_board(), public.clock_tablet(jsonb) to authenticated;
+grant execute on function public.clock_me(text, text), public.clock_day(), public.clock_decide(uuid, boolean), public.clock_board(), public.clock_tablet(jsonb) to authenticated;
+grant execute on function public.clock_alerts() to service_role;

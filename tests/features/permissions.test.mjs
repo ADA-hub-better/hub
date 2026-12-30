@@ -28,7 +28,7 @@ test('none of the old checks are left', () => assert.deepEqual([...src.matchAll(
 test('every permission named in the app exists, and has a switch for the level asked', () => {
   const all = [...Object.values(L.NEED), ...Object.values(L.FORM_NEED), ...Object.values(L.SCREEN_NEED), ...L.SETTINGS_TABS.map(x => x[2]), ...[...src.matchAll(/\bmay\('([^']+)'\)/g)].map(m => m[1])];
   for (const x of all.flatMap(x => x.split(/[|+]/))) { const [k, lv] = x.split(':'); assert.ok(BOX.has(k), 'unknown: ' + k); if (lv !== 'read') assert.ok(BOX.get(k).includes('w'), k + ' has no Write switch'); }
-  for (const k of BOX.keys()) if (k !== 'roster.clockfor') /* whose PIN counts as a manager's on the tablet: the database checks it, see clock.test.mjs */ assert.ok(all.some(x => x.includes(k)), k + ' does nothing in the app');
+  for (const k of BOX.keys()) assert.ok(all.some(x => x.includes(k)), k + ' does nothing in the app');
 });
 // ---- the real screens, on the demo hub
 let b, web; before(async () => { web = await serve(); b = await chromium.launch(); }); after(async () => { await b?.close(); web?.close(); });

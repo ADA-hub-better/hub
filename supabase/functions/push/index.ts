@@ -130,6 +130,10 @@ async function tick(db: SupabaseClient, studio: Row) {
     for (const t of (ot ?? []) as Row[]) if (s(t.assigned_to) !== s(t.created_by) && once("task-" + t.id)) alerts.push({ title: `From ${own.get(s(t.created_by)) || "an owner"}`, body: cut(s(t.title), 140), url: "#/today", who: "staff", to: [s(t.assigned_to)], tag: "task-" + t.id });
   }
 
+  // 6. Someone with no shift asked on the tablet or My Day for an extra one: everyone who can approve it
+  const { data: asks } = await db.rpc("clock_alerts");
+  for (const a of (asks ?? []) as Row[]) if (once("ask-" + a.id)) alerts.push({ title: "Extra shift to approve", body: `${s(a.name)} isn't on the roster and started at ${s(a.started)}. Approve or decline it on My Day.`, url: "#/today", who: "staff", to: (a.managers ?? []) as string[], tag: "ask-" + a.id });
+
   const out = await sendAll(db, alerts);
   await db.from("settings").upsert({ key: "push_state", value: { at: now.toISOString(), seen: [...seen].slice(-800), failed: failed ?? 0 } });
   return { alerts: alerts.length, ...out };
