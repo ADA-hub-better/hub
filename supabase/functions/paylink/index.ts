@@ -2,9 +2,11 @@
 //  - POST {t}: the joining page, once the form is signed. The token is the only thing taken from the page: the amounts, the package and who it is
 //    for come from the database (pay_link_claim, 0073), which also says when the office sets it up instead.
 //  - POST {act:"state", t}: the joining page, while EFC's page is open: has EFC finished their sign-up? (pay_link_state, 0090)
+//  - POST {act:"tick", cron}: the database timer. Families who paid after shutting the page, and children to enrol in EFC (0096, enrol.ts).
 //  - POST {act:"packages"} (staff who can see Settings, EFC): what the studio sells in EFC, to match to the hub's memberships.
 // The joining fee goes in the first payment, so nothing is taken at sign-up. EFC's own send is never used: the page shows the link.
 // Needs a key (EFC_KEY) that may read members and packages, and add members, notes and sign-ups.
+import { catalog, type Cat, enrolChild } from "./enrol.ts";
 const BASES = ["https://api.efcaquila.com/version/1", "https://api.efcaquila.net/version/1"]; // a key works on one of them
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -49,6 +51,20 @@ Deno.serve(async (req) => {
       await find(); const r = await efc("GET", `${at}/members/${encodeURIComponent(m)}/sign-up`), st = r.code === 200 ? low((r.body as Row | null)?.state) : "";
       if (st !== "complete") return json({ ok: true, state: "waiting" }); await rpc("pay_link_state", { p_token: s(b.t), p_paid: true }); return json({ ok: true, state: "complete" });
     } catch (e) { console.log("paylink state " + (e as Error).message); return json({ ok: true, state: "waiting" }); }
+  }
+
+  if (b.act === "tick") {
+    if (!b.cron || await rpc("cron_ok", { p: s(b.cron) }).catch(() => false) !== true) return json({ ok: false }, 403);
+    const jobs = await rpc("efc_enrol_next", {}) as Row[], res: Row[] = []; if (!jobs.length) return json({ ok: true, res });
+    const t0 = Date.now(); let cat: Cat | null = null; await find();
+    for (const j of jobs) {
+      try {
+        if (j.check) { const r = await efc("GET", `${at}/members/${encodeURIComponent(s(j.member))}/sign-up`); if (r.code === 200 && low((r.body as Row | null)?.state) === "complete") { await rpc("pay_link_state", { p_token: s(j.token), p_paid: true }); res.push({ id: j.id, paid: true }); } continue; }
+        cat ??= await catalog(efc, at);
+        for (const k of j.kids as Row[]) { if (Date.now() - t0 > 45000) break; const x = await enrolChild(efc, at, cat, j, k); await rpc("efc_enrol_done", { p_join: j.id, p_kid: k.id, p: x }); res.push({ id: j.id, ok: x.ok === true }); }
+      } catch (e) { console.log("paylink tick " + (e as Error).message); }
+    }
+    return json({ ok: true, res });
   }
 
   let id = "", member = "";
