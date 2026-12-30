@@ -10,3 +10,4 @@ tt-disc pass-tab mem-hist set-tab prog-tab prog-disc r-week h-from jf-terms jt-a
  obs-all obs-retry obs-picdel fam-sec fam-kid
 tk-open tk-by
 gd-retry gv-use gv-aion
+ro-view ro-day ro-checks ro-fix
