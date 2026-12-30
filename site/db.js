@@ -5,8 +5,16 @@
   // ---------------- live (Supabase) ----------------
   function live() {
     const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, experimental: { passkey: true } } });
+    // tables with money in them are read through see_<table>, where the database leaves the money out for anyone not allowed to see it (0070)
+    const MONEY = ['plans', 'products', 'event_groups', 'efc_members', 'event_bookings', 'pass_requests', 'parties', 'print_requests'];
+    let views = true; // off if the database doesn't have them yet
+    const from = t => views && MONEY.includes(t) ? 'see_' + t : t;
+    const seen = async fn => { try { return await fn(); } catch (e) { if (!views || !/see_\w+/.test(e.message) || !/schema cache|does not exist/.test(e.message)) throw e; views = false; return fn(); } };
+    /** What was just saved, read back: the money columns can't come back with the save itself. */
+    const saved = async (t, x) => { if (!MONEY.includes(t)) return ok(await x.select()); const ids = ok(await x.select('id')).map(r => r.id); if (!ids.length) return [];
+      const rows = await seen(async () => ok(await sb.from(from(t)).select('*').in('id', ids))); return ids.map(i => rows.find(r => r.id === i)).filter(Boolean); };
     const q = (t, o = {}) => {
-      let x = sb.from(t).select('*');
+      let x = sb.from(from(t)).select('*');
       for (const [k, v] of Object.entries(o.eq || {})) x = x.eq(k, v);
       for (const [k, v] of Object.entries(o.gte || {})) x = x.gte(k, v);
       for (const [k, v] of Object.entries(o.lte || {})) x = x.lte(k, v);
@@ -23,13 +31,13 @@
       async load(day) { return ok(await sb.rpc('hub_load', { p_today: day })); },
       async all(t, o) {
         // page past the 1000-row API cap
-        if (o && o.limit) return ok(await q(t, o));
-        let out = [], from = 0;
-        for (;;) { const d = ok(await q(t, o).range(from, from + 999)); out = out.concat(d); if (d.length < 1000) return out; from += 1000; }
+        if (o && o.limit) return seen(async () => ok(await q(t, o)));
+        let out = [], at = 0;
+        for (;;) { const d = await seen(async () => ok(await q(t, o).range(at, at + 999))); out = out.concat(d); if (d.length < 1000) return out; at += 1000; }
       },
-      async insert(t, row) { const d = ok(await sb.from(t).insert(row).select()); return Array.isArray(row) ? d : d[0]; },
-      async update(t, m, patch) { return ok(await match(sb.from(t).update(patch), m).select()); },
-      async upsert(t, row, onConflict) { return ok(await sb.from(t).upsert(row, { onConflict }).select()); },
+      async insert(t, row) { const d = await saved(t, sb.from(t).insert(row)); return Array.isArray(row) ? d : d[0]; },
+      async update(t, m, patch) { return saved(t, match(sb.from(t).update(patch), m)); },
+      async upsert(t, row, onConflict) { return saved(t, sb.from(t).upsert(row, { onConflict })); },
       async del(t, m) { return ok(await match(sb.from(t).delete(), m)); },
       // profile photos: a private bucket only signed-in staff can reach; shown through short-lived links
       async artUp(path, blob) { const { error } = await sb.storage.from('event-art').upload(path, blob, { upsert: true, contentType: 'image/jpeg', cacheControl: '31536000' }); if (error) throw new Error(error.message); return cfg.supabaseUrl + '/functions/v1/art/' + path; },
