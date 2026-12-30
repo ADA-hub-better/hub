@@ -49,3 +49,10 @@ test('on a small phone the switch is in the top bar, and Back leaves the choice 
   const p = await open('owner', null, { width: 360 }); await p.click('[data-h=instructor]'); await p.waitForSelector('.topbar .hub-sw'); assert.ok(await p.locator('.topbar .hub-sw').isVisible()); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await shot(p, 'instructor-phone');
   await p.click('.nav a[href="#/progress"]'); await p.waitForSelector('.nav a.on[href="#/progress"]'); await p.goBack(); await p.waitForFunction(() => location.hash === '#/today'); await done(p);
 });
+test('the admin menu folds by heading, adds up what is waiting, and remembers; the group you are in stays open', async () => {
+  const p = await open('owner', null, { hash: '#/inbox' }), hd = g => p.locator(`.side .nav-hd[data-g="${g}"]`), link = k => p.locator(`.side .nav a[href="#/${k}"]`); await p.waitForSelector('.side');
+  assert.equal(await hd('Studio').getAttribute('aria-expanded'), 'false'); assert.equal(await link('shop').isVisible(), false); assert.ok(await link('families').isVisible()); assert.ok(await link('settings').isVisible()); assert.match(await hd('Studio').innerText(), /\d/);
+  await hd('Studio').focus(); await p.keyboard.press('Enter'); assert.ok(await link('shop').isVisible()); assert.equal(await p.evaluate(() => document.activeElement.dataset.g), 'Studio', 'the keyboard stays on the heading'); await p.reload(); await p.waitForSelector('.side'); assert.ok(await link('shop').isVisible());
+  await hd('Studio').click(); assert.equal(await link('shop').isVisible(), false); await p.evaluate(() => { location.hash = '#/shop'; }); await p.waitForSelector('.nav a.on[href="#/shop"]'); assert.ok(await link('shop').isVisible());
+  await p.setViewportSize({ width: 390, height: 844 }); await p.click('.nav .more'); assert.deepEqual(await p.locator('.more-h').allInnerTexts(), ['Students', 'New families', 'Events', 'Messages', 'Studio']); assert.ok(await p.locator('.sheet a[href="#/settings"]').count()); await done(p);
+});

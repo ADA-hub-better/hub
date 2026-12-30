@@ -9,6 +9,7 @@ a 7-day Unlimited Class Pass instead of a single trial, free make-ups, 1 month's
 ## What staff can do
 | Screen | What it's for |
 |---|---|
+| Admin hub menu | Screens sit under Students, New families, Events, Messages and Studio. Tap a heading to fold it away; a folded one adds up what's waiting inside, and the device remembers. Dashboard, Report a problem and Settings always show at the bottom. New screens go under a heading in `NAV` |
 | Search (Ctrl K or /) | Find any family by parent, child, mobile or email, any class, any screen, or start an action (book a pass, new hold…) from anywhere. On phones it's the bar at the top |
 | Hub switcher | Opening the hub asks where to go: **Admin**, **Instructor** (My Day for teachers, rolls, progress, lessons, shows, incidents) or **Member** (a family's own app: theirs first, or search for one; changes made there are real). People only see the hubs their Staff access permissions open, and nobody with one hub is asked. The switch is under the logo, or in the top bar on a phone. It asks once per tab, and a link to a certain screen skips it. New teacher screens must be named in `INSTRUCTOR` in `site/app.js` |
 | My Day | **Needs you now** (everything waiting, one tap to each list), then today's classes, class passes, this week's holds and last classes, to-dos, birthdays |
