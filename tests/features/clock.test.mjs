@@ -42,6 +42,9 @@ test('the tablet: only a manager can clock others, add an extra shift or extend 
   clock('18:40'); assert.match(tab(OWNER, { staff: DESK, op: 'out', pin: '3691', why: 'extended' }).error, /manager needs/); assert.ok(tab(OWNER, { staff: DESK, op: 'out', mgr: MANAGER, pin: '2580', why: 'extended' }).ok); assert.equal(q(`select end_time from shifts where staff_id = '${U(DESK)}'`), '18:40:00'); assert.match(entry(DESK), /18:40\|..\|ok$/);
   assert.match(tab(OWNER, { staff: DESK, mgr: MANAGER, pin: '2580', start: '2027-03-10T17:00:00+11:00' }).error, /already clocked in for part/);
   assert.equal(q("select count(*) from audit where action in ('clock_extra','clock_extend') and by = '" + U(MANAGER) + "'"), '2'); });
+test('the tablet: someone with a shift but no hub sign-in is clocked by a manager, and nobody else switched off shows', () => {
+  q(`update staff set active = false where id in ('${U(TEACHER)}', '${U(DESK)}')`); try { const L = J(OWNER, 'select clock_board()').people, t = L.find(x => x.id === U(TEACHER)); assert.equal(t.pin, false); assert.ok(!L.some(x => x.id === U(DESK)));
+    assert.match(tab(OWNER, { staff: TEACHER, pin: '1593' }).error, /manager needs/); assert.match(tab(OWNER, { staff: DESK, mgr: MANAGER, pin: '2580' }).error, /isn't on the staff list/); assert.ok(tab(OWNER, { staff: TEACHER, mgr: MANAGER, pin: '2580' }).ok); assert.equal(entry(TEACHER), '15:20|open|d9|ok'); } finally { q('update staff set active = true'); } });
 test('permissions: each one is its own switch', () => {
   const set = o => q(`delete from settings where key = 'access'; insert into settings values ('access', '${JSON.stringify(o)}')`);
   set({ 'roster.clock': { teacher: 'none' }, 'roster.clockfor': { admin: 'none', desk: 'write' }, 'timetable.kiosk': { teacher: 'none' } });

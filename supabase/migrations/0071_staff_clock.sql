@@ -42,6 +42,10 @@ begin
   select x.id, x.note, x.a, x.b into s from clock_shifts() x where x.staff_id = p_staff and x.b > t and not exists (select 1 from time_entries y where y.shift_id = x.id) order by x.a limit 1;
   return jsonb_build_object('can', 'in', 'shift', s.id, 'a', s.a, 'b', s.b, 'note', s.note, 'rostered', s.id is not null, 'late', coalesce(s.a < t, false));
 end $$;
+/** Who the tablet knows: staff with a sign-in, and people without one while they have a shift today or are clocked in (a manager clocks those). */
+create or replace function private.clock_who(s public.staff) returns boolean language sql stable security definer set search_path = public, private as $$
+  select s.active or (coalesce((to_jsonb(s) ->> 'on_roster')::boolean, true) and (exists (select 1 from clock_shifts() x where x.staff_id = s.id) or clock_of(s.id) ->> 'can' = 'out'))
+$$;
 /** Clock out: now, or at the rostered finish when they forgot. */
 create or replace function private.clock_end(p_staff uuid, c jsonb, p_why text, p_by uuid) returns text language plpgsql security definer set search_path = public, private as $$
 declare t timestamptz := clock_now(); fin timestamptz := (c ->> 'b')::timestamptz; forgot boolean := (c ->> 'over')::int > 0 and p_why = 'forgot';
@@ -88,9 +92,9 @@ create or replace function public.clock_board() returns jsonb language plpgsql s
 begin
   if not can_do('timetable.kiosk', 'write') then return jsonb_build_object('ok', false, 'error', 'Your permissions don''t include the check-in tablet.'); end if;
   return jsonb_build_object('ok', true,
-    'people', (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'pin', p.staff_id is not null and length(mob9(s.mobile)) = 9 and level_of(s, 'roster.clock') = 2)
+    'people', (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'pin', s.active and p.staff_id is not null and length(mob9(s.mobile)) = 9 and level_of(s, 'roster.clock') = 2)
         || case when can_do('roster.hours', 'read') then c.j else c.j - 'since' end - 'entry' order by s.name), '[]')
-      from staff s left join staff_pins p on p.staff_id = s.id cross join lateral (select clock_of(s.id) j) c where s.active),
+      from staff s left join staff_pins p on p.staff_id = s.id cross join lateral (select clock_of(s.id) j) c where clock_who(s)),
     'cover', (select coalesce(jsonb_agg(jsonb_build_object('shift', x.id, 'staff', x.staff_id, 'name', s.name, 'a', x.a, 'b', x.b, 'note', x.note) order by x.a, s.name), '[]')
       from clock_shifts() x join staff s on s.id = x.staff_id where x.b > clock_now() and not exists (select 1 from time_entries y where y.shift_id = x.id) and clock_of(x.staff_id) ->> 'can' = 'in'),
     'managers', (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name) order by s.name), '[]') from staff s join staff_pins p on p.staff_id = s.id where s.active and length(mob9(s.mobile)) = 9 and level_of(s, 'roster.clockfor') = 2));
@@ -111,10 +115,11 @@ create or replace function public.clock_tablet(p jsonb) returns jsonb language p
 declare who staff; boss staff; c jsonb; t timestamptz := clock_now(); why text := p ->> 'why'; bad text; x record; sid uuid; st timestamptz; fin timestamptz; flg text; nt text; first text; done text; msg text; d date; was text;
 begin
   if not can_do('timetable.kiosk', 'write') then return jsonb_build_object('ok', false, 'error', 'Your permissions don''t include the check-in tablet.'); end if;
-  select * into who from staff where id = (p ->> 'staff')::uuid and active; if not found then return jsonb_build_object('ok', false, 'error', 'That person isn''t on the staff list.'); end if;
+  select * into who from staff where id = (p ->> 'staff')::uuid; if who.id is null or not clock_who(who) then return jsonb_build_object('ok', false, 'error', 'That person isn''t on the staff list.'); end if;
   if p ->> 'mgr' is not null then
     select * into boss from staff where id = (p ->> 'mgr')::uuid and active;
     if boss.id is null or level_of(boss, 'roster.clockfor') < 2 then return jsonb_build_object('ok', false, 'error', 'Only a manager can clock other people in or out.'); end if;
+  elsif not who.active then return jsonb_build_object('ok', false, 'error', 'You don''t have a hub sign-in yet, so a manager needs to clock you in or out.');
   elsif level_of(who, 'roster.clock') < 2 then return jsonb_build_object('ok', false, 'error', 'Clocking in isn''t switched on for you. Ask a manager.'); end if;
   bad := pin_is(coalesce(boss.id, who.id), p ->> 'pin'); if bad is not null then return jsonb_build_object('ok', false, 'pin', bad); end if;
   if (p ->> 'check')::boolean then return jsonb_build_object('ok', true); end if;
@@ -176,7 +181,7 @@ begin
 end $$;
 
 do $$ declare f text; begin
-  foreach f in array array['private.clock_now()', 'private.t12(timestamptz)', 'private.clock_shifts()', 'private.clock_of(uuid)', 'private.clock_end(uuid,jsonb,text,uuid)', 'private.pin_is(uuid,text)', 'public.clock_me(text,text)', 'public.clock_day()', 'public.clock_board()', 'public.clock_tablet(jsonb)']
+  foreach f in array array['private.clock_now()', 'private.t12(timestamptz)', 'private.clock_shifts()', 'private.clock_of(uuid)', 'private.clock_who(public.staff)', 'private.clock_end(uuid,jsonb,text,uuid)', 'private.pin_is(uuid,text)', 'public.clock_me(text,text)', 'public.clock_day()', 'public.clock_board()', 'public.clock_tablet(jsonb)']
     loop execute 'revoke all on function ' || f || ' from public, anon, authenticated'; end loop;
 end $$;
 grant execute on function public.clock_me(text, text), public.clock_day(), public.clock_board(), public.clock_tablet(jsonb) to authenticated;
