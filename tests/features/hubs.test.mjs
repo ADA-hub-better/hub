@@ -13,12 +13,12 @@ const choices = p => p.locator('.hubs [data-h]').evaluateAll(l => l.map(x => x.d
 const done = async p => { assert.deepEqual(p.errs, []); await p.context().close(); };
 
 test('each role is offered only the hubs its permissions open', async () => {
-  for (const [role, access, want] of [['owner', null, ['admin', 'instructor', 'member']], ['admin', null, ['admin', 'instructor', 'member']], ['desk', null, ['admin', 'instructor', 'member']], ['teacher', null, ['instructor', 'member']],
-    ['teacher', { 'mail.drafts': { teacher: 'read' } }, ['admin', 'instructor', 'member']], ['desk', { 'families.app': { desk: 'none' } }, ['admin', 'instructor']],
-    ['desk', { 'learn.lessons': { desk: 'none' }, 'timetable.roll': { desk: 'none' }, 'progress.stars': { desk: 'none' } }, ['admin', 'member']]]) {
+  for (const [role, access, want] of [['owner', null, ['admin', 'instructor', 'member']], ['admin', null, ['admin', 'instructor']], ['desk', null, ['admin', 'instructor']], ['admin', { 'money.prices': { admin: 'read' }, 'money.paid': { admin: 'read' } }, ['admin', 'instructor', 'member']], ['desk', { 'money.prices': { desk: 'read' } }, ['admin', 'instructor']],
+    ['teacher', { 'mail.drafts': { teacher: 'read' } }, ['admin', 'instructor']],
+    ['desk', { 'money.prices': { desk: 'read' }, 'money.paid': { desk: 'read' }, 'learn.lessons': { desk: 'none' }, 'timetable.roll': { desk: 'none' }, 'progress.stars': { desk: 'none' } }, ['admin', 'member']]]) {
     const p = await open(role, access); assert.deepEqual(await choices(p), want, role + JSON.stringify(access)); await done(p); }
 });
-test('only one hub: no question and no switch', async () => { const p = await open('teacher', { 'families.app': { teacher: 'none' } }); await p.waitForSelector('.side'); assert.equal(await at(p), '#/today'); assert.equal(await p.locator('.hub-sw').count(), 0); await done(p); });
+test('only one hub: no question and no switch', async () => { const p = await open('teacher'); await p.waitForSelector('.side'); assert.equal(await at(p), '#/today'); assert.equal(await p.locator('.hub-sw').count(), 0); await done(p); });
 test('choose, refresh without being asked again, then switch; a new tab asks', async () => {
   const p = await open('owner'); await shot(p, 'hubs-wide'); await p.click('[data-h=instructor]'); await p.waitForSelector('.side'); assert.equal(await at(p), '#/today'); assert.match(await p.locator('#main').innerText(), /Report an incident/);
   const m = await menu(p); for (const x of ['inbox', 'passes', 'dashboard', 'settings', 'mail']) assert.ok(!m.includes(x), x); for (const x of ['today', 'timetable', 'progress', 'learn']) assert.ok(m.includes(x), x);
@@ -31,7 +31,7 @@ test('a link to one screen skips the question, and an admin screen opens the adm
   await p.click('.side .hub-sw'); await p.click('[data-h=instructor]'); await p.waitForSelector('.side'); await p.evaluate(() => { location.hash = '#/settings'; }); await p.waitForSelector('.side a.on[href="#/settings"]'); assert.match(await p.locator('.side .hub-sw').innerText(), /Admin/); await done(p);
 });
 test('a teacher can\'t get into the admin hub by typing it', async () => {
-  const p = await open('teacher'); await p.evaluate(() => sessionStorage.setItem('hub', 'admin')); await p.goto(web.url + '/?demo=1#/settings'); await p.reload(); await p.waitForSelector('.side'); assert.match(await p.locator('#main').innerText(), /permissions don't include/); assert.match(await p.locator('.side .hub-sw').innerText(), /Instructor/); assert.ok(!(await menu(p)).includes('settings')); await done(p);
+  const p = await open('teacher'); await p.evaluate(() => sessionStorage.setItem('hub', 'admin')); await p.goto(web.url + '/?demo=1#/settings'); await p.reload(); await p.waitForSelector('.side'); assert.match(await p.locator('#main').innerText(), /permissions don't include/); assert.equal(await p.locator('.side .hub-sw').count(), 0); assert.ok(!(await menu(p)).includes('settings')); await done(p);
 });
 test('member hub: your own family first, find another, see their app, and come back', async () => {
   const p = await open('owner', null, { width: 390, change: `D.families[0].mobile = '0400 111 222'; me.mobile = '+61 400 111 222'; D.families[1].parent_first = 'Zadie'; D.families[1].parent_last = 'Quill'; D.families[1].status = 'active'` }); await shot(p, 'hubs-phone');
@@ -41,6 +41,8 @@ test('member hub: your own family first, find another, see their app, and come b
   assert.equal(await p.evaluate(() => localStorage.getItem('ada_parent_t_demo')), null, 'the device does not remember a family staff looked at'); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await p.click('.staff-bar a'); await p.waitForSelector('.hubs [data-h=admin]'); await done(p);
 });
+test('a teacher with a child here sees their own family\'s app, and no other family\'s, because it shows money', async () => {
+  const p = await open('teacher', null, { change: `D.families[0].mobile = '0400 111 222'; me.mobile = '0400 111 222'` }); assert.deepEqual(await choices(p), ['instructor', 'member']); await p.click('[data-h=member]'); await p.waitForSelector('.hubs-go:has-text("Your family")'); assert.equal(await p.locator('.hubs-go').count(), 1); assert.equal(await p.locator('#hubQ').count(), 0); await shot(p, 'member-teacher'); await done(p); });
 test('member hub is closed without the parent app permission', async () => { const p = await open('desk', { 'families.app': { desk: 'none' } }, { hash: '#/member' }); await p.waitForSelector('.side'); assert.match(await p.locator('#main').innerText(), /permissions don't include/); await done(p); });
 test('a parent\'s own link has no staff bar, and is still remembered', async () => {
   const p = await open('owner'), t = await p.evaluate(K => JSON.parse(localStorage.getItem((0, eval)(K))).families[0].portal_token, KEY); await p.goto(web.url + '/me/?demo=1&t=' + t); await p.waitForSelector('.ph-hero'); assert.equal(await p.locator('.staff-bar').count(), 0); assert.equal(await p.evaluate(() => localStorage.getItem('ada_parent_t_demo')), t); await done(p);
