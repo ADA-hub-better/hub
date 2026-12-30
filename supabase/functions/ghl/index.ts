@@ -298,6 +298,47 @@ async function mailTick(db: SupabaseClient, budgetMs: number, fnUrl: string, uns
   return out;
 }
 
+// ---------- free trials and class passes in the GHL calendar (0057_ghl_calendar.sql says what is due) ----------
+type Due = { key: string; act: "add" | "move" | "cancel" | "remove"; start_at: string; end_at: string | null; class_id: string; cal: string | null; kind: string; cls: string; child: string; parent_first: string; parent_last: string | null; mobile: string; email: string | null; family_id: string | null; event_id: string | null; contact_id: string | null; tries: number; when_text: string };
+function sydIso(d: Date) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZoneName: "longOffset" }).formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}${s(p.timeZoneName).replace("GMT", "") || "+00:00"}`;
+}
+async function calendarTick(db: SupabaseClient) {
+  const out = { booked: 0, changed: 0, failed: 0 }, EV = "/calendars/events/appointments", { data, error } = await db.rpc("ghl_cal_due"); if (error) throw new Error(error.message);
+  for (const d of (data ?? []) as Due[]) {
+    const what = d.kind === "one" ? "free trial" : "class pass", title = `${s(d.child)} - ${s(d.cls)} (${what})`;
+    const { error: e1 } = await db.rpc("ghl_cal_try", { p_key: d.key }); if (e1) throw new Error(e1.message); // not counted, so not tried
+    const done = async (state: "on" | "off" | "new", event: string | null, contact: string | null) => { const { error } = await db.rpc("ghl_cal_done", { p_key: d.key, p_state: state, p_event: event, p_contact: contact, p_start: d.start_at, p_class: d.class_id }); if (error) throw new Error(error.message); };
+    try {
+      if (d.act === "add") {
+        const ph = e164(s(d.mobile)); if (!ph) throw new Error("That mobile number doesn't look Australian.");
+        const c = await dup({ number: ph }) ?? (d.email ? await dup({ email: d.email }) : null);
+        const cid = c?.id ? s(c.id) : await createContact({ phone: ph, email: d.email || undefined, firstName: s(d.parent_first) || undefined, lastName: s(d.parent_last) || undefined });
+        // an earlier try may have gone in without GHL's answer reaching us: use that one instead of booking twice
+        let id = "";
+        if (d.tries) { const had = await get(`/contacts/${cid}/appointments`, {}, "2021-07-28"); id = s(((had.events ?? []) as Row[]).find((x) => s(x.calendarId) === d.cal && s(x.title) === title && !x.deleted && !/cancel/i.test(s(x.appointmentStatus)))?.id); }
+        if (!id) { // the hub has already checked the class has room, so GHL's own opening hours don't decide. toNotify false: GHL sends the family nothing
+          const r = await call("POST", EV, { calendarId: d.cal, locationId: LOC, contactId: cid, startTime: sydIso(new Date(d.start_at)), endTime: sydIso(new Date(s(d.end_at))), title, appointmentStatus: "confirmed", ignoreDateRange: true, ignoreFreeSlotValidation: true, toNotify: false });
+          id = s(r.body.id ?? (r.body.appointment as Row | undefined)?.id); if (r.code >= 300 || !id) throw new Error(`GHL ${r.code}: ${r.text}`);
+        }
+        await done("on", id, cid); out.booked++;
+      } else {
+        const id = encodeURIComponent(s(d.event_id)), r = d.act === "remove" ? await call("DELETE", "/calendars/events/" + id)
+          : await call("PUT", `${EV}/${id}`, d.act === "cancel" ? { appointmentStatus: "cancelled", toNotify: false } : { startTime: sydIso(new Date(d.start_at)), endTime: sydIso(new Date(s(d.end_at))), title, appointmentStatus: "confirmed", ignoreDateRange: true, ignoreFreeSlotValidation: true, toNotify: false });
+        if (r.code === 404) await done(d.act === "move" ? "new" : "off", d.act === "move" ? null : d.event_id, d.contact_id); // someone deleted it in GHL: a changed booking goes in again
+        else if (r.code >= 300) throw new Error(`GHL ${r.code}: ${r.text}`);
+        else await done(d.act === "move" ? "on" : "off", d.event_id, d.contact_id);
+        out.changed++;
+      }
+    } catch (e) {
+      out.failed++; const why = (e instanceof Error ? e.message : String(e)).slice(0, 160), verb = d.act === "add" ? "Add to" : d.act === "move" ? "Change in" : "Cancel in";
+      await db.rpc("ghl_cal_failed", { p_key: d.key, p_error: why, p_todo: `${verb} the GHL calendar by hand: ${d.child ? s(d.child) + "'s " : ""}${what}, ${s(d.cls)}, ${d.when_text}. ${why}`, p_family: d.family_id });
+    }
+  }
+  return out;
+}
+
 // ---------- automatic messages the hub prepared (the Automations flows) ----------
 type Msg = { id: string; channel: string; to_name: string | null; to_addr: string | null; subject: string | null; body: string; family_id?: string | null; automation?: string | null; unsub_token?: string | null };
 const STOP_LINE = "Reply STOP to opt out";
@@ -496,6 +537,7 @@ Deno.serve(async (req) => {
     const out: Row = {};
     try {
       out.auto = await autoSend(db, ghlSet, unsubUrl).catch((e) => ({ error: String(e).slice(0, 200) }));
+      out.calendar = await calendarTick(db).catch((e) => ({ error: String(e).slice(0, 200) }));
       out.daily = await dailyTick(db, studio, ghlSet, hubBase).catch((e) => ({ error: String(e).slice(0, 200) }));
       out.mail = await mailTick(db, 35000, fnUrl, unsubUrl).catch((e) => ({ error: String(e).slice(0, 200) }));
       out.inbox = await inboxSync(db, 70000).catch((e) => ({ error: String(e).slice(0, 200) }));
@@ -531,6 +573,13 @@ Deno.serve(async (req) => {
       if (r.code !== 200) return json({ ok: false, connected: false, error: `GHL did not accept the token for this location (answer ${r.code}: ${r.text}).` });
       const c = await call("GET", "/conversations/search" + qs({ locationId: LOC, limit: 1 }));
       return json({ ok: true, connected: true, contacts: Number(r.body.total ?? 0), inbox: c.code === 200, inboxError: c.code === 200 ? "" : `Inbox: GHL answered ${c.code}. Add the conversation scopes to the private integration.` });
+    }
+
+    if (act === "calendars") { // for the two calendar boxes in Settings, GHL
+      if (!(await may("settings.ghl", "read"))) return noAccess();
+      const r = await call("GET", "/calendars/" + qs({ locationId: LOC }));
+      if (r.code !== 200) return json({ ok: false, error: `GHL wouldn't list its calendars (answer ${r.code}). Add the scopes View Calendars, View Calendar Events and Edit Calendar Events to the private integration in GHL.` });
+      return json({ ok: true, list: ((r.body.calendars ?? []) as Row[]).filter((c) => c.isActive !== false).map((c) => ({ id: s(c.id), name: s(c.name) })).sort((a, b) => a.name.localeCompare(b.name)) });
     }
 
     if (act === "pull") {

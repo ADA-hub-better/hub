@@ -9,7 +9,7 @@ const pr = new Deno.Command(Deno.env.get("POSTGREST") || "postgrest", { stdout: 
 Deno.addSignalListener("SIGTERM", () => { pr.kill(); Deno.exit(); });
 Deno.env.set("SUPABASE_URL", "http://supabase.test"); Deno.env.set("SUPABASE_ANON_KEY", await jwt({ role: "anon" })); Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", await jwt({ role: "service_role" }));
 const people = new Map<string, { id: string; email: string; phone?: string; firstName?: string; tags: string[] }>([["g-has", { id: "g-has", email: "mia@example.com", tags: ["Ada Staff Full Access", "other"] }], ["g-family", { id: "g-family", email: "family@example.com", phone: "+61411222333", firstName: "Pat", tags: [] }]]);
-const real = globalThis.fetch, made = new Map<string, Record<string, string>>(), sent: unknown[] = [], codes = new Map<string, string>();
+const real = globalThis.fetch, made = new Map<string, Record<string, string>>(), sent: unknown[] = [], codes = new Map<string, string>(), events = new Map<string, Record<string, string>>();
 globalThis.fetch = async (i: string | URL | Request, o?: RequestInit) => {
   const r = new Request(i, o), u = new URL(r.url);
   if (u.pathname.startsWith("/storage/v1/object/event-art/")) return r.headers.get("Authorization")?.includes(".") && !u.pathname.includes("gone") ? new Response("photo-bytes") : new Response("no", { status: 404 });
@@ -29,6 +29,12 @@ globalThis.fetch = async (i: string | URL | Request, o?: RequestInit) => {
     const key = r.headers.get("Idempotency-Key") || crypto.randomUUID(), form = Object.fromEntries(new URLSearchParams(await r.text())), had = made.get(key);
     if (had && JSON.stringify({ ...had }) !== JSON.stringify(form)) return Response.json({ error: { message: "Keys for idempotent requests can only be used with the same parameters." } }, { status: 400 });
     made.set(key, form); const n = [...made.keys()].indexOf(key) + 1; return Response.json({ id: "cs_" + n, url: "https://checkout.test/" + n });
+  }
+  if (u.host === "services.leadconnectorhq.com" && (u.pathname.startsWith("/calendars/") || u.pathname.endsWith("/appointments"))) { // a small pretend GHL calendar
+    const b = r.method === "GET" || r.method === "DELETE" ? {} : await r.json(), id = u.pathname.split("/").pop()!; if (r.method !== "GET") sent.push({ cal: r.method, id: r.method === "POST" ? undefined : id, ...b });
+    if (r.method === "GET") return Response.json(u.pathname === "/calendars/" ? { calendars: [{ id: "cal-b", name: "Passes" }, { id: "cal-a", name: "Free trials" }, { id: "cal-x", name: "Old", isActive: false }] } : { events: [...events].filter(([, e]) => u.pathname.includes(e.contactId)).map(([id, e]) => ({ id, ...e })) });
+    if (r.method === "POST") { if (b.title.startsWith("Nope")) return Response.json({ message: "no" }, { status: 422 }); const n = "ev-" + (events.size + 1); events.set(n, b); if (b.title.startsWith("Lost")) return Response.json({}, { status: 502 }); return Response.json({ id: n }); }
+    if (!events.has(id)) return Response.json({ message: "not found" }, { status: 404 }); if (r.method === "DELETE") events.delete(id); else Object.assign(events.get(id)!, b); return Response.json({ id });
   }
   // pretend GoHighLevel and pretend Claude: nothing is sent, everything asked of them is kept to look at (/__sent)
   if (u.host === "services.leadconnectorhq.com") {
