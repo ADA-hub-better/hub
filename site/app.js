@@ -424,7 +424,8 @@ async function sweep() {
       const f = fam(c.family_id), ss = c.student_ids.map(id => S._students[id]).filter(Boolean);
       const v = vars(f, ss, { ref: c.ref, last_class: fmtLong(c.last_class), reason: c.reason });
       if (['sent', 'signed'].includes(c.status) && c.last_class && addDays(c.last_class, -2) <= t && c.last_class >= t) await queue('cancel_sendoff', f, v, 'cancel_sendoff:' + c.id);
-      if (['sent', 'signed'].includes(c.status) && c.last_class && c.last_class < t) {
+      // an early stop nobody decided on finishes at the full notice (only an approver's device may close it)
+      if ((['sent', 'signed'].includes(c.status) || (c.status === 'awaiting' && may('memberships.cancels_approve'))) && c.last_class && c.last_class < t) {
         await DB.update('cancellations', c.id, { status: 'done' });
         for (const s of ss) {
           await DB.update('students', s.id, { status: 'past' });
@@ -432,6 +433,12 @@ async function sweep() {
           const m = membership(s.id); if (m) await DB.update('memberships', m.id, { status: 'ended', end_date: c.last_payment });
         }
         if (kids(f.id).every(s => s.status === 'past' || ss.includes(s))) await DB.update('families', f.id, { status: 'past' });
+        // they have left, so nobody should be asked to restart billing for a hold they still had
+        const gone = id => ss.some(s => s.id === id) || (S._students[id] || {}).status === 'past';
+        if (may('memberships.holds')) for (const h of S.holds.filter(h => HOLD_OPEN.includes(h.status) && h.student_ids.some(id => ss.some(s => s.id === id)) && h.student_ids.every(gone))) {
+          await DB.update('holds', h.id, { status: 'cancelling', staff_note: addNote(h.staff_note, `Closed: they finished with ${c.ref}.`) });
+          for (const sr of S.sign_requests.filter(x => x.record_id === h.id && x.status === 'open')) await DB.update('sign_requests', sr.id, { status: 'void' });
+        }
         dirty = true;
       }
       if (['sent', 'signed', 'done'].includes(c.status) && c.last_class && c.last_class < t && recent(addDays(c.last_class, 1))) await queue('cancel_survey', f, v, 'cancel_survey:' + c.id);
@@ -3032,6 +3039,13 @@ async function cxSend(c, again) {
   await queue('cancel_sign', f, Object.assign(cxVars(c), { link: signUrl(sr.token) }), 'cancel_sign:' + c.id + (again ? ':' + Date.now() : ''));
   return sr;
 }
+// what really happened to the signing email: it only goes by itself when the message and sending are both switched on
+function signMail(key, r) {
+  const a = S._auto[key], sr = S.sign_requests.find(x => x.record_id === r.id && x.status === 'open');
+  if (a && a.mode === 'send') return ghlSends() ? 'The signing link is being emailed to the family.' : 'The email with the signing link is in Automatic messages, Ready to send.';
+  return `Nothing has been emailed to the family, because the signing email isn't switched on. Send them the link yourself.${sr ? ` <button type="button" class="tg" data-act="copy-link" data-token="${sr.token}">Copy signing link</button>` : ''}`;
+}
+const resent = key => { const a = S._auto[key]; return !a || a.mode !== 'send' ? 'Not emailed: the signing email isn\'t switched on. Copy the signing link and send it yourself.' : ghlSends() ? 'Signing link sent again' : 'The email is in Automatic messages, Ready to send'; };
 const srOf = r => S.sign_requests.filter(x => x.record_id === r.id && x.status !== 'void').sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))[0];
 const signedOf = r => { const s = srOf(r); return s && s.status === 'signed' ? s : null; };
 async function studentsBack(ids) {
@@ -3122,7 +3136,7 @@ function cxSummary(v) {
   if (!v.outcome) return ['', 'Try the offer, then choose what happened.'];
   if (v.outcome === 'stay') return ['in', '<b>Logged as a save.</b> Nothing goes to the family or EFC. If they changed days, classes or plan, update EFC as normal.'];
   if (!v.ein) return ['', 'Choose whether they have emailed their notice.'];
-  if (v.ein === 'no') return ['', `<b>Waiting for signature.</b> They are emailed a link to sign; the ${noticeDays()} days start on the day they sign.`];
+  if (v.ein === 'no') return ['', `<b>Waiting for signature.</b> They are emailed a link to sign; the ${noticeDays()} days start on the day they sign.${cxShort(v) && v.push === 'yes' ? ' Then the owner decides on the early stop.' : ''}`];
   if (cxShort(v) && v.push === 'yes') return ['out', `<b>Needs the owner.</b> Until they say yes, the ${noticeDays()} days stand (to ${esc(fmtLong(e))}).`];
   return ['', `<b>Notice running</b> to ${esc(fmtLong(e))}. They are emailed a link to check the details and sign.`];
 }
@@ -3238,8 +3252,8 @@ async function hfSave(sep) {
     const h = await DB.insert('holds', r); await load(['holds', 'sign_requests']);
     if (h.status === 'sent') await holdSend(h);
     if (h.status === 'waiting') await queue('hold_ask', f, holdVars(h), 'hold_ask:' + h.id);
-    audit('hold_taken', { ref: h.ref, family: f.id, status: h.status });
-    UI.hf = { kind: 'hold', done: `Saved as ${esc(h.ref)}. ${h.status === 'makeups' ? 'Recorded: no hold needed.' : h.status === 'waiting' ? 'Sent for approval. The family is emailed once it is approved.' : 'The family has been emailed the hold agreement to sign.'}` };
+    await load(['sign_requests']); audit('hold_taken', { ref: h.ref, family: f.id, status: h.status });
+    UI.hf = { kind: 'hold', done: `Saved as ${esc(h.ref)}. ${h.status === 'makeups' ? 'Recorded: no hold needed.' : h.status === 'waiting' ? 'Sent for approval. The family gets the agreement to sign once it is approved.' : signMail('hold_sign', h)}` };
   } else {
     if (!sep && r.status !== 'saved') { const dup = S.cancellations.find(c => c.family_id === f.id && ['waiting', 'awaiting', 'sent', 'signed'].includes(c.status) && c.student_ids.some(id => r.student_ids.includes(id))); if (dup) { H.msg = `This family already has a cancellation: ${esc(dup.ref)}. Open that one instead, or log this as a separate one. <button type="button" class="tg" data-act="hf-save" data-sep="1">Log it as a separate cancellation</button>`; hfRender(); return; } }
     const c = await DB.insert('cancellations', r); await load(['cancellations', 'sign_requests']);
@@ -3251,8 +3265,8 @@ async function hfSave(sep) {
       if (c.complaint) await queue('cancel_complaint', f, vv, 'cancel_complaint:' + c.id);
       if (c.months != null && c.months < 3) await queue('cancel_early', f, vv, 'cancel_early:' + c.id);
     }
-    audit(c.status === 'saved' ? 'cancel_saved' : 'cancel_taken', { ref: c.ref, family: f.id, status: c.status });
-    UI.hf = { kind: 'cx', done: `Saved as ${esc(c.ref)}. ${c.status === 'saved' ? 'Logged as a save: nothing goes to the family or EFC.' : c.status === 'waiting' ? 'They have been emailed a link to sign. The notice starts when they sign.' : c.status === 'awaiting' ? 'The owner decides on the early stop. They have been emailed a link to sign.' : 'Notice running. They have been emailed a link to check the details and sign.'}` };
+    await load(['sign_requests']); audit(c.status === 'saved' ? 'cancel_saved' : 'cancel_taken', { ref: c.ref, family: f.id, status: c.status });
+    UI.hf = { kind: 'cx', done: `Saved as ${esc(c.ref)}. ${c.status === 'saved' ? 'Logged as a save: nothing goes to the family or EFC.' : (c.status === 'waiting' ? 'The notice starts when they sign. ' : c.status === 'awaiting' ? 'The owner decides on the early stop. ' : 'Notice running. ') + signMail('cancel_sign', c)}` };
   }
   await refresh();
 }
@@ -3333,6 +3347,7 @@ function hlSub(h, mode) {
 function cxCard(c) {
   const g = cxStage(c), f = fam(c.family_id), ss = c.student_ids.map(id => S._students[id]).filter(Boolean), sr = srOf(c), sg = signedOf(c), t = today();
   const dups = dupOf(c, S.cancellations.filter(x => ['waiting', 'awaiting', 'sent', 'signed'].includes(x.status)));
+  const stay = ['waiting', 'awaiting', 'sent', 'signed'].includes(c.status) && may('memberships.cancels') ? `<button type="button" class="tg" data-act="cx-a" data-a="withdrawn" data-id="${c.id}">Changed their mind</button><button type="button" class="tg" data-act="cx-a" data-a="saved" data-id="${c.id}">Saved: they're staying</button>` : '';
   const sg2 = g === 'waiting', act = g === 'notice' || g === 'early';
   return `<div class="box cxc"><div class="hc-top"><b>${esc(fname(f))} <span class="tsum">${esc(c.ref)}</span>${c.complaint ? ' <span class="tg static hot">Complaint</span>' : ''}${dups.length ? ` <span class="tg static hot" title="The same family has another open cancellation. Check before you action it in EFC.">Possible duplicate of ${esc(dups.join(', '))}</span>` : ''}</b><a class="tg" href="#/family/${f.id}">Family</a></div>
     ${hcRow('', esc(listNames(ss.map(sname))) + (f.mobile ? ` · <a href="tel:${esc(f.mobile)}">${esc(f.mobile)}</a>` : ''))}
@@ -3347,7 +3362,7 @@ function cxCard(c) {
     <div class="chips" style="margin-top:8px">${g === 'awaiting' && !may('memberships.cancels_approve') ? `<button type="button" class="tg" data-act="rec-open" data-k="cancel" data-id="${c.id}">Recommend to the owner</button>` : ''}${g === 'awaiting' && may('memberships.cancels_approve') ? `<button type="button" class="btn pri sm" data-act="cx-early" data-id="${c.id}" data-v="1">Approve early stop</button><button type="button" class="tg" data-act="cx-early" data-id="${c.id}" data-v="">Hold to ${noticeDays()} days</button>` : ''}
       ${c.complaint && !c.complaint_outcome ? `<button type="button" class="tg" data-act="cx-a" data-a="complaint" data-id="${c.id}">Save complaint outcome</button>` : ''}${sg2 ? `<button type="button" class="btn pri sm" data-act="cx-a" data-a="email" data-id="${c.id}">Email received</button>` : ''}${c.last_payment && !sg2 && may('memberships.lastpay') ? `<button type="button" class="tg" data-act="cx-a" data-a="lastpay" data-id="${c.id}">Change last payment</button>` : ''}
       ${act ? `<button type="button" class="btn pri sm" data-act="cx-a" data-a="efc" data-id="${c.id}">Done in EFC</button>` : ''}${!sg && sr && f.email ? `<button type="button" class="tg" data-act="cx-a" data-a="resend" data-id="${c.id}">Resend signing link</button>` : ''}
-      ${['waiting', 'awaiting', 'sent', 'signed'].includes(c.status) ? `<button type="button" class="tg" data-act="cx-a" data-a="withdrawn" data-id="${c.id}">Changed their mind</button><button type="button" class="tg" data-act="cx-a" data-a="saved" data-id="${c.id}">Saved: they're staying</button>` : ''}</div>` : `<p class="tsum" style="margin-top:6px">${st(c.status)}</p>`}</div>`;
+      ${stay}</div>` : `<p class="tsum" style="margin-top:6px">${st(c.status)}</p>${stay ? `<div class="chips" style="margin-top:8px">${stay}</div>` : ''}`}</div>`;
 }
 function holdsSection() {
   const all = S.holds.filter(h => holdStage(h)), items = lsFilter('hold', all, holdStage);
@@ -3355,7 +3370,7 @@ function holdsSection() {
     ${UI.hf && UI.hf.kind === 'hold' ? '' : '<button type="button" class="btn pri" data-act="hf-new" data-k="hold" style="margin:4px 0 6px">Log a hold request</button>'}<div id="hfBox">${UI.hf && UI.hf.kind === 'hold' ? hfHtml() : ''}</div>` + lsBar('hold', all, HOLD_G, holdStage);
   if (!items.length) h += '<div class="box"><p style="margin:0">Nothing to action.</p></div>';
   HOLD_G.forEach(([k, l]) => { const it = items.filter(x => holdStage(x) === k).sort((a, b) => (a.start_date || '').localeCompare(b.start_date || '')); if (!it.length) return;
-    h += k === 'onhold' ? `<details style="margin-top:12px" ${UI.ls.hold && UI.ls.hold.st === 'onhold' ? 'open' : ''}><summary class="tday">On hold now: nothing to action (${it.length})</summary>${it.map(hlCard).join('')}</details>` : `<div class="tday">${esc(l)} (${it.length})</div>${it.map(hlCard).join('')}`; });
+    h += k === 'onhold' ? `<details style="margin-top:12px" ${(UI.ls.hold && UI.ls.hold.st === 'onhold') || (UI.hlOpen && it.some(x => x.id === UI.hlOpen.id)) ? 'open' : ''}><summary class="tday">On hold now: nothing to action (${it.length})</summary>${it.map(hlCard).join('')}</details>` : `<div class="tday">${esc(l)} (${it.length})</div>${it.map(hlCard).join('')}`; });
   return h;
 }
 function cancelsSection() {
@@ -3397,7 +3412,8 @@ const addNote = (old, t) => (old ? old + '\n' : '') + t;
 async function holdChainResume(h, by) {
   const now = new Date().toISOString(), t = today();
   let x = h; const seen = new Set();
-  while (x && !seen.has(x.id)) { seen.add(x.id); await DB.update('holds', x.id, { status: 'done', resumed_at: now, resumed_by: by, end_date: x.end_date > t && x.start_date < t ? t : x.end_date }); x = x.extends && S.holds.find(y => y.id === x.extends); }
+  while (x && !seen.has(x.id)) { seen.add(x.id); await DB.update('holds', x.id, { status: x.start_date >= t ? 'withdrawn' : 'done', resumed_at: now, resumed_by: by, end_date: x.end_date > t && x.start_date < t ? t : x.end_date }); // back before it began: it never ran, so its dates must not count as time away
+    x = x.extends && S.holds.find(y => y.id === x.extends); }
   await load(['holds']); await studentsBack(h.student_ids);
 }
 Object.assign(ACT, {
@@ -3433,7 +3449,7 @@ Object.assign(ACT, {
     if (h.extends) await DB.update('holds', h.extends, { extended_by: null });
     audit('hold_declined', { ref: h.ref }); await refresh();
   }, 'Declined'); },
-  'hl-resend': d => { if (!confirm('Email the family their signing link again?')) return; guard(async () => { await holdSend(S.holds.find(x => x.id === d.id), true); await refresh(['outbox', 'sign_requests']); }, 'Signing link sent again'); },
+  'hl-resend': d => { if (!confirm('Email the family their signing link again?')) return; guard(async () => { await holdSend(S.holds.find(x => x.id === d.id), true); await refresh(['outbox', 'sign_requests']); toast(resent('hold_sign')); }); },
   'hl-paper': d => ACT['paper-signed']({ k: 'hold', id: d.id }),
   'hl-efc': d => guard(async () => { await DB.update('holds', d.id, { efc_done_at: new Date().toISOString(), efc_done_by: meFirst() }); await refresh(['holds']); }, 'Done in EFC'),
   'hl-cert': d => guard(async () => { await DB.update('holds', d.id, { cert: 'received' }); await refresh(['holds']); }, 'Certificate received'),
@@ -3449,6 +3465,8 @@ Object.assign(ACT, {
     const ch = []; if (s0 !== h.start_date || e0 !== h.end_date) ch.push(`dates ${fmtD(h.start_date)}-${fmtD(h.end_date)} to ${fmtD(s0)}-${fmtD(e0)}`); if (p.reason !== h.reason) ch.push(`reason ${HR[h.reason]} to ${HR[p.reason]}`); if ((p.reason_note || '') !== (h.reason_note || '')) ch.push('detail'); if ((p.words || '') !== (h.words || '')) ch.push('family\'s words');
     const note = $('#hl_n').value.trim(); if (!ch.length && !note) { UI.hlOpen = null; draw(); return toast('Nothing changed.'); }
     if (ch.length || note) p.staff_note = addNote(h.staff_note, `${meFirst()} ${dShort()}: ${ch.length ? 'changed ' + ch.join(', ') + '. ' : ''}${note}`.trim());
+    const redo = h.efc_done_at && (s0 !== h.start_date || e0 !== h.end_date);
+    if (redo) { Object.assign(p, { efc_done_at: null, efc_done_by: null }); p.staff_note = addNote(p.staff_note, 'EFC still has the old dates: change them there, then tap Done in EFC.'); }
     await DB.update('holds', h.id, p); UI.hlOpen = null; await load(['holds']);
     const nh = S.holds.find(x => x.id === h.id), sr = S.sign_requests.find(x => x.record_id === h.id && x.status === 'open'); if (sr) await DB.update('sign_requests', sr.id, { lines: holdLines(nh), terms: holdTerms(nh) });
     await refresh();
@@ -3475,22 +3493,24 @@ Object.assign(ACT, {
   'cx-a': d => {
     const c = S.cancellations.find(x => x.id === d.id), a = d.a, by = byName('cx_by_' + c.id), dt = ($('#cx_date_' + c.id) || {}).value || '';
     if (a === 'resend' && !confirm('Email the family their signing link again?')) return;
-    if ((a === 'withdrawn' || a === 'saved') && !confirm(a === 'saved' ? 'Mark this family as saved (staying)?' : 'Mark this cancellation as withdrawn (they changed their mind)?')) return;
+    if ((a === 'withdrawn' || a === 'saved') && !confirm((a === 'saved' ? 'Mark this family as saved (staying)?' : 'Mark this cancellation as withdrawn (they changed their mind)?') + (c.efc_done_at ? ' It is already in EFC, so take it off there too or their membership will still end.' : ''))) return;
     guard(async () => {
       if (a === 'efc') await DB.update('cancellations', c.id, { efc_done_at: new Date().toISOString(), efc_done_by: by });
       if (a === 'complaint') { const n = (($('#cx_note_' + c.id) || {}).value || '').trim(); if (!n) return toast('Add what happened.'); await DB.update('cancellations', c.id, { complaint_outcome: n + ` (${by}, ${dShort()})` }); }
-      if (a === 'email') { const d0 = dt || today(), e = addDays(d0, noticeDays());
-        await DB.update('cancellations', c.id, { status: 'sent', notice_via: 'yes', notice_start: d0, last_payment: e, last_class: c.wanted_last && c.wanted_last > e ? c.wanted_last : e, staff_note: addNote(c.staff_note, `Email received ${fmtD(d0)} (${by}).`) });
-        await load(['cancellations']); const nc = S.cancellations.find(x => x.id === c.id), sr = S.sign_requests.find(x => x.record_id === c.id && x.status === 'open'); if (sr) await DB.update('sign_requests', sr.id, { lines: cxLines(nc) }); }
+      if (a === 'email') { const d0 = dt || today(), e = addDays(d0, noticeDays()), ask = c.short_notice === 'asked' && c.wanted_last && c.wanted_last < e;
+        await DB.update('cancellations', c.id, { status: ask ? 'awaiting' : 'sent', notice_via: 'yes', notice_start: d0, last_payment: e, last_class: c.wanted_last && c.wanted_last > e ? c.wanted_last : e, staff_note: addNote(c.staff_note, `Email received ${fmtD(d0)} (${by}).`) });
+        await load(['cancellations']); const nc = S.cancellations.find(x => x.id === c.id), sr = S.sign_requests.find(x => x.record_id === c.id && x.status === 'open'); if (sr) await DB.update('sign_requests', sr.id, { lines: cxLines(nc) });
+        if (ask) await queue('cancel_ask', fam(c.family_id), cxVars(nc), 'cancel_ask:' + c.id); }
       if (a === 'lastpay') { if (!dt) return toast('Choose the new last payment date.'); await DB.update('cancellations', c.id, { last_payment: dt, staff_note: addNote(c.staff_note, `Last payment changed from ${fmtD(c.last_payment)} to ${fmtD(dt)} by ${by} (${dShort()}).`) }); }
       if (a === 'resend') await cxSend(c, true);
       if (a === 'saved' || a === 'withdrawn') {
         await DB.update('cancellations', c.id, a === 'saved' ? { status: 'saved', saved_offer: `kept by ${by}` } : { status: 'withdrawn' });
         for (const sr of S.sign_requests.filter(x => x.record_id === c.id && x.status === 'open')) await DB.update('sign_requests', sr.id, { status: 'void' });
         await load(['cancellations']); await studentsBack(c.student_ids);
+        if (c.efc_done_at && may('today.tasks')) await DB.insert('tasks', { title: `Take cancellation ${c.ref} (${fname(fam(c.family_id))}) off in EFC: they are staying`, due: today() });
       }
       audit('cancel_' + a, { ref: c.ref, by }); await refresh();
-    }, { efc: 'Done in EFC', complaint: 'Saved', email: 'Notice started', lastpay: 'Last payment changed', resend: 'Signing link sent again', saved: 'Saved: they are staying', withdrawn: 'Withdrawn' }[a]);
+    }, { efc: 'Done in EFC', complaint: 'Saved', email: 'Notice started', lastpay: 'Last payment changed', resend: resent('cancel_sign'), saved: 'Saved: they are staying', withdrawn: 'Withdrawn' }[a]);
   },
   'sr-view': d => {
     const r = S.sign_requests.find(x => x.id === d.id); if (!r) return;
@@ -3538,6 +3558,7 @@ async function holdCxTick() {
   }
   for (const c of S.cancellations) {
     const f = fam(c.family_id), R = cxR(c.reason) || {};
+    if (c.status === 'awaiting') await queue('cancel_ask', f, cxVars(c), 'cancel_ask:' + c.id); // they signed, so the owner can decide now
     if (['sent', 'signed'].includes(c.status) && c.notice_start && !c.complaint && CX_CHECKIN[R.k] && addDays(c.notice_start, 10) <= t && addDays(c.last_class, -3) >= t) await queue('cancel_checkin', f, cxVars(c), 'cancel_checkin:' + c.id);
     if (c.status === 'done' && c.last_class && !c.complaint && R.k !== 'unhappy' && !kids(f.id).some(s => ['active', 'trial'].includes(s.status))) {
       if (addDays(c.last_class, 60) <= t && addDays(c.last_class, 74) >= t) await queue('cancel_wb60', f, cxVars(c), 'cancel_wb60:' + c.id);
