@@ -69,7 +69,7 @@ begin
   if not can_do('privates.book', 'write') then raise exception 'Your permissions don''t include booking private lessons.'; end if;
   select * into ty from private_types where id = p_type and active; if ty.id is null then raise exception 'Choose the lesson length again.'; end if;
   select * into st from students where id = p_student; if st.id is null then raise exception 'Choose a student from the list.'; end if;
-  if not exists (select 1 from staff where id = p_staff and active) then raise exception 'That teacher isn''t on the staff list any more.'; end if;
+  if not exists (select 1 from staff where id = p_staff and (active or on_roster)) then raise exception 'That teacher isn''t on the staff list any more.'; end if;
   if p_date is null or p_start is null or extract(epoch from p_start)::int % 900 <> 0 or extract(epoch from p_start) + ty.mins * 60 >= 86400 then raise exception 'Choose a time from the list.'; end if;
   fin := p_start + make_interval(mins => ty.mins);
   perform pg_advisory_xact_lock(hashtext('private_book'), hashtext(p_staff::text));

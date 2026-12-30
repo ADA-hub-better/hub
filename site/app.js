@@ -2907,6 +2907,7 @@ const RO = { at: 0 }, RO_SEE = 'roster.shifts:read|roster.submit|roster.review',
 const RO_ST = { draft: ['Draft', 'warn'], review: ['In review', 'brand'], approved: ['Approved', 'ok'], published: ['Published', ''] };
 const roSt = x => x.status || 'published', roCls = x => x.class_ids || [], hm5 = t => String(t).slice(0, 5), roSet = () => setting('roster') || {}, roWho = id => (S._staff[id] || {}).name || 'Someone';
 const roCan = p => !!p && p.on_roster !== false; // on the roster list, whether or not they can sign in
+const onTeam = p => !!p && (p.active || roCan(p)); // works here: someone who can't sign in to the hub still teaches
 const roReviewer = () => S._staff[roSet().reviewer], roMine = () => may('roster.review') && (!roReviewer() || roSet().reviewer === S.me.id);
 const roClasses = d => closedOn(d) ? [] : S.classes.filter(c => c.active && c.day === dow(d));
 const roOver = (a, b) => hm5(a.start_time) < hm5(b.end_time) && hm5(b.start_time) < hm5(a.end_time);
@@ -4290,12 +4291,12 @@ ICON.certs = '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7 9h7M7
 const CERTS = [['wwcc_expiry', 'Working With Children Check'], ['first_aid_expiry', 'First aid'], ['cpr_expiry', 'CPR']];
 const certOf = id => (S.staff_certs || []).find(x => x.staff_id === id) || {};
 const certDueFor = id => { const c = certOf(id); return CERTS.filter(([k]) => c[k] && c[k] <= addDays(today(), 60)).map(([k, l]) => ({ l, d: c[k], gone: c[k] < today() })); };
-const certsDue = () => S.staff.filter(s => s.active).flatMap(s => certDueFor(s.id));
+const certsDue = () => S.staff.filter(onTeam).flatMap(s => certDueFor(s.id));
 const certDay = d => `${fmtD(d)} ${d.slice(0, 4)}`;
 function myCertCard() { const due = certDueFor(S.me.id); return due.length ? `<section class="card" style="margin-bottom:14px"><h2>Your certificates</h2><div class="list">${due.map(x => `<div class="item"><div class="grow"><div class="t">${esc(x.l)}</div><div class="s">${x.gone ? 'Ran out' : 'Runs out'} ${certDay(x.d)}. Renew it, then give a manager the new date.</div></div>${chip(x.gone ? 'Expired' : 'Due soon', x.gone ? 'err' : 'warn')}</div>`).join('')}</div></section>` : ''; }
 function certsPage() {
   const rank = s => { const d = certDueFor(s.id); return d.some(x => x.gone) ? 0 : d.length ? 1 : certOf(s.id).wwcc_expiry ? 3 : 2; };
-  const list = S.staff.filter(s => s.active).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  const list = S.staff.filter(onTeam).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
   return `<div class="card"><h2 style="margin-top:0">Staff certificates</h2><p class="muted small">My Day shows a reminder from 60 days before a date runs out, to managers and to the person it belongs to. Each person sees only their own.</p><div class="list">${list.map(s => { const c = certOf(s.id);
     return `<div class="item stack-m"><div class="grow"><div class="t">${esc(s.name)}</div><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${CERTS.map(([k, l]) => chip(`${l}: ${c[k] ? (c[k] < today() ? 'ran out ' : '') + certDay(c[k]) : 'not recorded'}`, !c[k] ? '' : c[k] < today() ? 'err' : c[k] <= addDays(today(), 60) ? 'warn' : 'ok')).join('')}</div>
       ${c.wwcc_expiry && !c.wwcc_checked ? '<div class="s" style="margin-top:4px">Working With Children Check number not verified yet</div>' : ''}</div><button class="btn sm" data-act="cert-edit" data-id="${s.id}">Edit</button></div>`; }).join('')}</div></div>`;
@@ -4337,7 +4338,7 @@ SCREENS.privates = () => {
 };
 function pvBookTab() {
   const types = pvTypes(), ty = types.find(x => x.id === UI.pvType) || types[0]; if (!ty) return `<section class="card">${emptyCard('privates', 'No lesson lengths yet', 'A manager adds them under Lengths and prices.')}</section>`;
-  const free = S.staff.filter(s => s.active && (S.private_times || []).some(x => x.staff_id === s.id && x.date >= today())).sort((a, b) => a.name.localeCompare(b.name)), who = free.find(s => s.id === UI.pvWho) || free[0];
+  const free = S.staff.filter(s => onTeam(s) && (S.private_times || []).some(x => x.staff_id === s.id && x.date >= today())).sort((a, b) => a.name.localeCompare(b.name)), who = free.find(s => s.id === UI.pvWho) || free[0];
   if (!who) return `<section class="card">${emptyCard('privates', 'No free times to book', 'Add when a teacher is free first, under Free times. Teachers can add their own too.')}</section>`;
   const days = uniq((S.private_times || []).filter(x => x.staff_id === who.id && x.date >= today()).map(x => x.date)).sort().map(d => [d, pvStarts(who.id, d, ty.mins)]).filter(x => x[1].length), more = UI.pvMore ? days : days.slice(0, 7);
   const pick = (act, list, on, l) => `<div class="chips">${list.map(x => `<button class="btn sm ${x.id === on ? 'pri' : ''}" aria-pressed="${x.id === on}" data-act="${act}" data-id="${x.id}">${l(x)}</button>`).join('')}</div>`;
@@ -4384,7 +4385,7 @@ Object.assign(ACT, {
   'pv-mark': d => pvSave(d.id, { status: d.v }, d.v === 'booked' ? 'Undone' : 'Saved'),
   'pv-paid': d => pvSave(d.id, { paid: !!d.v }, d.v ? 'Marked paid' : 'Marked not paid'),
   'pv-cancel': d => { const x = S.private_bookings.find(y => y.id === d.id); if (x && confirm(`Cancel ${sname(S._students[x.student_id] || {})}'s lesson on ${fmtD(x.date)}? The family isn't told automatically.`)) pvSave(d.id, { status: 'cancelled' }, 'Cancelled'); },
-  'pv-time-new': () => modal('Add free times', `<form class="form" data-form="pv-time">${may('privates.book') ? field('Teacher', `<select name="staff_id" required>${opt('', 'Choose')}${S.staff.filter(s => s.active).sort((a, b) => a.name.localeCompare(b.name)).map(s => opt(s.id, s.name, s.id === S.me.id && s.role === 'teacher' ? s.id : UI.pvWho)).join('')}</select>`, 'full') : ''}
+  'pv-time-new': () => modal('Add free times', `<form class="form" data-form="pv-time">${may('privates.book') ? field('Teacher', `<select name="staff_id" required>${opt('', 'Choose')}${S.staff.filter(onTeam).sort((a, b) => a.name.localeCompare(b.name)).map(s => opt(s.id, s.name, s.id === S.me.id && s.role === 'teacher' ? s.id : UI.pvWho)).join('')}</select>`, 'full') : ''}
     ${field('Date', inp('date', addDays(today(), 1), 'date', `required min="${today()}"`), 'full')}${field('From', inp('from', '15:00', 'time', 'required step="900"'))}${field('To', inp('to', '16:00', 'time', 'required step="900"'))}${field('Repeat every week until (optional)', inp('until', '', 'date', `min="${today()}" max="${addDays(today(), 182)}"`), 'full')}<div class="full"><button class="btn pri">Add</button></div></form>`),
   'pv-time-del': d => guard(async () => { await DB.del('private_times', d.id); await refresh(['private_times']); }, 'Removed'),
   'pv-type-edit': d => { const x = (S.private_types || []).find(y => y.id === d.id) || {}; modal(x.id ? 'Edit lesson length' : 'Add a lesson length', `<form class="form" data-form="pv-type" data-id="${x.id || ''}">${field('Name', inp('name', x.name, 'text', 'required maxlength="80" placeholder="e.g. 45 minutes"'), 'full')}${field('Minutes', inp('mins', x.mins, 'number', 'required min="15" max="180" step="5"'))}${field('Price ($)', inp('price', x.price, 'number', 'min="0" step="0.01"'))}<label class="check full"><input type="checkbox" name="active" ${x.active === false ? '' : 'checked'}> Can be booked</label><div class="full"><button class="btn pri">Save</button></div></form>`); }
@@ -4392,7 +4393,7 @@ Object.assign(ACT, {
 document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.input === 'pvq') { $('#pvSid').value = ''; const q = e.target.value.toLowerCase().trim(); $('#pvRes').innerHTML = q.length < 2 ? '' : S.students.filter(s => s.status !== 'past' && sname(s).toLowerCase().includes(q)).slice(0, 6).map(s => `<button type="button" class="item btn" style="justify-content:flex-start" data-act="pv-pick" data-s="${s.id}"><b>${esc(sname(s))}</b>&nbsp;<span class="muted small">${esc(yearLabel(s.school_year))} · ${esc(fname(fam(s.family_id)))}</span></button>`).join('') || '<p class="muted small">Nobody by that name.</p>'; } });
 FORMS['pv-book'] = async (f, v) => { if (!v.student_id) { toast('Choose the student from the list'); return; }
   const d = f.dataset; await DB.rpc('private_book', { p_staff: d.who, p_type: d.type, p_date: d.d, p_start: d.t, p_student: v.student_id, p_notes: blank(v.notes) });
-  audit('private_booked', { student: v.student_id, date: d.d, time: d.t }); closeModal(); UI.pvTab = 'list'; UI.pvShow = 'next'; await refresh(['private_bookings', 'tasks']); toast('Booked. Let the family know the time.'); };
+  audit('private_booked', { student: v.student_id, date: d.d, time: d.t }); closeModal(); UI.pvTab = 'list'; UI.pvShow = 'next'; await refresh(['private_bookings', 'tasks']); const t = S._staff[d.who] || {}; toast(t.active === false ? `Booked. Let the family and ${t.name.split(' ')[0]} know: ${t.name.split(' ')[0]} can't sign in to see it.` : 'Booked. Let the family know the time.'); };
 FORMS['pv-time'] = async (f, v) => { const who = v.staff_id || S.me.id, have = (S.private_times || []).filter(x => x.staff_id === who); if (v.to <= v.from) { toast('The end time has to be after the start'); return; }
   const rows = []; for (let d = v.date; d <= (v.until > v.date ? v.until : v.date); d = addDays(d, 7)) if (!closedOn(d) && !have.some(x => x.date === d && x.start_time.slice(0, 5) < v.to && x.end_time.slice(0, 5) > v.from)) rows.push({ staff_id: who, date: d, start_time: v.from, end_time: v.to });
   if (!rows.length) { toast('Nothing added: the studio is closed then, or that time is already there'); return; }

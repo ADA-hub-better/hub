@@ -32,7 +32,8 @@ test('a time that isn\'t free is refused', () => {
   // once that week's classes are rostered, the roster says who is teaching, not the usual teacher
   const cls = `insert into classes (id, name, day, start_time, end_time, teacher_id) select '${U('97')}', 'Acro', extract(isodow from d) - 1, '12:30', '13:30', null from t;`, on = (who, st = 'published') => cls + `insert into shifts (staff_id, date, start_time, end_time, class_ids, status) select '${who}', d, '12:00', '14:00', '{${U('97')}}', '${st}' from t;`;
   why(/isn't free/, '12:00', {}, ready + on(STAFF.teacher)); yes('desk', book(), ready + on(STAFF.teacher, 'draft')); yes('desk', book(), ready + on(STAFF.desk) + `update classes set teacher_id = '${STAFF.teacher}';`);
-  why(/length again/, '12:00', {}, ready + 'update private_types set active = false;'); why(/staff list/, '12:00', {}, ready + `update staff set active = false where id = '${STAFF.teacher}';`);
+  why(/length again/, '12:00', {}, ready + 'update private_types set active = false;'); why(/staff list/, '12:00', {}, ready + `update staff set active = false, on_roster = false where id = '${STAFF.teacher}';`);
+  yes('desk', book(), ready + `update staff set active = false where id = '${STAFF.teacher}';`); // can't sign in, still teaches
 });
 test('teachers only see and mark their own; cancelling and paid are the office\'s', () => {
   const n = 'select count(*) from private_bookings'; assert.equal(yes('teacher', n, taken), '1'); assert.equal(yes('desk', n, taken), '2'); assert.equal(yes('stranger', n, taken), '0'); no('anon', n, taken);
