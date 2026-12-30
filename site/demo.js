@@ -80,6 +80,7 @@
           (k.sessions || p.sessions).forEach(id => { const g = D.event_groups.find(x => x.id === id); if (evLeft(g) === 0) throw new Error(g.name + ' is full.'); total += Number(g.fee); D.event_entries.push({ id: uid(), event_id: e.id, group_id: id, student_id: s.id, costume_status: 'none', paid: false, created_at: now() }); D.event_bookings.push({ id: uid(), ref, event_id: e.id, group_id: id, student_id: s.id, status: 'pay_at_studio', amount: g.fee, parent_first: p.parent_first, parent_last: p.parent_last, mobile: p.mobile, child_first: k.first, child_last: s.last, child_age: k.age, created_at: now() }); }); });
         save(); return { ok: true, ref, total, pay: false }; }
       if (n === 'event_booking_status') return 'pending';
+      if (n === 'event_send_back') { Object.assign(D.events.find(x => x.id === a.p_event), { pack: 'draft', back_note: a.p_text }); save(); return null; }
       if (n === 'event_take_off') { const en = D.event_entries.find(x => x.id === a.p_entry), b = en ? D.event_bookings.find(x => x.group_id === en.group_id && x.student_id === en.student_id && x.status !== 'cancelled') : D.event_bookings.find(x => x.id === a.p_booking), refund = !!(en && en.paid); if (b) b.status = 'cancelled'; D.event_entries = D.event_entries.filter(x => x !== en); if (refund) D.tasks.push(defaults('tasks', { title: 'Refund or credit to check: ' + ((D.students.find(s => s.id === en.student_id) || {}).first || '') })); save(); return { ok: true, refund }; }
       if (n === 'event_move') { const en = D.event_entries.find(x => x.id === a.p_entry), b = D.event_bookings.find(x => x.group_id === en.group_id && x.student_id === en.student_id && x.status !== 'cancelled'), g = D.event_groups.find(x => x.id === a.p_group); if (evLeft(g) === 0) throw new Error('That day is full.'); if (b) b.group_id = g.id; Object.assign(en, { group_id: g.id, in_at: null, out_at: null, out_to: null }); save(); return { ok: true }; }
     }
@@ -90,6 +91,7 @@
       D.ideas = [add(1, { kind: 'event', title: 'Aerial Silks Workshop', about: 'Two hours on the silks: climbs, a foot lock and a short sequence to finish. I would teach it.', needs: 'One more teacher to spot, and the crash mats out.', data: { type: 'workshop', from: d(45), start: '10:00', end: '12:00', ages: '8 to 12', cap: 12 } }),
         add(2, { kind: 'routine', title: 'City Lights', about: 'Upbeat jazz with kicks and a turn section. About two and a half minutes.', needs: 'Black pants and a silver top.', data: { class: c.id, class_name: c.name, show: show.id, song: 'City Lights', from: d(7) } })];
     }
+    const ideaYes = (i, text = '') => { i.talk.push({ by: D.staff[0].id, at: now(), what: 'yes', text }); Object.assign(i, { status: 'yes', decided_by: D.staff[0].id, decided_at: now() }); };
     function ideaRpc(n, a) {
       demoIdeas(); const me = D.staff[0].id, say = (i, what, text) => i.talk.push({ by: me, at: now(), what, text });
       if (n === 'idea_to') { D.settings = D.settings.filter(x => x.key !== 'ideas').concat({ key: 'ideas', value: { to: a.p_staff } }); save(); return null; }
@@ -99,8 +101,8 @@
         if (!i) D.ideas.push(Object.assign({ id: p.id, kind: p.kind, status: 'sent', talk: [], asked_by: me, created_at: now(), event_id: null }, x)); else { Object.assign(i, x); if (p.note) { say(i, 'answer', p.note); i.status = 'sent'; } } }
       if (n === 'idea_answer') { say(i, 'answer', a.p_text); i.status = 'sent'; }
       if (n === 'idea_withdraw') i.status = 'withdrawn';
-      if (n === 'idea_decide') { if (!['sent', 'question'].includes(i.status)) throw new Error('It has been answered already. Refresh to see it.'); say(i, a.p_what, a.p_text || ''); i.status = a.p_what; if (a.p_what !== 'question') Object.assign(i, { decided_by: me, decided_at: now() }); }
-      if (n === 'idea_link') i.event_id = a.p_event;
+      if (n === 'idea_decide') { if (!['sent', 'question'].includes(i.status)) throw new Error('It has been answered already. Refresh to see it.'); if (a.p_what === 'yes' && i.kind === 'event') throw new Error('Build the event first, then approve it.'); say(i, a.p_what, a.p_text || ''); i.status = a.p_what; if (a.p_what !== 'question') Object.assign(i, { decided_by: me, decided_at: now() }); }
+      if (n === 'idea_link') { i.event_id = a.p_event; if (i.kind === 'event' && i.status !== 'yes' && ['none', 'live'].includes((D.events.find(e => e.id === a.p_event) || {}).pack || 'none')) ideaYes(i); }
       save(); return i ? i.id : a.p.id;
     }
     // the yearly calendar's sample dates (made once), and what the public page gets: the same rules as calendar_public() in 0080
@@ -548,7 +550,7 @@
       demo: true,
       async all(t, o) { await ready(); demoExtra(); demoParents(); demoEfc(); if (t.startsWith('learn_')) demoLearn(); if (t === 'calendar_items') demoCal(); if (t === 'grading_todos') demoGrade(); if (t === 'ideas') demoIdeas(); return applyOpts(D[t] || [], o); },
       async insert(t, row) { await ready(); if (t === 'calendar_items') demoCal(); D[t] = D[t] || []; const rows = (Array.isArray(row) ? row : [row]).map(r => defaults(t, r)); D[t].push(...rows); save(); return Array.isArray(row) ? rows : rows[0]; },
-      async update(t, m, patch) { await ready(); const out = []; (D[t] || []).forEach(x => { if (matches(x, m)) { Object.assign(x, patch); out.push(x); } }); if (t === 'trials' || t === 'pass_requests') passFollow(t, out, patch); save(); return out; },
+      async update(t, m, patch) { await ready(); const out = []; (D[t] || []).forEach(x => { if (matches(x, m)) { Object.assign(x, patch); out.push(x); } }); if (t === 'trials' || t === 'pass_requests') passFollow(t, out, patch); if (t === 'events' && ['none', 'live'].includes(patch.pack)) (D.ideas || []).filter(i => i.kind === 'event' && ['sent', 'question'].includes(i.status) && out.some(e => e.id === i.event_id)).forEach(i => ideaYes(i)); if (t === 'events' && patch.pack && patch.pack !== 'draft') out.forEach(e => { e.back_note = null; }); save(); return out; },
       async upsert(t, row, onConflict) {
         await ready(); const cols = (onConflict || 'id').split(',');
         const ex = (D[t] || []).find(x => cols.every(c => x[c] === row[c]));

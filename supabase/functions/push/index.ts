@@ -97,7 +97,11 @@ async function tick(db: SupabaseClient, studio: Row) {
   const { data: cw } = await db.from("cancellations").select("id, ref").eq("status", "awaiting");
   for (const c of (cw ?? []) as Row[]) if (once("cx-" + c.id)) alerts.push({ title: "Cancellation to approve", body: `${s(c.ref)}: waiting for your decision`, url: "#/approvals", who: "owners", tag: "appr-" + c.id });
   const { data: ew } = await db.from("events").select("id, name").eq("pack", "review");
-  for (const e of (ew ?? []) as Row[]) if (once("evp-" + e.id)) alerts.push({ title: "New event to approve", body: `${s(e.name)}: the page, texts, email and flyer are ready to look at`, url: "#/eventpack/" + e.id, who: "owners", tag: "appr-" + e.id });
+  for (const k of [...seen]) if (k.startsWith("evp-") && ew && !ew.some((e) => k === "evp-" + e.id)) seen.delete(k);
+  if (ew?.length) { // to the person an owner picked on the Ideas screen, or the owners. Sent again after changes counts as new.
+    const { data: it } = await db.from("settings").select("value").eq("key", "ideas").maybeSingle(), to = s((it?.value as Row)?.to), ok = to ? (await db.rpc("staff_may", { p_staff: to, p_do: "events.approve", p_level: "write" })).data === true : false;
+    for (const e of ew as Row[]) if (once("evp-" + e.id)) alerts.push({ title: "New event to approve", body: `${s(e.name)} is built and ready to look at`, url: "#/events/" + e.id, ...(ok ? { who: "staff" as const, to: [to] } : { who: "owners" as const }), need: "events.approve", tag: "appr-" + e.id });
+  }
   const { data: pw } = await db.from("print_requests").select("id, title").eq("status", "requested");
   for (const x of (pw ?? []) as Row[]) if (once("pr-" + x.id)) alerts.push({ title: "Print request", body: cut(s(x.title), 140), url: "#/prints", who: "owners", tag: "appr-" + x.id });
   const { data: ro } = await db.from("shifts").select("date").eq("status", "review");

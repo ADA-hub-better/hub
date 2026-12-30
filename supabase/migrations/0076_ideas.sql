@@ -75,6 +75,7 @@ begin
   end if;
   if i.asked_by <> me then raise exception 'That one isn''t yours to change.'; end if;
   if i.status not in ('sent', 'question') then raise exception 'It has been answered already. Refresh to see it.'; end if;
+  if i.event_id is not null then raise exception 'The event is being built already. Refresh to see it.'; end if;
   if i.kind <> k then raise exception 'Send a new one instead.'; end if;
   update ideas set title = trim(p ->> 'title'), about = trim(p ->> 'about'), needs = nullif(trim(p ->> 'needs'), ''), data = jsonb_strip_nulls(d), updated_at = now() where id = i.id;
   if note is not null then perform idea_answer(i.id, note); end if;
@@ -95,11 +96,21 @@ end $$;
 create or replace function public.idea_withdraw(p_id uuid) returns void language plpgsql security definer set search_path = public as $$
 begin
   if not can_do('ideas.ask', 'write') then raise exception 'Your permissions don''t include asking to run something.'; end if;
-  update ideas set status = 'withdrawn', updated_at = now() where id = p_id and asked_by = my_staff_id() and status in ('sent', 'question');
+  update ideas set status = 'withdrawn', updated_at = now() where id = p_id and asked_by = my_staff_id() and status in ('sent', 'question') and event_id is null;
   if not found then raise exception 'It has been answered already. Refresh to see it.'; end if;
 end $$;
 
 -- ---------- the owner's side ----------
+-- An event has to be built before it can be approved: idea_link ties the two together, and approving the event makes this a yes (0093).
+create or replace function public.idea_yes(p_id uuid, p_text text, p_tell boolean) returns void language plpgsql security definer set search_path = public as $$
+declare i ideas; me uuid := my_staff_id();
+begin
+  update ideas set status = 'yes', updated_at = now(), decided_by = me, decided_at = now(), talk = talk || jsonb_build_object('by', me, 'at', now(), 'what', 'yes', 'text', coalesce(p_text, '')) where id = p_id returning * into i;
+  if p_tell and i.asked_by is distinct from me then insert into tasks (title, due, assigned_to, created_by) values (left('Yes to ' || i.title || coalesce('. ' || p_text, ''), 300), syd_today(), i.asked_by, me); end if;
+  insert into audit (action, detail) values ('idea_yes', jsonb_build_object('id', i.id, 'title', i.title, 'by', me));
+end $$;
+revoke all on function public.idea_yes(uuid, text, boolean) from public, anon, authenticated;
+
 -- The person who asked gets it as a to-do on My Day, and an alert on their phone if they turned those on (the push function does that for to-dos from an owner).
 create or replace function public.idea_decide(p_id uuid, p_what text, p_text text default null) returns void language plpgsql security definer set search_path = public as $$
 declare i ideas; me uuid := my_staff_id(); t text := nullif(trim(p_text), '');
@@ -111,21 +122,33 @@ begin
   select * into i from ideas where id = p_id for update;
   if i.id is null then raise exception 'That one isn''t there any more.'; end if;
   if i.status not in ('sent', 'question') then raise exception 'It has been answered already. Refresh to see it.'; end if;
-  update ideas set status = p_what, updated_at = now(), decided_by = case when p_what = 'question' then null else me end, decided_at = case when p_what = 'question' then null else now() end,
-    talk = talk || jsonb_build_object('by', me, 'at', now(), 'what', p_what, 'text', coalesce(t, '')) where id = i.id;
+  if p_what = 'yes' then
+    if i.kind = 'event' then raise exception 'Build the event first, then approve it.'; end if;
+    perform idea_yes(i.id, t, true); return;
+  end if;
+  update ideas set status = p_what, updated_at = now(), decided_by = case when p_what = 'no' then me end, decided_at = case when p_what = 'no' then now() end,
+    talk = talk || jsonb_build_object('by', me, 'at', now(), 'what', p_what, 'text', t) where id = i.id;
   if i.asked_by is distinct from me then
-    insert into tasks (title, due, assigned_to, created_by) values (left(case p_what when 'yes' then 'Yes to ' when 'no' then 'Not this time: ' else 'A question about ' end || i.title || coalesce('. ' || t, '') || case p_what when 'question' then ' (answer it in Ideas)' else '' end, 300), syd_today(), i.asked_by, me);
+    insert into tasks (title, due, assigned_to, created_by) values (left(case p_what when 'no' then 'Not this time: ' else 'A question about ' end || i.title || '. ' || t || case p_what when 'question' then ' (answer it in Ideas)' else '' end, 300), syd_today(), i.asked_by, me);
   end if;
   insert into audit (action, detail) values ('idea_' || p_what, jsonb_build_object('id', i.id, 'title', i.title, 'by', me));
 end $$;
 
--- Once it's a yes: which event it became, or which show the routine was added to
+-- An event: ties the request to the event built from it. If whoever built it can approve events and it takes no bookings, it is approved already.
+-- A routine: once it's a yes, which show it was added to.
 create or replace function public.idea_link(p_id uuid, p_event uuid) returns void language plpgsql security definer set search_path = public as $$
+declare i ideas; e events;
 begin
-  if not (can_do('ideas.approve', 'write') or can_do('events.list', 'write') and exists (select 1 from ideas where id = p_id and asked_by = my_staff_id())) then raise exception 'Your permissions don''t include setting this up.'; end if;
-  if not exists (select 1 from events where id = p_event) then raise exception 'That event isn''t there any more.'; end if;
-  update ideas set event_id = p_event, updated_at = now() where id = p_id and status = 'yes' and event_id is null;
-  if not found then raise exception 'It is set up already, or it hasn''t been approved.'; end if;
+  select * into i from ideas where id = p_id for update;
+  if not (can_do('ideas.approve', 'write') or i.kind = 'routine' and can_do('events.list', 'write') and i.asked_by = my_staff_id()) or i.id is null then raise exception 'Your permissions don''t include setting this up.'; end if;
+  select * into e from events where id = p_event; if e.id is null then raise exception 'That event isn''t there any more.'; end if;
+  if i.event_id is not null then raise exception 'It is set up already.'; end if;
+  if i.kind = 'routine' and i.status <> 'yes' or i.status not in ('sent', 'question', 'yes') then raise exception 'It hasn''t been approved, or it was answered already.'; end if;
+  update ideas set event_id = p_event, updated_at = now() where id = p_id;
+  if i.kind = 'event' and i.status <> 'yes' and e.pack in ('none', 'live') then
+    if not can_do('events.approve', 'write') then raise exception 'That event was approved already. Build a new one for this.'; end if;
+    perform idea_yes(p_id, null, true);
+  end if;
 end $$;
 
 -- Who the phone alert goes to, and whose name teachers see. Empty: everyone who can approve. Any of them can still answer.
