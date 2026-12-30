@@ -48,12 +48,13 @@ const STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 
 const S = { me: null };
 const TABLES = ['staff', 'settings', 'age_groups', 'programs', 'classes', 'plans', 'families', 'students', 'memberships', 'enrolments',
   'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'level_pages', 'level_moves', 'joins', 'events', 'event_groups', 'event_entries', 'incidents', 'pass_requests', 'pass_picks', 'waitlist', 'referrals', 'checklist_ticks', 'shifts', 'parties', 'products', 'stock_moves', 'time_entries', 'workflows', 'print_requests', 'report_cards', 'event_bookings', 'privacy_requests', 'text_suppress', 'mail_suppress'];
-const APART = ['problems', 'staff_certs'];
+const APART = ['problems', 'staff_certs', 'private_types', 'private_times', 'private_bookings'];
 async function load(list) {
   // opening the hub: one request (hub_load in the database); table by table if the database doesn't have it yet
-  // hub_load is full (Postgres takes 50 tables in one go), so the ones in APART are asked for beside it. Not in the database yet: empty.
-  const apart = t => DB.all(t).catch(e => { if (/could not find the table|does not exist/i.test(e.message)) return []; throw e; }).then(x => { S[t] = x; });
-  if (!list && DB.load) { const [d] = await Promise.all([DB.load(today()).catch(e => { if (/hub_load/.test(e.message)) return null; throw e; }), ...APART.map(apart)]); if (d) { Object.assign(S, d); index(); return; } }
+  // hub_load is full (Postgres takes 50 tables in one go), so the ones in APART come beside it, in one request too (hub_more). Not in the database yet: empty.
+  const since = { private_times: 0, private_bookings: -92 };
+  const apart = t => DB.all(t, t in since ? { gte: { date: addDays(today(), since[t]) } } : undefined).catch(e => { if (/could not find the table|does not exist/i.test(e.message)) return []; throw e; }).then(x => { S[t] = x; });
+  if (!list && DB.load) { const [d] = await Promise.all([DB.load(today()).catch(e => { if (/hub_load/.test(e.message)) return null; throw e; }), DB.rpc('hub_more', { p_today: today() }).then(x => Object.assign(S, x), e => { if (/hub_more/.test(e.message)) return Promise.all(APART.map(apart)); throw e; })]); if (d) { Object.assign(S, d); index(); return; } }
   list = list || TABLES.concat(APART, ['attendance', 'outbox']);
   await Promise.all(list.map(async t => {
     if (t === 'attendance') S.attendance = await DB.all('attendance', { gte: { date: addDays(today(), -120) } });
@@ -61,6 +62,7 @@ async function load(list) {
     else if (t === 'stock_moves') S.stock_moves = await DB.all('stock_moves', { gte: { at: addDays(today(), -120) } });
     else if (t === 'shifts') S.shifts = await DB.all('shifts', { gte: { date: addDays(today(), -42) } });
     else if (t === 'checklist_ticks') S.checklist_ticks = await DB.all('checklist_ticks', { gte: { date: addDays(today(), -1) } });
+    else if (APART.includes(t)) await apart(t);
     else if (t === 'outbox') S.outbox = await DB.all('outbox', { order: 'created_at.desc', limit: 500 });
     else S[t] = await DB.all(t);
   }));
@@ -123,6 +125,7 @@ const PERMS = [
   ['parties', 'Birthday parties', [['list', 'Parties', 'rw', 'ww-']]],
   ['shop', 'Shop and stock', [['stock', 'Sell and restock', 'rw', 'ww-'], ['products', 'Products and prices', 'w', 'w--']]],
   ['prints', 'Print requests', [['requests', 'Print requests', 'rw', 'wr-'], ['approve', 'Approve or decline', 'w', '---'], ['order', 'Mark ordered and received', 'w', 'w--']]],
+  ['privates', 'Private lessons', [['book', 'Everyone\'s lessons and free times: book, cancel, mark paid', 'rw', 'ww-'], ['mine', 'Their own lessons and free times', 'w', 'www'], ['types', 'Lesson lengths and prices', 'w', 'w--']]],
   ['problems', 'Report a problem', [['report', 'Report a problem or an idea', 'w', 'www'], ['handle', 'Everyone\'s reports: read and reply', 'rw', 'w--']]],
   ['settings', 'Settings', [
     ['studio', 'Studio details and daily email', 'rw', 'w--'], ['closures', 'Studio closures', 'rw', 'w--'], ['staff', 'Staff logins', 'rw', 'w--'], ['plans', 'Membership plans and prices', 'rw', 'w--'],
@@ -132,7 +135,7 @@ const PERMS = [
 const PERM = {}; PERMS.forEach(([a, , xs]) => xs.forEach(([k, l, boxes, d]) => { PERM[a + '.' + k] = { l, boxes, d: { admin: d[0], desk: d[1], teacher: d[2] } }; }));
 const ROLE_NAMES = { admin: 'Manager', desk: 'Front desk', teacher: 'Teacher' };
 // each of these shows or sets a price, so it needs See prices too (perm_needs_prices in the database is the same list)
-const NEEDS_PRICES = ['memberships.changes', 'passes.joining', 'recommend.plans', 'settings.plans', 'shop.products', 'events.build'];
+const NEEDS_PRICES = ['memberships.changes', 'passes.joining', 'recommend.plans', 'settings.plans', 'shop.products', 'events.build', 'privates.types'];
 const PERM_WORD = { w: 'write', r: 'read', '-': 'none' };
 /** How one action's switch is set: 'write' (and read), 'read' or 'none'. who = a role, or a person: their own setting, then their role's. */
 function permSet(k, who) {
@@ -155,7 +158,7 @@ const SCREEN_NEED = {
   memberships: 'memberships.holds:read|memberships.cancels:read|memberships.changes:read|memberships.holds_approve|memberships.cancels_approve', recommend: 'recommend.plans:read', progress: 'progress.stars:read|progress.levels:read|progress.ready:read|progress.moves_approve',
   learn: 'learn.lessons:read', events: 'events.list:read', build: 'events.build', eventpack: 'events.list:read+money.prices:read|events.approve+money.prices:read', automations: 'automations.wording:read|automations.approve|automations.sending', messages: 'automations.queue:read', workflows: 'workflows.list:read',
   mail: 'mail.drafts:read|mail.send', dashboard: 'dashboard.numbers:read', incidents: 'incidents.reports:read', roster: 'roster.shifts:read|roster.hours:read|roster.clock', parties: 'parties.list:read', shop: 'shop.stock:read|shop.products',
-  prints: 'prints.requests:read|prints.approve|prints.order', problems: 'problems.report|problems.handle:read', settings: SETTINGS_TABS.map(x => x[2]).join('|') };
+  prints: 'prints.requests:read|prints.approve|prints.order', problems: 'problems.report|problems.handle:read', privates: 'privates.book:read|privates.mine|privates.types', settings: SETTINGS_TABS.map(x => x[2]).join('|') };
 /** Money: say it only to people allowed to see it. */
 const seePrices = () => may('money.prices:read'), seePaid = () => may('money.paid:read');
 // yes or no, without the amount (has_fee, owes and has_deposit come from the database; the demo has only the amounts)
@@ -196,7 +199,8 @@ const NEED = {
   'daily-test': 'settings.studio', 'daily-preview': 'settings.studio', 'cl-new': 'settings.closures', 'cl-del': 'settings.closures', 'staff-active': 'settings.staff', 'staff-add': 'settings.staff', 'staff-course': 'settings.staff', 'staff-edit': 'settings.staff', 'pin-new': 'settings.staff', 'pin-text': 'settings.staff', 'photo-pick@k=staff': 'settings.staff', 'photo-del@k=staff': 'settings.staff',
   'efc-check': 'settings.efc:read', 'efc-pull': 'settings.efc', 'efc-levels': 'settings.efc', 'efc-sync': 'settings.efc', 'efc-writecheck': 'settings.efc', 'efc-push': 'settings.efc', 'ghl-check': 'settings.ghl:read', 'ghl-pull': 'settings.ghl',
   'pr-open': 'settings.privacy:read', 'priv-new': 'settings.privacy', 'pr-step': 'settings.privacy', 'pr-erase': 'settings.privacy', 'pr-done': 'settings.privacy', 'pr-no': 'settings.privacy',
-  'pb-new': 'problems.report', 'pb-open': 'problems.handle', 'cert-edit': 'settings.certs'
+  'pb-new': 'problems.report', 'pb-open': 'problems.handle', 'cert-edit': 'settings.certs',
+  'pv-slot': 'privates.book', 'pv-cancel': 'privates.book', 'pv-paid': 'privates.book', 'pv-mark': 'privates.book|privates.mine', 'pv-time-new': 'privates.book|privates.mine', 'pv-time-del': 'privates.book|privates.mine', 'pv-type-edit': 'privates.types'
 };
 const FORM_NEED = {
   obs: 'families.observations',
@@ -206,7 +210,8 @@ const FORM_NEED = {
   ev: 'events.list', 'ev-group': 'events.list', 'ws-guest': 'events.students', rc: 'events.cards|events.cards_approve', 'evp-edit': 'events.build', auto: 'automations.wording', wf: 'workflows.list', 'wf-step': 'workflows.list', 'ai-wf': 'claude.use+workflows.list',
   'opt-add': 'mail.optouts', 'sup-add': 'mail.optouts', inc: 'incidents.reports', shift: 'roster.shifts', te: 'roster.hours', party: 'parties.list', product: 'shop.products', stock: 'shop.stock', 'pr-new': 'prints.requests', 'pr-ordered': 'prints.order',
   studio: 'settings.studio', staff: 'settings.staff', staffedit: 'settings.staff', plan: 'settings.plans', 'ghl-loc': 'settings.ghl', 'ghl-cals': 'settings.ghl', 'cl-new': 'settings.closures',
-  'pb-new': 'problems.report', 'pb-reply': 'problems.handle', cert: 'settings.certs'
+  'pb-new': 'problems.report', 'pb-reply': 'problems.handle', cert: 'settings.certs',
+  'pv-book': 'privates.book', 'pv-time': 'privates.book|privates.mine', 'pv-type': 'privates.types'
 };
 /** The permission a button or form needs, given its data attributes. */
 const needOf = (map, k, d) => { const s = Object.keys(map).find(x => { const [n, c] = x.split('@'); return c && n === k && d[c.split('=')[0]] === c.split('=')[1]; }); return map[s || k]; };
@@ -475,7 +480,7 @@ async function sweep() {
 
 // ---------- shell & router ----------
 const NAV = [['today', 'My Day', 'Today'], ['approvals', 'Approvals', 'Approvals'], ['inbox', 'Inbox', 'Inbox'], ['care', 'Keep in touch', 'Keep in touch'],
-  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['trial', 'Book a trial', 'Trial'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['recommend', 'Recommendations', 'Recommend'], ['progress', 'Progress', 'Progress'], ['learn', 'Instructor hub', 'Lessons'], ['events', 'Shows & exams', 'Shows'],
+  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['trial', 'Book a trial', 'Trial'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['recommend', 'Recommendations', 'Recommend'], ['privates', 'Private lessons', 'Privates'], ['progress', 'Progress', 'Progress'], ['learn', 'Instructor hub', 'Lessons'], ['events', 'Shows & exams', 'Shows'],
   ['hd', 'Sending'], ['automations', 'Texts & emails', 'Texts & emails'], ['workflows', 'Workflows', 'Workflows'], ['mail', 'Family emails', 'Emails'], ['messages', 'Automatic messages', 'Auto texts'],
   ['hd', 'Studio'], ['dashboard', 'Dashboard', 'Dashboard'], ['incidents', 'Incidents', 'Incidents'], ['roster', 'Roster & hours', 'Roster'], ['parties', 'Birthday parties', 'Parties'], ['shop', 'Shop & stock', 'Shop'], ['prints', 'Print requests', 'Prints'], ['problems', 'Report a problem', 'Problems'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV']];
 const MOBILE_NAV = ['today', 'timetable', 'families', 'inbox'];
@@ -493,6 +498,7 @@ function counts() {
     parties: (S.parties || []).filter(x => x.status === 'enquiry').length,
     approvals: (() => { try { return approvalItems().length; } catch (e) { return 0; } })(),
     prints: may('prints.approve') ? (S.print_requests || []).filter(x => x.status === 'requested').length : (S.print_requests || []).filter(x => x.status === 'approved').length,
+    privates: pvToFinish().length,
     problems: may('problems.handle') ? (S.problems || []).filter(x => x.status === 'new').length : 0,
     events: (S.events || []).filter(e => e.status !== 'done').reduce((a, e) => a + evStats(e.id).toOrder, 0),
     care: (() => { try { const c = careLists(); return c.missing.length + c.fresh.length + c.overdue.length; } catch (e) { return 0; } })()
@@ -589,6 +595,7 @@ SCREENS.today = () => {
     [changesToApply, 'memberships', 'signed plan change' + (changesToApply === 1 ? '' : 's') + ' to apply', '#/memberships', 'memTab', 'changes'],
     [failed, 'messages', 'message' + (failed === 1 ? '' : 's') + ' failed to send', '#/messages', 'msgTab', 'failed'],
     [queued, 'messages', 'message' + (queued === 1 ? '' : 's') + ' ready to send', '#/messages', 'msgTab', 'queued'],
+    [pvToFinish().length, 'privates', 'private lesson' + (pvToFinish().length === 1 ? '' : 's') + ' to mark done or paid', '#/privates', 'pvTab', 'list'],
     [pbNew, 'problems', 'new report' + (pbNew === 1 ? '' : 's') + ' from staff', '#/problems', '', ''],
     [certDue, 'certs', 'staff certificate' + (certDue === 1 ? '' : 's') + ' expired or running out', '#/settings', 'setTab', 'certs'],
     [dueTasks, 'check', 'to-do' + (dueTasks === 1 ? '' : 's') + ' due today', '#todo', '', '']
@@ -597,7 +604,7 @@ SCREENS.today = () => {
   return (shut ? `<div class="card" style="margin-bottom:12px;background:var(--star-soft, #fff6e0)"><b>The studio is closed today.</b> ${closedNote(shut)}. No classes, and the break doesn't count as anyone missing class.</div>` : '') + head(`${greet}, ${esc(S.me.name.split(' ')[0])}`, fmtLong(t), `<a class="btn" href="#/kiosk">${icon('kiosk')} Check-in kiosk</a><button class="btn pri" data-act="pass-new">${icon('plus')} Book a trial</button>`) +
   `<section class="card need" style="margin-bottom:14px"><div class="sec-title"><h2>${need.length ? 'Needs you now' : 'All clear'}</h2>${need.length ? `<span class="muted small">${need.reduce((a, x) => a + x[0], 0)} things waiting</span>` : ''}</div>
     ${need.length ? `<div class="need-list">${need.map(([n, ic, l, h, k, v]) => `<a class="need-row" href="${h}" ${k ? `data-act="go" data-k="${k}" data-v="${v}" data-h="${h}"` : h === '#todo' ? 'data-act="go-todo"' : ''}><span class="ic">${icon(ic)}</span><b>${n}</b><span class="grow">${l}</span><span class="muted">›</span></a>`).join('')}</div>` : `<p class="muted" style="margin:0">Nothing is waiting on you. Replies, follow-ups and forms will show up here.</p>`}</section>
-  ${myCertCard()}${shiftCard()}${checkCard()}<div class="kpis">
+  ${myCertCard()}${myPrivatesCard()}${shiftCard()}${checkCard()}<div class="kpis">
     ${kpi(studentsActive, 'students training', '#/families', 'famTab', 'current')}
     ${kpi(running.length, 'class passes running', '#/passes', 'passTab', 'running')}
     ${kpi(joined, 'joined from a pass this month', '#/passes', 'passTab', 'joined')}
@@ -2532,7 +2539,7 @@ function teacherDay() {
   const week = mineAll.length ? DAYS.slice(0, 6).map((dn, i) => [dn, mineAll.filter(c => c.day === i)]).filter(x => x[1].length) : [];
   const bdays = S.students.filter(s => s.dob && s.status !== 'past' && [0, 1, 2, 3, 4, 5, 6].some(i => addDays(t, i).slice(5) === s.dob.slice(5)) && (!mineAll.length || activeEnrol(s.id).some(e => mineAll.some(c => c.id === e.class_id))));
   return head(`${greet}, ${esc(S.me.name.split(' ')[0])}`, fmtLong(t), `<a class="btn" href="#/kiosk">${icon('kiosk')} Check-in kiosk</a><button class="btn pri" data-act="inc-new">${icon('incidents')} Report an incident</button>`) +
-    myCertCard() + shiftCard() + checkCard() +
+    myCertCard() + myPrivatesCard() + shiftCard() + checkCard() +
     `<div class="grid two"><section class="card"><h2>${mineAll.length ? 'Your classes today' : 'Today\'s classes'}</h2>${todays.length ? `<div class="list">${todays.map(clsCard).join('')}</div>` : `<p class="empty">${d < 6 ? 'No classes for you today.' : 'No classes today. The studio runs Monday to Saturday.'}</p>`}
       ${mineAll.length ? '' : '<p class="muted small">No classes are set to you yet, so this shows them all. The owner can set the teacher on each class in Settings, Classes.</p>'}</section>
     <div class="stack">${week.length ? `<section class="card"><h2>Your week</h2><div class="list">${week.map(([dn, cs]) => `<div class="item"><div class="grow"><div class="t">${dn}</div><div class="s">${cs.map(c => `<a href="#/class/${c.id}">${fmtT(c.start_time)} ${esc(c.name)}</a>`).join(' · ')}</div></div></div>`).join('')}</div></section>` : ''}
@@ -3895,6 +3902,99 @@ ACT['cert-edit'] = d => { const s = S._staff[d.id], c = certOf(d.id); modal('Cer
   ${field('Working With Children Check number', inp('wwcc_no', c.wwcc_no, 'text', 'autocomplete="off" maxlength="40"'))}${field('It runs out', inp('wwcc_expiry', c.wwcc_expiry, 'date'))}${field('Date you verified the number online', inp('wwcc_checked', c.wwcc_checked, 'date', `max="${today()}"`), 'full')}
   ${field('First aid runs out', inp('first_aid_expiry', c.first_aid_expiry, 'date'))}${field('CPR runs out', inp('cpr_expiry', c.cpr_expiry, 'date'))}<div class="full"><button class="btn pri">Save</button></div></form>`); };
 FORMS.cert = async (f, v) => { await DB.upsert('staff_certs', { staff_id: f.dataset.id, wwcc_no: blank(v.wwcc_no.trim()), wwcc_expiry: blank(v.wwcc_expiry), wwcc_checked: blank(v.wwcc_checked), first_aid_expiry: blank(v.first_aid_expiry), cpr_expiry: blank(v.cpr_expiry) }, 'staff_id'); closeModal(); await refresh(['staff_certs']); toast('Saved'); };
+
+
+// ---------- Private lessons (31 Dec 2026, Tate): teachers give the times they're free, the office books a student in, then it's marked done and paid. ----------
+// The database checks the time again when it books (private_book). Nothing is texted or emailed to the family from here.
+ICON.privates = '<circle cx="8" cy="8" r="3"/><path d="M3 19c0-3 2-5 5-5s5 2 5 5"/><circle cx="17" cy="15" r="4"/><path d="M17 13v2l1.3 1"/>';
+const PV_ST = { booked: ['Booked', 'brand'], done: ['Done', 'ok'], no_show: ['Didn\'t come', 'err'], cancelled: ['Cancelled', ''] };
+const pvMins = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; }, pvHM = n => p2(Math.floor(n / 60)) + ':' + p2(n % 60);
+const pvAll = () => may('privates.book:read'), pvList = () => (S.private_bookings || []).filter(x => pvAll() || x.staff_id === S.me.id).sort((a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time));
+const pvOver = x => x.date < today() || (x.date === today() && x.end_time.slice(0, 5) <= nowHM());
+const pvUnpaid = x => x.status === 'done' && !x.paid;
+/** For the office: lessons that have finished and still need marking, or haven't been paid for. */
+const pvToFinish = () => may('privates.book') ? pvList().filter(x => (x.status === 'booked' && pvOver(x)) || pvUnpaid(x)) : [];
+/** Start times a teacher can still take on a day: inside their free times, 24 hours away, and clear of their classes and other lessons. */
+function pvStarts(staffId, date, mins) {
+  if (closedOn(date)) return [];
+  const busy = (S.private_bookings || []).filter(x => x.staff_id === staffId && x.date === date && x.status !== 'cancelled').concat(S.classes.filter(c => c.active && c.teacher_id === staffId && c.day === dow(date))).map(x => [pvMins(x.start_time), pvMins(x.end_time)]);
+  const soon = addDays(today(), 1), nowM = pvMins(nowHM()), out = new Set();
+  (S.private_times || []).filter(x => x.staff_id === staffId && x.date === date).forEach(x => { for (let m = Math.ceil(pvMins(x.start_time) / 15) * 15; m + mins <= pvMins(x.end_time); m += 15)
+    if ((date > soon || (date === soon && m >= nowM)) && !busy.some(([a, b]) => m < b && m + mins > a)) out.add(m); });
+  return [...out].sort((a, b) => a - b).map(pvHM);
+}
+const pvTypes = () => (S.private_types || []).filter(x => x.active).sort((a, b) => a.sort - b.sort || a.mins - b.mins);
+const pvTypeL = x => esc(x.name) + (seePrices() && x.price != null ? ' · ' + money(x.price) : '');
+const pvTabs = () => [['book', 'Book a lesson', may('privates.book')], ['list', pvAll() ? 'Lessons' : 'My lessons', pvAll() || may('privates.mine')], ['times', pvAll() ? 'Free times' : 'My free times', pvAll() || may('privates.mine')], ['types', 'Lengths and prices', may('privates.types')]].filter(x => x[2]);
+SCREENS.privates = () => {
+  const tabs = pvTabs(), tab = tabs.some(x => x[0] === UI.pvTab) ? UI.pvTab : tabs[0][0];
+  return head('Private lessons', pvAll() ? 'One student, one teacher. Families aren\'t texted from here, so confirm the time with them yourself.' : 'Add the times you\'re free and the office can book a student in.') +
+    (tabs.length > 1 ? `<div class="tabs">${tabs.map(([k, l]) => `<button data-act="pv-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : '') + { book: pvBookTab, list: pvListTab, times: pvTimesTab, types: pvTypesTab }[tab]();
+};
+function pvBookTab() {
+  const types = pvTypes(), ty = types.find(x => x.id === UI.pvType) || types[0]; if (!ty) return `<section class="card">${emptyCard('privates', 'No lesson lengths yet', 'Someone who can see prices adds them under Lengths and prices.')}</section>`;
+  const free = S.staff.filter(s => s.active && (S.private_times || []).some(x => x.staff_id === s.id && x.date >= today())).sort((a, b) => a.name.localeCompare(b.name)), who = free.find(s => s.id === UI.pvWho) || free[0];
+  if (!who) return `<section class="card">${emptyCard('privates', 'No free times to book', 'Add when a teacher is free first, under Free times. Teachers can add their own too.')}</section>`;
+  const days = uniq((S.private_times || []).filter(x => x.staff_id === who.id && x.date >= today()).map(x => x.date)).sort().map(d => [d, pvStarts(who.id, d, ty.mins)]).filter(x => x[1].length), more = UI.pvMore ? days : days.slice(0, 7);
+  const pick = (act, list, on, l) => `<div class="chips">${list.map(x => `<button class="btn sm ${x.id === on ? 'pri' : ''}" aria-pressed="${x.id === on}" data-act="${act}" data-id="${x.id}">${l(x)}</button>`).join('')}</div>`;
+  return `<section class="card"><h3>Length</h3>${pick('pv-type', types, ty.id, pvTypeL)}<h3 style="margin-top:14px">Teacher</h3>${pick('pv-who', free, who.id, s => esc(s.name))}
+    <h3 style="margin-top:14px">Time</h3>${more.length ? `<div class="list">${more.map(([d, ts]) => `<div class="item pv-day"><div class="t">${fmtD(d)}</div><div class="chips">${ts.map(t => `<button class="btn sm" data-act="pv-slot" data-type="${ty.id}" data-who="${who.id}" data-d="${d}" data-t="${t}">${fmtT(t)}</button>`).join('')}</div></div>`).join('')}</div>${days.length > more.length ? `<button class="btn sm" data-act="pv-more">Show ${days.length - more.length} more day${days.length - more.length === 1 ? '' : 's'}</button>` : ''}` : `<p class="empty">${esc(who.name.split(' ')[0])} has nothing free for ${esc(ty.name)}. Try a shorter lesson or another teacher.</p>`}</section>`;
+}
+function pvRow(x) {
+  const s = S._students[x.student_id], [l, k] = PV_ST[x.status], over = pvOver(x), b = (act, t, v = '', c = '') => `<button class="btn sm ${c}" data-act="${act}" data-id="${x.id}" data-v="${v}">${t}</button>`;
+  return `<div class="item stack-m"><div class="grow"><div class="t">${fmtD(x.date)}, ${fmtT(x.start_time)} to ${fmtT(x.end_time)}</div><div>${s ? `<a href="#/family/${s.family_id}">${esc(sname(s))}</a>` : 'A student'}${pvAll() ? ' with ' + esc((S._staff[x.staff_id] || {}).name || 'a teacher') : ''} ${chip(l, k)} ${x.status === 'cancelled' ? '' : chip(x.paid ? 'Paid' : 'Not paid', x.paid ? 'ok' : pvUnpaid(x) ? 'warn' : '')}</div>
+    <div class="s">${esc(x.type_name)}${seePaid() && x.price != null ? ' · ' + money(x.price) : ''}${x.notes ? ' · ' + esc(x.notes) : ''}</div></div><div class="acts row">${x.status === 'cancelled' ? '' :
+      (over ? (x.status === 'booked' ? b('pv-mark', 'Done', 'done', 'pri') + b('pv-mark', 'Didn\'t come', 'no_show') : b('pv-mark', 'Undo', 'booked')) : '') + b('pv-paid', x.paid ? 'Mark not paid' : 'Mark paid', x.paid ? '' : '1') + (x.status === 'booked' ? b('pv-cancel', 'Cancel') : '')}</div></div>`;
+}
+function pvListTab() {
+  const all = pvList(), sets = { next: all.filter(x => x.status === 'booked' && !pvOver(x)), finish: all.filter(x => (x.status === 'booked' && pvOver(x)) || pvUnpaid(x)), past: all.filter(x => x.status !== 'cancelled' && pvOver(x)).reverse(), cancelled: all.filter(x => x.status === 'cancelled').reverse() };
+  const v = sets[UI.pvShow] ? UI.pvShow : sets.finish.length && pvAll() ? 'finish' : 'next', m = today().slice(0, 7), done = all.filter(x => x.status === 'done' && x.date.slice(0, 7) === m), empty = { next: 'No lessons coming up.', finish: 'Nothing to mark off.', past: 'No lessons in the last three months.', cancelled: 'None cancelled.' }[v];
+  return `<div class="kpis"><div class="kpi ${sets.next.length ? '' : 'zero'}"><b>${sets.next.length}</b><span>coming up</span></div><div class="kpi ${done.length ? '' : 'zero'}"><b>${done.length}</b><span>done this month</span></div>${pvAll() ? `<div class="kpi ${all.some(pvUnpaid) ? 'hot' : 'zero'}"><b>${all.filter(pvUnpaid).length}</b><span>done, not paid</span></div>` : ''}${seePaid() ? `<div class="kpi"><b>${money(done.filter(x => x.paid).reduce((a, x) => a + Number(x.price || 0), 0))}</b><span>paid for this month's lessons</span></div>` : ''}</div>
+    <section class="card"><div class="chips">${[['next', 'Coming up'], ['finish', 'To mark off'], ['past', 'Past'], ['cancelled', 'Cancelled']].map(([k, l]) => `<button class="btn sm ${v === k ? 'pri' : ''}" aria-pressed="${v === k}" data-act="pv-show" data-v="${k}">${l} (${sets[k].length})</button>`).join('')}</div>
+    ${sets[v].length ? `<div class="list">${sets[v].map(pvRow).join('')}</div>` : `<p class="empty">${empty}</p>`}</section>`;
+}
+function pvTimesTab() {
+  const all = (S.private_times || []).filter(x => x.date >= today() && (pvAll() || x.staff_id === S.me.id)).sort((a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time)), who = uniq(all.map(x => x.staff_id)).sort((a, b) => staffNm2(a).localeCompare(staffNm2(b)));
+  return `<section class="card"><div class="row between"><p class="muted small" style="margin:0">Classes and booked lessons are taken out of these for you. Removing a time doesn't cancel a lesson already booked in it.</p><button class="btn pri" data-act="pv-time-new">${icon('plus')} Add free times</button></div>
+    ${who.length ? who.map(id => `${pvAll() ? `<h3 style="margin-top:14px">${esc((S._staff[id] || {}).name || 'Someone')}</h3>` : ''}<div class="list">${all.filter(x => x.staff_id === id).map(x => `<div class="item"><div class="grow"><div class="t">${fmtD(x.date)}</div><div class="s">${fmtT(x.start_time)} to ${fmtT(x.end_time)}${closedOn(x.date) ? ' · studio closed' : ''}</div></div>${may('privates.book') || id === S.me.id ? `<button class="btn sm" data-act="pv-time-del" data-id="${x.id}" aria-label="Remove ${fmtD(x.date)} ${fmtT(x.start_time)}">Remove</button>` : ''}</div>`).join('')}</div>`).join('') : '<p class="empty">No free times added yet.</p>'}</section>`;
+}
+function pvTypesTab() {
+  return `<section class="card"><div class="row between"><p class="muted small" style="margin:0">A new price only applies to lessons booked after you change it.</p><button class="btn pri" data-act="pv-type-edit">${icon('plus')} Add a length</button></div><div class="list">${(S.private_types || []).slice().sort((a, b) => a.sort - b.sort || a.mins - b.mins).map(x => `<div class="item"><div class="grow"><div class="t">${esc(x.name)} ${x.active ? '' : chip('Off')}</div><div class="s">${x.mins} minutes · ${x.price == null ? 'no price set' : money(x.price)}</div></div><button class="btn sm" data-act="pv-type-edit" data-id="${x.id}">Edit</button></div>`).join('')}</div></section>`;
+}
+/** On My Day: a teacher's own private lessons in the next 7 days. */
+function myPrivatesCard() {
+  const xs = (S.private_bookings || []).filter(x => x.staff_id === S.me.id && x.status === 'booked' && !pvOver(x) && x.date <= addDays(today(), 7)).sort((a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time));
+  return xs.length && canOpen('privates') ? `<section class="card" style="margin-bottom:14px"><div class="sec-title"><h2>Your private lessons</h2><a class="btn sm" href="#/privates">See all</a></div><div class="list">${xs.map(x => { const s = S._students[x.student_id] || {}; return `<div class="item"><div class="grow"><div class="t">${x.date === today() ? 'Today' : fmtD(x.date)}, ${fmtT(x.start_time)} to ${fmtT(x.end_time)} ${s.medical ? chip('Medical: ' + s.medical, 'err') : ''}</div><div class="s">${esc(s.first ? sname(s) : 'A student')}${x.notes ? ' · ' + esc(x.notes) : ''}</div></div></div>`; }).join('')}</div></section>` : '';
+}
+const pvSave = (id, row, msg) => guard(async () => { await DB.update('private_bookings', id, row); audit('private_lesson', { id, ...row }); await refresh(['private_bookings', 'tasks']); }, msg);
+Object.assign(ACT, {
+  'pv-tab': d => { UI.pvTab = d.v; draw(); },
+  'pv-show': d => { UI.pvShow = d.v; draw(); },
+  'pv-type': d => { UI.pvType = d.id; draw(); },
+  'pv-who': d => { UI.pvWho = d.id; UI.pvMore = false; draw(); },
+  'pv-more': () => { UI.pvMore = true; draw(); },
+  'pv-slot': d => { const ty = S.private_types.find(x => x.id === d.type); modal('Book a private lesson', `<p style="margin-top:0"><b>${fmtD(d.d)} at ${fmtT(d.t)}</b> with ${esc((S._staff[d.who] || {}).name)}, ${pvTypeL(ty)}</p>
+    <form class="form" data-form="pv-book" data-type="${ty.id}" data-who="${d.who}" data-d="${d.d}" data-t="${d.t}"><input type="hidden" name="student_id" id="pvSid">${field('Student', '<input data-input="pvq" id="pvQ" autocomplete="off" required placeholder="Type their name">', 'full')}<div id="pvRes" class="list full"></div>
+    ${field('What to work on (optional)', inp('notes', '', 'text', 'maxlength="1000"'), 'full')}<p class="muted small full" style="margin:0">Not in the hub yet? Add the family under Families first.</p><div class="full"><button class="btn pri">Book it</button></div></form>`); },
+  'pv-pick': d => { const s = S._students[d.s]; $('#pvSid').value = s.id; $('#pvQ').value = sname(s); $('#pvRes').innerHTML = ''; },
+  'pv-mark': d => pvSave(d.id, { status: d.v }, d.v === 'booked' ? 'Undone' : 'Saved'),
+  'pv-paid': d => pvSave(d.id, { paid: !!d.v }, d.v ? 'Marked paid' : 'Marked not paid'),
+  'pv-cancel': d => { const x = S.private_bookings.find(y => y.id === d.id); if (x && confirm(`Cancel ${sname(S._students[x.student_id] || {})}'s lesson on ${fmtD(x.date)}? The family isn't told automatically.`)) pvSave(d.id, { status: 'cancelled' }, 'Cancelled'); },
+  'pv-time-new': () => modal('Add free times', `<form class="form" data-form="pv-time">${may('privates.book') ? field('Teacher', `<select name="staff_id" required>${opt('', 'Choose')}${S.staff.filter(s => s.active).sort((a, b) => a.name.localeCompare(b.name)).map(s => opt(s.id, s.name, s.id === S.me.id && s.role === 'teacher' ? s.id : UI.pvWho)).join('')}</select>`, 'full') : ''}
+    ${field('Date', inp('date', addDays(today(), 1), 'date', `required min="${today()}"`), 'full')}${field('From', inp('from', '15:00', 'time', 'required step="900"'))}${field('To', inp('to', '16:00', 'time', 'required step="900"'))}${field('Repeat every week until (optional)', inp('until', '', 'date', `min="${today()}" max="${addDays(today(), 182)}"`), 'full')}<div class="full"><button class="btn pri">Add</button></div></form>`),
+  'pv-time-del': d => guard(async () => { await DB.del('private_times', d.id); await refresh(['private_times']); }, 'Removed'),
+  'pv-type-edit': d => { const x = (S.private_types || []).find(y => y.id === d.id) || {}; modal(x.id ? 'Edit lesson length' : 'Add a lesson length', `<form class="form" data-form="pv-type" data-id="${x.id || ''}">${field('Name', inp('name', x.name, 'text', 'required maxlength="80" placeholder="e.g. 45 minutes"'), 'full')}${field('Minutes', inp('mins', x.mins, 'number', 'required min="15" max="180" step="5"'))}${field('Price ($)', inp('price', x.price, 'number', 'min="0" step="0.01"'))}<label class="check full"><input type="checkbox" name="active" ${x.active === false ? '' : 'checked'}> Can be booked</label><div class="full"><button class="btn pri">Save</button></div></form>`); }
+});
+document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.input === 'pvq') { $('#pvSid').value = ''; const q = e.target.value.toLowerCase().trim(); $('#pvRes').innerHTML = q.length < 2 ? '' : S.students.filter(s => s.status !== 'past' && sname(s).toLowerCase().includes(q)).slice(0, 6).map(s => `<button type="button" class="item btn" style="justify-content:flex-start" data-act="pv-pick" data-s="${s.id}"><b>${esc(sname(s))}</b>&nbsp;<span class="muted small">${esc(yearLabel(s.school_year))} · ${esc(fname(fam(s.family_id)))}</span></button>`).join('') || '<p class="muted small">Nobody by that name.</p>'; } });
+FORMS['pv-book'] = async (f, v) => { if (!v.student_id) { toast('Choose the student from the list'); return; }
+  const d = f.dataset; await DB.rpc('private_book', { p_staff: d.who, p_type: d.type, p_date: d.d, p_start: d.t, p_student: v.student_id, p_notes: blank(v.notes) });
+  audit('private_booked', { student: v.student_id, date: d.d, time: d.t }); closeModal(); UI.pvTab = 'list'; UI.pvShow = 'next'; await refresh(['private_bookings', 'tasks']); toast('Booked. Let the family know the time.'); };
+FORMS['pv-time'] = async (f, v) => { const who = v.staff_id || S.me.id, have = (S.private_times || []).filter(x => x.staff_id === who); if (v.to <= v.from) { toast('The end time has to be after the start'); return; }
+  const rows = []; for (let d = v.date; d <= (v.until > v.date ? v.until : v.date); d = addDays(d, 7)) if (!closedOn(d) && !have.some(x => x.date === d && x.start_time.slice(0, 5) < v.to && x.end_time.slice(0, 5) > v.from)) rows.push({ staff_id: who, date: d, start_time: v.from, end_time: v.to });
+  if (!rows.length) { toast('Nothing added: the studio is closed then, or that time is already there'); return; }
+  await DB.insert('private_times', rows); closeModal(); UI.pvTab = 'times'; UI.pvWho = who; await refresh(['private_times']); toast(rows.length === 1 ? 'Added' : `Added ${rows.length} dates`); };
+FORMS['pv-type'] = async (f, v) => { const row = { name: v.name.trim(), mins: Number(v.mins), price: blank(v.price) === null ? null : Number(v.price), active: !!v.active };
+  if (f.dataset.id) await DB.update('private_types', f.dataset.id, row); else await DB.insert('private_types', { ...row, sort: (S.private_types || []).length + 1 }); audit('private_type', { name: row.name }); closeModal(); await refresh(['private_types']); toast('Saved'); };
 
 
 // ---------- passkeys (22 Dec 2026, Mark): sign in with Face ID, Touch ID or a phone instead of an email link ----------

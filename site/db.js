@@ -6,7 +6,7 @@
   function live() {
     const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, experimental: { passkey: true } } });
     // tables with money in them are read through see_<table>, where the database leaves the money out for anyone not allowed to see it (0070)
-    const MONEY = ['plans', 'products', 'event_groups', 'efc_members', 'event_bookings', 'pass_requests', 'parties', 'print_requests'];
+    const MONEY = ['plans', 'products', 'event_groups', 'efc_members', 'event_bookings', 'pass_requests', 'parties', 'print_requests', 'private_types', 'private_bookings'];
     let views = true; // off if the database doesn't have them yet
     const from = t => views && MONEY.includes(t) ? 'see_' + t : t;
     const seen = async fn => { try { return await fn(); } catch (e) { if (!views || !/see_\w+/.test(e.message) || !/schema cache|does not exist/.test(e.message)) throw e; views = false; return fn(); } };

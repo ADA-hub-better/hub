@@ -51,6 +51,7 @@ h1{font-size:24px;line-height:1.2;margin:0}h2{font-size:18px;margin:0 0 10px}h3{
 /* half-width cards: the buttons go under the words instead of squeezing them */
 .grid.two .item.stack-m{flex-wrap:wrap}.grid.two .item.stack-m .grow{flex:1 1 calc(100% - 60px)}.grid.two .item.stack-m .acts{width:100%;justify-content:flex-start;padding-left:44px}
 .item:first-child{border-top:0}
+.pv-day{align-items:flex-start}.pv-day .t{flex:none;width:92px;padding-top:6px}.pv-day .chips{margin:0}
 .item .grow{min-width:0}.item .t{font-weight:600}.item .s{color:var(--ink-3);font-size:13px}
 .empty{color:var(--ink-3);padding:14px 0;font-size:14px}
 .bar{width:4px;align-self:stretch;border-radius:4px;flex:none}
