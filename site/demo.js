@@ -157,6 +157,8 @@
       D.learn_sections = []; D.learn_lessons = [];
       add(sec('Documents'), [['Getting started', '# Welcome\n\nA sample page.\n\n- Arrive **10 minutes early**\n- Check the roll for medical notes\n  - Ask the front desk if unsure\n\n[Studio website](https://example.com)']]);
       const ac = sec('Acrobatics', null, 1); add(sec('Lesson plans', ac), [['Lesson plan 1', '## Skills\n\n| **Strength** | < | **Flexibility** |\n| Bridge | Sit-ups | Splits |\n\n1. Warm up\n2. Skills\n3. Cool down']]); add(sec('Pink skills', ac, 1), [['Cartwheel', '', 'https://www.youtube.com/watch?v=sample'], ['Bridge']]);
+      const jz = sec('Jazz Curriculum', null, 1); add(sec('Lesson Plans', jz), [1, 2].map(n => ['Written Lesson Plan ' + n, `Lesson ${n}\n\n| **Activity** | **Front Kick** | **Split Leap** | **Tuck Jump** |\n| **Beginner 1** | Kick at the barre | Split on the floor | Tuck on the spot |\n| Beginner 2 | Kick in the centre | Leap from a step | Tuck with a run up |\n| Intermediate1 | Kick travelling | Leap across the floor |  |`]));
+      add(sec('Skills', jz, 1), [['Front Kicks', '', 'https://www.youtube.com/watch?v=sample'], ['Split Leap', '', 'https://www.youtube.com/watch?v=sample'], ['Tuck Jump']]);
       add(sec('Next term', null, 2, false), [['Routine idea', 'Still being planned.']]); save();
     }
     function demoParents() {
