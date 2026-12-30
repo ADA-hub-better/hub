@@ -64,18 +64,3 @@ test('a make-up that would already have run out is not given', () => {
 test('only the timer can run the Sunday check', () => {
   assert.equal(q("select has_function_privilege('anon', 'makeups_check()', 'execute') or has_function_privilege('authenticated', 'makeups_check()', 'execute')"), 'f');
   assert.equal(q("select schedule from cron.job where jobname = 'hub-sunday-makeups'"), '17 8 * * 0'); });
-
-test('the text about Sunday make-ups starts off and unapproved', () => {
-  assert.equal(q("select mode || ' ' || (approved_at is null) || ' ' || marketing from automations where key = 'makeup_sunday'"), 'off true false'); });
-
-test('while off it writes nothing; switched to record it writes one text per family', async () => {
-  const p = await (await b.newContext()).newPage(), errs = [], K = "Object.keys(localStorage).find(k => k.startsWith('ascendance-hub-demo'))"; p.on('pageerror', e => errs.push(e.message));
-  await p.goto(web.url + '/?demo=1'); await p.waitForFunction(`!!${K} && JSON.parse(localStorage.getItem(${K})).automations.some(a => a.key === 'makeup_sunday')`); await p.waitForTimeout(800);
-  const put = mode => p.evaluate(`(() => { const D = JSON.parse(localStorage.getItem(${K})), f = D.families.find(f => D.students.filter(s => s.family_id === f.id && s.status === 'active').length > 1), ks = D.students.filter(s => s.family_id === f.id && s.status === 'active').slice(0, 2), day = new Date(Date.now() - 864e5).toLocaleDateString('en-CA');
-    D.automations.find(a => a.key === 'makeup_sunday').mode = '${mode}'; D.makeups = D.makeups.filter(m => m.source !== 'sunday');
-    [ks[0], ks[0], ks[1]].forEach((s, i) => D.makeups.push({ id: 'sun' + i, student_id: s.id, missed_class_id: D.classes[i].id, missed_date: day, expires_on: day.slice(0, 4) + '-12-31', status: 'owed', source: 'sunday', created_at: new Date().toISOString() }));
-    localStorage.setItem(${K}, JSON.stringify(D)); return [f.parent_first, ...ks.map(s => s.first)]; })()`);
-  const texts = async () => { await p.reload(); await p.locator('#main h1').first().waitFor(); await p.waitForTimeout(1500); return p.evaluate(`JSON.parse(localStorage.getItem(${K})).outbox.filter(o => o.automation === 'makeup_sunday').map(o => o.status + ': ' + o.body)`); };
-  await put('off'); assert.deepEqual(await texts(), []);
-  const [parent, one, two] = await put('record'); await texts(); const got = await texts(); assert.equal(got.length, 1);
-  assert.match(got[0], new RegExp(`^recorded: Hi ${parent}, we've added a free make-up for (${one} and ${two}|${two} and ${one}) after a missed class\\..*parent app: http`)); assert.deepEqual(errs, []); await p.context().close(); });

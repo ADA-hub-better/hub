@@ -435,11 +435,6 @@ async function sweep() {
       if (m.status === 'owed' && m.expires_on < t) { await DB.update('makeups', m.id, { status: 'expired' }); dirty = true; }
       if (m.status === 'owed' && m.source !== 'sunday' && m.missed_date === addDays(t, -1) && !S.attendance.some(a => a.student_id === m.student_id && a.class_id === m.missed_class_id && a.date === m.missed_date && a.source === 'parent')) { const s = S._students[m.student_id]; if (s) await queue('makeup_owed', fam(s.family_id), vars(fam(s.family_id), [s]), 'makeup_owed:' + m.student_id + ':' + m.missed_date); }
     }
-    // the Sunday check's make-ups: one text per family per check, in the two days after it
-    if (may('timetable.roll')) {
-      const sun = {}; for (const m of S.makeups) { const day = (m.created_at || '').slice(0, 10), s = S._students[m.student_id]; if (m.source === 'sunday' && m.status === 'owed' && day >= addDays(t, -2) && s) (sun[s.family_id + ':' + day] = sun[s.family_id + ':' + day] || new Set()).add(s); }
-      for (const [k, ks] of Object.entries(sun)) { const f = fam(k.split(':')[0]); await queue('makeup_sunday', f, vars(f, [...ks]), 'makeup_sunday:' + k); }
-    }
     // keep-in-touch texts: each one once per family (or per absence / birthday)
     const once = async (key, f, v, rel) => { if (!S._auto[key] || S._auto[key].mode === 'off' || S.outbox.some(o => o.related === rel)) return; await queue(key, f, v, rel); };
     if (may('automations.queue')) try {
