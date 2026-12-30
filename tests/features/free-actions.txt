@@ -9,5 +9,6 @@ ln-retry ln-lv perm-sw perm-area perm-bulk perm-reset acc-open staff-boss pin-mi
 tt-disc pass-tab mem-hist set-tab prog-tab prog-disc r-week h-from jf-terms jt-add jt-del jt-save
  obs-all obs-retry obs-picdel fam-sec fam-kid
 tk-open tk-by
+cal-retry cal-year cal-set cal-mo cal-early cal-close cal-day cal-open
 hub-go hub-member
 ro-view ro-day ro-checks ro-fix ro-who ro-money
