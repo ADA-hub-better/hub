@@ -163,6 +163,7 @@ button.ck-row{cursor:pointer}.ck-row b{display:block;font-size:18px}.ck-row smal
 .sh-tl a{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:10px;padding:8px 0;border-top:1px solid var(--line);color:inherit;text-decoration:none}.sh-tl a:first-child{border-top:0}.sh-tl span,.sh-tl small{color:var(--ink-2)}.sh-tl .past{opacity:.6}
 .sh-team{display:flex;flex-wrap:wrap;gap:10px 22px}.sh-team>div{display:flex;gap:8px}.sh-team i{width:10px;height:10px;border-radius:50%;border:2px solid var(--ink-3);margin-top:6px}.sh-team i.in{background:var(--ok);border-color:var(--ok)}.sh-team b,.sh-team small{display:block}.sh-team small{color:var(--ink-2)}.sh-team small.err-t{color:var(--err)}
 .sh-wk{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}.sh-wk:first-of-type{border-top:0}
+.ask-end{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink-2)}.ask-end select{width:auto}
 @media (max-width:860px){.sh-wrap{grid-template-columns:1fr}}
 
 

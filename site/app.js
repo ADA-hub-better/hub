@@ -175,7 +175,7 @@ const NEED = {
   'wf-new': 'workflows.list', 'wf-edit': 'workflows.list', 'wf-step': 'workflows.list', 'wf-del': 'workflows.list', 'wf-step-del': 'workflows.list', 'ai-wording': 'claude.use+automations.wording', 'ai-use': 'automations.wording', 'ai-wf': 'claude.use+workflows.list', 'ai-wf-add': 'workflows.list',
   'mail-new': 'mail.drafts', 'mail-start-from': 'mail.drafts', 'mail-copy': 'mail.drafts', 'mail-save': 'mail.drafts', 'mail-del': 'mail.drafts', 'mail-test': 'mail.drafts', 'mail-send': 'mail.send', 'mail-stop': 'mail.send', 'mail-resend': 'mail.send', 'opt-del': 'mail.optouts', 'sup-del': 'mail.optouts',
   'inc-new': 'incidents.reports', 'inc-told': 'incidents.reports', 'inc-close': 'incidents.reports', 'inc-del': 'incidents.delete',
-  'clock-in': 'roster.clock', 'clock-out': 'roster.clock', 'shift-new': 'roster.shifts', 'shift-edit': 'roster.shifts', 'shift-del': 'roster.shifts', 'r-copy': 'roster.shifts', 'te-edit': 'roster.hours', 'te-ok': 'roster.hours', 'ask-ok': 'roster.clockfor', 'ck-key': 'timetable.kiosk', 'ck-pick': 'timetable.kiosk', 'ck-in': 'timetable.kiosk', 'ck-clock': 'timetable.kiosk', 'ck-set': 'timetable.kiosk', 'ck-pad': 'timetable.kiosk', 'ck-send': 'timetable.kiosk', 'ck-staff': 'timetable.kiosk', 'ck-more': 'timetable.kiosk', 'ck-home': 'timetable.kiosk',
+  'clock-in': 'roster.clock', 'clock-out': 'roster.clock', 'shift-new': 'roster.shifts', 'shift-edit': 'roster.shifts', 'shift-del': 'roster.shifts', 'r-copy': 'roster.shifts', 'te-edit': 'roster.hours', 'te-ok': 'roster.hours', 'ask-ok': 'roster.clockfor', 'ask-end': 'roster.clockfor', 'ck-key': 'timetable.kiosk', 'ck-pick': 'timetable.kiosk', 'ck-in': 'timetable.kiosk', 'ck-clock': 'timetable.kiosk', 'ck-set': 'timetable.kiosk', 'ck-pad': 'timetable.kiosk', 'ck-send': 'timetable.kiosk', 'ck-staff': 'timetable.kiosk', 'ck-more': 'timetable.kiosk', 'ck-home': 'timetable.kiosk',
   'party-new': 'parties.list', 'party-edit': 'parties.list', 'party-st': 'parties.list', 'party-del': 'parties.list', 'prod-new': 'shop.products', 'prod-edit': 'shop.products', 'prod-del': 'shop.products', stock: 'shop.stock',
   'pr-new': 'prints.requests', 'pr-cancel': 'prints.requests|prints.approve', 'pr-decide': 'prints.approve', 'pr-ordered': 'prints.order', 'pr-recv': 'prints.order',
   'daily-test': 'settings.studio', 'daily-preview': 'settings.studio', 'cl-new': 'settings.closures', 'cl-del': 'settings.closures', 'staff-active': 'settings.staff', 'staff-add': 'settings.staff', 'staff-course': 'settings.staff', 'staff-edit': 'settings.staff', 'pin-new': 'settings.staff', 'pin-text': 'settings.staff', 'photo-pick@k=staff': 'settings.staff', 'photo-del@k=staff': 'settings.staff',
@@ -2706,21 +2706,26 @@ const myShifts = () => (S.shifts || []).filter(x => x.staff_id === S.me.id && pu
 /** The clock-in for a shift: the one linked to it, or (from before they were linked) one around that time. */
 const entryFor = x => (S.time_entries || []).filter(e => e.staff_id === x.staff_id && (e.shift_id ? e.shift_id === x.id : !e.flag && !e.by && teDay(e) === x.date && Date.parse(e.clock_in) >= shAt(x, 'start_time') - 3 * 36e5 && Date.parse(e.clock_in) <= shAt(x, 'end_time'))).sort((a, b) => b.clock_in.localeCompare(a.clock_in))[0];
 // who is on with you, and whether they're in: from clock_day() in the database, every 3 minutes while My Day is open
-const CD = { at: 0, busy: false, team: {}, asks: [] };
+const CD = { at: 0, busy: false, team: {}, asks: [], extras: [], ends: {} };
 async function clockDay(force) {
   if (CD.busy || (!force && Date.now() - CD.at < 18e4)) return; CD.busy = true;
-  try { const r = await DB.rpc('clock_day', {}); CD.team = Object.fromEntries(((r || {}).team || []).map(x => [x.shift, x])); CD.asks = (r || {}).asks || []; } catch (e) { console.error(e); }
+  try { const r = await DB.rpc('clock_day', {}); CD.team = Object.fromEntries(((r || {}).team || []).map(x => [x.shift, x])); CD.asks = (r || {}).asks || []; CD.extras = (r || {}).extras || []; } catch (e) { console.error(e); }
   CD.busy = false; CD.at = Date.now(); shiftPaint();
 }
-function shiftPaint() { const el = $('#shiftCard'); if (el && S.me) el.outerHTML = shiftCard(); const a = $('#askCard'); if (a) a.outerHTML = askCard(); }
+function shiftPaint() { const el = $('#shiftCard'); if (el && S.me) el.outerHTML = shiftCard(); const a = $('#askCard'); if (a && !a.contains(document.activeElement && document.activeElement.closest('select'))) a.outerHTML = askCard(); }
 setInterval(() => { if (document.visibilityState === 'visible' && $('#shiftCard')) { shiftPaint(); clockDay(); } }, 6e4);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && $('#shiftCard')) clockDay(true); }); // back from a phone alert
-/** Extra shifts staff have asked for, for whoever can approve them. */
+/** Extra shifts: the ones staff have asked for, and the ones running now, for whoever can approve them. A manager sets when they finish. */
 function askCard() {
-  if (!S.me || !may('roster.clockfor') || !CD.asks.length) return '<div id="askCard"></div>';
-  return `<section id="askCard" class="card" style="margin-bottom:14px"><div class="sec-title"><h2>Extra shift${CD.asks.length > 1 ? 's' : ''} to approve</h2></div><div class="list">${CD.asks.map(a => { const d = iso(new Date(a.in));
-    return `<div class="item stack-m"><div class="grow"><div class="t">${esc(a.name)}</div><div class="s">${d === today() ? 'Today' : fmtD(d)}, ${a.out ? `${tOf(a.in)} to ${tOf(a.out)}` : `started at ${tOf(a.in)}${a.ends ? `, finishing at ${tOf(a.ends)}` : ', no finish time yet'}`}. Not on the roster.</div></div><div class="acts"><button class="btn sm pri" data-act="ask-ok" data-id="${a.id}" data-v="1">Approve</button><button class="btn sm" data-act="ask-ok" data-id="${a.id}">Decline</button></div></div>`; }).join('')}</div></section>`;
+  const L = CD.asks.concat(CD.extras.map(a => ({ ...a, on: true })));
+  if (!S.me || !may('roster.clockfor') || !L.length) return '<div id="askCard"></div>';
+  const ends = a => { const q = 9e5, now = Date.now(), have = a.ends && Date.parse(a.ends) > now ? Date.parse(a.ends) : 0, pick = CD.ends[a.id], sel = pick === undefined ? have : Number(pick);
+    const at = Array.from({ length: 80 }, (_, i) => Math.floor(now / q) * q + (i + 1) * q).concat(have || [], sel || []).filter((v, i, all) => v > now && iso(new Date(v)) === today() && all.indexOf(v) === i).sort((x, y) => x - y);
+    return `<label class="ask-end">Finishes<select data-ask="${a.id}" aria-label="${esc(a.name)} finishes at">${a.on && have ? '' : `<option value="0">${a.on ? 'When they clock out' : 'Not sure yet'}</option>`}${at.map(v => `<option value="${v}" ${v === sel ? 'selected' : ''}>${tOf(v)}</option>`).join('')}</select></label>`; };
+  return `<section id="askCard" class="card" style="margin-bottom:14px"><div class="sec-title"><h2>${CD.asks.length ? `Extra shift${CD.asks.length > 1 ? 's' : ''} to approve` : 'Extra shifts on now'}</h2></div><div class="list">${L.map(a => { const d = iso(new Date(a.in)), live = !a.out && d === today();
+    return `<div class="item stack-m"><div class="grow"><div class="t">${esc(a.name)} ${a.on && CD.asks.length ? chip('Approved', 'ok') : ''}</div><div class="s">${d === today() ? 'Today' : fmtD(d)}, ${a.out ? `${tOf(a.in)} to ${tOf(a.out)}` : `started at ${tOf(a.in)}`}${a.on ? '' : '. Not on the roster'}</div></div>${live ? ends(a) : ''}<div class="acts">${a.on ? `<button class="btn sm" data-act="ask-end" data-id="${a.id}">Change finish</button>` : `<button class="btn sm pri" data-act="ask-ok" data-id="${a.id}" data-v="1">Approve</button><button class="btn sm" data-act="ask-ok" data-id="${a.id}">Decline</button>`}</div></div>`; }).join('')}</div></section>`;
 }
+document.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.ask) CD.ends[t.dataset.ask] = t.value; }); // kept while the card redraws
 
 /** The shift card on My Day, like AMA OS: when you're on, Clock in or out, what's on during the shift and who is on with you. */
 function shiftCard() {
@@ -2890,7 +2895,8 @@ function tvStop() { if (TV) { clearInterval(TV.t); clearInterval(TV.r); TV = nul
 Object.assign(ACT, {
   'clock-in': (d, b) => clockGo('in', null, b),
   'clock-out': (d, b) => clockGo('out', d.why, b),
-  'ask-ok': (d, b) => { b.disabled = true; guard(async () => { const r = await DB.rpc('clock_decide', { p_entry: d.id, p_ok: !!d.v }); CD.asks = CD.asks.filter(a => a.id !== d.id); await refresh(['time_entries', 'shifts']); clockDay(true); toast(r.msg || r.error); }); },
+  'ask-ok': (d, b) => { const el = b.closest('#askCard') && $(`#askCard [data-ask="${d.id}"]`); b.disabled = true; guard(async () => { const r = await DB.rpc('clock_decide', { p_entry: d.id, p_ok: !!d.v, p_until: d.v && el ? (Number(el.value) ? new Date(Number(el.value)).toISOString() : 'infinity') : null }); if (r.ok) { CD.asks = CD.asks.filter(a => a.id !== d.id); delete CD.ends[d.id]; } await refresh(['time_entries', 'shifts']); clockDay(true); toast(r.msg || r.error); }).finally(() => { b.disabled = false; }); },
+  'ask-end': (d, b) => { const v = Number($(`#askCard [data-ask="${d.id}"]`).value); if (!v) return toast('Pick a finish time first'); b.disabled = true; guard(async () => { const r = await DB.rpc('clock_finish', { p_entry: d.id, p_until: new Date(v).toISOString() }); if (r.ok) delete CD.ends[d.id]; await refresh(['time_entries', 'shifts']); clockDay(true); toast(r.msg || r.error); }).finally(() => { b.disabled = false; }); },
   'te-ok': d => guard(async () => { await DB.update('time_entries', d.id, { flag: null }); await refresh(['time_entries']); }, 'Checked'),
   'r-tab': d => { UI.rTab = d.v; draw(); }, 'r-week': d => { UI.rWeek = d.v; draw(); }, 'h-from': d => { UI.hFrom = d.v; draw(); },
   'shift-new': d => shiftForm({ staff_id: d.s, date: d.d }),
