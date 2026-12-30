@@ -8,18 +8,29 @@
 <link rel="icon" href="../img/favicon-32.png" type="image/png">
 <link rel="preconnect" href="https://fsnholfgynnksapwqpyx.supabase.co" crossorigin>
 <script>try{const t=localStorage.getItem('ada-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
-<script src="/a/config.f3b1eba2.js" defer></script>
-<script src="/a/ui.e8d8f410.js" defer></script>
+<script src="/a/config.f5ecbb6c.js" defer></script>
+<script src="/a/ui.87498150.js" defer></script>
 <script src="/a/pub.7dba512a.js" defer></script>
 <script src="/a/parent.1f17456f.js" defer></script>
-<link rel="stylesheet" href="/a/app.eced6c54.css">
+<link rel="stylesheet" href="/a/app.9ba2c6f1.css">
 <link rel="stylesheet" href="/a/parent.ba6a5df8.css">
+<link rel="stylesheet" href="/a/booking.f4356b61.css">
+<link rel="preload" href="/fonts/fredoka-v17-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-.ev-hero{background:linear-gradient(135deg,#742083,#ee2a7f);color:#fff;border-radius:18px;padding:22px 20px;margin-bottom:14px}.ev-hero h1{color:#fff;margin:6px 0 4px}.ev-gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:14px}.ev-gal img{width:100%;height:120px;object-fit:cover;border-radius:12px;display:block}.ev-hero p{margin:0;opacity:.95}
-.ev-kv{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.ev-kv span{background:rgba(255,255,255,.18);border-radius:20px;padding:4px 11px;font-size:13px}
-.sess{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:6px 0;background:var(--panel);cursor:pointer}.sess.full{opacity:.5;cursor:not-allowed}.sess input{width:auto}
-.sess .g{flex:1}.sess .p{font-weight:700}.kidrow{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}.tot{font-size:20px;font-weight:800;color:var(--brand-2)}
-.prev{background:var(--star-soft);color:var(--star-ink);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:13px}
+.pic.ev{aspect-ratio:4/3;border-bottom:6px solid var(--c2);background:var(--c1)}.pic.ev.plain{aspect-ratio:auto;height:72px}
+.top{display:flex;gap:16px;align-items:center;margin:0 0 16px}.top h1{margin:0;overflow-wrap:anywhere}.top p{margin:4px 0 0;color:var(--ink-2)}
+.tkt{flex:none;display:flex;background:var(--c1);color:#fff;border-radius:12px;text-align:center;font-family:Fredoka,Inter,sans-serif;font-weight:500}.tkt span{padding:10px 12px;font-size:14px;line-height:1.2}.tkt b{display:block;font-size:28px;line-height:1.1;font-weight:500}.tkt span+span{border-left:2px dotted rgb(255 255 255/.7)}
+.about{white-space:pre-line;margin:0 0 16px}.inc{margin:0 0 16px;padding:0 0 0 20px}.inc li{margin:4px 0}.main2 h2{font-size:22px;margin:0 0 12px}.main2 h3{font-size:16px}#f{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}
+.gal{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.gal img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block}
+#ss{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr))}.sess{position:relative;display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 14px;border:1px solid var(--line-2);border-radius:14px;background:var(--panel);cursor:pointer}.sess:hover{border-color:var(--brand)}
+.fm .sess input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.sess svg{width:26px;height:26px;flex:none;fill:none;stroke:var(--line-2);stroke-width:1.6;stroke-linejoin:round}.sess:has(:checked){border-color:var(--brand);background:var(--brand-soft);box-shadow:inset 0 0 0 1px var(--brand)}.sess:has(:checked) svg{fill:var(--star);stroke:var(--star)}.sess:has(:focus-visible){outline:3px solid var(--brand);outline-offset:2px}
+.sess .g{flex:1}.sess .g b{display:block;font-weight:600}.sess small{display:block;font-size:14px;color:var(--ink-2)}.sess .p{font-weight:600}.sess.full{border-style:dashed;cursor:default;color:var(--ink-3)}.sess.full input{cursor:default}.sess .few{color:var(--err);font-weight:500}
+.kidrow{display:grid;gap:16px;padding:16px;border-radius:14px;background:var(--panel-2)}#kids{display:grid;gap:12px}.kd-h{display:flex;justify-content:space-between;align-items:center}.kd-h h3{margin:0}.kd-h button{min-height:44px;border:0;background:none;color:var(--brand-2);cursor:pointer;font-weight:500}
+.which{border-top:1px solid var(--line);padding-top:12px}.which>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.which button{min-height:44px;padding:4px 14px;border:1px solid var(--line-2);border-radius:10px;background:var(--panel);color:var(--ink-2);cursor:pointer}.which button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.fm .two2{align-items:end}.prev{background:var(--star-soft);color:var(--ink);border-radius:12px;padding:12px 16px;margin-bottom:16px}
+#f [hidden]{display:none}.sum.ph{display:none;padding:0;border:0;margin:0 0 16px}
+@media (max-width:859px){.bk .sum.ph{display:block}.gal{display:none}.bk .pic.ev{display:block;height:200px;aspect-ratio:auto}.bk .pic.ev.plain{height:24px}}
+@media (max-width:420px){.top{align-items:flex-start}.tkt span{padding:8px 10px}.tkt b{font-size:24px}}
 </style>
 </head>
 <body>
@@ -42,41 +53,51 @@
     for (let i = 0; st === 'pending' && i < 10; i++) { await new Promise(r => setTimeout(r, 2000)); st = await ask(); }
     if (st === 'pending') { show(`<div class="card"><h1>We're still confirming your payment</h1><p>Please don't pay again. If you finished paying, you'll be booked in as soon as it comes through (booking ${esc(ref)}).</p><p><button class="btn pri" onclick="location.reload()">Check again</button></p><p class="muted small">Questions? Call 0432 997 949.</p></div>`); return; }
     if (st !== 'paid') { show(`<div class="card"><h1>We can't find a payment for this booking</h1><p>If you have paid, please call us on 0432 997 949 and we'll sort it out.</p><p><a class="btn" href="?s=${encodeURIComponent(slug)}">Back to the event</a></p></div>`); return; }
-    show(`<div class="card"><h1>You're booked in!</h1><p>Thank you. Payment received for <b>${esc(e.name)}</b> (booking ${esc(ref)}). We'll email and text the details before the day.</p>${d.bring ? `<p><b>What to bring:</b> ${esc(d.bring)}</p>` : ''}<p class="muted small">Questions? Call 0432 997 949.</p></div>`); return; }
-  const TH = { stars: ['#742083', '#ee2a7f'], sunshine: ['#ff8a00', '#ee2a7f'], night: ['#1d1238', '#742083'], sea: ['#0077b6', '#00b4a6'] };
-  const heroBg = x => { const [c1, c2] = TH[x.theme] || TH.stars; return x.cover ? `linear-gradient(180deg,${c1}33,${c2}dd),url('${String(x.cover).replace(/["'()\\<>\s]/g, c => '%' + c.charCodeAt(0).toString(16).padStart(2, '0'))}') center/cover` : `linear-gradient(135deg,${c1},${c2})`; };
-  const sess = e.sessions || [];
-  const when = x => `${x.date ? date(x.date) : ''}${x.start ? ' · ' + time(x.start) + (x.end ? '–' + time(x.end) : '') : ''}`;
-  show(`${!e.live ? '<div class="prev">Preview: this page isn\'t live yet. Only people with this link can see it, and bookings are off.</div>' : ''}
-    ${qs.get('cancelled') ? '<div class="prev">Payment was cancelled, so you are not booked in yet. You can try again below.</div>' : ''}
-    <div class="ev-hero" style="background:${heroBg(d)}${d.cover ? ';min-height:260px;display:flex;flex-direction:column;justify-content:flex-end;text-shadow:0 1px 8px rgba(0,0,0,.45)' : ''}"><div class="small" style="opacity:.9">Ascendance Academy</div><h1>${esc(e.name)}</h1><p>${esc(d.tagline || '')}</p>
-      <div class="ev-kv">${d.ages ? `<span>Ages ${esc(d.ages)}</span>` : ''}${d.times ? `<span>${esc(d.times)}</span>` : ''}<span>${esc(e.venue || '9A Resolution Drive, Caringbah')}</span>${d.price_note ? `<span>${esc(d.price_note)}</span>` : ''}</div></div>
-    ${(d.photos || []).filter(u => u !== d.cover).length ? `<div class="ev-gal">${(d.photos || []).filter(u => u !== d.cover).map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join('')}</div>` : ''}
-    <div class="card">${d.about ? `<p style="margin-top:0;white-space:pre-line">${esc(d.about)}</p>` : ''}${d.bring ? `<p><b>What to bring:</b> ${esc(d.bring)}</p>` : ''}${d.members ? `<p class="small muted">${esc(d.members)}</p>` : ''}</div>
-    <div class="card"><h2 style="margin-top:0">Book</h2>
-    <form id="f" class="stack" novalidate>
-      <h3 style="margin:0">Pick the days</h3>
-      <div id="ss">${sess.map(x => { const full = x.left !== null && x.left < 1; return `<label class="sess ${full ? 'full' : ''}"><input type="checkbox" name="sid" value="${esc(x.id)}" ${full ? 'disabled' : ''}><div class="g"><b>${esc(x.name)}</b><div class="small muted">${esc(when(x))}${x.left !== null ? ` · ${full ? 'Full' : x.left + ' places left'}` : ''}</div></div><div class="p">${Number(x.fee) ? money(x.fee) : 'Free'}</div></label>`; }).join('') || '<p class="muted">No days open right now.</p>'}</div>
-      <h3 style="margin:8px 0 0">Your children</h3><div id="kids"></div><button type="button" class="btn sm" id="addKid">Add another child</button>
-      <h3 style="margin:8px 0 0">You</h3>
-      <div class="grid two" style="gap:10px"><label class="f">First name<input name="parent_first" required></label><label class="f">Last name<input name="parent_last"></label></div>
-      <div class="grid two" style="gap:10px"><label class="f">Mobile<input name="mobile" type="tel" required></label><label class="f">Email<input name="email" type="email" required></label></div>
+    show(`<div class="main2 end"><h1>You're booked in</h1><p>Thank you. Payment received for <b>${esc(e.name)}</b> (booking ${esc(ref)}). We'll email and text the details before the day.</p>${d.bring ? `<p><b>What to bring:</b> ${esc(d.bring)}</p>` : ''}<p class="muted small">Questions? Call 0432 997 949.</p></div>`); return; }
+  const TH = { stars: ['#742083', '#ee2a7f'], sunshine: ['#a8430a', '#ffc247'], night: ['#1d1238', '#f5b301'], sea: ['#0a5c80', '#8fdcd5'] }, [c1, c2] = TH[d.theme] || TH.stars;
+  const sess = e.sessions || [], STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.1l-5.7 3.2 1.2-6.4L2.8 9.500l6.4-.8z"/></svg>';
+  const dd = x => new Date(x + 'T12:00:00'), MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const sq = x => `<span>${WD[dd(x).getDay()]}<b>${dd(x).getDate()}</b>${MON[dd(x).getMonth()]}</span>`, last = e.end_date && e.end_date > e.date ? e.end_date : '', shortD = x => x.date ? WD[dd(x.date).getDay()] + ' ' + dd(x.date).getDate() + ' ' + MON[dd(x.date).getMonth()] : x.name;
+  const hours = x => x.start ? time(x.start) + (x.end ? ' to ' + time(x.end) : '') : '', same = new Set(sess.map(hours)).size < 2, theme = x => x.date && x.name !== shortD(x) && x.name !== e.name ? x.name : '';
+  const line = (k, v) => v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '', inc = String(d.includes || '').split('\n').map(x => x.trim()).filter(Boolean), more = (d.photos || []).filter(u => u !== d.cover).slice(0, 3);
+  const facts = `<dl>${line('When', e.date ? esc(shortD({ date: e.date }) + (last ? ' to ' + shortD({ date: last }) : '')) : '')}${line('Time', esc(same && sess[0] ? hours(sess[0]) : d.times || ''))}${line('Ages', esc(d.ages || ''))}${line('Where', esc(e.venue || '9A Resolution Drive, Caringbah'))}${line('Price', esc(d.price_note || ''))}${line('Bring', esc(d.bring || ''))}</dl>`;
+  show(`${!e.live ? '<div class="prev">Preview: this page isn\'t open yet. Only people with this link can see it, and bookings are off.</div>' : ''}
+    ${qs.get('cancelled') ? '<div class="prev">You left before paying, so you are not booked in yet. You can try again below.</div>' : ''}
+    <div class="bk" style="--c1:${c1};--c2:${c2}"><div class="side2"><div class="pic ev ${d.cover ? '' : 'plain'}">${d.cover ? `<img src="${esc(d.cover)}" alt="">` : ''}</div>
+      <section class="sum">${facts}</section>
+      ${more.length ? `<div class="gal">${more.map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join('')}</div>` : ''}</div>
+    <div class="main2"><div class="top">${e.date ? `<div class="tkt" aria-hidden="true">${sq(e.date)}${last ? sq(last) : ''}</div>` : ''}<h1>${esc(e.name)}</h1></div>
+      ${d.about ? `<p class="about">${esc(d.about)}</p>` : ''}${inc.length ? `<ul class="inc">${inc.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<section class="sum ph">${facts}</section>${d.members ? `<p class="muted">${esc(d.members)}</p>` : ''}
+    <form id="f" class="fm" novalidate>
+      <div><h2>${sess.length > 1 ? 'Which days?' : 'Your place'}</h2>
+      <div id="ss">${sess.map(x => { const full = x.left !== null && x.left < 1, few = x.left !== null && x.left < 6; return `<label class="sess ${full ? 'full' : ''}"><input type="checkbox" name="sid" value="${esc(x.id)}" ${full ? 'disabled' : ''}>${STAR}<span class="g"><b>${esc(shortD(x))}</b>${theme(x) ? `<small>${esc(theme(x))}</small>` : ''}${(d.day_notes || {})[x.date] ? `<small>${esc(d.day_notes[x.date])}</small>` : ''}${same ? '' : `<small>${esc(hours(x))}</small>`}${x.left === null ? '' : `<small class="${few && !full ? 'few' : ''}">${full ? 'Full' : few ? `Only ${x.left} left` : x.left + ' places left'}</small>`}</span><span class="p">${Number(x.fee) ? money(x.fee) : 'Free'}</span></label>`; }).join('') || '<p class="muted">No days are open right now. Call us on 0432 997 949.</p>'}</div></div>
+      <div><h2>Who's coming?</h2><div id="kids"></div><button type="button" class="help" id="addKid">Add another child</button></div>
+      <h2 style="margin:8px 0 0">Your details</h2>
+      <div class="two2"><label class="f">First name<input name="parent_first" required></label><label class="f">Last name<input name="parent_last"></label></div>
+      <div class="two2"><label class="f">Mobile<input name="mobile" type="tel" required></label><label class="f">Email<input name="email" type="email" required></label></div>
       <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
-      <div class="row between" style="margin-top:6px"><span>Total</span><span class="tot" id="tot">$0</span></div>
       ${P.consent()}
-      <button class="btn pri" id="go" ${e.live ? '' : 'disabled'} style="width:100%">${e.pay ? 'Book and pay by card' : 'Book now'}</button>
-      <p class="small muted" style="margin:0">${e.pay ? 'You pay securely on Stripe\'s page. Places are held for 30 minutes while you pay.' : 'Pay at the studio on the first day.'}</p>
-      <p class="small" id="msg"></p>
-    </form></div>`);
-  const kidHtml = i => `<div class="kidrow"><div class="grid two" style="gap:8px"><label class="f">Child's first name<input data-k="first" required></label><label class="f">Last name<input data-k="last"></label></div>
-    <div class="grid two" style="gap:8px"><label class="f">Age<input data-k="age" type="number" min="2" max="18"></label><label class="f">Medical or allergies<input data-k="medical"></label></div>
-    <div class="photoq"><span>Can we use photos and videos of them on our website and social media?</span>${P.yesNo('photo' + i, null, 'data-k="photo_ok"')}</div></div>`;
-  const kids = document.getElementById('kids'); kids.insertAdjacentHTML('beforeend', kidHtml(0));
-  document.getElementById('addKid').onclick = () => { kids.insertAdjacentHTML('beforeend', kidHtml(kids.children.length)); total(); };
-  const picked = () => [...document.querySelectorAll('[name=sid]:checked')].map(x => x.value);
-  const nKids = () => [...kids.children].filter(k => k.querySelector('[data-k=first]').value.trim()).length || 1;
-  function total() { const t = picked().reduce((a, id) => a + Number((sess.find(x => x.id === id) || {}).fee || 0), 0) * nKids(); document.getElementById('tot').textContent = money(t); }
-  document.getElementById('f').addEventListener('input', total); document.getElementById('f').addEventListener('change', total);
+      <div class="total" aria-live="polite"><span>Total</span><b id="tot">$0</b><small id="totn"></small></div>
+      <button class="btn pri big" id="go" ${e.live ? '' : 'disabled'}>${e.pay ? 'Book and pay by card' : 'Book'}</button>
+      <p class="small muted" style="margin:0">${e.pay ? 'You pay on Stripe\'s secure page. We hold your places for 30 minutes while you do.' : 'Pay at the studio on the first day.'}</p>
+      <p class="small" id="msg" style="margin:0"></p>
+    </form></div></div>`);
+  // each child's own days: everyone comes to every day picked, until a day is tapped off for one of them
+  const kidHtml = i => `<div class="kidrow"><div class="kd-h"><h3>${i ? 'Child ' + (i + 1) : 'Your child'}</h3>${i ? '<button type="button" data-rm>Remove</button>' : ''}</div><div class="two2"><label class="f">First name<input data-k="first" aria-label="Child's first name" required></label><label class="f">Last name<input data-k="last" aria-label="Child's last name"></label></div>
+    <div class="two2"><label class="f">Age<input data-k="age" type="number" min="2" max="18"></label><label class="f">Medical or allergies<input data-k="medical"></label></div>
+    <div class="photoq"><span>Can we use photos and videos of them on our website and social media?</span>${P.yesNo('photo' + i, null, 'data-k="photo_ok"')}</div><input type="text" data-k="skip" hidden><div class="which" hidden></div></div>`;
+  const kids = document.getElementById('kids'), $ = id => document.getElementById(id); kids.insertAdjacentHTML('beforeend', kidHtml(0));
+  $('addKid').onclick = () => { if (kids.children.length < 8) kids.insertAdjacentHTML('beforeend', kidHtml(kids.children.length)); total(); kids.lastElementChild.querySelector('[data-k=first]').focus(); };
+  const picked = () => [...document.querySelectorAll('[name=sid]:checked')].map(x => x.value), get = (k, n) => k.querySelector(`[data-k=${n}]`), skips = k => get(k, 'skip').value.split(',').filter(Boolean), hers = k => { const p = picked(), s = skips(k); return e.per_child && kids.children.length > 1 ? p.filter(id => !s.includes(id)) : p; };
+  function total() {
+    const p = picked(), rows = [...kids.children], per = e.per_child && rows.length > 1 && p.length > 1; let t = 0, n = 0;
+    rows.forEach(k => { const w = k.querySelector('.which'), h = hers(k), html = per ? `Days for ${esc(get(k, 'first').value.trim() || 'this child')}<div>${sess.filter(x => p.includes(x.id)).map(x => `<button type="button" data-day="${esc(x.id)}" aria-pressed="${h.includes(x.id)}">${esc(shortD(x))}</button>`).join('')}</div>` : ''; w.hidden = !per; if (w.innerHTML !== html) w.innerHTML = html;
+      if (rows.length < 2 || get(k, 'first').value.trim()) { n += h.length; t += h.reduce((a, id) => a + Number((sess.find(x => x.id === id) || {}).fee || 0), 0); } });
+    $('tot').textContent = money(t); $('totn').textContent = n && sess.length > 1 ? `${n} day${n === 1 ? '' : 's'}${rows.length > 1 ? ' across your children' : ''}` : ''; }
+  kids.addEventListener('click', x => { const b = x.target.closest('button'), k = x.target.closest('.kidrow'); if (!b) return;
+    if (b.dataset.day) { const s = skips(k), id = b.dataset.day; get(k, 'skip').value = (s.includes(id) ? s.filter(y => y !== id) : s.concat(id)).join(','); total(); keep(); const again = k.querySelector(`[data-day="${CSS.escape(id)}"]`); if (again) again.focus(); }
+    if ('rm' in b.dataset) { const all = [...kids.children], at = all.indexOf(k); for (let i = at; i < all.length - 1; i++) ['first', 'last', 'age', 'medical', 'skip', 'photo_ok'].forEach(n => { if (n !== 'photo_ok') { get(all[i], n).value = get(all[i + 1], n).value; return; } const v = (all[i + 1].querySelector('[data-k=photo_ok]:checked') || {}).value; all[i].querySelectorAll('[data-k=photo_ok]').forEach(r => { r.checked = r.value === v; }); }); all[all.length - 1].remove(); total(); keep(); $('addKid').focus(); } });
+  $('f').addEventListener('input', total); $('f').addEventListener('change', total);
   // the same answers sent again (back, double tap, bad signal) carry the same key, so the server makes one booking
   const bookKey = p => P.once('book-' + slug, p), DK = 'event-' + slug, F = document.getElementById('f');
   for (let n = ((P.draft.load(DK) || {}).extra || 1) - 1; n > 0 && n < 8; n--) kids.insertAdjacentHTML('beforeend', kidHtml(kids.children.length));
@@ -85,18 +106,19 @@
   addEventListener('pageshow', x => { if (x.persisted) { document.getElementById('go').disabled = !e.live; document.getElementById('msg').textContent = 'You haven\'t paid yet. Tap Book to go back to the payment page.'; } });
   document.getElementById('f').onsubmit = async ev => {
     ev.preventDefault(); const f = ev.target, m = document.getElementById('msg'), b = document.getElementById('go');
-    const ks = [...kids.children].map(k => ({ first: k.querySelector('[data-k=first]').value, last: k.querySelector('[data-k=last]').value, age: k.querySelector('[data-k=age]').value, medical: k.querySelector('[data-k=medical]').value, photo_ok: (k.querySelector('[data-k=photo_ok]:checked') || {}).value || null })).filter(k => k.first.trim());
+    const ks = [...kids.children].map(k => ({ first: k.querySelector('[data-k=first]').value, last: k.querySelector('[data-k=last]').value, age: k.querySelector('[data-k=age]').value, medical: k.querySelector('[data-k=medical]').value, photo_ok: (k.querySelector('[data-k=photo_ok]:checked') || {}).value || null, sessions: hers(k) })).filter(k => k.first.trim());
     const rows = [...kids.children], named = rows.filter(k => k.querySelector('[data-k=first]').value.trim());
     if (UX.bad(f, [picked().length ? null : [document.getElementById('ss'), 'Pick at least one day.'], ks.length ? null : [rows[0].querySelector('[data-k=first]'), 'Add your child\'s name.'],
       ...named.map(k => k.querySelector('[data-k=photo_ok]:checked') ? null : [k.querySelector('.photoq'), `Please tap Yes or No to photos for ${k.querySelector('[data-k=first]').value.trim()}.`]),
+      ...(picked().length ? named.filter(k => !hers(k).length).map(k => [k.querySelector('.which'), `Pick a day for ${get(k, 'first').value.trim()}, or remove them.`]) : []),
       P.blank(f.parent_first, 'Please add your first name.'), P.noMobile(f.mobile), P.blank(f.email, 'Please add your email.') || P.noEmail(f.email), P.agree(f)], m)) return;
-    const sending = { slug, kids: ks, sessions: picked(), parent_first: f.parent_first.value, parent_last: f.parent_last.value, mobile: f.mobile.value, email: f.email.value, website: f.website.value, consent: true, consent_v: P.CONSENT_V, utm: P.utm() };
+    const sending = { slug, kids: ks, sessions: picked().filter(id => ks.some(k => k.sessions.includes(id))), parent_first: f.parent_first.value, parent_last: f.parent_last.value, mobile: f.mobile.value, email: f.email.value, website: f.website.value, consent: true, consent_v: P.CONSENT_V, utm: P.utm() };
     b.disabled = true; m.className = 'small'; m.textContent = 'Booking…';
     try {
       const r = await DB.rpc('event_book', { p: Object.assign(sending, { key: bookKey(sending) }) });
       if (r.pay) { m.textContent = 'Taking you to secure payment…'; const c = await DB.fn('pay', { act: 'checkout', ref: r.ref }); if (c && c.ok && c.url) { location.href = c.url; return; } m.textContent = (c && c.error) || 'Card payment is not available. Your booking is saved: please pay at the studio.'; return; }
       P.draft.drop(DK);
-      show(`<div class="card"><h1>You're booked in!</h1><p>${esc(ks.map(k => k.first).join(' and '))} ${ks.length > 1 ? 'are' : 'is'} booked for <b>${esc(e.name)}</b> (booking ${esc(r.ref)}). ${r.total ? 'Please pay ' + money(r.total) + ' at the studio on the first day.' : ''}</p>${d.bring ? `<p><b>What to bring:</b> ${esc(d.bring)}</p>` : ''}<p class="muted small">Questions? Call 0432 997 949.</p></div>`);
+      show(`<div class="main2 end"><h1>You're booked in</h1><p>${esc(ks.map(k => k.first).join(' and '))} ${ks.length > 1 ? 'are' : 'is'} booked for <b>${esc(e.name)}</b> (booking ${esc(r.ref)}). ${r.total ? 'Please pay ' + money(r.total) + ' at the studio on the first day.' : ''}</p>${d.bring ? `<p><b>What to bring:</b> ${esc(d.bring)}</p>` : ''}<p class="muted small">Questions? Call 0432 997 949.</p></div>`);
     } catch (x) { m.className = 'small err-t'; m.textContent = x.message || 'Something went wrong. Please call us.'; b.disabled = false; }
   };
   total();
