@@ -48,10 +48,13 @@ const STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 
 const S = { me: null };
 const TABLES = ['staff', 'settings', 'age_groups', 'programs', 'classes', 'plans', 'families', 'students', 'memberships', 'enrolments',
   'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'level_pages', 'level_moves', 'joins', 'events', 'event_groups', 'event_entries', 'incidents', 'pass_requests', 'pass_picks', 'waitlist', 'referrals', 'checklist_ticks', 'shifts', 'parties', 'products', 'stock_moves', 'time_entries', 'workflows', 'print_requests', 'report_cards', 'event_bookings', 'privacy_requests', 'text_suppress', 'mail_suppress'];
+const APART = ['problems', 'staff_certs'];
 async function load(list) {
   // opening the hub: one request (hub_load in the database); table by table if the database doesn't have it yet
-  if (!list && DB.load) { const d = await DB.load(today()).catch(e => { if (/hub_load/.test(e.message)) return null; throw e; }); if (d) { Object.assign(S, d); index(); return; } }
-  list = list || TABLES.concat(['attendance', 'outbox']);
+  // hub_load is full (Postgres takes 50 tables in one go), so the ones in APART are asked for beside it. Not in the database yet: empty.
+  const apart = t => DB.all(t).catch(e => { if (/could not find the table|does not exist/i.test(e.message)) return []; throw e; }).then(x => { S[t] = x; });
+  if (!list && DB.load) { const [d] = await Promise.all([DB.load(today()).catch(e => { if (/hub_load/.test(e.message)) return null; throw e; }), ...APART.map(apart)]); if (d) { Object.assign(S, d); index(); return; } }
+  list = list || TABLES.concat(APART, ['attendance', 'outbox']);
   await Promise.all(list.map(async t => {
     if (t === 'attendance') S.attendance = await DB.all('attendance', { gte: { date: addDays(today(), -120) } });
     else if (t === 'time_entries') S.time_entries = await DB.all('time_entries', { gte: { clock_in: addDays(today(), -42) } });
@@ -117,9 +120,10 @@ const PERMS = [
   ['parties', 'Birthday parties', [['list', 'Parties', 'rw', 'ww-']]],
   ['shop', 'Shop and stock', [['stock', 'Sell and restock', 'rw', 'ww-'], ['products', 'Products and prices', 'w', 'w--']]],
   ['prints', 'Print requests', [['requests', 'Print requests', 'rw', 'wr-'], ['approve', 'Approve or decline', 'w', '---'], ['order', 'Mark ordered and received', 'w', 'w--']]],
+  ['problems', 'Report a problem', [['report', 'Report a problem or an idea', 'w', 'www'], ['handle', 'Everyone\'s reports: read and reply', 'rw', 'w--']]],
   ['settings', 'Settings', [
     ['studio', 'Studio details and daily email', 'rw', 'w--'], ['closures', 'Studio closures', 'rw', 'w--'], ['staff', 'Staff logins', 'rw', 'w--'], ['plans', 'Membership plans and prices', 'rw', 'w--'],
-    ['scripts', 'Call scripts', 'rw', 'w--'], ['checklists', 'Checklists', 'rw', 'w--'], ['efc', 'EFC connection', 'rw', 'w--'], ['ghl', 'GHL connection', 'rw', 'w--'], ['privacy', 'Privacy requests', 'rw', 'w--']]],
+    ['scripts', 'Call scripts', 'rw', 'w--'], ['checklists', 'Checklists', 'rw', 'w--'], ['efc', 'EFC connection', 'rw', 'w--'], ['ghl', 'GHL connection', 'rw', 'w--'], ['privacy', 'Privacy requests', 'rw', 'w--'], ['certs', 'Staff certificates', 'rw', 'w--']]],
 ];
 // PERMS end
 const PERM = {}; PERMS.forEach(([a, , xs]) => xs.forEach(([k, l, boxes, d]) => { PERM[a + '.' + k] = { l, boxes, d: { admin: d[0], desk: d[1], teacher: d[2] } }; }));
@@ -135,7 +139,7 @@ function permLevel(k, who) {
 /** may('families.notes') = can write. ':read' asks for read. '|' = either is enough, '+' = needs both. */
 const may = need => !!S.me && need.split('|').some(x => x.split('+').every(y => { const [k, lv] = y.split(':'), l = permLevel(k, S.me); return lv === 'read' ? l !== 'none' : l === 'write'; }));
 // what opens each screen, and each tab in Settings
-const SETTINGS_TABS = [['studio', 'Studio', 'settings.studio:read|settings.closures:read'], ['staff', 'Staff access', 'settings.staff:read'], ['plans', 'Membership plans', 'settings.plans:read'], ['classes', 'Classes', 'timetable.classes'], ['skills', 'Skills', 'progress.skills:read'],
+const SETTINGS_TABS = [['studio', 'Studio', 'settings.studio:read|settings.closures:read'], ['staff', 'Staff access', 'settings.staff:read'], ['certs', 'Certificates', 'settings.certs:read'], ['plans', 'Membership plans', 'settings.plans:read'], ['classes', 'Classes', 'timetable.classes'], ['skills', 'Skills', 'progress.skills:read'],
   ['scripts', 'Call scripts', 'settings.scripts:read'], ['checks', 'Checklists', 'settings.checklists:read'], ['efc', 'EFC', 'settings.efc:read'], ['ghl', 'GHL', 'settings.ghl:read'], ['privacy', 'Privacy', 'settings.privacy:read|mail.optouts:read']];
 const APPROVALS = 'memberships.holds_approve|memberships.cancels_approve|events.approve|events.cards_approve|prints.approve|progress.moves_approve';
 const SCREEN_NEED = {
@@ -144,7 +148,7 @@ const SCREEN_NEED = {
   memberships: 'memberships.holds:read|memberships.cancels:read|memberships.changes:read|memberships.holds_approve|memberships.cancels_approve', recommend: 'recommend.plans:read', progress: 'progress.stars:read|progress.levels:read|progress.ready:read|progress.moves_approve',
   learn: 'learn.lessons:read', events: 'events.list:read', build: 'events.build', eventpack: 'events.list:read|events.approve', automations: 'automations.wording:read|automations.approve|automations.sending', messages: 'automations.queue:read', workflows: 'workflows.list:read',
   mail: 'mail.drafts:read|mail.send', dashboard: 'dashboard.numbers:read', incidents: 'incidents.reports:read', roster: 'roster.shifts:read|roster.hours:read|roster.clock', parties: 'parties.list:read', shop: 'shop.stock:read|shop.products',
-  prints: 'prints.requests:read|prints.approve|prints.order', settings: SETTINGS_TABS.map(x => x[2]).join('|') };
+  prints: 'prints.requests:read|prints.approve|prints.order', problems: 'problems.report|problems.handle:read', settings: SETTINGS_TABS.map(x => x[2]).join('|') };
 const canOpen = name => !SCREEN_NEED[name] || may(SCREEN_NEED[name]);
 // Which permission each button and form needs. 'name@k=v' is for a button that does different things. Anything not here only opens, copies or
 // filters something, or checks for itself; tests/features/permissions.test.mjs keeps this list complete.
@@ -180,7 +184,8 @@ const NEED = {
   'pr-new': 'prints.requests', 'pr-cancel': 'prints.requests|prints.approve', 'pr-decide': 'prints.approve', 'pr-ordered': 'prints.order', 'pr-recv': 'prints.order',
   'daily-test': 'settings.studio', 'daily-preview': 'settings.studio', 'cl-new': 'settings.closures', 'cl-del': 'settings.closures', 'staff-active': 'settings.staff', 'staff-add': 'settings.staff', 'staff-course': 'settings.staff', 'staff-edit': 'settings.staff', 'pin-new': 'settings.staff', 'pin-text': 'settings.staff', 'photo-pick@k=staff': 'settings.staff', 'photo-del@k=staff': 'settings.staff',
   'efc-check': 'settings.efc:read', 'efc-pull': 'settings.efc', 'efc-levels': 'settings.efc', 'efc-sync': 'settings.efc', 'efc-writecheck': 'settings.efc', 'efc-push': 'settings.efc', 'ghl-check': 'settings.ghl:read', 'ghl-pull': 'settings.ghl',
-  'pr-open': 'settings.privacy:read', 'priv-new': 'settings.privacy', 'pr-step': 'settings.privacy', 'pr-erase': 'settings.privacy', 'pr-done': 'settings.privacy', 'pr-no': 'settings.privacy'
+  'pr-open': 'settings.privacy:read', 'priv-new': 'settings.privacy', 'pr-step': 'settings.privacy', 'pr-erase': 'settings.privacy', 'pr-done': 'settings.privacy', 'pr-no': 'settings.privacy',
+  'pb-new': 'problems.report', 'pb-open': 'problems.handle', 'cert-edit': 'settings.certs'
 };
 const FORM_NEED = {
   obs: 'families.observations',
@@ -189,7 +194,8 @@ const FORM_NEED = {
   hold: 'memberships.holds', cancel: 'memberships.cancels', change: 'memberships.changes', 'rec@k=hold': 'memberships.holds', 'rec@k=cancel': 'memberships.cancels', skill: 'progress.skills', level: 'progress.levels', levelskill: 'progress.levels', lvpaste: 'progress.levels', move: 'progress.ready', lesson: 'learn.lessons', lsection: 'learn.lessons', joinform: 'passes.joining',
   ev: 'events.list', 'ev-group': 'events.list', 'ws-guest': 'events.students', rc: 'events.cards|events.cards_approve', 'evp-edit': 'events.build', auto: 'automations.wording', wf: 'workflows.list', 'wf-step': 'workflows.list', 'ai-wf': 'claude.use+workflows.list',
   'opt-add': 'mail.optouts', 'sup-add': 'mail.optouts', inc: 'incidents.reports', shift: 'roster.shifts', te: 'roster.hours', party: 'parties.list', product: 'shop.products', stock: 'shop.stock', 'pr-new': 'prints.requests', 'pr-ordered': 'prints.order',
-  studio: 'settings.studio', staff: 'settings.staff', staffedit: 'settings.staff', plan: 'settings.plans', 'ghl-loc': 'settings.ghl', 'ghl-cals': 'settings.ghl', 'cl-new': 'settings.closures'
+  studio: 'settings.studio', staff: 'settings.staff', staffedit: 'settings.staff', plan: 'settings.plans', 'ghl-loc': 'settings.ghl', 'ghl-cals': 'settings.ghl', 'cl-new': 'settings.closures',
+  'pb-new': 'problems.report', 'pb-reply': 'problems.handle', cert: 'settings.certs'
 };
 /** The permission a button or form needs, given its data attributes. */
 const needOf = (map, k, d) => { const s = Object.keys(map).find(x => { const [n, c] = x.split('@'); return c && n === k && d[c.split('=')[0]] === c.split('=')[1]; }); return map[s || k]; };
@@ -460,7 +466,7 @@ async function sweep() {
 const NAV = [['today', 'My Day', 'Today'], ['approvals', 'Approvals', 'Approvals'], ['inbox', 'Inbox', 'Inbox'], ['care', 'Keep in touch', 'Keep in touch'],
   ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['trial', 'Book a trial', 'Trial'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['recommend', 'Recommendations', 'Recommend'], ['progress', 'Progress', 'Progress'], ['learn', 'Instructor hub', 'Lessons'], ['events', 'Shows & exams', 'Shows'],
   ['hd', 'Sending'], ['automations', 'Texts & emails', 'Texts & emails'], ['workflows', 'Workflows', 'Workflows'], ['mail', 'Family emails', 'Emails'], ['messages', 'Automatic messages', 'Auto texts'],
-  ['hd', 'Studio'], ['dashboard', 'Dashboard', 'Dashboard'], ['incidents', 'Incidents', 'Incidents'], ['roster', 'Roster & hours', 'Roster'], ['parties', 'Birthday parties', 'Parties'], ['shop', 'Shop & stock', 'Shop'], ['prints', 'Print requests', 'Prints'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV']];
+  ['hd', 'Studio'], ['dashboard', 'Dashboard', 'Dashboard'], ['incidents', 'Incidents', 'Incidents'], ['roster', 'Roster & hours', 'Roster'], ['parties', 'Birthday parties', 'Parties'], ['shop', 'Shop & stock', 'Shop'], ['prints', 'Print requests', 'Prints'], ['problems', 'Report a problem', 'Problems'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV']];
 const MOBILE_NAV = ['today', 'timetable', 'families', 'inbox'];
 function route() { const h = location.hash.replace(/^#\/?/, '').split('/'); return { name: h[0] || 'today', args: h.slice(1).map(decodeURIComponent) }; }
 function counts() {
@@ -476,6 +482,7 @@ function counts() {
     parties: (S.parties || []).filter(x => x.status === 'enquiry').length,
     approvals: (() => { try { return approvalItems().length; } catch (e) { return 0; } })(),
     prints: may('prints.approve') ? (S.print_requests || []).filter(x => x.status === 'requested').length : (S.print_requests || []).filter(x => x.status === 'approved').length,
+    problems: may('problems.handle') ? (S.problems || []).filter(x => x.status === 'new').length : 0,
     events: (S.events || []).filter(e => e.status !== 'done').reduce((a, e) => a + evStats(e.id).toOrder, 0),
     care: (() => { try { const c = careLists(); return c.missing.length + c.fresh.length + c.overdue.length; } catch (e) { return 0; } })()
   };
@@ -556,7 +563,7 @@ SCREENS.today = () => {
   const greet = new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening';
   const care = careLists(), inb = (typeof IN !== 'undefined' && IN.counts) || {};
   const changesToApply = S.changes.filter(c => c.status === 'signed').length, failed = S.outbox.filter(o => o.status === 'failed').length, queued = S.outbox.filter(o => o.status === 'queued').length;
-  const dueTasks = tasks.filter(x => x.due <= t).length;
+  const dueTasks = tasks.filter(x => x.due <= t).length, pbNew = may('problems.handle') ? (S.problems || []).filter(x => x.status === 'new').length : 0, certDue = may('settings.certs:read') ? certsDue().length : 0;
   const need = [
     [inb.reply, 'inbox', 'repl' + (inb.reply === 1 ? 'y' : 'ies') + ' needed in the Inbox', '#/inbox', '', ''],
     [webNew().length, 'web', 'booking' + (webNew().length === 1 ? '' : 's') + ' from the website', '#/passes', 'passTab', 'web'],
@@ -571,13 +578,15 @@ SCREENS.today = () => {
     [changesToApply, 'memberships', 'signed plan change' + (changesToApply === 1 ? '' : 's') + ' to apply', '#/memberships', 'memTab', 'changes'],
     [failed, 'messages', 'message' + (failed === 1 ? '' : 's') + ' failed to send', '#/messages', 'msgTab', 'failed'],
     [queued, 'messages', 'message' + (queued === 1 ? '' : 's') + ' ready to send', '#/messages', 'msgTab', 'queued'],
+    [pbNew, 'problems', 'new report' + (pbNew === 1 ? '' : 's') + ' from staff', '#/problems', '', ''],
+    [certDue, 'certs', 'staff certificate' + (certDue === 1 ? '' : 's') + ' expired or running out', '#/settings', 'setTab', 'certs'],
     [dueTasks, 'check', 'to-do' + (dueTasks === 1 ? '' : 's') + ' due today', '#todo', '', '']
   ].filter(x => x[0] > 0 && (x[3] === '#todo' ? may('today.tasks:read') : canOpen(x[3].slice(2))));
   const kpi = (n, label, href, k, v) => `<a class="kpi ${n ? '' : 'zero'}" href="${href}" ${k ? `data-act="go" data-k="${k}" data-v="${v}" data-h="${href}"` : ''}><b>${n}</b><span>${label}</span></a>`;
   return (shut ? `<div class="card" style="margin-bottom:12px;background:var(--star-soft, #fff6e0)"><b>The studio is closed today.</b> ${closedNote(shut)}. No classes, and the break doesn't count as anyone missing class.</div>` : '') + head(`${greet}, ${esc(S.me.name.split(' ')[0])}`, fmtLong(t), `<a class="btn" href="#/kiosk">${icon('kiosk')} Check-in kiosk</a><button class="btn pri" data-act="pass-new">${icon('plus')} Book a trial</button>`) +
   `<section class="card need" style="margin-bottom:14px"><div class="sec-title"><h2>${need.length ? 'Needs you now' : 'All clear'}</h2>${need.length ? `<span class="muted small">${need.reduce((a, x) => a + x[0], 0)} things waiting</span>` : ''}</div>
     ${need.length ? `<div class="need-list">${need.map(([n, ic, l, h, k, v]) => `<a class="need-row" href="${h}" ${k ? `data-act="go" data-k="${k}" data-v="${v}" data-h="${h}"` : h === '#todo' ? 'data-act="go-todo"' : ''}><span class="ic">${icon(ic)}</span><b>${n}</b><span class="grow">${l}</span><span class="muted">›</span></a>`).join('')}</div>` : `<p class="muted" style="margin:0">Nothing is waiting on you. Replies, follow-ups and forms will show up here.</p>`}</section>
-  ${shiftCard()}${checkCard()}<div class="kpis">
+  ${myCertCard()}${shiftCard()}${checkCard()}<div class="kpis">
     ${kpi(studentsActive, 'students training', '#/families', 'famTab', 'current')}
     ${kpi(running.length, 'class passes running', '#/passes', 'passTab', 'running')}
     ${kpi(joined, 'joined from a pass this month', '#/passes', 'passTab', 'joined')}
@@ -975,6 +984,8 @@ SCREENS.settings = () => {
     body = limitsCard();
   } else if (tab === 'staff') {
     body = accessPage();
+  } else if (tab === 'certs') {
+    body = certsPage();
   } else if (tab === 'plans') {
     body = `<div class="card"><p class="muted small">All-inclusive weekly memberships. Changing a price here does not change what families already pay.</p><div class="list">${S.plans.map(p => `<form class="item" data-form="plan" data-id="${p.id}"><input name="name" value="${esc(p.name)}" aria-label="Plan name" class="grow"><input name="classes_per_week" type="number" min="1" value="${esc(p.classes_per_week ?? '')}" placeholder="Unlimited" style="width:110px" aria-label="Classes a week"><input name="weekly_price" type="number" step="0.01" value="${esc(p.weekly_price)}" style="width:100px" aria-label="Price a week"><label class="check"><input type="checkbox" name="active" ${p.active ? 'checked' : ''}> On sale</label><button class="btn sm">Save</button></form>`).join('')}</div>
       <form class="form" data-form="plan" style="margin-top:14px">${field('New plan name', inp('name', '', 'text', 'required placeholder="2 classes a week"'))}${field('Classes a week (blank = unlimited)', inp('classes_per_week', '', 'number', 'min="1"'))}${field('Price a week ($)', inp('weekly_price', '', 'number', 'step="0.01" required'))}<div class="full"><button class="btn pri">Add plan</button></div></form></div>`;
@@ -2509,7 +2520,7 @@ function teacherDay() {
   const week = mineAll.length ? DAYS.slice(0, 6).map((dn, i) => [dn, mineAll.filter(c => c.day === i)]).filter(x => x[1].length) : [];
   const bdays = S.students.filter(s => s.dob && s.status !== 'past' && [0, 1, 2, 3, 4, 5, 6].some(i => addDays(t, i).slice(5) === s.dob.slice(5)) && (!mineAll.length || activeEnrol(s.id).some(e => mineAll.some(c => c.id === e.class_id))));
   return head(`${greet}, ${esc(S.me.name.split(' ')[0])}`, fmtLong(t), `<a class="btn" href="#/kiosk">${icon('kiosk')} Check-in kiosk</a><button class="btn pri" data-act="inc-new">${icon('incidents')} Report an incident</button>`) +
-    shiftCard() + checkCard() +
+    myCertCard() + shiftCard() + checkCard() +
     `<div class="grid two"><section class="card"><h2>${mineAll.length ? 'Your classes today' : 'Today\'s classes'}</h2>${todays.length ? `<div class="list">${todays.map(clsCard).join('')}</div>` : `<p class="empty">${d < 6 ? 'No classes for you today.' : 'No classes today. The studio runs Monday to Saturday.'}</p>`}
       ${mineAll.length ? '' : '<p class="muted small">No classes are set to you yet, so this shows them all. The owner can set the teacher on each class in Settings, Classes.</p>'}</section>
     <div class="stack">${week.length ? `<section class="card"><h2>Your week</h2><div class="list">${week.map(([dn, cs]) => `<div class="item"><div class="grow"><div class="t">${dn}</div><div class="s">${cs.map(c => `<a href="#/class/${c.id}">${fmtT(c.start_time)} ${esc(c.name)}</a>`).join(' · ')}</div></div></div>`).join('')}</div></section>` : ''}
@@ -3817,6 +3828,61 @@ FORMS['pr-new'] = async (f, v) => {
   audit('print_request', { title: v.title }); closeModal(); await refresh(['print_requests', 'tasks']); toast(isOwner() ? 'Saved. Approve it when you\'re ready.' : 'Sent to the owners');
 };
 FORMS['pr-ordered'] = async (f, v) => { await DB.update('print_requests', f.dataset.id, { status: 'ordered', ordered_by: S.me.id, ordered_at: new Date().toISOString(), order_no: blank(v.order_no), cost: v.cost ? Number(v.cost) : null }); closeModal(); await refresh(['print_requests']); toast('Marked ordered'); };
+
+
+// ---------- Report a problem (30 Dec 2026, Tate): staff say what went wrong or could be better; managers reply. Never deleted, only closed. ----------
+ICON.problems = '<path d="M4 5h16v11H9l-5 4z"/><path d="M12 8v3M12 13.4v.1"/>';
+const PB_AREA = { classes: 'Classes and teaching', desk: 'Front desk and phones', families: 'Bookings and families', hub: 'The hub or another system', studio: 'The building or equipment', idea: 'An idea', other: 'Something else' };
+const PB_ST = { new: ['New', 'warn'], looking: ['Looking into it', 'brand'], training: ['Training planned', 'brand'], fixed: ['Fixed', 'ok'], closed: ['Closed', ''] };
+SCREENS.problems = () => {
+  const boss = may('problems.handle:read'), all = (S.problems || []).filter(x => boss || x.by === S.me.id).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+  const open = all.filter(x => !['fixed', 'closed'].includes(x.status)), tab = UI.pbTab || 'open', shown = tab === 'open' ? open : all;
+  const row = x => { const [l, k] = PB_ST[x.status] || [x.status, ''];
+    return `<div class="item stack-m"><span class="av">${icon('problems')}</span><div class="grow"><div class="t">${esc(PB_AREA[x.area] || PB_AREA.other)} ${chip(l, k)}</div>
+      <div style="white-space:pre-wrap;margin:4px 0">${esc(x.what)}</div>${x.better ? `<div class="s" style="white-space:pre-wrap"><b>Would make it better:</b> ${esc(x.better)}</div>` : ''}
+      ${/^https?:\/\//i.test(x.link || '') ? `<div class="s"><a href="${esc(x.link)}" target="_blank" rel="noopener">Open the link</a></div>` : ''}
+      <div class="s muted">${x.by === S.me.id ? 'You' : esc(staffNm2(x.by))}, ${fmtD(x.happened_on || iso(new Date(x.created_at)))}</div>
+      ${x.reply ? `<div class="card flat" style="padding:10px;margin-top:8px"><div class="s muted">${esc(staffNm2(x.reply_by))} replied ${fmtD(iso(new Date(x.reply_at)))}</div><div style="white-space:pre-wrap">${esc(x.reply)}</div></div>` : ''}
+      <button class="btn sm" style="margin-top:8px" data-act="pb-open" data-id="${x.id}">${x.reply ? 'Change reply' : 'Reply'}</button></div></div>`; };
+  return head('Report a problem', `Say what isn't working, or could work better. ${boss ? 'Managers and owners see every report.' : 'Managers and owners read it and reply here. Other staff don\'t see it.'}`, `<button class="btn pri" data-act="pb-new">${icon('plus')} New report</button>`) +
+    `<div class="tabs">${[['open', `Open (${open.length})`], ['all', `All (${all.length})`]].map(([k, l]) => `<button data-act="pb-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <section class="card">${shown.length ? `<div class="list">${shown.map(row).join('')}</div>` : `<p class="empty">${tab === 'open' ? 'Nothing open.' : 'No reports yet.'}</p>`}</section>`;
+};
+Object.assign(ACT, {
+  'pb-tab': d => { UI.pbTab = d.v; draw(); },
+  'pb-new': () => modal('New report', `<form class="form" data-form="pb-new"><p class="full muted small" style="margin:0">Say what happened, not who to blame. For an injury or illness, use Incidents instead.</p>
+    ${field('What is it about', `<select name="area" required><option value="">Choose</option>${Object.entries(PB_AREA).map(([k, l]) => opt(k, l)).join('')}</select>`)}${field('When', inp('happened_on', today(), 'date', `max="${today()}"`))}
+    ${field('What happened, or your idea', '<textarea name="what" rows="4" required maxlength="6000"></textarea>', 'full')}${field('What would make it better (optional)', '<textarea name="better" rows="2" maxlength="4000"></textarea>', 'full')}
+    ${field('Link to a photo or page (optional)', inp('link', '', 'url', 'placeholder="https://"'), 'full')}<div class="full"><button class="btn pri">Send</button></div></form>`, { wide: true }),
+  'pb-open': d => { const x = (S.problems || []).find(p => p.id === d.id); if (!x) return;
+    modal('Reply to ' + staffNm2(x.by), `<form class="form" data-form="pb-reply" data-id="${x.id}"><div class="full card flat" style="padding:10px;white-space:pre-wrap">${esc(x.what)}</div>
+      ${field('Where it\'s up to', `<select name="status">${Object.entries(PB_ST).map(([k, [l]]) => opt(k, l, x.status === 'new' ? 'looking' : x.status)).join('')}</select>`)}${field('Reply (they see this)', `<textarea name="reply" rows="4" maxlength="4000">${esc(x.reply || '')}</textarea>`, 'full')}<div class="full"><button class="btn pri">Save</button></div></form>`); }
+});
+FORMS['pb-new'] = async (f, v) => { await DB.insert('problems', { area: v.area, happened_on: blank(v.happened_on), what: v.what.trim(), better: blank(v.better), link: blank(v.link), by: S.me.id }); closeModal(); UI.pbTab = 'open'; await refresh(['problems']); goTo('#/problems'); toast('Sent. Thank you.'); };
+FORMS['pb-reply'] = async (f, v) => { const x = S.problems.find(p => p.id === f.dataset.id), said = blank(v.reply.trim()), changed = said !== (x.reply || null);
+  await DB.update('problems', x.id, Object.assign({ status: v.status }, changed ? { reply: said, reply_by: said ? S.me.id : null, reply_at: said ? new Date().toISOString() : null } : {}));
+  if (said && changed && x.by && x.by !== S.me.id) await DB.insert('tasks', { title: 'Read the reply to your report, in Report a problem', due: today(), assigned_to: x.by, created_by: S.me.id });
+  closeModal(); await refresh(['problems', 'tasks']); toast('Saved'); };
+
+// ---------- Staff certificates (30 Dec 2026, Tate): Working With Children Check, first aid and CPR, with a reminder 60 days before each runs out ----------
+ICON.certs = '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7 9h7M7 12.5h4"/><circle cx="16.5" cy="14.5" r="2.5"/><path d="M15 17v4l1.5-1 1.5 1v-4"/>';
+const CERTS = [['wwcc_expiry', 'Working With Children Check'], ['first_aid_expiry', 'First aid'], ['cpr_expiry', 'CPR']];
+const certOf = id => (S.staff_certs || []).find(x => x.staff_id === id) || {};
+const certDueFor = id => { const c = certOf(id); return CERTS.filter(([k]) => c[k] && c[k] <= addDays(today(), 60)).map(([k, l]) => ({ l, d: c[k], gone: c[k] < today() })); };
+const certsDue = () => S.staff.filter(s => s.active).flatMap(s => certDueFor(s.id));
+const certDay = d => `${fmtD(d)} ${d.slice(0, 4)}`;
+function myCertCard() { const due = certDueFor(S.me.id); return due.length ? `<section class="card" style="margin-bottom:14px"><h2>Your certificates</h2><div class="list">${due.map(x => `<div class="item"><div class="grow"><div class="t">${esc(x.l)}</div><div class="s">${x.gone ? 'Ran out' : 'Runs out'} ${certDay(x.d)}. Renew it, then give a manager the new date.</div></div>${chip(x.gone ? 'Expired' : 'Due soon', x.gone ? 'err' : 'warn')}</div>`).join('')}</div></section>` : ''; }
+function certsPage() {
+  const rank = s => { const d = certDueFor(s.id); return d.some(x => x.gone) ? 0 : d.length ? 1 : certOf(s.id).wwcc_expiry ? 3 : 2; };
+  const list = S.staff.filter(s => s.active).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  return `<div class="card"><h2 style="margin-top:0">Staff certificates</h2><p class="muted small">My Day shows a reminder from 60 days before a date runs out, to managers and to the person it belongs to. Each person sees only their own.</p><div class="list">${list.map(s => { const c = certOf(s.id);
+    return `<div class="item stack-m"><div class="grow"><div class="t">${esc(s.name)}</div><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${CERTS.map(([k, l]) => chip(`${l}: ${c[k] ? (c[k] < today() ? 'ran out ' : '') + certDay(c[k]) : 'not recorded'}`, !c[k] ? '' : c[k] < today() ? 'err' : c[k] <= addDays(today(), 60) ? 'warn' : 'ok')).join('')}</div>
+      ${c.wwcc_expiry && !c.wwcc_checked ? '<div class="s" style="margin-top:4px">Working With Children Check number not verified yet</div>' : ''}</div><button class="btn sm" data-act="cert-edit" data-id="${s.id}">Edit</button></div>`; }).join('')}</div></div>`;
+}
+ACT['cert-edit'] = d => { const s = S._staff[d.id], c = certOf(d.id); modal('Certificates: ' + s.name, `<form class="form" data-form="cert" data-id="${s.id}">
+  ${field('Working With Children Check number', inp('wwcc_no', c.wwcc_no, 'text', 'autocomplete="off" maxlength="40"'))}${field('It runs out', inp('wwcc_expiry', c.wwcc_expiry, 'date'))}${field('Date you verified the number online', inp('wwcc_checked', c.wwcc_checked, 'date', `max="${today()}"`), 'full')}
+  ${field('First aid runs out', inp('first_aid_expiry', c.first_aid_expiry, 'date'))}${field('CPR runs out', inp('cpr_expiry', c.cpr_expiry, 'date'))}<div class="full"><button class="btn pri">Save</button></div></form>`); };
+FORMS.cert = async (f, v) => { await DB.upsert('staff_certs', { staff_id: f.dataset.id, wwcc_no: blank(v.wwcc_no.trim()), wwcc_expiry: blank(v.wwcc_expiry), wwcc_checked: blank(v.wwcc_checked), first_aid_expiry: blank(v.first_aid_expiry), cpr_expiry: blank(v.cpr_expiry) }, 'staff_id'); closeModal(); await refresh(['staff_certs']); toast('Saved'); };
 
 
 // ---------- passkeys (22 Dec 2026, Mark): sign in with Face ID, Touch ID or a phone instead of an email link ----------

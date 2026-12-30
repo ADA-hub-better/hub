@@ -20,7 +20,7 @@
     const now = () => new Date().toISOString();
     const pad = n => String(n).padStart(4, '0');
     const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-    const keys = { text_suppress: ['mobile9'], mail_suppress: ['email'], student_skills: ['student_id', 'skill_id'], settings: ['key'], automations: ['key'], age_groups: ['id'] };
+    const keys = { text_suppress: ['mobile9'], mail_suppress: ['email'], student_skills: ['student_id', 'skill_id'], settings: ['key'], automations: ['key'], age_groups: ['id'], staff_certs: ['staff_id'] };
     async function ready() {
       if (D) return;
       const s = localStorage.getItem(KEY);
@@ -445,7 +445,7 @@
     const unreadT = t => t.seen_at === '1970-01-01T00:00:00Z' || (t.last_in && (t.seen_at ? t.seen_at < t.last_at : t.unread > 0));
     const DEF = { events: { status: 'upcoming', kind: 'concert' }, event_groups: { fee: 0, sort: 0 }, event_entries: { costume_status: 'to_order', paid: false }, incidents: { status: 'open', severity: 'minor', kind: 'injury', parent_told: false }, families: { status: 'lead' }, students: { status: 'trial' }, memberships: { status: 'active' }, trials: { status: 'booked' },
       holds: { status: 'sent', cert_needed: false }, cancellations: { status: 'sent' }, changes: { status: 'sent' }, makeups: { status: 'owed' }, tasks: { done: false },
-      staff: { active: true, role: 'teacher' }, mail_jobs: { status: 'draft', design: {}, audience: {}, links: [], total: 0, html: '' }, classes: { active: true, capacity: 12 }, plans: { active: true, sort: 0 }, automations: { mode: 'record', marketing: true }, reenrol: { status: 'sent', round: '2027' }, waitlist: { status: 'waiting' }, pass_requests: { status: 'new', kind: 'pass' }, referrals: { status: 'pending' }, parties: { status: 'enquiry', deposit_paid: false, paid: false }, products: { stock: 0, low_at: 2, active: true, category: 'Uniform' } };
+      staff: { active: true, role: 'teacher' }, mail_jobs: { status: 'draft', design: {}, audience: {}, links: [], total: 0, html: '' }, classes: { active: true, capacity: 12 }, plans: { active: true, sort: 0 }, automations: { mode: 'record', marketing: true }, reenrol: { status: 'sent', round: '2027' }, problems: { status: 'new' }, waitlist: { status: 'waiting' }, pass_requests: { status: 'new', kind: 'pass' }, referrals: { status: 'pending' }, parties: { status: 'enquiry', deposit_paid: false, paid: false }, products: { stock: 0, low_at: 2, active: true, category: 'Uniform' } };
     function defaults(t, r) {
       r = Object.assign({}, DEF[t] || {}, r);
       if (!keys[t] && !r.id) r.id = uid();

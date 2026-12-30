@@ -1,5 +1,5 @@
 close kept-open nav-back signout demo-reset go go-todo close-go close-go-h more-open qs-open qs-go show-past
-tt-age tt-week tt-day fam-tab mem-tab msg-tab care-tab ev-tab inc-tab rm-tab r-tab pt-tab cx-tab ap-tab pr-tab ck-list ls-st ls-clr efc-f ghl-f shop-all
+tt-age tt-week tt-day fam-tab mem-tab msg-tab care-tab ev-tab inc-tab rm-tab r-tab pt-tab cx-tab ap-tab pr-tab pb-tab ck-list ls-st ls-clr efc-f ghl-f shop-all
 class-open pick-family pick-go pick-efc inc-pick inc-view wl-pick auto-edit script wf-flow-pick rc-print ev-print sr-view cert-view evp-flyer
 copy-link copy-url copy-text msg-copy wl-copy ad-copy book-link
 in-box in-chan in-more in-ch in-undo mail-mode mail-pv mail-aud-reset
