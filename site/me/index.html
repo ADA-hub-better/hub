@@ -21,7 +21,7 @@
 <script src="/a/pub.7dba512a.js" defer></script>
 <script src="/a/parent.1f17456f.js" defer></script>
 <script src="/a/back.a92b3b7a.js" defer></script>
-<link rel="stylesheet" href="/a/app.faae1062.css">
+<link rel="stylesheet" href="/a/app.82a65ca8.css">
 <link rel="stylesheet" href="/a/parent.ba6a5df8.css">
 <style>
 /* the same fonts as before, from our own site */
@@ -139,7 +139,9 @@ body{background:var(--bg);font-family:Nunito,system-ui,-apple-system,"Segoe UI",
   const { esc, DAYS, time, date, longDate, year, STAR } = P;
   const KEY = 'ada_parent_t' + (DB.demo ? '_demo' : '');
   let token = P.token;
-  try { if (token) localStorage.setItem(KEY, token); else token = localStorage.getItem(KEY) || ''; } catch (e) {}
+  // opened by staff from the hub: this device doesn't remember the family, and there's a way back
+  const staff = token && P.qs.get('staff');
+  try { if (staff) {} else if (token) localStorage.setItem(KEY, token); else token = localStorage.getItem(KEY) || ''; } catch (e) {}
   const ui = { tab: (location.hash || '#home').slice(1), kid: null, days: 28, sheet: null }, drafts = {};
   if (!['home', 'classes', 'kids', 'more'].includes(ui.tab)) ui.tab = 'home';
   let r = null, sess = [];
@@ -152,6 +154,7 @@ body{background:var(--bg);font-family:Nunito,system-ui,-apple-system,"Segoe UI",
     reports = (await rep) || []; levels = (await lvs) || [];
   }
   await load();
+  if (staff) root.insertAdjacentHTML('beforebegin', `<div class="staff-bar"><span>${!r ? 'Member hub' : staff === 'own' ? 'Your family\'s app' : `<b>${esc(r.family)}.</b> Changes here are real.`}</span><a class="btn sm" href="../${DB.demo ? '?demo=1' : ''}#/hubs">Switch hub</a></div>`);
   if (!r) { root.innerHTML = '<div class="wrap">' + P.logo + '<div class="card"><h1>This link is not working</h1><p>Please open the full link from our message, or call us on 0432 997 949 and we will send a new one.</p></div></div>'; return; }
   const st = r.studio || {};
   const TODAY = r.today || new Date().toISOString().slice(0, 10);
@@ -179,7 +182,7 @@ body{background:var(--bg);font-family:Nunito,system-ui,-apple-system,"Segoe UI",
   let NEWS = null;
   const newStarsOf = () => { if (NEWS) return NEWS; const ks = r.kids || [];
     NEWS = ks.map(k => ({ k, n: (k.skills && k.skills.stars || 0) - (seen[k.id] == null ? (k.skills && k.skills.stars || 0) : seen[k.id]) })).filter(x => x.n > 0);
-    try { const nx = {}; ks.forEach(k => nx[k.id] = k.skills && k.skills.stars || 0); localStorage.setItem(SEEN, JSON.stringify(nx)); } catch (e) {} return NEWS; };
+    try { const nx = {}; ks.forEach(k => nx[k.id] = k.skills && k.skills.stars || 0); if (!staff) localStorage.setItem(SEEN, JSON.stringify(nx)); } catch (e) {} return NEWS; };
   const kids = () => r.kids || [];
   const kidOn = k => !ui.kid || ui.kid === k.id;
   const dayName = d => d === TODAY ? 'Today' : d === addDays(TODAY, 1) ? 'Tomorrow' : longDate(d);
