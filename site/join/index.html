@@ -8,16 +8,17 @@
 <link rel="icon" href="../img/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fsnholfgynnksapwqpyx.supabase.co" crossorigin>
 <script>try{const t=localStorage.getItem('ada-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
-<script src="/a/config.4e4e3bb4.js" defer></script>
+<script src="/a/config.be77446c.js" defer></script>
 <script src="/a/ui.966f10d7.js" defer></script>
 <script src="/a/pub.7dba512a.js" defer></script>
 <script src="/a/parent.1f17456f.js" defer></script>
-<link rel="stylesheet" href="/a/app.042ce0be.css">
+<link rel="stylesheet" href="/a/app.0dff4425.css">
 <link rel="stylesheet" href="/a/parent.ba6a5df8.css">
 <style>
 .jbar{display:flex;gap:6px;margin:0 0 14px}.jbar i{flex:1;height:6px;border-radius:99px;background:var(--line-2)}.jbar i.on{background:var(--brand)}
 .how{list-style:none;padding:0;margin:0;counter-reset:n}.how li{counter-increment:n;display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.how li:first-child{border-top:0}.how li::before{content:counter(n);flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--brand);color:var(--brand-ink);font-weight:700;font-size:14px}
 .tm{border:1px solid var(--line);border-radius:12px;padding:4px 14px;margin-bottom:14px}.tm h3{font-size:15px;margin:12px 0 2px}.tm p{margin:0 0 12px;white-space:pre-wrap;font-size:14px;color:var(--ink-2)}
+.why{white-space:pre-wrap;overflow-wrap:anywhere;border-left:3px solid var(--brand);padding-left:12px;margin:12px 0}
 canvas.pad{width:100%;height:180px;border:1px solid var(--line-2);border-radius:12px;background:#fff;touch-action:none;display:block}canvas.pad:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 .nav2{display:flex;gap:10px;margin-top:6px}.nav2 .pri{flex:1;padding:13px;font-size:16px}
 .band{background:var(--star-soft);color:var(--star-ink);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-weight:600;font-size:14px}
@@ -34,7 +35,7 @@ canvas.pad{width:100%;height:180px;border:1px solid var(--line-2);border-radius:
   const studio = r.studio || {}, money = n => '$' + Number(n || 0).toLocaleString('en-AU', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 });
   const call = contact(studio), band = preview ? '<p class="band">This is a preview. Nothing you type is saved or sent.</p>' : '';
   if (r.status === 'void') return show(`<div class="card"><h1>This form is no longer open</h1><p>Please ${call} and we will send a new one.</p></div>`);
-  const plan = () => `<ul class="lines">${(r.plan || []).map(k => `<li><span><b>${esc(k.name)}</b></span><span>${esc(k.plan)}</span></li>`).join('')}<li><span>Each week</span><b>${money(r.weekly)}</b></li>${Number(r.due) ? `<li><span>To pay when you join${r.due_note ? `<br><span class="s">${esc(r.due_note)}</span>` : ''}</span><b>${money(r.due)}</b></li>` : ''}</ul>`;
+  const plan = () => `<ul class="lines">${(r.plan || []).map(k => `<li><span><b>${esc(k.name)}</b>${(k.classes || []).map(c => `<br><span class="s">${esc(c)}</span>`).join('')}</span><span>${esc(k.plan)}</span></li>`).join('')}<li><span>Each week</span><b>${money(r.weekly)}</b></li>${Number(r.due) ? `<li><span>To pay when you join${r.due_note ? `<br><span class="s">${esc(r.due_note)}</span>` : ''}</span><b>${money(r.due)}</b></li>` : ''}</ul>`;
   const terms = () => `<div class="tm">${r.terms.map(t => `<h3>${esc(t.title)}</h3><p>${esc(t.body)}</p>`).join('')}</div>`;
   const pay = url => url ? `<div class="card"><h2>Last thing: set up your payments</h2><p>This opens EFC, the company that runs our memberships and payments. Your card or bank details go to them, not to us.</p><a class="btn pri big" href="${esc(url)}">Set up payments</a></div>` : `<div class="card"><h2>What happens next</h2><p>We'll be in touch to set up your payments. Then you're ready for class.</p></div>`;
   const signed = (first, url) => { show(`<div class="card done">${P.STAR}<h1>${first ? `Welcome to Ascendance, ${esc(first)}!` : 'Your joining form is signed'}</h1><p>${first ? 'Your joining form is signed.' : `Signed by ${esc(r.signed_name)} on ${esc(new Date(r.signed_at).toLocaleDateString('en-AU', { dateStyle: 'long' }))}.`} You can open this link again any time for your copy.</p></div><div class="noprint">${first || url ? pay(url) : ''}</div>
@@ -55,8 +56,8 @@ canvas.pad{width:100%;height:180px;border:1px solid var(--line-2);border-radius:
   const nav = l => `<p id="msg" class="small" role="status"></p><div class="nav2"><button type="button" class="btn" data-back>Back</button><button class="btn pri">${l}</button></div>`;
   const names = d.kids.map(k => k.first), who = names.length < 2 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
   const VIEW = [
-    () => `<div class="card"><h1>Hi ${esc(d.parent_first || r.first || '')}, let's get ${esc(who)} started</h1>${plan()}</div>
-      <div class="card"><h2>Three quick steps</h2><ol class="how"><li><span><b>Fill in this form</b><br><span class="muted small">About 5 minutes. It saves as you go.</span></span></li><li><span><b>Set up payments</b><br><span class="muted small">With EFC, who run our memberships.</span></span></li><li><span><b>Come to class</b><br><span class="muted small">We'll see you at the studio.</span></span></li></ol><button class="btn pri big" data-go="1">${back ? 'Carry on' : 'Start'}</button></div>`,
+    () => `<div class="card">${r.why ? `<p class="muted" style="margin:0 0 4px">Hi ${esc(d.parent_first || r.first || '')}</p><h1>We recommend this membership for ${esc(who)}</h1><p class="why">${esc(r.why)}</p>` : `<h1>Hi ${esc(d.parent_first || r.first || '')}, let's get ${esc(who)} started</h1>`}${plan()}${r.why && (r.plan || []).some(k => (k.classes || []).length) ? '<p class="muted small" style="margin:0">These are the classes we suggest. We\'ll confirm the spots with you.</p>' : ''}</div>
+      <div class="card"><h2>${r.why ? 'Ready to join?' : 'Three quick steps'}</h2><ol class="how"><li><span><b>Fill in this form</b><br><span class="muted small">About 5 minutes. It saves as you go.</span></span></li><li><span><b>Set up payments</b><br><span class="muted small">With EFC, who run our memberships.</span></span></li><li><span><b>Come to class</b><br><span class="muted small">We'll see you at the studio.</span></span></li></ol><button class="btn pri big" data-go="1">${back ? 'Carry on' : r.why ? 'Join with this membership' : 'Start'}</button>${r.why ? `<p class="muted small" style="margin:12px 0 0;text-align:center">Want to change something or ask first? ${call[0].toUpperCase() + call.slice(1)}.</p>` : ''}</div>`,
     () => `<form class="card stack" novalidate><h1>You</h1><div class="grid two" style="gap:10px">${inp('parent_first', 'First name', 'autocomplete="given-name" maxlength="60"')}${inp('parent_last', 'Last name', 'autocomplete="family-name" maxlength="60"')}</div>
       <div class="grid two" style="gap:10px">${inp('mobile', 'Mobile', 'type="tel" autocomplete="tel" maxlength="20"')}${inp('email', 'Email', 'type="email" autocomplete="email" maxlength="120"')}</div>
       <h2 style="margin-top:6px">Emergency contact</h2><p class="muted small" style="margin:0">Someone else we can call if we can't reach you.</p><div class="grid two" style="gap:10px">${inp('emergency_name', 'Their name', 'autocomplete="off" maxlength="80"')}${inp('emergency_phone', 'Their phone', 'type="tel" autocomplete="off" maxlength="20"')}</div>

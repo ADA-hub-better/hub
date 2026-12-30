@@ -118,7 +118,7 @@
       (D.automations || []).forEach(x => { if (x.marketing == null) x.marketing = x.audience !== 'staff' && !about.includes(x.key); });
       if (D.pass_requests) return;
       D.families.forEach(f => { f.portal_token = f.portal_token || tok(); f.referral_code = f.referral_code || code(); });
-      D.reenrol = []; D.waitlist = []; D.referrals = []; D.pass_requests = [];
+      D.waitlist = []; D.referrals = []; D.pass_requests = [];
       D.checklist_ticks = [];
       const pid = () => uid(), pr = [['Ascendance leotard', 'Uniform', 'Child 6', 55, 4], ['Ascendance leotard', 'Uniform', 'Child 8', 55, 1], ['Ascendance leotard', 'Uniform', 'Child 10', 55, 6], ['Bike shorts', 'Uniform', 'Child S', 30, 8], ['Hoodie', 'Merch', 'Child 10', 65, 2], ['Drink bottle', 'Merch', null, 15, 12], ['Tan ballet shoes', 'Shoes', 'Size 12', 35, 0]];
       D.products = pr.map(([name, category, size, price, stock]) => ({ id: pid(), name, category, size, price, stock, low_at: 2, active: true, created_at: now() }));
@@ -131,8 +131,6 @@
       const A = (key, flow, name, description, body, sort) => { if (!D.automations.some(x => x.key === key)) D.automations.push({ key, flow, name, description, channel: 'sms', audience: 'family', subject: null, body, mode: 'record', approved_by: null, approved_at: null, sort }); };
       A('trial_welcome', 'pass', 'Free trial booked', 'Sent when a free trial of one class is booked.', "Hi {parent}, we have a free trial booked for {students} at Ascendance Academy: {first_class}. Wear comfy sports clothes with hair tied up and bring a water bottle; we supply all equipment. Any questions, or if you can't make it, just reply here.", 5);
       A('portal_invite', 'parents', 'Parent app link', 'Sent when staff text a family their parent app link.', 'Hi {parent}, here is your Ascendance parent app: {link} See your classes, book make-ups and update medical details. Save it to your home screen.', 200);
-      A('reenrol_invite', 'parents', 'Re-enrolment', 'Sent when re-enrolment links are created for the new year.', "Hi {parent}, it's time to lock in {students}'s spot for {round} at Ascendance Academy. It takes 30 seconds: {link}", 210);
-      A('reenrol_chase', 'parents', 'Re-enrolment reminder', 'Sent 5 days after the re-enrolment link if there is no answer yet.', "Hi {parent}, just a reminder to lock in {students}'s {round} spot at Ascendance. It takes 30 seconds: {link}", 215);
       A('spot_offer', 'parents', 'Waitlist spot offer', 'Sent when a spot opens and staff offer it to the next family on the waitlist.', 'Hi {parent}, great news: a spot has opened in {class} for {students}. We can hold it for 48 hours. Tap to say yes or no: {link}', 220);
       A('miss_you', 'care', 'We miss you', 'Sent when a student has missed 2 weeks of class (not on a hold).', "Hi {parent}, we have missed {students} in class the last couple of weeks! Everything OK? If the times aren't working any more, just reply and we can find a better class.", 300);
       A('new_week1', 'care', 'New family: week 1', 'Sent one week after a new family starts.', "Hi {parent}, it's the team at Ascendance. How was {students}'s first week? Any questions about classes, uniform or anything else, just reply here. Your parent app: {app}", 310);
@@ -267,7 +265,7 @@
         const j = (D.joins || []).find(x => x.token === a.p_token), f = j && D.families.find(x => x.id === j.family_id); if (!j) { if (n === 'join_get') return null; throw new Error('This link is not working. Please call us.'); }
         const x = D.join_forms.find(y => y.join_id === j.id) || (D.join_forms.push({ join_id: j.id }), D.join_forms[D.join_forms.length - 1]);
         if (n === 'join_get') { if (j.status === 'void') return { status: 'void', studio: studioPub() }; if (!a.p_preview && !j.opened_at) j.opened_at = now(); save();
-          const o = { status: j.status, ref: j.ref, studio: studioPub(), first: f.parent_first, weekly: j.weekly, due: j.due, due_note: j.due_note, pay_url: j.status === 'signed' && !j.done_at ? j.pay_url : null, terms: j.terms, terms_v: j.terms_v, plan: j.kids.map(k => ({ name: k.name, plan: k.plan })), signed_name: j.signed_name, signed_at: j.signed_at };
+          const o = { status: j.status, ref: j.ref, studio: studioPub(), first: f.parent_first, weekly: j.weekly, due: j.due, due_note: j.due_note, pay_url: j.status === 'signed' && !j.done_at ? j.pay_url : null, terms: j.terms, terms_v: j.terms_v, why: j.why || null, plan: j.kids.map(k => ({ name: k.name, plan: k.plan, classes: k.classes || [] })), signed_name: j.signed_name, signed_at: j.signed_at };
           return j.status === 'signed' ? o : Object.assign(o, { draft: x.draft || null, step: j.step, ask_source: !f.source, me: { parent_first: f.parent_first, parent_last: f.parent_last, mobile: f.mobile, email: f.email, emergency_name: f.emergency_name, emergency_phone: f.emergency_phone }, kids: j.kids.map(k => { const s = D.students.find(y => y.id === k.student_id); return { id: s.id, first: s.first, last: s.last, dob: s.dob, school_year: s.school_year, medical: s.medical, media_ok: s.media_ok, plan: k.plan }; }) }); }
         if (n === 'join_draft') { if (j.status !== 'open') return { ok: false }; x.draft = a.p; j.step = a.p_step; save(); return { ok: true }; }
         if (j.status === 'signed') return { ok: true, again: true, pay_url: j.pay_url }; if (j.status !== 'open') throw new Error('This form is no longer open. Please call us and we will send a new one.');
@@ -405,18 +403,6 @@
         if (String(a.p_text || '').trim().length < 2) throw new Error('Please write a message.');
         task('Message from the parent app: ' + a.p_text.trim(), f.id); save(); return { ok: true };
       }
-      if (n === 'enrol_get') {
-        const r = a.p_token && a.p_token.length >= 32 && D.reenrol.find(x => x.token === a.p_token); if (!r) return null;
-        const f = D.families.find(x => x.id === r.family_id);
-        return { round: r.round, status: r.status, note: r.note, parent: f.parent_first, studio: studioPub(), kids: D.students.filter(s => s.family_id === f.id && ['active', 'hold', 'cancelling'].includes(s.status)).map(s => ({ first: s.first, classes: kidClasses(s.id) })) };
-      }
-      if (n === 'enrol_submit') {
-        if (!['confirmed', 'changes', 'leaving'].includes(a.p_choice)) throw new Error('Please choose an option.');
-        const r = D.reenrol.find(x => x.token === a.p_token); if (!r) throw new Error('This link is not working. Please call us.');
-        Object.assign(r, { status: a.p_choice, note: String(a.p_note || '').trim() || null, responded_at: now() });
-        if (a.p_choice !== 'confirmed') task('Re-enrolment ' + r.round + ': ' + (a.p_choice === 'changes' ? 'wants changes' : 'not returning') + (r.note ? ' - ' + r.note : ''), r.family_id);
-        save(); return { ok: true };
-      }
       if (n === 'spot_get') {
         const w = a.p_token && D.waitlist.find(x => x.token === a.p_token); if (!w) return null;
         const c = D.classes.find(x => x.id === w.class_id), s = D.students.find(x => x.id === w.student_id);
@@ -443,7 +429,7 @@
       if (t === 'holds' && !r.ref) r.ref = 'HLD-' + pad(++D.seq.hold);
       if (t === 'cancellations' && !r.ref) r.ref = 'CX-' + pad(++D.seq.cancel);
       if (t === 'changes' && !r.ref) r.ref = 'MC-' + pad(++D.seq.change);
-      if (['reenrol', 'waitlist'].includes(t) && !r.token) r.token = tok();
+      if (['waitlist'].includes(t) && !r.token) r.token = tok();
       if (t === 'stock_moves') { const p = (D.products || []).find(x => x.id === r.product_id); if (p) p.stock += Number(r.change) || 0; r.at = r.at || now(); }
       if (t === 'time_entries') r.clock_in = r.clock_in || now();
       if (t === 'joins') { const v = ((D.settings.find(x => x.key === 'join_terms') || {}).value || {}).live; if (!v) throw new Error('An owner needs to publish the joining terms first, in Settings, Joining terms.'); Object.assign(r, { ref: 'JF-' + pad(D.joins.length + 1), token: tok(), status: 'open', step: 0, terms: v.list, terms_v: v.v, created_by: D.staff[0].id }); }
@@ -489,7 +475,7 @@
           const q = D.privacy_requests.find(x => x.id === a.p_request), fid = q.family_id, f = D.families.find(x => x.id === fid), ks = D.students.filter(x => x.family_id === fid).map(x => x.id);
           if (D.memberships.some(m => ks.includes(m.student_id) && m.status !== 'ended')) throw new Error('They still have a membership in the hub. Finish that first.');
           const agr = ['holds', 'cancellations', 'changes'].reduce((t, k) => t + (D[k] || []).filter(x => x.family_id === fid).length, 0) + D.memberships.filter(m => ks.includes(m.student_id)).length, inc = (D.incidents || []).filter(x => x.family_id === fid).length;
-          ['notes', 'tasks', 'outbox', 'checkins', 'trials', 'waitlist', 'reenrol'].forEach(k => D[k] = (D[k] || []).filter(x => x.family_id !== fid)); ['enrolments', 'attendance', 'makeups', 'student_skills', 'event_entries', 'report_cards'].forEach(k => D[k] = (D[k] || []).filter(x => !ks.includes(x.student_id)));
+          ['notes', 'tasks', 'outbox', 'checkins', 'trials', 'waitlist'].forEach(k => D[k] = (D[k] || []).filter(x => x.family_id !== fid)); ['enrolments', 'attendance', 'makeups', 'student_skills', 'event_entries', 'report_cards'].forEach(k => D[k] = (D[k] || []).filter(x => !ks.includes(x.student_id)));
           if (f && (agr || inc)) { Object.assign(f, { email: null, mobile: null, mobile2: null, suburb: null, source: null, notes: null, status: 'past', portal_token: uid() + uid(), erased_at: now() }); D.students.filter(s => s.family_id === fid).forEach(s => Object.assign(s, { dob: null, school_year: null, medical: null, media_ok: false, photo: null, status: 'past' })); }
           else { D.students = D.students.filter(s => s.family_id !== fid); D.families = D.families.filter(x => x !== f); }
           q.kept = Object.assign({}, agr ? { agreements: agr } : {}, inc ? { incidents: inc } : {}); q.erased_at = now(); q.note = null; q.steps = Object.assign({}, q.steps, { hub: now() }); save(); return { ok: true, kept: q.kept, photos: [] };

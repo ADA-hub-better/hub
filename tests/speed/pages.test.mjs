@@ -34,7 +34,7 @@ async function open(path, { signedIn, prep } = {}) {
   if (prep) await prep(p); await p.goto(web.url + path); await p.waitForTimeout(1200); return { c, p, urls, errs, has: x => urls.some(u => u.includes(x)) };
 }
 describe('speed', { concurrency: 3 }, () => {
-  for (const path of ['/book/', '/trial/', '/me/', '/sign/', '/enrol/', '/spot/', '/e/', '/join/']) it(path + ' leaves out the staff library, the demo and Google', async () => {
+  for (const path of ['/book/', '/trial/', '/me/', '/sign/', '/spot/', '/e/', '/join/']) it(path + ' leaves out the staff library, the demo and Google', async () => {
     const o = await open(path); for (const x of ['supabase.js', 'demo', 'google', 'gstatic', '/a/app.js', '/a/db.js']) assert.ok(!o.has(x), x + ' in ' + o.urls); assert.deepEqual(o.errs, []); assert.doesNotMatch(await o.p.innerText('body'), /Loading/); await o.c.close();
   });
   it('the staff hub opens with one data request and shows the families', async () => {

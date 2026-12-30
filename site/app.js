@@ -38,7 +38,7 @@ const ICON = {
   chev: '<path d="m9 6 6 6-6 6"/>',
   phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', text: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8"/>', plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M5 12l5 5 9-10"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>', sign: '<path d="M4 20h16M6 16l9-9 3 3-9 9H6z"/>',
   roster: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><circle cx="12" cy="15" r="3"/><path d="M12 13.5V15l1 1"/>', parties: '<path d="M4 20l4-12 8 8z"/><path d="M13 3c1 2-1 3 0 5M18 6c-2 1-1 3-3 3M20 12c-2 0-2 2-4 1"/>', shop: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>', tv: '<rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/>',
-  reenrol: '<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16M20 20v-4h-4"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>', gift: '<rect x="3" y="8" width="18" height="13" rx="1"/><path d="M3 12h18M12 8v13M12 8S10.5 3 7.5 4 9 8 12 8zM12 8s1.5-5 4.5-4S15 8 12 8z"/>', web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  recommend: '<path d="M7 11v9H4v-9zM7 11l4-8a2.5 2.5 0 0 1 2.5 2.5V9H19a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H7"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>', gift: '<rect x="3" y="8" width="18" height="13" rx="1"/><path d="M3 12h18M12 8v13M12 8S10.5 3 7.5 4 9 8 12 8zM12 8s1.5-5 4.5-4S15 8 12 8z"/>', web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   settings: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', kiosk: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M10 18h4"/>'
 };
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[k] || ''}</svg>`;
@@ -47,7 +47,7 @@ const STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 
 // ---------- state ----------
 const S = { me: null };
 const TABLES = ['staff', 'settings', 'age_groups', 'programs', 'classes', 'plans', 'families', 'students', 'memberships', 'enrolments',
-  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'level_pages', 'level_moves', 'joins', 'events', 'event_groups', 'event_entries', 'incidents', 'reenrol', 'pass_requests', 'waitlist', 'referrals', 'checklist_ticks', 'shifts', 'parties', 'products', 'stock_moves', 'time_entries', 'workflows', 'print_requests', 'report_cards', 'event_bookings', 'privacy_requests', 'text_suppress', 'mail_suppress'];
+  'trials', 'holds', 'cancellations', 'changes', 'sign_requests', 'skills', 'student_skills', 'automations', 'makeups', 'tasks', 'notes', 'efc_members', 'ghl_contacts', 'checkins', 'level_pages', 'level_moves', 'joins', 'events', 'event_groups', 'event_entries', 'incidents', 'pass_requests', 'waitlist', 'referrals', 'checklist_ticks', 'shifts', 'parties', 'products', 'stock_moves', 'time_entries', 'workflows', 'print_requests', 'report_cards', 'event_bookings', 'privacy_requests', 'text_suppress', 'mail_suppress'];
 async function load(list) {
   // opening the hub: one request (hub_load in the database); table by table if the database doesn't have it yet
   if (!list && DB.load) { const d = await DB.load(today()).catch(e => { if (/hub_load/.test(e.message)) return null; throw e; }); if (d) { Object.assign(S, d); index(); return; } }
@@ -100,7 +100,7 @@ const PERMS = [
   ['memberships', 'Holds and cancellations', [
     ['holds', 'Holds', 'rw', 'ww-'], ['holds_approve', 'Approve or decline a hold', 'w', '---'], ['cancels', 'Cancellations', 'rw', 'ww-'], ['inperson', 'Take notice in person', 'w', 'w--'],
     ['lastpay', 'Change a last payment date', 'w', 'w--'], ['cancels_approve', 'Approve an early stop', 'w', '---'], ['changes', 'Plan changes', 'rw', 'ww-']]],
-  ['reenrol', 'Re-enrolment', [['links', 'Re-enrolment links and answers', 'rw', 'ww-']]],
+  ['recommend', 'Recommendations', [['plans', 'Recommend a membership', 'rw', 'ww-']]],
   ['progress', 'Progress', [['stars', 'Skill stars', 'rw', 'wrw'], ['levels', 'Level pages and their skills', 'rw', 'wrr'], ['ready', 'Ready to move up a level', 'rw', 'www'], ['moves_approve', 'Approve moving up', 'w', '---'], ['skills', 'The star chart\'s list of skills', 'rw', 'w--']]],
   ['learn', 'Instructor hub', [['lessons', 'Lessons, routines and documents', 'rw', 'wrr'], ['delete', 'Delete a lesson or section', 'w', 'w--']]],
   ['events', 'Shows and exams', [
@@ -141,7 +141,7 @@ const APPROVALS = 'memberships.holds_approve|memberships.cancels_approve|events.
 const SCREEN_NEED = {
   approvals: APPROVALS, inbox: 'inbox.chats:read', care: 'care.missing:read|care.fresh:read|care.overdue:read', families: 'families.list:read', family: 'families.list:read',
   timetable: 'timetable.view:read', class: 'timetable.roll:read|timetable.waitlist:read', kiosk: 'timetable.kiosk', tv: 'timetable.tv:read', trial: 'passes.list', passes: 'passes.list:read|passes.joining:read|passes.web:read|passes.referrals:read',
-  memberships: 'memberships.holds:read|memberships.cancels:read|memberships.changes:read|memberships.holds_approve|memberships.cancels_approve', reenrol: 'reenrol.links:read', progress: 'progress.stars:read|progress.levels:read|progress.ready:read|progress.moves_approve',
+  memberships: 'memberships.holds:read|memberships.cancels:read|memberships.changes:read|memberships.holds_approve|memberships.cancels_approve', recommend: 'recommend.plans:read', progress: 'progress.stars:read|progress.levels:read|progress.ready:read|progress.moves_approve',
   learn: 'learn.lessons:read', events: 'events.list:read', build: 'events.build', eventpack: 'events.list:read|events.approve', automations: 'automations.wording:read|automations.approve|automations.sending', messages: 'automations.queue:read', workflows: 'workflows.list:read',
   mail: 'mail.drafts:read|mail.send', dashboard: 'dashboard.numbers:read', incidents: 'incidents.reports:read', roster: 'roster.shifts:read|roster.hours:read|roster.clock', parties: 'parties.list:read', shop: 'shop.stock:read|shop.products',
   prints: 'prints.requests:read|prints.approve|prints.order', settings: SETTINGS_TABS.map(x => x[2]).join('|') };
@@ -157,14 +157,14 @@ const NEED = {
   roll: 'timetable.roll', 'roll-all': 'timetable.roll', 'roll-add': 'timetable.roll', 'roll-pick': 'timetable.roll', checkin: 'timetable.kiosk', 'class-new': 'timetable.classes', 'class-edit': 'timetable.classes',
   'wl-add': 'timetable.waitlist', 'wl-offer': 'timetable.waitlist', 'wl-enrol': 'timetable.waitlist', 'wl-del': 'timetable.waitlist',
   'pass-new': 'passes.list', 'bk-again': 'passes.list', 'bk-fam': 'passes.list', 'bk-kid': 'passes.list', 'bk-prog': 'passes.list', 'bk-day': 'passes.list', 'bk-time': 'passes.list', 'bk-same': 'passes.list', 'bk-move': 'passes.list', 'ghl-pass': 'passes.list', 'web-book': 'passes.list+passes.web', join: 'passes.outcome|families.membership+families.classes+families.children+families.list', 'pass-no': 'passes.outcome', 'web-wait': 'passes.web', 'web-no': 'passes.web', 'ref-given': 'passes.referrals',
-  'jf-new': 'passes.joining', 'jf-void': 'passes.joining', 'jf-done': 'passes.joining', 'jf-text': 'passes.joining+inbox.send', 'jf-copy': 'passes.joining:read', 'jf-view': 'passes.joining:read',
+  'jf-new': 'passes.joining', 'jf-void': 'passes.joining|recommend.plans', 'jf-done': 'passes.joining|recommend.plans', 'jf-text': 'passes.joining+inbox.send|recommend.plans+inbox.send', 'jf-copy': 'passes.joining:read|recommend.plans:read', 'jf-view': 'passes.joining:read',
   'hold-new': 'memberships.holds', 'hf-new@k=hold': 'memberships.holds', 'hf-new@k=cx': 'memberships.cancels', 'hf-save': 'memberships.holds|memberships.cancels', 'hf-tohold': 'memberships.holds', 'hold-endnow': 'memberships.holds',
   'hl-open': 'memberships.holds', 'hl-open@m=dates': 'memberships.holds_approve', 'hl-approve': 'memberships.holds_approve', 'hl-decline': 'memberships.holds_approve', 'hl-resend': 'memberships.holds', 'hl-paper': 'memberships.holds', 'hl-efc': 'memberships.holds', 'hl-cert': 'memberships.holds',
   'hl-resume': 'memberships.holds', 'hl-cancelling': 'memberships.holds', 'hl-edit': 'memberships.holds', 'hl-extend': 'memberships.holds', 'rec-open@k=hold': 'memberships.holds', 'rec-open@k=cancel': 'memberships.cancels',
   'cancel-new': 'memberships.cancels', 'cancel-save': 'memberships.cancels', 'cancel-reason': 'memberships.cancels', 'cancel-saved': 'memberships.cancels', 'cancel-anyway': 'memberships.cancels', 'cx-a': 'memberships.cancels', 'cx-a@a=lastpay': 'memberships.cancels+memberships.lastpay', 'cx-early': 'memberships.cancels_approve',
   'change-new': 'memberships.changes', 'change-apply': 'memberships.changes',
   'paper-signed@k=hold': 'memberships.holds', 'paper-signed@k=cancel': 'memberships.cancels', 'paper-signed@k=change': 'memberships.changes', 'withdraw@k=hold': 'memberships.holds', 'withdraw@k=cancel': 'memberships.cancels', 'withdraw@k=change': 'memberships.changes',
-  're-make': 'reenrol.links', 're-one': 'reenrol.links', 're-set': 'reenrol.links', skill: 'progress.stars', 'skill-del': 'progress.skills|progress.levels', 'lv-order': 'progress.levels', 'lv-move': 'progress.levels', 'lv-add': 'progress.levels', 'lv-edit': 'progress.levels', 'lv-pub': 'progress.levels', 'lv-paste': 'progress.levels', 'lk-edit': 'progress.levels',
+  'rm-new': 'recommend.plans', 'pick-family@then=rm-new': 'recommend.plans', skill: 'progress.stars', 'skill-del': 'progress.skills|progress.levels', 'lv-order': 'progress.levels', 'lv-move': 'progress.levels', 'lv-add': 'progress.levels', 'lv-edit': 'progress.levels', 'lv-pub': 'progress.levels', 'lv-paste': 'progress.levels', 'lk-edit': 'progress.levels',
   'mv-new': 'progress.ready', 'mv-set': 'progress.moves_approve', 'mv-set@v=given': 'progress.ready', 'mv-all': 'progress.moves_approve', 'mv-del': 'progress.ready',
   'ln-edit': 'learn.lessons', 'ln-sec': 'learn.lessons', 'ln-show': 'learn.lessons', 'ln-move': 'learn.lessons', 'ln-todo': 'learn.lessons', 'ln-del': 'learn.lessons+learn.delete',
   'ev-new': 'events.list', 'ev-edit': 'events.list', 'ev-status': 'events.list', 'ev-group-new': 'events.list', 'ev-group-edit': 'events.list', 'ev-group-del': 'events.list', 'ev-move': 'events.list', 'ev-del': 'events.delete',
@@ -186,7 +186,7 @@ const FORM_NEED = {
   obs: 'families.observations',
   task: 'today.tasks', checks: 'settings.checklists', script: 'settings.scripts', 'text-family': 'inbox.send', 'email-family': 'inbox.send', 'in-note': 'inbox.chats', 'care-log@k=missing': 'care.missing', 'care-log@k=new': 'care.fresh', 'care-log@k=overdue': 'care.overdue',
   family: 'families.list', student: 'families.children', note: 'families.notes', enrol: 'families.classes', class: 'timetable.classes', 'wl-add': 'timetable.waitlist', pass: 'passes.list', trial: 'passes.list', 'pass-no': 'passes.outcome', join: NEED.join,
-  hold: 'memberships.holds', cancel: 'memberships.cancels', change: 'memberships.changes', 'rec@k=hold': 'memberships.holds', 'rec@k=cancel': 'memberships.cancels', skill: 'progress.skills', level: 'progress.levels', levelskill: 'progress.levels', lvpaste: 'progress.levels', move: 'progress.ready', lesson: 'learn.lessons', lsection: 'learn.lessons', joinform: 'passes.joining',
+  hold: 'memberships.holds', cancel: 'memberships.cancels', change: 'memberships.changes', 'rec@k=hold': 'memberships.holds', 'rec@k=cancel': 'memberships.cancels', skill: 'progress.skills', level: 'progress.levels', levelskill: 'progress.levels', lvpaste: 'progress.levels', move: 'progress.ready', lesson: 'learn.lessons', lsection: 'learn.lessons', recplan: 'recommend.plans', joinform: 'passes.joining',
   ev: 'events.list', 'ev-group': 'events.list', 'ws-guest': 'events.students', rc: 'events.cards|events.cards_approve', 'evp-edit': 'events.build', auto: 'automations.wording', wf: 'workflows.list', 'wf-step': 'workflows.list', 'ai-wf': 'claude.use+workflows.list',
   'opt-add': 'mail.optouts', 'sup-add': 'mail.optouts', inc: 'incidents.reports', shift: 'roster.shifts', te: 'roster.hours', party: 'parties.list', product: 'shop.products', stock: 'shop.stock', 'pr-new': 'prints.requests', 'pr-ordered': 'prints.order',
   studio: 'settings.studio', staff: 'settings.staff', staffedit: 'settings.staff', plan: 'settings.plans', 'ghl-loc': 'settings.ghl', 'ghl-cals': 'settings.ghl', 'cl-new': 'settings.closures'
@@ -446,7 +446,6 @@ async function sweep() {
         if (day >= 28 && day <= 31) await once('new_week4', f, vars(f, ks), 'new_week4:' + f.id);
       }
       for (const s of S.students.filter(s => s.dob && ['active', 'hold', 'trial'].includes(s.status) && s.dob.slice(5) === t.slice(5))) await once('birthday', fam(s.family_id), vars(fam(s.family_id), [s]), 'birthday:' + s.id + ':' + t.slice(0, 4));
-      for (const r of (S.reenrol || []).filter(r => r.status === 'sent' && (r.created_at || '').slice(0, 10) <= addDays(t, -5) && (r.created_at || '').slice(0, 10) >= addDays(t, -30))) { const f = fam(r.family_id); if (f.id) await once('reenrol_chase', f, vars(f, kids(f.id).filter(s => ['active', 'hold'].includes(s.status)), { link: pageUrl('enrol', r.token), round: r.round }), 'reenrol_chase:' + r.id); }
     } catch (e) { console.error('care texts', e); }
     try { await customSweep(t); } catch (e) { console.error('workflows', e); }
     await load(dirty ? undefined : ['outbox']);
@@ -456,7 +455,7 @@ async function sweep() {
 
 // ---------- shell & router ----------
 const NAV = [['today', 'My Day', 'Today'], ['approvals', 'Approvals', 'Approvals'], ['inbox', 'Inbox', 'Inbox'], ['care', 'Keep in touch', 'Keep in touch'],
-  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['trial', 'Book a trial', 'Trial'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['reenrol', 'Re-enrolment', 'Re-enrol'], ['progress', 'Progress', 'Progress'], ['learn', 'Instructor hub', 'Lessons'], ['events', 'Shows & exams', 'Shows'],
+  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['trial', 'Book a trial', 'Trial'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['recommend', 'Recommendations', 'Recommend'], ['progress', 'Progress', 'Progress'], ['learn', 'Instructor hub', 'Lessons'], ['events', 'Shows & exams', 'Shows'],
   ['hd', 'Sending'], ['automations', 'Texts & emails', 'Texts & emails'], ['workflows', 'Workflows', 'Workflows'], ['mail', 'Family emails', 'Emails'], ['messages', 'Automatic messages', 'Auto texts'],
   ['hd', 'Studio'], ['dashboard', 'Dashboard', 'Dashboard'], ['incidents', 'Incidents', 'Incidents'], ['roster', 'Roster & hours', 'Roster'], ['parties', 'Birthday parties', 'Parties'], ['shop', 'Shop & stock', 'Shop'], ['prints', 'Print requests', 'Prints'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV']];
 const MOBILE_NAV = ['today', 'timetable', 'families', 'inbox'];
@@ -464,7 +463,8 @@ function route() { const h = location.hash.replace(/^#\/?/, '').split('/'); retu
 function counts() {
   const t = today();
   return {
-    passes: S.trials.filter(x => ['booked', 'attended', 'no_show'].includes(x.status) && x.pass_end < t).length + webNew().length + joinsOpen().filter(j => j.status === 'signed').length,
+    passes: S.trials.filter(x => ['booked', 'attended', 'no_show'].includes(x.status) && x.pass_end < t).length + webNew().length + joinsOpen().filter(j => j.status === 'signed' && !j.why).length,
+    recommend: joinsOpen().filter(j => j.status === 'signed' && j.why).length,
     memberships: S.holds.filter(h => { const g = holdStage(h); return g && g !== 'onhold'; }).length + S.cancellations.filter(c => cxStage(c)).length + S.changes.filter(c => c.status === 'signed').length,
     messages: S.outbox.filter(o => o.status === 'queued').length,
     inbox: (typeof IN !== 'undefined' && IN.counts.unread) || 0,
@@ -768,7 +768,7 @@ function passItem(x, compact) {
   const open = ['booked', 'attended', 'no_show'].includes(x.status);
   return `<div class="item stack-m"><span class="av">${esc(s.first ? initials(s) : '?')}</span><div class="grow"><div class="t">${compact ? esc(sname(s)) : `<a href="#/family/${f.id}" style="color:inherit">${esc(sname(s))}</a>`} ${st(x.status)}</div>
     <div class="s">${compact ? '' : esc(fname(f)) + (f.mobile ? ` · <a href="tel:${esc(f.mobile)}">${esc(f.mobile)}</a>` : '') + ' · '}${oneClass(x) ? 'Free trial ' + fmtD(x.pass_start) : `${fmtD(x.pass_start)} to ${fmtD(x.pass_end)}`} · ${visits.length} visit${visits.length === 1 ? '' : 's'}${c ? (oneClass(x) ? ' · ' : ' · first: ') + esc(c.name) + ' ' + fmtT(c.start_time) : ''}${x.outcome_note ? ' · ' + esc(x.outcome_note) : ''}</div></div>
-    ${open ? `<div class="acts">${!compact && x.pass_end < today() ? `<button class="btn sm" data-act="script" data-k="pass" data-f="${f.id}" title="What to say on the call">${icon('phone')} Script</button>` : ''}${!compact && f.mobile && ghlOn() ? `<button class="btn sm" data-act="text-family" data-id="${f.id}">${icon('text')} Text</button>` : ''}${!visits.length && x.status !== 'attended' ? `<button class="btn sm" data-act="bk-move" data-id="${x.id}">Rebook</button>` : ''}${!compact && may('passes.joining') ? joinBtn(f.id) : ''}<button class="btn sm pri" data-act="join" data-s="${x.student_id}" data-t="${x.id}">Joined</button><button class="btn sm" data-act="pass-no" data-id="${x.id}">Not joining</button></div>` : ''}</div>`;
+    ${open ? `<div class="acts">${!compact && x.pass_end < today() ? `<button class="btn sm" data-act="script" data-k="pass" data-f="${f.id}" title="What to say on the call">${icon('phone')} Script</button>` : ''}${!compact && f.mobile && ghlOn() ? `<button class="btn sm" data-act="text-family" data-id="${f.id}">${icon('text')} Text</button>` : ''}${!visits.length && x.status !== 'attended' ? `<button class="btn sm" data-act="bk-move" data-id="${x.id}">Rebook</button>` : ''}${!compact && may('passes.joining|recommend.plans') ? joinBtn(f.id) : ''}<button class="btn sm pri" data-act="join" data-s="${x.student_id}" data-t="${x.id}">Joined</button><button class="btn sm" data-act="pass-no" data-id="${x.id}">Not joining</button></div>` : ''}</div>`;
 }
 SCREENS.passes = () => {
   const t = today(), seen = passTabsFor(), tab = seen.includes(UI.passTab) ? UI.passTab : seen[0];
@@ -948,7 +948,7 @@ SCREENS.settings = () => {
   if (tab === 'studio') {
     const s = S.studio;
     if (may('settings.studio:read')) body = `<form class="card form" data-form="studio">${field('Studio name', inp('name', s.name))}${field('Phone', inp('phone', s.phone))}${field('Email', inp('email', s.email, 'email'))}${field('Address', inp('address', s.address), 'full')}${field('Check-in kiosk staff PIN (stops children leaving the kiosk)', inp('kiosk_pin', s.kiosk_pin, 'text', 'inputmode="numeric" maxlength="8" autocomplete="off" placeholder="e.g. 2468"'))}
-      ${field('Referral reward (shown to parents)', inp('referral_reward', s.referral_reward, 'text', 'placeholder="e.g. a free week of classes"'))}${field('Re-enrolment year', inp('reenrol_round', s.reenrol_round || reRound(), 'text', 'maxlength="12"'))}
+      ${field('Referral reward (shown to parents)', inp('referral_reward', s.referral_reward, 'text', 'placeholder="e.g. a free week of classes"'))}
       ${field('Foyer TV message', inp('tv_message', s.tv_message, 'text', 'placeholder="e.g. Concert tickets on sale now!"'), 'full')}
       ${field('Notice to cancel (days)', inp('notice_days', s.notice_days || 30, 'number', 'min="0" max="120"'))}${field('Medical holds inside the terms: up to (weeks)', inp('hold_max_weeks', s.hold_max_weeks || 6, 'number', 'min="1" max="26"'))}
       ${field('Signing page address (leave blank to use this site)', inp('sign_base', s.sign_base, 'url', 'placeholder="https://hub.ascendance-online.com/sign/"'), 'full')}
@@ -1984,7 +1984,7 @@ const QS = { q: '', i: 0, items: [] };
 function qsItems(q) {
   q = q.toLowerCase().trim(); const out = [], dig = q.replace(/\D/g, '');
   const go = (grp, ic, t, s, href, act) => out.push({ grp, ic, t, s, href, act });
-  const actions = [['Book a trial', 'trial', null, 'pass-new'], ['Add a family', 'families', null, 'family-new'], ['New hold', 'memberships', null, 'pick-family:hold-new'], ['New cancellation', 'memberships', null, 'pick-family:cancel-save'], ['New plan change', 'memberships', null, 'pick-family:change-new'], ['Add a to-do', 'today', null, 'task-new'], ['Report an incident', 'incidents', null, 'inc-new'], ['Re-enrolment', 'reenrol', '#/reenrol'], ['New show or exam', 'events', '#/events', 'ev-new'], ['New family email', 'mail', '#/mail', 'mail-new'], ['Open check-in kiosk', 'kiosk', '#/kiosk']];
+  const actions = [['Book a trial', 'trial', null, 'pass-new'], ['Add a family', 'families', null, 'family-new'], ['New hold', 'memberships', null, 'pick-family:hold-new'], ['New cancellation', 'memberships', null, 'pick-family:cancel-save'], ['New plan change', 'memberships', null, 'pick-family:change-new'], ['Add a to-do', 'today', null, 'task-new'], ['Report an incident', 'incidents', null, 'inc-new'], ['Recommend a membership', 'recommend', null, 'pick-family:rm-new'], ['New show or exam', 'events', '#/events', 'ev-new'], ['New family email', 'mail', '#/mail', 'mail-new'], ['Open check-in kiosk', 'kiosk', '#/kiosk']];
   if (!q) {
     actions.slice(0, 6).forEach(([t, ic, h, a]) => go('Quick actions', ic, t, '', h, a));
     NAV.filter(x => x[0] !== 'hd' && canOpen(x[0])).forEach(([k, t]) => go('Go to', k, t, '', '#/' + k));
@@ -2338,8 +2338,7 @@ async function start() {
   } catch (e) { console.error(e); authScreen(!navigator.onLine || /failed to fetch|network/i.test(e.message) ? 'You\'re offline. The hub needs the internet to load classes and families. <button class="btn sm" onclick="location.reload()">Try again</button>' : 'Could not load: ' + esc(e.message)); }
   finally { if (!S.me || !S.me.id) starting = false; }
 }
-// ---------- parent links: website bookings, waitlists, referrals, parent app, re-enrolment ----------
-function reRound() { const d = new Date(); return String(d.getMonth() >= 8 ? d.getFullYear() + 1 : d.getFullYear()); }
+// ---------- parent links: website bookings, waitlists, referrals, parent app ----------
 function pageUrl(path, tok) { return new URL(path + '/', location.href.split('#')[0].split('?')[0]).href + '?t=' + tok + (DB.demo ? '&demo=1' : ''); }
 function newTok() { const a = new Uint8Array(32); crypto.getRandomValues(a); return [...a].map(b => b.toString(16).padStart(2, '0')).join(''); }
 // a booking link that says which ad it was on: ?utm_source=facebook&utm_campaign=summer-acro-video
@@ -2359,7 +2358,7 @@ const passTabsFor = () => [...(may('passes.list:read') ? ['running', 'follow', '
 function passTabs(tab, sets) {
   const seen = passTabsFor();
   return `<div class="tabs">${[['running', 'Running'], ['follow', 'Follow up'], ['joined', 'Joined'], ['no', 'Not joining']].filter(x => seen.includes(x[0])).map(([k, l]) => `<button data-act="pass-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l} (${sets[k].length})</button>`).join('')}
-    ${seen.includes('forms') ? `<button data-act="pass-tab" data-v="forms" class="${tab === 'forms' ? 'on' : ''}">Joining forms${joinsOpen().length ? ` (${joinsOpen().length})` : ''}</button>` : ''}${seen.includes('web') ? `<button data-act="pass-tab" data-v="web" class="${tab === 'web' ? 'on' : ''}">From the website${webNew().length ? ` (${webNew().length})` : ''}</button>` : ''}${seen.includes('refer') ? `<button data-act="pass-tab" data-v="refer" class="${tab === 'refer' ? 'on' : ''}">Referrals${rewardsDue().length ? ` (${rewardsDue().length})` : ''}</button>` : ''}</div>`;
+    ${seen.includes('forms') ? `<button data-act="pass-tab" data-v="forms" class="${tab === 'forms' ? 'on' : ''}">Joining forms${joinsOpen().filter(j => !j.why).length ? ` (${joinsOpen().filter(j => !j.why).length})` : ''}</button>` : ''}${seen.includes('web') ? `<button data-act="pass-tab" data-v="web" class="${tab === 'web' ? 'on' : ''}">From the website${webNew().length ? ` (${webNew().length})` : ''}</button>` : ''}${seen.includes('refer') ? `<button data-act="pass-tab" data-v="refer" class="${tab === 'refer' ? 'on' : ''}">Referrals${rewardsDue().length ? ` (${rewardsDue().length})` : ''}</button>` : ''}</div>`;
 }
 const webPay = r => r.pay_status === 'paid' ? chip(`Paid ${money(r.amount)} by card`, 'ok') : r.pay_status === 'pending' ? chip(`${money(r.amount)} not paid yet`, 'warn') : r.pay_status === 'studio' ? chip(`${money(r.amount)} to pay at the studio`) : '';
 function webItem(r) {
@@ -2381,14 +2380,13 @@ function passesExtra(tab, sets) {
     ${rs.length ? `<div class="list">${rs.map(r => `<div class="item stack-m"><div class="grow"><div class="t"><a href="#/family/${r.referrer_family_id}" style="color:inherit">${esc(fname(fam(r.referrer_family_id)))}</a> brought <a href="#/family/${r.new_family_id}" style="color:inherit">${esc(fname(fam(r.new_family_id)))}</a></div><div class="s">${r.status === 'pending' ? 'On a class pass, not joined yet' : r.status === 'earned' ? 'Joined. Reward to give: ' + esc(r.reward || S.studio.referral_reward || '') : 'Reward given'} · ${fmtD(r.created_at.slice(0, 10))}</div></div>${r.status === 'earned' ? `<button class="btn sm pri" data-act="ref-given" data-id="${r.id}">Mark given</button>` : chip(r.status === 'pending' ? 'Waiting' : 'Given', r.status === 'given' ? 'ok' : '')}</div>`).join('')}</div>` : emptyCard('gift', 'No referrals yet', 'They appear when someone books through a family\'s link.')}</div>`;
 }
 function famParent(f) {
-  const t = f.portal_token, round = S.studio.reenrol_round || reRound(), re = (S.reenrol || []).find(r => r.family_id === f.id && r.round === round);
+  const t = f.portal_token;
   const by = f.referred_by && S._families[f.referred_by], brought = (S.referrals || []).filter(r => r.referrer_family_id === f.id), wl = (S.waitlist || []).filter(w => w.family_id === f.id && ['waiting', 'offered', 'accepted'].includes(w.status));
   if (!may('families.app:read')) return '';
   return `<section class="card"><h2>Parent app</h2><p class="muted small" style="margin-top:0">Their own page: classes, make-up booking, medical and photo details, shows and fees, and their friend code.</p>
     ${t ? `<div class="row"><button class="btn sm pri" data-act="portal-copy" data-id="${f.id}">${icon('link')} Copy link</button>${ghlOn() && may('inbox.send') && f.mobile ? `<button class="btn sm" data-act="portal-text" data-id="${f.id}">${icon('text')} Text it</button>` : ''}<a class="btn sm" target="_blank" rel="noopener" href="${esc(pageUrl('me', t))}">Open</a><button class="btn sm" data-act="portal-new" data-id="${f.id}" title="Stops the old link working">New link</button></div>` : '<p class="small">No link yet.</p>'}
     <div class="list" style="margin-top:8px">
       <div class="item"><div class="grow small">Friend code <b>${esc(f.referral_code || '')}</b>${by ? ` · referred by <a href="#/family/${by.id}">${esc(fname(by))}</a>` : ''}${brought.length ? ` · brought ${brought.length} famil${brought.length === 1 ? 'y' : 'ies'}${brought.some(r => r.status === 'earned') ? ' ' + chip('Reward to give', 'warn') : ''}` : ''}</div></div>
-      ${re ? `<div class="item"><div class="grow small">${esc(round)} re-enrolment: ${chip({ sent: 'No answer yet', confirmed: 'Coming back', changes: 'Wants changes', leaving: 'Not returning' }[re.status], { confirmed: 'ok', changes: 'warn', leaving: 'err' }[re.status] || '')}${re.note ? ' "' + esc(re.note) + '"' : ''}</div><button class="btn sm" data-act="re-copy" data-id="${re.id}">Copy link</button></div>` : ''}
       ${wl.map(w => `<div class="item"><div class="grow small">Waitlist: ${esc(wlName(w))} for <a href="#/class/${w.class_id}">${esc(classLabel(cls(w.class_id)))}</a> ${chip(w.status === 'offered' ? 'Offered' : w.status === 'accepted' ? 'Accepted' : 'Waiting', w.status === 'accepted' ? 'ok' : '')}</div></div>`).join('')}
     </div></section>`;
 }
@@ -2405,44 +2403,7 @@ function wlSummary() {
   const ids = Object.keys(by).filter(id => cls(id)); if (!ids.length) return '';
   return `<div class="card" style="margin-bottom:12px;padding:10px 14px"><span class="b">Waitlists:</span> ${ids.map(id => { const c = cls(id); return `<a href="#/class/${id}" style="margin-right:10px;white-space:nowrap">${esc(c.name)} ${DAYS[c.day].slice(0, 3)} ${fmtT(c.start_time)} (${by[id]})${regularCount(id) < c.capacity ? ' ' + chip('spot free', 'ok') : ''}</a>`; }).join('')}</div>`;
 }
-SCREENS.reenrol = () => {
-  const round = S.studio.reenrol_round || reRound(), tab = UI.reTab || 'sent';
-  const rows = (S.reenrol || []).filter(r => r.round === round && S._families[r.family_id]);
-  const have = new Set(rows.map(r => r.family_id));
-  const eligible = S.families.filter(f => kids(f.id).some(s => ['active', 'hold'].includes(s.status)));
-  const notSent = eligible.filter(f => !have.has(f.id));
-  const by = k => rows.filter(r => r.status === k), sets = { sent: by('sent'), confirmed: by('confirmed'), changes: by('changes'), leaving: by('leaving') };
-  const answered = rows.length - sets.sent.length;
-  const list = tab === 'notsent' ? notSent.map(f => ({ f })) : sets[tab].map(r => ({ r, f: fam(r.family_id) })).sort((a, b) => (b.r.responded_at || '').localeCompare(a.r.responded_at || '') || fname(a.f).localeCompare(fname(b.f)));
-  const kpi = (n, l) => `<div class="kpi"><b>${n}</b><span>${l}</span></div>`;
-  return head(`${esc(round)} re-enrolment`, 'Each family gets a link to lock in their spots, ask for changes or tell you they are not coming back.', notSent.length ? `<button class="btn pri" data-act="re-make">Create links for ${notSent.length} famil${notSent.length === 1 ? 'y' : 'ies'}</button>` : '') +
-    `<div class="kpis">${kpi(rows.length ? Math.round(100 * answered / rows.length) + '%' : '0%', `answered (${answered} of ${rows.length})`)}${kpi(sets.confirmed.length, 'coming back')}${kpi(sets.changes.length, 'want changes')}${kpi(sets.leaving.length, 'not returning')}</div>
-    <div class="tabs">${[['sent', 'No answer yet'], ['confirmed', 'Coming back'], ['changes', 'Want changes'], ['leaving', 'Not returning'], ['notsent', 'No link yet']].map(([k, l]) => `<button data-act="re-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${l} (${k === 'notsent' ? notSent.length : sets[k].length})</button>`).join('')}</div>
-    <div class="card">${list.length ? `<div class="list">${list.map(({ r, f }) => { const ks = kids(f.id).filter(s => ['active', 'hold', 'cancelling'].includes(s.status)); return `<div class="item stack-m"><div class="grow"><div class="t"><a href="#/family/${f.id}" style="color:inherit">${esc(fname(f))}</a> <span class="muted small" style="font-weight:400">${esc(listNames(ks.map(s => s.first)))}</span></div>
-      <div class="s">${ks.map(s => activeEnrol(s.id).length + ' class' + (activeEnrol(s.id).length === 1 ? '' : 'es') + ' for ' + esc(s.first)).join(' · ')}${r && r.responded_at ? ' · answered ' + fmtTS(r.responded_at) : ''}${r && r.note ? ` · <b>"${esc(r.note)}"</b>` : ''}</div></div>
-      <div class="acts">${r ? `<button class="btn sm" data-act="re-copy" data-id="${r.id}">Copy link</button>${ghlOn() && f.mobile && r.status === 'sent' ? `<button class="btn sm" data-act="re-text" data-id="${r.id}">${icon('text')} Text</button>` : ''}${r.status === 'sent' ? `<button class="btn sm" data-act="re-set" data-id="${r.id}" data-v="confirmed" title="They told you in person">Coming back</button>` : ''}` : `<button class="btn sm pri" data-act="re-one" data-f="${f.id}">Create link</button>`}</div></div>`; }).join('')}</div>`
-      : emptyCard('reenrol', tab === 'notsent' ? 'Every current family has a link' : 'Nobody here yet', tab === 'sent' && !rows.length ? 'Create the links, then switch the Re-enrolment text to Send in Automations, or copy the links yourself.' : '')}</div>`;
-};
-async function reMake(fs) {
-  const round = S.studio.reenrol_round || reRound(); let n = 0;
-  for (const f of fs) {
-    const r = await DB.insert('reenrol', { family_id: f.id, round });
-    await queue('reenrol_invite', f, vars(f, kids(f.id).filter(s => ['active', 'hold'].includes(s.status)), { link: pageUrl('enrol', r.token), round }), 'reenrol_invite:' + r.id); n++;
-  }
-  return n;
-}
 Object.assign(ACT, {
-  're-tab': d => { UI.reTab = d.v; draw(); },
-  're-make': () => guard(async () => {
-    const round = S.studio.reenrol_round || reRound(), have = new Set((S.reenrol || []).filter(r => r.round === round).map(r => r.family_id));
-    const fs = S.families.filter(f => !have.has(f.id) && kids(f.id).some(s => ['active', 'hold'].includes(s.status)));
-    if (!confirm(`Create ${round} re-enrolment links for ${fs.length} families? ${S._auto.reenrol_invite && S._auto.reenrol_invite.mode === 'send' ? 'The texts will be sent.' : 'The texts are prepared in Messages (Record only) until you switch the flow to Send.'}`)) return;
-    const n = await reMake(fs); await refresh(); toast(`Created ${n} links`);
-  }),
-  're-one': d => guard(async () => { await reMake([fam(d.f)]); await refresh(); }, 'Link created'),
-  're-copy': d => { const r = S.reenrol.find(x => x.id === d.id); copyText(pageUrl('enrol', r.token)); },
-  're-text': d => { const r = S.reenrol.find(x => x.id === d.id), f = fam(r.family_id), a = S._auto.reenrol_invite; ACT['text-family']({ id: f.id, text: render(a ? a.body : '{link}', vars(f, kids(f.id).filter(s => ['active', 'hold'].includes(s.status)), { link: pageUrl('enrol', r.token), round: r.round })) }); },
-  're-set': d => guard(async () => { await DB.update('reenrol', d.id, { status: d.v, responded_at: new Date().toISOString(), note: 'Marked by ' + S.me.name.split(' ')[0] }); await refresh(['reenrol']); }, 'Saved'),
   'book-link': () => { const at = p => new URL(p, location.href.split('#')[0].split('?')[0]).href + (DB.demo ? '?demo=1' : ''), u = at('trial/'), u2 = at('book/'); const link = (t, d, u) => `<h3 style="margin:16px 0 4px">${t}</h3><p class="muted small" style="margin:0 0 8px">${d}</p><input readonly value="${esc(u)}" onclick="this.select()" aria-label="${t} link"><div class="row" style="margin-top:8px"><button class="btn pri" data-act="copy-url" data-u="${esc(u)}">Copy link</button><a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Open</a></div>`;
     modal('Website booking pages', `<p style="margin-top:0">Put these on the website and in Instagram. Bookings arrive under Class passes, From the website, for you to confirm.</p>${link('Free trial', 'One class, free. Parents pick the class, day and time.', u)}${link('7-day class pass', 'Every class for their age for a week.', u2)}<p class="muted small">Add <code>?style=ballet</code> to the free trial link to pre-pick a class. Families' friend links add <code>?ref=CODE</code>.</p>
     <h3 style="margin:20px 0 4px">Link for an ad or post</h3><p class="muted small" style="margin:0 0 10px">Use a different link for each ad. The Dashboard then shows how many bookings each one brought.</p>
@@ -2554,7 +2515,6 @@ const SCRIPT_DEF = [
   { k: 'pass', t: 'Class pass follow-up: did they join?', b: 'Hi {parent}, it\'s {staff} from Ascendance. How did {students} go with the class pass this week?\n\nIf they loved it: Amazing! The easiest way to keep going is a weekly membership: one class a week, or unlimited. Which classes did they enjoy most? I can lock in their spot now.\n\nIf unsure: What would help you decide? Would one more class help? (Offer a time.)\n\nIf cost: Our 1 class a week plan is the most popular way to start.\n\nIf no: No problem at all. Can I ask what didn\'t quite fit? (Log the reason.)' },
   { k: 'overdue', t: 'Overdue payment', b: 'Hi {parent}, it\'s {staff} from Ascendance. Just a quick one: the last payment for {students} didn\'t go through. It happens all the time, usually a card has expired.\n\nCould you update the card in the EFC app, or I can take it over the phone now?\n\nIf money is tight: That\'s OK, thanks for telling me. Would a hold or a smaller plan help for a while?\n\nClose: Thanks {parent}, all sorted.' },
   { k: 'enquiry', t: 'New enquiry on the phone', b: 'Thanks for calling Ascendance Academy, this is {staff}.\n\nAsk: Who is the class for, and what school year are they in? Have they done dance, acro or circus before?\n\nTell them: The best way to start is our 7-day Unlimited Class Pass. They can try every class for their age for a whole week and find what they love.\n\nBook it: What day would suit for their first class? Can I grab your name, mobile and email?\n\nClose: Wear comfy clothes, hair tied up, bring a water bottle. We\'ll text you the details. See you then!' },
-  { k: 'reenrol', t: 'Re-enrolment call', b: 'Hi {parent}, it\'s {staff} from Ascendance. We\'re locking in spots for next year and wanted to make sure {students} keeps theirs.\n\nAre you happy to stay on the same classes and times? (If yes: Wonderful, I\'ll lock that in.)\n\nIf changes: What would suit better? (Note the days and times.)\n\nIf not returning: Thank you for telling us. Can I ask why? (Listen, then thank them.)' }
 ];
 const scripts = () => { const own = setting('scripts') || []; return SCRIPT_DEF.map(d => Object.assign({}, d, own.find(x => x.k === d.k) || {})); };
 function scriptsSettings() {
@@ -4464,37 +4424,56 @@ const joinOld = j => j.status === 'open' && Date.now() - Date.parse(j.created_at
 const joinsOpen = () => (S.joins || []).filter(j => (j.status === 'open' && !joinOld(j)) || (j.status === 'signed' && !j.done_at)).sort((a, b) => (a.status === 'signed' ? 0 : 1) - (b.status === 'signed' ? 0 : 1) || b.created_at.localeCompare(a.created_at));
 const joinOpenFor = fid => joinsOpen().find(j => j.family_id === fid);
 const joinPlan = s => { const j = (S.joins || []).filter(x => x.family_id === s.family_id && x.status === 'signed').sort((a, b) => b.signed_at.localeCompare(a.signed_at))[0], k = j && j.kids.find(x => x.student_id === s.id); return k && k.plan_id; };
-const joinBtn = fid => joinOpenFor(fid) ? `<a class="btn sm" href="#/family/${fid}">Joining form</a>` : `<button class="btn sm" data-act="jf-new" data-f="${fid}">Joining form</button>`;
+const joinBtn = fid => joinOpenFor(fid) ? `<a class="btn sm" href="#/family/${fid}">${joinOpenFor(fid).why ? 'Recommendation' : 'Joining form'}</a>` : `<button class="btn sm" data-act="rm-new" data-f="${fid}">Recommend</button><button class="btn sm" data-act="jf-new" data-f="${fid}">Joining form</button>`;
 const joinSt = j => j.status === 'signed' ? (j.done_at ? ['Finished', 'ok'] : ['Signed', 'ok']) : j.status === 'void' ? ['Withdrawn', ''] : joinOld(j) ? ['Expired', ''] : j.step ? [`Started: step ${j.step + 1} of 4`, 'warn'] : j.opened_at ? ['Opened', 'brand'] : ['Not opened yet', ''];
 function joinItem(j, named) {
-  const f = fam(j.family_id), edit = may('passes.joining'), x = joinSt(j), live = j.status === 'open' && !joinOld(j);
-  return `<div class="item stack-m"><div class="grow"><div class="t">${named ? `<a href="#/family/${j.family_id}" style="color:inherit">${esc(fname(f))}</a> ` : ''}${chip(x[0], x[1])} <span class="muted small" style="font-weight:400">${esc(j.ref)}</span></div><div class="s">${j.kids.map(k => `${esc(k.name)}: ${esc(k.plan)}`).join(' · ')} · ${money(j.weekly)} a week${j.signed_at ? ` · signed by ${esc(j.signed_name)} ${fmtTS(j.signed_at)}` : ` · made ${fmtD(j.created_at.slice(0, 10))}`}</div>
+  const f = fam(j.family_id), edit = may(j.why ? 'passes.joining|recommend.plans' : 'passes.joining'), x = joinSt(j), live = j.status === 'open' && !joinOld(j);
+  return `<div class="item stack-m"><div class="grow"><div class="t">${named ? `<a href="#/family/${j.family_id}" style="color:inherit">${esc(fname(f))}</a> ` : ''}${j.why && !named ? 'Recommendation ' : ''}${chip(x[0], x[1])} <span class="muted small" style="font-weight:400">${esc(j.ref)}</span></div><div class="s">${j.kids.map(k => `${esc(k.name)}: ${esc(k.plan)}${(k.classes || []).length ? ` (${esc(k.classes.join('; '))})` : ''}`).join(' · ')} · ${money(j.weekly)} a week${j.signed_at ? ` · signed by ${esc(j.signed_name)} ${fmtTS(j.signed_at)}` : ` · made ${fmtD(j.created_at.slice(0, 10))}`}</div>${j.why ? `<div class="s">"${esc(j.why)}"</div>` : ''}
     ${j.status === 'signed' && !j.done_at ? '<div class="s">Next: set up their payments in EFC, start each membership here, then tap All set up.</div>' : ''}</div>
     <div class="acts">${live ? `${edit && ghlOn() && may('inbox.send') && f.mobile ? `<button class="btn sm" data-act="jf-text" data-id="${j.id}">${icon('text')} Text it</button>` : ''}<button class="btn sm" data-act="jf-copy" data-id="${j.id}">${icon('link')} Copy link</button><a class="btn sm" target="_blank" rel="noopener" href="${esc(pageUrl('join', j.token))}&preview=1">Look at it</a>${edit ? `<button class="btn sm danger" data-act="jf-void" data-id="${j.id}">Withdraw</button>` : ''}` : ''}
     ${j.status === 'signed' ? `<button class="btn sm" data-act="jf-view" data-id="${j.id}">Signed copy</button>${edit && !j.done_at ? j.kids.filter(k => S._students[k.student_id] && !membership(k.student_id)).map(k => `<button class="btn sm pri" data-act="join" data-s="${k.student_id}">Start ${esc(S._students[k.student_id].first)}'s membership</button>`).join('') + `<button class="btn sm" data-act="jf-done" data-id="${j.id}">All set up</button>` : ''}` : ''}</div></div>`;
 }
 function famJoin(f) {
-  if (!may('passes.joining:read')) return f.emergency_name ? `<section class="card"><h2>Emergency contact</h2><p style="margin:0">${esc(f.emergency_name)} · <a href="tel:${esc(f.emergency_phone)}">${esc(f.emergency_phone)}</a></p></section>` : '';
+  if (!may('passes.joining:read|recommend.plans:read')) return f.emergency_name ? `<section class="card"><h2>Emergency contact</h2><p style="margin:0">${esc(f.emergency_name)} · <a href="tel:${esc(f.emergency_phone)}">${esc(f.emergency_phone)}</a></p></section>` : '';
   const js = (S.joins || []).filter(j => j.family_id === f.id && j.status !== 'void' && !joinOld(j)).sort((a, b) => b.created_at.localeCompare(a.created_at)), em = f.emergency_name ? `<p class="small" style="margin:8px 0 0"><span class="muted">Emergency contact:</span> ${esc(f.emergency_name)} · <a href="tel:${esc(f.emergency_phone)}">${esc(f.emergency_phone)}</a></p>` : '';
   if (f.erased_at && !js.length) return '';
-  return `<section class="card"><div class="row between"><h2 style="margin:0">Joining form</h2>${!joinOpenFor(f.id) && may('passes.joining') && !f.erased_at ? `<button class="btn sm" data-act="jf-new" data-f="${f.id}">New joining form</button>` : ''}</div>${js.length ? `<div class="list">${js.map(j => joinItem(j)).join('')}</div>` : '<p class="muted small" style="margin:6px 0 0">They fill in their details and sign on their phone.</p>'}${em}</section>`;
+  return `<section class="card"><div class="row between"><h2 style="margin:0">Joining</h2>${!joinOpenFor(f.id) && !f.erased_at ? `<div class="row"><button class="btn sm" data-act="rm-new" data-f="${f.id}">Recommend a membership</button><button class="btn sm" data-act="jf-new" data-f="${f.id}">New joining form</button></div>` : ''}</div>${js.length ? `<div class="list">${js.map(j => joinItem(j)).join('')}</div>` : '<p class="muted small" style="margin:6px 0 0">Either way, they fill in their details and sign on their phone.</p>'}${em}</section>`;
 }
 function joinsScreen(sets) {
-  const done = (S.joins || []).filter(j => j.done_at).sort((a, b) => b.done_at.localeCompare(a.done_at)).slice(0, 20), l = joinsOpen();
+  const done = (S.joins || []).filter(j => j.done_at && !j.why).sort((a, b) => b.done_at.localeCompare(a.done_at)).slice(0, 20), l = joinsOpen().filter(j => !j.why);
   return head('Class passes', 'Joining forms: who has one, how far they are, and what to do next.') + passTabs('forms', sets) + (joinTerms().live ? '' : `<div class="card" style="margin-bottom:12px"><b>Joining terms aren't published yet</b><p class="small" style="margin:4px 0 0">${isOwner() ? 'Check them once and publish, then forms can be sent. <button class="btn sm pri" data-act="jf-terms">Open joining terms</button>' : 'An owner needs to publish them in Settings, Joining terms, before a form can be sent.'}</p></div>`) +
     `<div class="card">${l.length ? `<div class="list">${l.map(j => joinItem(j, true)).join('')}</div>` : emptyCard('passes', 'No joining forms waiting', 'Open a family and tap New joining form.')}</div>${done.length ? `<h3 style="margin:16px 0 8px">Finished</h3><div class="card"><div class="list">${done.map(j => joinItem(j, true)).join('')}</div></div>` : ''}`;
+}
+// Recommendations (30 Dec 2026): a joining form that opens with the membership we recommend and why
+const noTerms = () => joinTerms().live ? '' : `<div class="card" style="margin-bottom:12px"><b>Joining terms aren't published yet</b><p class="small" style="margin:4px 0 0">${isOwner() ? 'Check them once and publish, then these can be sent. <button class="btn sm pri" data-act="jf-terms">Open joining terms</button>' : 'An owner needs to publish them in Settings, Joining terms, before one can be sent.'}</p></div>`;
+/** Families whose child has been in for a trial or class pass in the last 60 days, hasn't joined, and has nothing to join with yet. */
+const recNext = () => { const by = new Map(); S.trials.filter(x => ['booked', 'attended'].includes(x.status) && x.pass_start <= today() && x.pass_start >= addDays(today(), -60) && S._students[x.student_id] && !membership(x.student_id) && !joinOpenFor(x.family_id) && !fam(x.family_id).erased_at)
+  .sort((a, b) => b.pass_start.localeCompare(a.pass_start)).forEach(x => by.set(x.family_id, [...(by.get(x.family_id) || []), x])); return [...by].map(([id, xs]) => ({ f: fam(id), xs })); };
+SCREENS.recommend = () => {
+  const all = (S.joins || []).filter(j => j.why && j.status !== 'void'), sets = { open: all.filter(j => j.status === 'open' && !joinOld(j)), joined: all.filter(j => j.status === 'signed'), next: may('recommend.plans') ? recNext() : [] };
+  sets.open.sort((a, b) => b.created_at.localeCompare(a.created_at)); sets.joined.sort((a, b) => !!a.done_at - !!b.done_at || b.signed_at.localeCompare(a.signed_at));
+  const tab = UI.rmTab || (sets.open.length || !sets.next.length ? 'open' : 'next'), l = sets[tab];
+  const empty = { open: ['Nothing waiting on a family', 'Recommend a membership and it stays here until they join.'], joined: ['Nobody has joined from one yet', 'They land here once they sign.'], next: ['Nobody to follow up', 'Children who come to a trial and haven\'t joined show here for 60 days.'] }[tab];
+  return head('Recommendations', 'Tell a family which membership you recommend and why. They read it on their phone and join from the same link.', `<button class="btn pri" data-act="pick-family" data-then="rm-new">New recommendation</button>`) + noTerms() +
+    `<div class="tabs">${[['open', 'Waiting on the family'], ['joined', 'Joined'], ...(may('recommend.plans') ? [['next', 'After a trial']] : [])].map(([k, t]) => `<button data-act="rm-tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${t} (${sets[k].length})</button>`).join('')}</div>
+    <div class="card">${!l.length ? emptyCard('recommend', ...empty) : `<div class="list">${tab === 'next' ? l.map(({ f, xs }) => `<div class="item stack-m"><div class="grow"><div class="t"><a href="#/family/${f.id}" style="color:inherit">${esc(fname(f))}</a></div><div class="s">${xs.map(x => `${esc(S._students[x.student_id].first)}: ${oneClass(x) ? 'free trial' : 'class pass'} ${fmtD(x.pass_start)}${cls(x.first_class_id) ? ', ' + esc(cls(x.first_class_id).name) : ''}`).join(' · ')}</div></div><div class="acts"><button class="btn sm pri" data-act="rm-new" data-f="${f.id}">Recommend</button></div></div>`).join('') : l.map(j => joinItem(j, true)).join('')}</div>`}</div>`;
+};
+/** The classes for a child's age, to tick. What the family sees is the name, day and time. */
+const recClasses = s => { const g = groupsFor(s.school_year), cs = S.classes.filter(c => c.active && (!g || g.includes(c.age_group))).sort((a, b) => a.day - b.day || a.start_time.localeCompare(b.start_time)); return cs.length ? `<details class="jfc"><summary>Suggest classes for ${esc(s.first)} (optional)</summary><div>${cs.map(c => `<label class="check"><input type="checkbox" name="cls_${s.id}" value="${c.id}"> ${DAYS[c.day].slice(0, 3)} ${fmtT(c.start_time)} ${esc(c.name)}${regularCount(c.id) >= c.capacity ? ' (full)' : ''}</label>`).join('')}</div></details>` : ''; };
+function joinModal(d, rec) {
+  if (!joinTerms().live) return modal('Joining terms first', `<p>${isOwner() ? 'Families sign your joining terms on this form. Check them once and publish, then you can send it.' : 'An owner needs to publish the joining terms first, in Settings, Joining terms.'}</p>${isOwner() ? '<button class="btn pri" data-act="jf-terms">Open joining terms</button>' : ''}`);
+    const f = fam(d.f), ks = kids(f.id).filter(s => s.status !== 'past'), ps = S.plans.filter(p => p.active); if (!ks.length) return toast('Add their child first'); if (!ps.length) return toast('Add a membership plan first, in Settings');
+    modal((rec ? 'Recommend a membership: ' : 'Joining form: ') + fname(f), `<form class="form" data-form="${rec ? 'recplan' : 'joinform'}" data-f="${f.id}" data-sum><div class="full"><b class="small">${rec ? 'Who is it for?' : 'Who is joining?'}</b>${ks.map(s => `<div class="row jfk"><label class="check grow"><input type="checkbox" name="who" value="${s.id}" ${membership(s.id) ? '' : 'checked'}> ${esc(sname(s))}</label><select name="plan_${s.id}" aria-label="Membership for ${esc(s.first)}">${ps.map(p => opt(p.id, `${p.name} · ${money(p.weekly_price)}/wk`)).join('')}</select>${rec ? recClasses(s) : ''}</div>`).join('')}</div>
+      ${rec ? field('Why you recommend it (the family reads this)', '<textarea name="why" rows="3" maxlength="600" required placeholder="e.g. Mia loved the bars. Two classes a week will build her strength for level 2."></textarea>', 'full') : ''}
+      ${field('Total each week ($)', inp('weekly', '', 'number', 'required min="0" step="0.01"'))}${field('To pay when they join ($)', inp('due', '0', 'number', 'min="0" step="0.01"'))}${field('What that covers (if anything)', inp('due_note', '', 'text', 'maxlength="200" placeholder="e.g. joining fee and first week"'), 'full')}${field('EFC payment link (they see it after signing)', inp('pay_url', '', 'url', 'placeholder="https://"'), 'full')}
+      <p class="muted small full" style="margin:0">Nothing is sent yet. You get a link to text or copy.</p><div class="full"><button class="btn pri">${rec ? 'Make the recommendation' : 'Make the form'}</button></div></form>`); joinSum($('[data-sum]'));
 }
 const joinSum = f => { const n = [...f.querySelectorAll('[name=who]:checked')].reduce((t, x) => t + Number((S._plans[f['plan_' + x.value].value] || {}).weekly_price || 0), 0); f.weekly.value = n || ''; };
 Object.assign(ACT, {
   'jf-terms': () => { UI.setTab = 'jterms'; if (location.hash === '#/settings') draw(); else goTo('#/settings'); closeModal(); },
-  'jf-new': d => {
-    if (!joinTerms().live) return modal('Joining terms first', `<p>${isOwner() ? 'Families sign your joining terms on this form. Check them once and publish, then you can send it.' : 'An owner needs to publish the joining terms first, in Settings, Joining terms.'}</p>${isOwner() ? '<button class="btn pri" data-act="jf-terms">Open joining terms</button>' : ''}`);
-    const f = fam(d.f), ks = kids(f.id).filter(s => s.status !== 'past'), ps = S.plans.filter(p => p.active); if (!ks.length) return toast('Add their child first'); if (!ps.length) return toast('Add a membership plan first, in Settings');
-    modal('Joining form: ' + fname(f), `<form class="form" data-form="joinform" data-f="${f.id}"><div class="full"><b class="small">Who is joining?</b>${ks.map(s => `<div class="row jfk"><label class="check grow"><input type="checkbox" name="who" value="${s.id}" ${membership(s.id) ? '' : 'checked'}> ${esc(sname(s))}</label><select name="plan_${s.id}" aria-label="Membership for ${esc(s.first)}">${ps.map(p => opt(p.id, `${p.name} · ${money(p.weekly_price)}/wk`)).join('')}</select></div>`).join('')}</div>
-      ${field('Total each week ($)', inp('weekly', '', 'number', 'required min="0" step="0.01"'))}${field('To pay when they join ($)', inp('due', '0', 'number', 'min="0" step="0.01"'))}${field('What that covers (if anything)', inp('due_note', '', 'text', 'maxlength="200" placeholder="e.g. joining fee and first week"'), 'full')}${field('EFC payment link (they see it after signing)', inp('pay_url', '', 'url', 'placeholder="https://"'), 'full')}
-      <p class="muted small full" style="margin:0">Nothing is sent yet. You get a link to text or copy.</p><div class="full"><button class="btn pri">Make the form</button></div></form>`); joinSum($('[data-form=joinform]')); },
+  'jf-new': d => joinModal(d), 'rm-new': d => joinModal(d, true), 'rm-tab': d => { UI.rmTab = d.v; draw(); },
   'jf-copy': d => copyText(pageUrl('join', S.joins.find(x => x.id === d.id).token)),
-  'jf-text': d => { const j = S.joins.find(x => x.id === d.id), f = fam(j.family_id); ACT['text-family']({ id: f.id, text: `Hi ${f.parent_first}, here is the ${S.studio.name} joining form for ${listNames(j.kids.map(k => (S._students[k.student_id] || {}).first || k.name))}. It takes about 5 minutes and saves as you go: ${pageUrl('join', j.token)}` }); },
+  'jf-text': d => { const j = S.joins.find(x => x.id === d.id), f = fam(j.family_id), who = listNames(j.kids.map(k => (S._students[k.student_id] || {}).first || k.name)); ACT['text-family']({ id: f.id, text: j.why ? `Hi ${f.parent_first}, here is the ${S.studio.name} membership we recommend for ${who}. Have a look, and you can join from the same link: ${pageUrl('join', j.token)}` : `Hi ${f.parent_first}, here is the ${S.studio.name} joining form for ${listNames(j.kids.map(k => (S._students[k.student_id] || {}).first || k.name))}. It takes about 5 minutes and saves as you go: ${pageUrl('join', j.token)}` }); },
   'jf-void': d => { if (confirm('Withdraw this form? The link stops working and anything they typed is not used.')) guard(async () => { await DB.update('joins', d.id, { status: 'void' }); await refresh(['joins']); }, 'Withdrawn'); },
   'jf-done': d => guard(async () => { await DB.update('joins', d.id, { done_at: new Date().toISOString(), pay_url: null }); await refresh(['joins']); }, 'Done. Welcome to them!'),
   'jf-view': d => {
@@ -4506,11 +4485,14 @@ Object.assign(ACT, {
   'jt-del': (d, el) => { const b = (el || document.activeElement).closest('.jt'); if (b && confirm('Remove this section?')) b.remove(); },
   'jt-save': () => guard(() => jtSave(false), 'Draft saved. Families still sign the published version.'),
 });
-document.addEventListener('change', e => { const f = e.target.closest && e.target.closest('[data-form=joinform]'); if (f && (e.target.name === 'who' || /^plan_/.test(e.target.name))) joinSum(f); });
-FORMS.joinform = async (f, v) => {
+document.addEventListener('change', e => { const f = e.target.closest && e.target.closest('[data-sum]'); if (f && (e.target.name === 'who' || /^plan_/.test(e.target.name))) joinSum(f); });
+FORMS.recplan = (f, v) => FORMS.joinform(f, v, true);
+FORMS.joinform = async (f, v, rec) => {
   const who = [].concat(v.who || []); if (!who.length) throw new Error('Tick who is joining.');
-  const j = await DB.insert('joins', { family_id: f.dataset.f, kids: who.map(id => { const p = S._plans[v['plan_' + id]]; return { student_id: id, name: sname(S._students[id]), plan: p.name, plan_id: p.id }; }), weekly: Number(v.weekly) || 0, due: Number(v.due) || 0, due_note: blank(v.due_note), pay_url: https(v.pay_url, 'payment link'), terms: [], terms_v: '' });
-  closeModal(); await refresh(['joins']); modal('The form is ready', `<p style="margin-top:0">Look at it first if you like. Then send the family the link.</p><div class="list">${joinItem(S.joins.find(x => x.id === j.id))}</div>`, { nofocus: true });
+  if (rec && !v.why.trim()) throw new Error('Say why you recommend it.'); if (rec && who.some(id => [].concat(v['cls_' + id] || []).length > 8)) throw new Error('Choose up to 8 classes for each child.');
+  const picks = id => [].concat(v['cls_' + id] || []).map(x => { const c = cls(x); return `${c.name}, ${DAYS[c.day]} ${fmtT(c.start_time)}`; });
+  const j = await DB.insert('joins', { family_id: f.dataset.f, kids: who.map(id => { const p = S._plans[v['plan_' + id]]; return { student_id: id, name: sname(S._students[id]), plan: p.name, plan_id: p.id, ...(rec ? { classes: picks(id) } : {}) }; }), ...(rec ? { why: v.why.trim() } : {}), weekly: Number(v.weekly) || 0, due: Number(v.due) || 0, due_note: blank(v.due_note), pay_url: https(v.pay_url, 'payment link'), terms: [], terms_v: '' });
+  closeModal(); await refresh(['joins']); modal(rec ? 'The recommendation is ready' : 'The form is ready', `<p style="margin-top:0">Look at it first if you like. Then send the family the link.</p><div class="list">${joinItem(S.joins.find(x => x.id === j.id))}</div>`, { nofocus: true });
 };
 // the terms families sign: an owner writes and publishes them. Each signed form keeps the wording as it was that day.
 const jtStart = () => [{ title: 'Payments', body: '' }, { title: 'Medical holds', body: S.studio.hold_terms || `If a student cannot attend because of an injury or illness, payments can be paused for up to ${holdMax()} weeks with a medical certificate. Billing restarts on the return date and the membership is not extended. There is no fee for a hold.` }, { title: 'Cancelling', body: cxTerms().replace(/^Cancelling\. /, '') }, { title: 'Health and safety', body: '' }];

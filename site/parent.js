@@ -1,4 +1,4 @@
-// Shared bits for the parent pages (book, me, enrol, spot). Parents never sign in: links carry a token.
+// Shared bits for the parent pages (book, me, join, spot). Parents never sign in: links carry a token.
 window.P = (function () {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const qs = new URLSearchParams(location.search);
