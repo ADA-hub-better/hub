@@ -109,6 +109,7 @@ const PERMS = [
   ['events', 'Events, shows and exams', [
     ['list', 'Events, routines and levels', 'rw', 'www'], ['students', 'Who is in, and costumes', 'rw', 'www'], ['fees', 'Mark fees paid', 'w', 'www'], ['bookings', 'Online bookings', 'r', 'rrr'],
     ['build', 'Plan and change events', 'w', 'www'], ['approve', 'Open and close an event\'s bookings, and put it on the public calendar', 'w', '---'], ['cards', 'Report cards', 'rw', 'www'], ['cards_approve', 'Approve and share report cards', 'w', '---'], ['delete', 'Delete an event', 'w', 'w--']]],
+  ['ideas', 'Ideas from teachers', [['ask', 'Ask to run an event or teach a new routine', 'w', 'www'], ['approve', 'See every request, and approve or say no', 'w', '---']]],
   ['automations', 'Texts and emails', [
     ['wording', 'Wording and timing', 'rw', 'wr-'], ['approve', 'Approve messages and switch them on', 'w', '---'], ['sending', 'The master sending switch', 'w', '---'], ['queue', 'Automatic messages: the queue', 'rw', 'ww-']]],
   ['workflows', 'Workflows', [['list', 'Workflows and their steps', 'rw', 'wr-']]],
@@ -144,12 +145,12 @@ const may = need => !!S.me && need.split('|').some(x => x.split('+').every(y => 
 // what opens each screen, and each tab in Settings
 const SETTINGS_TABS = [['studio', 'Studio', 'settings.studio:read|settings.closures:read'], ['staff', 'Staff access', 'settings.staff:read'], ['plans', 'Membership plans', 'settings.plans:read'], ['classes', 'Classes', 'timetable.classes'], ['skills', 'Skills', 'progress.skills:read'],
   ['scripts', 'Call scripts', 'settings.scripts:read'], ['checks', 'Checklists', 'settings.checklists:read'], ['efc', 'EFC', 'settings.efc:read'], ['ghl', 'GHL', 'settings.ghl:read'], ['privacy', 'Privacy', 'settings.privacy:read|mail.optouts:read']];
-const APPROVALS = 'memberships.holds_approve|memberships.cancels_approve|events.approve|events.cards_approve|prints.approve|progress.moves_approve';
+const APPROVALS = 'memberships.holds_approve|memberships.cancels_approve|events.approve|events.cards_approve|prints.approve|progress.moves_approve|ideas.approve';
 const SCREEN_NEED = {
   approvals: APPROVALS, inbox: 'inbox.chats:read', care: 'care.missing:read|care.fresh:read|care.overdue:read', families: 'families.list:read', family: 'families.list:read',
   timetable: 'timetable.view:read', class: 'timetable.roll:read|timetable.waitlist:read', kiosk: 'timetable.kiosk', tv: 'timetable.tv:read', trial: 'passes.list', passes: 'passes.list:read|passes.joining:read|passes.web:read|passes.referrals:read',
   memberships: 'memberships.holds:read|memberships.cancels:read|memberships.changes:read|memberships.holds_approve|memberships.cancels_approve', recommend: 'recommend.plans:read', progress: 'progress.stars:read|progress.levels:read|progress.ready:read|progress.moves_approve',
-  learn: 'learn.lessons:read', events: 'events.list:read', build: 'events.build', eventpack: 'events.list:read+money.prices:read|events.approve+money.prices:read', automations: 'automations.wording:read|automations.approve|automations.sending', messages: 'automations.queue:read', workflows: 'workflows.list:read',
+  learn: 'learn.lessons:read', events: 'events.list:read', ideas: 'ideas.ask|ideas.approve', build: 'events.build', eventpack: 'events.list:read+money.prices:read|events.approve+money.prices:read', automations: 'automations.wording:read|automations.approve|automations.sending', messages: 'automations.queue:read', workflows: 'workflows.list:read',
   mail: 'mail.drafts:read|mail.send', dashboard: 'dashboard.numbers:read', incidents: 'incidents.reports:read', roster: 'roster.shifts:read|roster.hours:read|roster.clock', parties: 'parties.list:read', shop: 'shop.stock:read|shop.products',
   prints: 'prints.requests:read|prints.approve|prints.order', settings: SETTINGS_TABS.map(x => x[2]).join('|') };
 /** Money: say it only to people allowed to see it. */
@@ -182,6 +183,7 @@ const NEED = {
   'ev-fill': 'events.students', 'ev-add-kid': 'events.students', 'ev-kid-pick': 'events.students', 'ev-entry-del': 'events.students', 'ev-enter-exam': 'events.students', 'ev-enter-go': 'events.students', 'ws-guest': 'events.students', 'ev-paid': 'events.fees',
   'evb-open': 'events.build', 'evb-build': 'events.build', 'evb-write': 'claude.use+events.build', 'evb-ask': 'claude.use+events.build', 'evb-ideas': 'claude.use+events.build', 'evp-send': 'events.build', 'evp-edit': 'events.build', 'art-add': 'events.build', 'art-cover': 'events.build', 'art-del': 'events.build', 'evp-approve': 'events.approve+money.prices:read', 'evp-close': 'events.approve', 'evp-print-req': 'prints.requests|events.build',
   'rc-open': 'events.cards:read|events.cards_approve', 'rc-ai': 'claude.use', 'rc-bulk': 'events.cards_approve',
+  'idea-new': 'ideas.ask', 'idea-edit': 'ideas.ask', 'idea-withdraw': 'ideas.ask', 'idea-say': 'ideas.approve', 'idea-setup': 'ideas.approve+events.build', 'idea-show': 'events.list',
   'auto-approve': 'automations.approve', 'auto-mode': 'automations.approve|automations.wording', 'auto-mode@v=send': 'automations.approve', 'ap-sw': 'automations.approve|automations.wording', 'ghl-send-on': 'automations.sending', 'msg-set': 'automations.queue', 'msg-ghl': 'automations.queue',
   'wf-new': 'workflows.list', 'wf-edit': 'workflows.list', 'wf-step': 'workflows.list', 'wf-del': 'workflows.list', 'wf-step-del': 'workflows.list', 'ai-wording': 'claude.use+automations.wording', 'ai-use': 'automations.wording', 'ai-wf': 'claude.use+workflows.list', 'ai-wf-add': 'workflows.list',
   'mail-new': 'mail.drafts', 'mail-start-from': 'mail.drafts', 'mail-copy': 'mail.drafts', 'mail-save': 'mail.drafts', 'mail-del': 'mail.drafts', 'mail-test': 'mail.drafts', 'mail-send': 'mail.send', 'mail-stop': 'mail.send', 'mail-resend': 'mail.send', 'opt-del': 'mail.optouts', 'sup-del': 'mail.optouts',
@@ -198,7 +200,7 @@ const FORM_NEED = {
   task: 'today.tasks', checks: 'settings.checklists', script: 'settings.scripts', 'text-family': 'inbox.send', 'email-family': 'inbox.send', 'in-note': 'inbox.chats', 'care-log@k=missing': 'care.missing', 'care-log@k=new': 'care.fresh', 'care-log@k=overdue': 'care.overdue',
   family: 'families.list', student: 'families.children', note: 'families.notes', enrol: 'families.classes', class: 'timetable.classes', 'wl-add': 'timetable.waitlist', pass: 'passes.list', trial: 'passes.list', 'pass-no': 'passes.outcome', join: NEED.join,
   hold: 'memberships.holds', cancel: 'memberships.cancels', change: 'memberships.changes', 'rec@k=hold': 'memberships.holds', 'rec@k=cancel': 'memberships.cancels', skill: 'progress.skills', level: 'progress.levels', levelskill: 'progress.levels', lvpaste: 'progress.levels', move: 'progress.ready', lesson: 'learn.lessons', lsection: 'learn.lessons', joinform: 'passes.joining',
-  evt: 'events.list', 'ev-out': 'events.students', 'ev-move': 'events.students', 'ev-day': 'events.list', 'ev-group': 'events.list', 'ws-guest': 'events.students', rc: 'events.cards|events.cards_approve', 'evp-edit': 'events.build', 'evp-ask': 'claude.use+events.build', 'evp-keep': 'events.build', auto: 'automations.wording', wf: 'workflows.list', 'wf-step': 'workflows.list', 'ai-wf': 'claude.use+workflows.list',
+  idea: 'ideas.ask', 'idea-answer': 'ideas.ask', 'idea-say': 'ideas.approve', evt: 'events.list', 'ev-out': 'events.students', 'ev-move': 'events.students', 'ev-day': 'events.list', 'ev-group': 'events.list', 'ws-guest': 'events.students', rc: 'events.cards|events.cards_approve', 'evp-edit': 'events.build', 'evp-ask': 'claude.use+events.build', 'evp-keep': 'events.build', auto: 'automations.wording', wf: 'workflows.list', 'wf-step': 'workflows.list', 'ai-wf': 'claude.use+workflows.list',
   'opt-add': 'mail.optouts', 'sup-add': 'mail.optouts', inc: 'incidents.reports', shift: 'roster.shifts', te: 'roster.hours', party: 'parties.list', product: 'shop.products', stock: 'shop.stock', 'pr-new': 'prints.requests', 'pr-ordered': 'prints.order',
   studio: 'settings.studio', staff: 'settings.staff', staffedit: 'settings.staff', plan: 'settings.plans', 'ghl-loc': 'settings.ghl', 'ghl-cals': 'settings.ghl', 'cl-new': 'settings.closures'
 };
@@ -469,7 +471,7 @@ async function sweep() {
 
 // ---------- shell & router ----------
 const NAV = [['today', 'My Day', 'Today'], ['approvals', 'Approvals', 'Approvals'], ['inbox', 'Inbox', 'Inbox'], ['care', 'Keep in touch', 'Keep in touch'],
-  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['trial', 'Book a trial', 'Trial'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['recommend', 'Recommendations', 'Recommend'], ['progress', 'Progress', 'Progress'], ['learn', 'Instructor hub', 'Lessons'], ['events', 'Events', 'Events'],
+  ['hd', 'Students'], ['families', 'Families', 'Families'], ['timetable', 'Timetable', 'Classes'], ['trial', 'Book a trial', 'Trial'], ['passes', 'Class passes', 'Passes'], ['memberships', 'Holds & cancels', 'Holds'], ['recommend', 'Recommendations', 'Recommend'], ['progress', 'Progress', 'Progress'], ['learn', 'Instructor hub', 'Lessons'], ['events', 'Events', 'Events'], ['ideas', 'Ideas', 'Ideas'],
   ['hd', 'Sending'], ['automations', 'Texts & emails', 'Texts & emails'], ['workflows', 'Workflows', 'Workflows'], ['mail', 'Family emails', 'Emails'], ['messages', 'Automatic messages', 'Auto texts'],
   ['hd', 'Studio'], ['dashboard', 'Dashboard', 'Dashboard'], ['incidents', 'Incidents', 'Incidents'], ['roster', 'Roster & hours', 'Roster'], ['parties', 'Birthday parties', 'Parties'], ['shop', 'Shop & stock', 'Shop'], ['prints', 'Print requests', 'Prints'], ['settings', 'Settings', 'Settings'], ['kiosk', 'Check-in kiosk', 'Check-in'], ['tv', 'Foyer TV', 'Foyer TV']];
 const MOBILE_NAV = ['today', 'timetable', 'families', 'inbox'];
@@ -485,6 +487,7 @@ function counts() {
     incidents: (S.incidents || []).filter(i => i.status === 'open').length,
     shop: (S.products || []).filter(x => x.active && x.stock <= x.low_at).length,
     parties: (S.parties || []).filter(x => x.status === 'enquiry').length,
+    ideas: (S.ideas || []).filter(i => may('ideas.approve') ? i.status === 'sent' : i.status === 'question').length,
     approvals: (() => { try { return approvalItems().length; } catch (e) { return 0; } })(),
     prints: may('prints.approve') ? (S.print_requests || []).filter(x => x.status === 'requested').length : (S.print_requests || []).filter(x => x.status === 'approved').length,
     events: (S.events || []).filter(e => e.status !== 'done').reduce((a, e) => a + evStats(e.id).toOrder, 0),
@@ -492,6 +495,7 @@ function counts() {
   };
 }
 function shell(inner) {
+  ideaAsk();
   const r = route(), n = counts();
   return `${DB.demo ? `<div class="demo">Demo: sample families stored in this browser only. Nothing is sent. <button data-act="demo-reset">Reset demo</button></div>` : ''}
   <header class="topbar"><img src="img/logo.png" alt="Ascendance Academy"><button class="qs-btn" data-act="qs-open">${icon('search')}<span>Search families, classes…</span></button></header>
@@ -2009,7 +2013,7 @@ const QS = { q: '', i: 0, items: [] };
 function qsItems(q) {
   q = q.toLowerCase().trim(); const out = [], dig = q.replace(/\D/g, '');
   const go = (grp, ic, t, s, href, act) => out.push({ grp, ic, t, s, href, act });
-  const actions = [['Book a trial', 'trial', null, 'pass-new'], ['Add a family', 'families', null, 'family-new'], ['New hold', 'memberships', null, 'pick-family:hold-new'], ['New cancellation', 'memberships', null, 'pick-family:cancel-save'], ['New plan change', 'memberships', null, 'pick-family:change-new'], ['Add a to-do', 'today', null, 'task-new'], ['Report an incident', 'incidents', null, 'inc-new'], ['Recommend a membership', 'recommend', null, 'pick-family:rm-new'], ['New show or exam', 'events', '#/events', 'ev-new'], ['New family email', 'mail', '#/mail', 'mail-new'], ['Open check-in kiosk', 'kiosk', '#/kiosk']];
+  const actions = [['Book a trial', 'trial', null, 'pass-new'], ['Add a family', 'families', null, 'family-new'], ['New hold', 'memberships', null, 'pick-family:hold-new'], ['New cancellation', 'memberships', null, 'pick-family:cancel-save'], ['New plan change', 'memberships', null, 'pick-family:change-new'], ['Add a to-do', 'today', null, 'task-new'], ['Report an incident', 'incidents', null, 'inc-new'], ['Recommend a membership', 'recommend', null, 'pick-family:rm-new'], ['New show or exam', 'events', '#/events', 'ev-new'], ['Ask to run an event', 'ideas', null, 'idea-new:event'], ['Ask to teach a new routine', 'ideas', null, 'idea-new:routine'], ['New family email', 'mail', '#/mail', 'mail-new'], ['Open check-in kiosk', 'kiosk', '#/kiosk']].filter(x => !(x[3] || '').split(':').some(k => NEED[k] && !may(NEED[k])));
   if (!q) {
     actions.slice(0, 6).forEach(([t, ic, h, a]) => go('Quick actions', ic, t, '', h, a));
     NAV.filter(x => x[0] !== 'hd' && canOpen(x[0])).forEach(([k, t]) => go('Go to', k, t, '', '#/' + k));
@@ -4362,7 +4366,7 @@ Object.assign(ACT, {
   'evb-build': () => { const B = UI.evb, a = B.a, box = n => $(`#evbForm [name=${n}]`), ds = evbDays(a), on = evbOnline(a);
     if (UX.bad($('#evbForm'), [(a.name || '').trim() ? null : [box('name'), 'Give it a name.'], ds.length || B.id && !(B.was || {}).days.length ? null : [$('#evbDays'), 'Pick at least one day.'], evbV(a, 'end') > evbV(a, 'start') ? null : [box('end'), 'It has to finish after it starts.'], on && box('fee') && !(Number(evbV(a, 'fee')) >= 0 && evbV(a, 'fee') !== '') ? [box('fee'), 'Add a price, or 0 if it is free.'] : null], $('#evbMsg'))) return;
     const say = t => { B.busy = t; const m = $('#evbMsg'); if (m) { m.className = ''; m.textContent = t; } }, b = $('#evbSave'); b.disabled = true; if (a.bring === undefined && a.kind === 'camp') a.bring = 'Lunch, snacks, a water bottle and comfy clothes'; say('Saving…');
-    (async () => { let id = B.id; if (id) await evbUpdate(S.events.find(e => e.id === id), a, B.was); else { const e = await evbCreate(a, say); id = e.id; await evTodoSeed(e); } UI.evb = null; UI.evAt = ''; await load(['events', 'event_groups', 'workflows', 'automations', 'tasks']); swapTo('#/events/' + id); toast(B.id ? 'Saved' : 'Event created'); })()
+    (async () => { let id = B.id; if (id) await evbUpdate(S.events.find(e => e.id === id), a, B.was); else { const e = await evbCreate(a, say); id = e.id; await evTodoSeed(e); if (B.idea) { await DB.rpc('idea_link', { p_id: B.idea, p_event: id }).catch(x => console.error(x)); ideaAt = 0; } } UI.evb = null; UI.evAt = ''; await load(['events', 'event_groups', 'workflows', 'automations', 'tasks']); swapTo('#/events/' + id); toast(B.id ? 'Saved' : 'Event created'); })()
       .catch(e => { console.error(e); B.busy = ''; B.err = e.message; const m = $('#evbMsg'); if (m) { m.className = 'err-t'; m.textContent = e.message; } if (b) b.disabled = false; }); }
 });
 
@@ -4465,6 +4469,7 @@ function approvalItems() {
   S.cancellations.filter(c => c.status === 'awaiting').forEach(c => out.push(['memberships.cancels_approve', `Early stop ${c.ref}: ${fname(fam(c.family_id))}`, (c.staff_note || '').split('\n').filter(l => /^Recommended/.test(l)).pop() || 'Waiting for your decision', '#/memberships']));
   (S.print_requests || []).filter(x => x.status === 'requested').forEach(x => out.push(['prints.approve', `Print: ${x.title}`, `Asked by ${staffNm2(x.requested_by)}`, '#/prints']));
   (S.report_cards || []).filter(r => r.status === 'ready').forEach(r => out.push(['events.cards_approve', `Report card: ${sname(S._students[r.student_id] || {})}`, 'Ready for you', '#/events/' + r.event_id]));
+  (S.ideas || []).filter(i => i.status === 'sent').forEach(i => out.push(['ideas.approve', `${i.kind === 'event' ? 'Event idea' : 'New routine'}: ${i.title}`, `Asked by ${staffNm2(i.asked_by)}`, '#/ideas']));
   openMoves().filter(m => m.status === 'ready').forEach(m => out.push(['progress.moves_approve', `Moving up: ${sname(S._students[m.student_id])}`, `${m.programme}: ${UX.levelName(m.from_level)} to ${UX.levelName(m.to_level)}`, '#/progress']));
   return out.filter(x => may(x[0]));
 }
@@ -4476,6 +4481,77 @@ SCREENS.approvals = () => {
 };
 ICON.approvals = '<path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/>';
 ICON.build = '<path d="M12 5v14M5 12h14"/>';
+
+// ---------- Ideas (31 Dec 2026, Tate): a teacher asks to run an event or teach a new routine; an owner says yes, no, or asks a question ----------
+// Loaded when it's needed, not with everything else. All changes go through the idea_ functions in the database, which check who is asking.
+ICON.ideas = '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>';
+const ID_ST = { sent: ['Waiting for an answer', 'warn'], question: ['Question to answer', 'brand'], yes: ['Approved', 'ok'], no: ['Not this time', ''], withdrawn: ['Withdrawn', ''] };
+const idBoss = () => may('ideas.approve'), idOpen = i => ['sent', 'question'].includes(i.status), idMine = i => i.asked_by === S.me.id;
+/** Who it goes to: the person an owner picked, or anyone who can approve. */
+const idTo = () => { const p = S._staff[(setting('ideas') || {}).to]; return p && p.active !== false ? p.name.split(' ')[0] : ''; };
+let ideaAt = 0;
+async function ideaLoad() { ideaAt = Date.now(); try { S.ideas = await DB.all('ideas'); } catch (e) { S.ideas = S.ideas || []; UI.idErr = e.message; return; } UI.idErr = ''; }
+function ideaAsk() { if (!canOpen('ideas') || Date.now() - ideaAt < 30000) return; ideaLoad().then(() => { if (['ideas', 'approvals', 'today'].includes(route().name) && !$('#modal') && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName)) { UI.keepScroll = true; draw(); } }); }
+const ideaDone = async (t, more = []) => { closeModal(); await ideaLoad(); await refresh(more.concat('tasks')); toast(t); };
+function ideaFacts(i) {
+  const d = i.data || {}, cls = S._classes[d.class], show = (S.events || []).find(e => e.id === d.show), days = d.from ? (d.to && d.to !== d.from ? `${fmtLong(d.from)} to ${fmtLong(d.to)}` : fmtLong(d.from)) : 'Not decided yet';
+  const rows = i.kind === 'event' ? [['Kind', (EVB_KINDS[d.type] || {}).label], ['When', days], ['Time', d.start ? fmtT(d.start) + (d.end ? ' to ' + fmtT(d.end) : '') : d.end ? 'Until ' + fmtT(d.end) : ''], ['Ages', d.ages], ['Children', d.cap ? 'About ' + d.cap : '']]
+    : [['Class', cls ? `${cls.name}, ${DAYS[cls.day]} ${fmtT(cls.start_time)}` : d.class_name], ['For', show ? show.name : 'Class only'], ['Start', d.from ? fmtLong(d.from) : 'Not decided yet'], ['Song', d.song]];
+  return `<dl class="ev-dl">${rows.concat([['About', i.about], ['Needs', i.needs]]).filter(x => x[1]).map(([k, v]) => `<div><dt>${k}</dt><dd class="pre">${esc(v)}</dd></div>`).join('')}${/^https?:\/\//i.test(d.link || '') ? `<div><dt>Video</dt><dd><a href="${esc(d.link)}" target="_blank" rel="noopener">Open the link</a></dd></div>` : ''}</dl>`;
+}
+const ID_SAY = { question: 'asked', answer: 'answered', yes: 'said yes', no: 'said not this time' };
+function ideaCard(i) {
+  const [t, k] = ID_ST[i.status] || [i.status, ''], mine = idMine(i), boss = idBoss(), talk = (i.talk || []).filter(x => x.text || ['yes', 'no'].includes(x.what)), ev = (S.events || []).find(e => e.id === i.event_id), show = (S.events || []).find(e => e.id === (i.data || {}).show), b = [];
+  if (boss && idOpen(i)) b.push(`<button class="btn pri" data-act="idea-say" data-id="${i.id}" data-v="yes">Approve</button><button class="btn" data-act="idea-say" data-id="${i.id}" data-v="question">Ask a question</button><button class="btn" data-act="idea-say" data-id="${i.id}" data-v="no">Say no</button>`);
+  if (mine && idOpen(i)) b.push(`<button class="btn" data-act="idea-edit" data-id="${i.id}">Change it</button><button class="btn" data-act="idea-withdraw" data-id="${i.id}">Withdraw</button>`);
+  if (i.status === 'yes' && !i.event_id && i.kind === 'event' && boss) b.push(`<button class="btn pri" data-act="idea-setup" data-id="${i.id}">Set up the event</button>`);
+  if (i.status === 'yes' && !i.event_id && i.kind === 'routine' && show) b.push(`<button class="btn pri" data-act="idea-show" data-id="${i.id}">Add it to ${esc(show.name)}</button>`);
+  if (ev && canOpen('events')) b.push(`<a class="btn" href="#/events/${ev.id}">Open ${esc(ev.name)}</a>`);
+  return `<section class="card idea" id="idea-${i.id}"><div class="row between"><h2>${esc(i.title)}</h2>${chip(t, k)}</div><p class="muted small">${i.kind === 'event' ? 'Event' : 'New routine'}${mine ? ', sent ' : `, from ${esc((S._staff[i.asked_by] || {}).name || 'a teacher')}, `}${fmtD((i.created_at || '').slice(0, 10))}</p>${ideaFacts(i)}
+    ${talk.length ? `<ul class="talk">${talk.map(x => `<li><b>${x.by === S.me.id ? 'You' : esc(staffNm2(x.by))} ${ID_SAY[x.what] || ''}</b>${x.text ? `<p>${esc(x.text)}</p>` : ''}</li>`).join('')}</ul>` : ''}
+    ${mine && i.status === 'question' ? `<form class="form" data-form="idea-answer" data-id="${i.id}">${field('Your answer', '<textarea name="text" rows="3" maxlength="1000" required></textarea>', 'full')}<div class="full"><button class="btn pri">Send answer</button></div></form>` : ''}
+    ${b.length ? `<div class="row acts">${b.join('')}</div>` : ''}</section>`;
+}
+SCREENS.ideas = () => {
+  const all = (S.ideas || []).slice().sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')), boss = idBoss(), to = idTo();
+  const need = i => boss ? idOpen(i) || i.status === 'yes' && !i.event_id && i.kind === 'event' : idOpen(i) || i.status !== 'withdrawn' && (i.decided_at || '').slice(0, 10) >= addDays(today(), -30), on = all.filter(need), old = all.filter(i => !need(i));
+  if (boss) on.sort((a, b) => (b.status === 'sent') - (a.status === 'sent')); // the ones waiting on you first
+  const pick = isOwner() ? `<div class="idea-to">${field('Phone alert goes to', `<select id="ideaTo">${opt('', 'Everyone who can approve', (setting('ideas') || {}).to || '')}${S.staff.filter(p => p.active && permSet('ideas.approve', p) === 'write').map(p => opt(p.id, p.name, (setting('ideas') || {}).to)).join('')}</select>`)}</div>` : '';
+  return head('Ideas', boss ? 'What teachers have asked to run or teach. Nothing goes to families from here.' : `Want to run an event or teach a new routine? Send it to ${esc(to || 'the owners')} here.`, may('ideas.ask') ? `<button class="btn ${boss ? '' : 'pri'}" data-act="idea-new" data-k="event">Run an event</button><button class="btn ${boss ? '' : 'pri'}" data-act="idea-new" data-k="routine">Teach a new routine</button>` : '') +
+    `<div class="ideas">${UI.idErr ? `<p class="err-t">These couldn't be loaded: ${esc(UI.idErr)}</p>` : ''}${!S.ideas ? '<p class="empty">Loading…</p>' : on.length ? on.map(ideaCard).join('') : `<section class="card"><p class="empty">${boss ? 'Nothing to answer. New ones also show in Approvals.' : 'Nothing sent yet. Pick one of the buttons above. It takes a minute or two.'}</p></section>`}
+    ${old.length ? `<details class="ev-old"><summary>Older (${old.length})</summary>${old.slice(0, 60).map(ideaCard).join('')}</details>` : ''}${pick}</div>`;
+};
+function ideaForm(kind, i) {
+  const x = i || {}, d = x.data || {}, to = idTo() || 'the owners', shows = (S.events || []).filter(e => ['concert', 'competition'].includes(e.kind) && (e.id === d.show || e.status !== 'done' && (!e.date || evEnd(e) >= today()))), ta = (n, v, rows, ph, max, req = '') => `<textarea name="${n}" rows="${rows}" maxlength="${max}" placeholder="${ph}" ${req}>${esc(v || '')}</textarea>`;
+  modal(i ? 'Change your request' : kind === 'event' ? 'Ask to run an event' : 'Ask to teach a new routine', `<form class="form" data-form="idea" data-id="${x.id || crypto.randomUUID()}" data-kind="${kind}">${kind === 'event' ?
+    field('What is it called?', inp('title', x.title || '', 'text', 'required maxlength="80" placeholder="e.g. Aerial Silks Workshop"'), 'full') + field('What kind of event?', `<select name="type" required>${opt('', 'Choose one', d.type || '')}${Object.entries(EVB_KINDS).map(([k, v]) => opt(k, v.label, d.type)).join('')}</select>`) + field('Ages', inp('ages', d.ages || '', 'text', 'maxlength="40" placeholder="e.g. 5 to 12"')) + field('About how many children?', inp('cap', d.cap || '', 'number', 'min="1" max="9999"')) +
+    field('First day (if you know)', inp('from', d.from || '', 'date')) + field('Last day (if more than one)', inp('to', d.to || '', 'date')) + '<span class="gap"></span>' + field('Starts', inp('start', d.start || '', 'time')) + field('Finishes', inp('end', d.end || '', 'time')) + field('What will the children do?', ta('about', x.about, 4, 'What happens on the day, and who would teach it', 2000, 'required'), 'full') + field('What do you need? (optional)', ta('needs', x.needs, 2, 'Another teacher, equipment, music, craft', 1000), 'full')
+    : field('Name of the routine', inp('title', x.title || '', 'text', 'required maxlength="80" placeholder="e.g. Level 2 jazz: City Lights"'), 'full') + field('Which class?', `<select name="class">${opt('', 'No class yet', d.class || '')}${classOptions(d.class)}</select>`, 'full') + (shows.length ? field('Is it for a show?', `<select name="show">${opt('', 'No, class only', d.show || '')}${shows.map(e => opt(e.id, e.name, d.show)).join('')}</select>`) : '') + field('Start teaching it (if you know)', inp('from', d.from || '', 'date')) +
+    field('Song (optional)', inp('song', d.song || '', 'text', 'maxlength="120" placeholder="Song and artist"')) + field('Link to the song or a video (optional)', inp('link', d.link || '', 'url', 'maxlength="500" placeholder="https://"'), 'full') + field('What is the routine like?', ta('about', x.about, 4, 'The style, the main skills, and how long it runs', 2000, 'required'), 'full') + field('What do you need? (optional)', ta('needs', x.needs, 2, 'Costumes, props, extra class time', 1000), 'full')}
+    ${i && i.status === 'question' ? field('Your answer to the question', ta('note', '', 2, '', 1000, 'required'), 'full') : ''}<div class="full"><button class="btn pri">${i ? 'Save' : 'Send to ' + esc(to)}</button></div></form>`, { wide: true });
+}
+/** The event builder, filled in with what was approved. Nothing is saved until Create. */
+function ideaBuild(i) {
+  const d = i.data || {}, k = EVB_KINDS[d.type] || EVB_KINDS.other, t = today(), days = []; let from = d.from && d.from >= t ? d.from : '';
+  if (from) for (let x = from; x <= (k.multi && d.to || from) && days.length < 31; x = addDays(x, 1)) days.push(x);
+  const wk = days.filter(x => dow(x) < 5), a = { kind: EVB_KINDS[d.type] ? d.type : 'other', name: i.title, days: days.length > 5 ? wk : days, themes: {}, month: from.slice(0, 7), about: i.about, notes: [i.about, i.needs && 'Needs: ' + i.needs].filter(Boolean).join('\n') };
+  ['start', 'end', 'ages', 'cap'].forEach(x => { if (d[x]) a[x] = d[x]; }); UI.evb = { a, idea: i.id, picked: true }; goTo('#/build');
+}
+const ideaOf = d => (S.ideas || []).find(x => x.id === d.id);
+Object.assign(ACT, {
+  'idea-new': d => ideaForm(d.k || d.then),
+  'idea-edit': d => { const i = ideaOf(d); if (i) ideaForm(i.kind, i); },
+  'idea-withdraw': d => { if (!confirm('Withdraw this request?')) return; guard(async () => { await DB.rpc('idea_withdraw', { p_id: d.id }); await ideaDone('Withdrawn'); }); },
+  'idea-say': d => { const i = ideaOf(d), who = esc(staffNm2(i.asked_by)), [h, l, b] = { yes: ['Approve', 'Anything to add? (optional)', 'Approve'], no: ['Say no to', `Why? ${who} will see this`, 'Send'], question: ['Ask about', `Your question for ${who}`, 'Send question'] }[d.v];
+    modal(`${h} ${esc(i.title)}`, `<form class="form" data-form="idea-say" data-id="${i.id}" data-v="${d.v}">${field(l, `<textarea name="text" rows="4" maxlength="1000" ${d.v === 'yes' ? '' : 'required'}></textarea>`, 'full')}<div class="full"><button class="btn pri">${b}</button></div></form>`); },
+  'idea-setup': d => { const i = ideaOf(d); if (i) ideaBuild(i); },
+  'idea-show': (d, b) => { const i = ideaOf(d), x = i.data || {}, e = S.events.find(y => y.id === x.show); if (!e) return; b.disabled = true; // linked first, so two people tapping it can't add it twice
+    guard(async () => { await DB.rpc('idea_link', { p_id: i.id, p_event: e.id }); await DB.insert('event_groups', { event_id: e.id, name: i.title, class_id: S._classes[x.class] ? x.class : null, sort: evGroups(e.id).length }); await ideaDone('Added to ' + e.name, ['event_groups']); }).finally(() => { b.disabled = false; }); }
+});
+FORMS.idea = async (f, v) => { const { title, about, needs, note, ...more } = v, was = ideaOf(f.dataset); await DB.rpc('idea_send', { p: { id: f.dataset.id, kind: f.dataset.kind, title, about, needs, note, data: more } }); const to = idTo(); await ideaDone(was ? 'Saved' : 'Sent to ' + (to || 'the owners')); if (route().name !== 'ideas') goTo('#/ideas'); };
+FORMS['idea-answer'] = async (f, v) => { await DB.rpc('idea_answer', { p_id: f.dataset.id, p_text: v.text }); await ideaDone('Answer sent'); };
+FORMS['idea-say'] = async (f, v) => { await DB.rpc('idea_decide', { p_id: f.dataset.id, p_what: f.dataset.v, p_text: v.text }); await ideaDone({ yes: 'Approved', no: 'Sent', question: 'Question sent' }[f.dataset.v]); };
+document.addEventListener('change', e => { if (e.target.id !== 'ideaTo') return; const to = e.target.value || null; guard(async () => { await DB.rpc('idea_to', { p_staff: to }); await refresh(['settings']); }, 'Saved'); });
 
 // ---------- Settings → Payments: Stripe card payments for event bookings and the class pass, and the pass price (owners) ----------
 async function payStatus() { try { UI.payS = await DB.fn('pay', { act: 'status' }); } catch (e) { UI.payS = { ok: false, error: e.message }; } UI.keepScroll = true; draw(); }

@@ -100,6 +100,11 @@ async function tick(db: SupabaseClient, studio: Row) {
   for (const e of (ew ?? []) as Row[]) if (once("evp-" + e.id)) alerts.push({ title: "New event to approve", body: `${s(e.name)}: the page, texts, email and flyer are ready to look at`, url: "#/eventpack/" + e.id, who: "owners", tag: "appr-" + e.id });
   const { data: pw } = await db.from("print_requests").select("id, title").eq("status", "requested");
   for (const x of (pw ?? []) as Row[]) if (once("pr-" + x.id)) alerts.push({ title: "Print request", body: cut(s(x.title), 140), url: "#/prints", who: "owners", tag: "appr-" + x.id });
+  // teachers asking to run an event or teach a routine: to the person an owner picked on the Ideas screen, or everyone who can approve. A new answer counts as new.
+  const { data: iw } = await db.from("ideas").select("id, kind, title, talk").eq("status", "sent");
+  if (iw?.length) { const { data: it } = await db.from("settings").select("value").eq("key", "ideas").maybeSingle(), to = s((it?.value as Row)?.to);
+    const ok = to ? (await db.rpc("staff_may", { p_staff: to, p_do: "ideas.approve", p_level: "write" })).data === true : false;
+    for (const x of iw as Row[]) { const n = ((x.talk ?? []) as Row[]).length; if (once("idea-" + x.id + "-" + n)) alerts.push({ title: n ? "A teacher answered your question" : x.kind === "event" ? "A teacher wants to run an event" : "A teacher wants to teach a new routine", body: cut(s(x.title), 140), url: "#/ideas", ...(ok ? { who: "staff" as const, to: [to] } : { who: "all" as const }), need: "ideas.approve", tag: "idea-" + x.id }); } }
   // 2. New enquiries and event bookings (office)
   const { data: leads } = await db.from("families").select("id, parent_first, source").eq("status", "lead").gt("created_at", since);
   for (const f of (leads ?? []) as Row[]) if (!s(f.source).startsWith("Event:") && once("lead-" + f.id)) alerts.push({ title: "New enquiry", body: `${s(f.parent_first) || "A family"}${f.source ? " (" + s(f.source) + ")" : ""}`, url: "#/family/" + f.id, who: "office", need: "families.list", tag: "lead" });
