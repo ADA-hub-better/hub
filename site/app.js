@@ -639,7 +639,7 @@ SCREENS.class = (id, d) => {
   return head(esc(c.name), `${DAYS[c.day]} ${fmtT(c.start_time)}–${fmtT(c.end_time)} · ${esc((S._age[c.age_group] || {}).name)} (${esc((S._age[c.age_group] || {}).label)})${c.teacher_id ? ' · ' + esc((S._staff[c.teacher_id] || {}).name) : ''}`,
     `${backBtn()}<a class="btn" data-swap href="#/class/${c.id}/${addDays(d, -7)}">‹ ${fmtD(addDays(d, -7))}</a><span class="b">${fmtLong(d)}</span><a class="btn" data-swap href="#/class/${c.id}/${addDays(d, 7)}">${fmtD(addDays(d, 7))} ›</a>`) +
     (shutC ? `<div class="card" style="margin-bottom:12px"><b>No class this day.</b> ${closedNote(shutC)}.</div>` : '') +
-  `<div class="grid two"><section class="card roll"><div class="row between"><h2>Roll · ${present} of ${rs.length} here</h2><div class="row"><button class="btn sm" data-act="roll-all" data-id="${c.id}" data-d="${d}">Mark the rest here</button>${may('progress.stars') && rs.length ? `<a class="btn sm" href="#/progress/t/${c.id}">${icon('progress')} Tick off skills</a>` : ''}<button class="btn sm" data-act="roll-add" data-id="${c.id}" data-d="${d}">Add a student</button><button class="btn sm" data-act="inc-new" data-c="${c.id}">${icon('incidents')} Incident</button></div></div>
+  `<div class="grid two"><section class="card roll"><div class="row between"><h2>Roll · ${present} of ${rs.length} here</h2><div class="row"><button class="btn sm" data-act="roll-all" data-id="${c.id}" data-d="${d}">Mark the rest here</button>${may('progress.stars') && rs.length ? `<a class="btn sm" href="#/progress/t/${c.id}">${icon('progress')} Tick off skills</a>` : ''}${canOpen('learn') ? `<a class="btn sm" href="#/learn/c/${c.id}">${icon('learn')} Lesson plans</a>` : ''}<button class="btn sm" data-act="roll-add" data-id="${c.id}" data-d="${d}">Add a student</button><button class="btn sm" data-act="inc-new" data-c="${c.id}">${icon('incidents')} Incident</button></div></div>
     ${rs.length ? `<div class="list">${rs.map(({ s, kind }) => {
       const a = att[s.id], m = membership(s.id), f = fam(s.family_id);
       return `<div class="item">${avS(s)}<div class="grow"><div class="t"><a href="#/family/${s.family_id}" style="color:inherit">${esc(sname(s))}</a> ${kind === 'pass' ? passChip(s.id, d) : kind === 'makeup' ? chip('Make-up', 'warn') : ''} ${s.status === 'cancelling' ? chip('Finishing up', 'err') : ''} ${a && a.source === 'parent' && a.status === 'absent' ? chip('Parent told us', 'warn') : ''} ${!a && S.makeups.some(m => m.student_id === s.id && m.missed_class_id === c.id && m.missed_date === d) ? chip('Missed: make-up given', 'warn') : ''} ${a && a.source === 'efc' ? chip('Checked in on EFC', 'ok') : a && a.efc_result && a.status !== 'absent' ? `<span class="tiny muted">EFC: ${esc(a.efc_result)}</span>` : ''}</div>
@@ -2503,18 +2503,19 @@ function teacherDay() {
     const rs = roster(c.id, t), att = S.attendance.filter(a => a.class_id === c.id && a.date === t && a.status !== 'absent').length;
     const med = rs.filter(r => r.s.medical), noPic = rs.filter(r => r.s.media_ok !== true), extra = rs.filter(r => r.kind !== 'regular');
     const past = c.end_time.slice(0, 5) < now;
-    return `<a class="item" href="#/class/${c.id}/${t}" style="text-decoration:none;color:inherit;${past ? 'opacity:.6' : ''}"><span class="bar" style="background:${esc(progOf(c).colour)}"></span><div class="grow"><div class="t">${fmtT(c.start_time)} · ${esc(c.name)} ${att ? chip(att + ' of ' + rs.length + ' here', 'ok') : chip(rs.length + ' booked')}</div>
-      <div class="s">${esc((S._age[c.age_group] || {}).name || '')}${extra.length ? ' · ' + extra.length + ' make-up or pass' : ''}${med.length ? ' · ' + chip('Medical: ' + med.map(r => r.s.first).join(', '), 'err') : ''}${noPic.length ? ' · ' + chip(noPic.length === rs.length ? 'No photos of this class' : 'No photos: ' + noPic.map(r => r.s.first).join(', '), 'warn') : ''}</div></div><span class="btn sm ${past ? '' : 'pri'}">Roll</span></a>`;
+    const flags = [extra.length ? extra.length + ' make-up or pass' : '', med.length ? chip('Medical: ' + med.map(r => r.s.first).join(', '), 'err') : '', noPic.length ? chip(noPic.length === rs.length ? 'No photos of this class' : 'No photos: ' + noPic.map(r => r.s.first).join(', '), 'warn') : ''].filter(Boolean);
+    return `<div class="item td-c${past ? ' past' : ''}"><span class="bar" style="background:${esc(progOf(c).colour)}"></span><div class="grow"><a class="t" href="#/class/${c.id}/${t}">${fmtT(c.start_time)} ${esc(c.name)}</a><div class="s">${esc((S._age[c.age_group] || {}).name || '')} · ${att ? `${att} of ${rs.length} here` : `${rs.length} booked`}</div>${flags.length ? `<div class="s td-f">${flags.join(' ')}</div>` : ''}</div>
+      <div class="td-go"><a class="btn sm ${past ? '' : 'pri'}" href="#/class/${c.id}/${t}">Roll</a>${canOpen('learn') ? `<a class="btn sm" href="#/learn/c/${c.id}">Lesson plans</a>` : ''}</div></div>`;
   };
   const week = mineAll.length ? DAYS.slice(0, 6).map((dn, i) => [dn, mineAll.filter(c => c.day === i)]).filter(x => x[1].length) : [];
   const bdays = S.students.filter(s => s.dob && s.status !== 'past' && [0, 1, 2, 3, 4, 5, 6].some(i => addDays(t, i).slice(5) === s.dob.slice(5)) && (!mineAll.length || activeEnrol(s.id).some(e => mineAll.some(c => c.id === e.class_id))));
   return head(`${greet}, ${esc(S.me.name.split(' ')[0])}`, fmtLong(t), `<a class="btn" href="#/kiosk">${icon('kiosk')} Check-in kiosk</a><button class="btn pri" data-act="inc-new">${icon('incidents')} Report an incident</button>`) +
-    shiftCard() + checkCard() +
-    `<div class="grid two"><section class="card"><h2>${mineAll.length ? 'Your classes today' : 'Today\'s classes'}</h2>${todays.length ? `<div class="list">${todays.map(clsCard).join('')}</div>` : `<p class="empty">${d < 6 ? 'No classes for you today.' : 'No classes today. The studio runs Monday to Saturday.'}</p>`}
-      ${mineAll.length ? '' : '<p class="muted small">No classes are set to you yet, so this shows them all. The owner can set the teacher on each class in Settings, Classes.</p>'}</section>
-    <div class="stack">${week.length ? `<section class="card"><h2>Your week</h2><div class="list">${week.map(([dn, cs]) => `<div class="item"><div class="grow"><div class="t">${dn}</div><div class="s">${cs.map(c => `<a href="#/class/${c.id}">${fmtT(c.start_time)} ${esc(c.name)}</a>`).join(' · ')}</div></div></div>`).join('')}</div></section>` : ''}
+    shiftCard() +
+    `<div class="grid two" style="align-items:start"><div class="stack"><section class="card"><h2>${mineAll.length ? 'Your classes today' : 'Today\'s classes'}</h2>${todays.length ? `<div class="list">${todays.map(clsCard).join('')}</div>` : `<p class="empty">${d < 6 ? 'No classes for you today.' : 'No classes today. The studio runs Monday to Saturday.'}</p>`}
+      ${mineAll.length ? '' : '<p class="muted small">No classes are set to you yet, so this shows them all. The owner can set the teacher on each class in Settings, Classes.</p>'}</section>${checkCard()}</div>
+    <div class="stack">${week.length ? `<section class="card"><h2>Your week</h2><div class="list">${week.map(([dn, cs]) => `<div class="td-day${dn === DAYS[d] ? ' on' : ''}"><b>${dn}</b><div>${cs.map(c => `<a href="#/class/${c.id}"><span>${fmtT(c.start_time)}</span> ${esc(c.name)}</a>`).join('')}</div></div>`).join('')}</div></section>` : ''}
       ${bdays.length ? `<section class="card"><h2>Birthdays this week</h2><div class="list">${bdays.map(s => `<div class="item">${avS(s)}<div class="grow"><div class="t">${esc(sname(s))}</div><div class="s">${fmtD(today().slice(0, 4) + s.dob.slice(4))}</div></div></div>`).join('')}</div></section>` : ''}
-      <section class="card"><h2>Quick links</h2><div class="row"><a class="btn" href="#/learn">${icon('learn')} Instructor hub</a><a class="btn" href="#/progress">${icon('progress')} Tick off skills</a><a class="btn" href="#/events">${icon('events')} Shows & exams</a></div></section></div></div>`;
+      <section class="card"><h2>Quick links</h2><div class="row">${[['learn', 'Lessons'], ['progress', 'Tick off skills'], ['events', 'Shows & exams']].filter(x => canOpen(x[0])).map(([k, n]) => `<a class="btn" href="#/${k}">${icon(k)} ${n}</a>`).join('')}</div></section></div></div>`;
 }
 
 // ---------- opening and closing checklists ----------
@@ -4713,7 +4714,7 @@ async function jtSave(live) {
 FORMS.jterms = async () => { if (!confirm('Publish these terms? New joining forms will use them.')) return; await jtSave(true); toast('Published. You can send joining forms now.'); };
 // ---------- Instructor hub (29 Dec 2026): the studio's curriculum, for staff. Loaded when it's first opened, not with the hub ----------
 // Lessons are kept as plain text with a few marks (# heading, - list, 1. list, **bold**, | table |, [words](https://link)), never as HTML.
-const LN = { pics: {}, busy: false, err: '' };
+const LN = { pics: {}, busy: false, err: '' }; try { UI.lnLv = localStorage.getItem('ln-lv') || ''; } catch (e) {}
 const lnLoad = async () => { if (LN.busy) return; LN.busy = true; LN.err = ''; try { await load(['learn_sections', 'learn_lessons']); } catch (e) { LN.err = e.message; } LN.busy = false; if (route().name === 'learn') draw(); };
 const lnBy = (a, b) => a.sort - b.sort || a.title.localeCompare(b.title);
 const lnSec = id => S.learn_sections.find(x => x.id === id), lnSubs = id => S.learn_sections.filter(x => (x.parent_id || null) === id).sort(lnBy), lnIn = id => S.learn_lessons.filter(x => x.section_id === id).sort(lnBy);
@@ -4721,6 +4722,32 @@ const lnAll = id => [...lnIn(id), ...lnSubs(id).flatMap(x => lnAll(x.id))];
 const lnOpen = s => !s || (s.published && lnOpen(lnSec(s.parent_id)));
 const lnPath = s => s ? [...lnPath(lnSec(s.parent_id)), s] : [];
 const lnN = n => `${n} lesson${n === 1 ? '' : 's'}`;
+// names typed all in capitals are shown in sentence case (Edit still shows what was typed)
+const lnName = t => /[a-z]/.test(t) || !/[A-Z]{4}/.test(t) ? t : t.toLowerCase().replace(/^\W*\w|[–:] \w/g, m => m.toUpperCase()).replace(/\b(bbq|mc)\b/gi, m => m.toUpperCase());
+// a style's section starts with its program's name ("Jazz Curriculum"), which gives it the timetable's colour and today's classes
+const lnProg = s => S.programs.find(p => s.title.toLowerCase().startsWith(p.name.toLowerCase()));
+const lnFor = c => { const l = lnSubs(null).filter(s => s.published), at = n => n && l.find(s => s.title.toLowerCase().startsWith(n.toLowerCase())); return at(progOf(c).name) || at(c.name); };
+const lnShort = s => lnName(s.title).replace(/ curriculum$/i, '');
+// the lessons opened last on this device, for each person
+const lnSeenKey = () => 'ln-seen-' + S.me.id, lnSeen = () => { try { const l = JSON.parse(localStorage.getItem(lnSeenKey())); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
+const lnSaw = id => { try { localStorage.setItem(lnSeenKey(), JSON.stringify([id, ...lnSeen().filter(x => x !== id)].slice(0, 12))); } catch (e) {} };
+// "**Body Rolls**" in a plan and the lesson "Body Roll" are the same skill
+const lnKey = t => String(t || '').replace(/\*\*/g, '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/s$/, '');
+const lnStyle = l => { const top = lnPath(lnSec(l.section_id))[0]; return top ? lnAll(top.id) : []; };
+const lnSkill = l => lnPlay(l) || lnNeeds(l); // a lesson that is a video, not a written plan
+const lnSkills = l => { const m = {}; lnStyle(l).forEach(x => { const k = lnKey(x.title); if (x !== l && k.length > 2 && lnSkill(x) && x.published && !m[k]) m[k] = x; }); return m; };
+const lnFind = (m, v) => m && (m[lnKey(v)] || m[lnKey(v.split('/')[0])]);
+const lnCells = t => (String(t || '').match(/^\|.*\|$/gm) || []).flatMap(x => x.slice(1, -1).split('|'));
+// a plan with a row for each level can be read one level at a time
+const LN_LV = /^(beginner|intermediate|advanced|elite|foundation|level)\b|^(beginner|intermediate|advanced|elite)\d/i;
+const lnPlain = v => String(v || '').replace(/\*\*/g, '').replace(/([a-z])(\d)/gi, '$1 $2').trim();
+const lnByLevel = rows => rows.length > 3 && rows[0].length > 2 && !rows.some(r => r.includes('<')) && rows.slice(1).every(r => LN_LV.test(lnPlain(r[0])));
+function lnLevels(rows, cell) {
+  const lv = rows.slice(1).map(r => lnPlain(r[0])), pick = lv.includes(UI.lnLv) ? UI.lnLv : '', row = rows[1 + lv.indexOf(pick)];
+  const bar = `<div class="ln-lv" role="group" aria-label="Level">${['', ...lv].map(x => `<button data-act="ln-lv" data-v="${esc(x)}" aria-pressed="${x === pick}">${x ? esc(x) : 'All levels'}</button>`).join('')}</div>`;
+  if (!pick) return bar;
+  return bar + `<dl class="ln-one">${rows[0].slice(1).map((h, i) => `<div><dt>${cell(h)}</dt><dd>${row[i + 1] ? cell(row[i + 1]) : '<span class="muted">Nothing at this level</span>'}</dd></div>`).join('')}</dl>`;
+}
 // a link to the lesson in the GHL course: staff can watch it there until the video itself is in the hub
 const lnGhl = u => /^https:\/\/[\w-]+\.app\.clientclub\.net\//.test(u || ''), lnPlay = l => l.video && !lnGhl(l.video);
 const lnEmpty = l => !lnPlay(l) && !/https:\/\/\S*(youtu|vimeo)/.test(l.body || '') && !(l.body || '').trim();
@@ -4734,9 +4761,10 @@ function lnVideo(u) {
   if (/\.(mp4|m4v|mov|webm)(\?|$)/i.test(u)) return `<div class="ln-vid"><video src="${esc(u)}" controls playsinline preload="metadata"></video></div>`;
   return `<p><a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Watch the video</a></p>`;
 }
-function lnText(t) {
+function lnText(t, skills) {
   const L = String(t || '').split('\n'), out = [], a = (u, w) => `<a href="${u}" target="_blank" rel="noopener">${w}</a>`;
   const inl = x => esc(x).replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)|(https:\/\/[^\s<]+)/g, (m, w, u, b) => b ? a(b, b.replace(/^https:\/\/(www\.)?/, '').slice(0, 48)) : a(u, w)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  const cell = v => { const l = lnFind(skills, v); return l ? `<a href="#/learn/l/${l.id}">${inl(v)}</a>` : inl(v); };
   const LI = /^(\s*)(-|\d+\.) (.*)$/;
   for (let i = 0; i < L.length; i++) {
     const x = L[i]; let m; if (!x.trim()) continue;
@@ -4745,7 +4773,8 @@ function lnText(t) {
     else if (/^\|.*\|$/.test(x.trim())) {
       const rows = []; for (; i < L.length && /^\|.*\|$/.test(L[i].trim()); i++) rows.push(L[i].trim().slice(1, -1).split('|').map(c => c.trim())); i--;
       const w = Math.max(...rows.map(r => r.length));
-      out.push(`<div class="ln-tab" tabindex="0" role="region" aria-label="Table"><table>${rows.map(r => { const c = []; r.forEach(v => { if (v === '<' && c.length) c[c.length - 1].n++; else c.push({ v, n: 1 }); }); if (c.length === 1) c[0].n = w; return `<tr>${c.map(q => `<td${q.n > 1 ? ` colspan="${q.n}"` : ''}>${inl(q.v)}</td>`).join('')}</tr>`; }).join('')}</table></div>`);
+      const lvs = lnByLevel(rows); if (lvs) { out.push(lnLevels(rows, cell)); if (rows.slice(1).some(r => lnPlain(r[0]) === UI.lnLv)) continue; }
+      out.push(`<div class="ln-tab${lvs ? ' lvs' : ''}" tabindex="0" role="region" aria-label="Table"><table>${rows.map(r => { const c = []; r.forEach(v => { if (v === '<' && c.length) c[c.length - 1].n++; else c.push({ v, n: 1 }); }); if (c.length === 1) c[0].n = w; return `<tr>${c.map(q => `<td${q.n > 1 ? ` colspan="${q.n}"` : ''}>${cell(q.v)}</td>`).join('')}</tr>`; }).join('')}</table></div>`);
     } else if (LI.test(x)) {
       const st = []; let h = '';
       for (; i < L.length && LI.test(L[i]); i++) { const [, sp, k, v] = L[i].match(LI), d = Math.min(Math.floor(sp.length / 2), st.length), tag = k === '-' ? 'ul' : 'ol';
@@ -4758,40 +4787,69 @@ function lnText(t) {
   return out.join('');
 }
 async function learnPics() { // private pictures, through links that last a few hours
+  document.querySelectorAll('.ln-lv').forEach(e => { const on = e.querySelector('[aria-pressed=true]'); if (on) e.scrollLeft = on.offsetLeft - e.offsetLeft - 48; }); // the chosen level stays in view
   const els = [...document.querySelectorAll('[data-lp]')], need = [...new Set(els.map(e => e.dataset.lp).filter(p => !(p in LN.pics)))];
   if (need.length) { need.forEach(p => { LN.pics[p] = ''; }); try { Object.assign(LN.pics, await DB.lessonPics(need)); } catch (e) { console.error('lesson pictures', e); need.forEach(p => { delete LN.pics[p]; }); } }
   document.querySelectorAll('[data-lp]').forEach(e => { const u = LN.pics[e.dataset.lp]; if (u && !e.style.backgroundImage) e.style.backgroundImage = `url('${u}')`; });
 }
 const lnPic = l => l.pic ? `<span class="ln-pic" data-lp="${esc(l.pic)}"${LN.pics[l.pic] ? ` style="background-image:url('${esc(LN.pics[l.pic])}')"` : ''}></span>` : `<span class="ln-pic none">${icon('learn')}</span>`;
-const lnCard = (l, where) => `<a class="ln-card" href="#/learn/l/${l.id}">${lnPic(l)}<span class="ln-t">${esc(l.title)}</span>${where || !l.published ? `<span class="s">${where ? esc(where) : ''}${l.published ? '' : ' ' + chip('Hidden', 'warn')}</span>` : ''}</a>`;
-const lnRow = s => { const n = lnAll(s.id).length, k = lnSubs(s.id).length; return `<a class="item ln-row" href="#/learn/${s.id}"><span class="grow"><span class="t">${esc(s.title)}</span>${lnHid(s)}<span class="s">${k ? `${k} section${k === 1 ? '' : 's'} · ` : ''}${lnN(n)}</span></span>${icon('chev')}</a>`; };
-const lnCrumbs = s => `<nav class="ln-crumbs" aria-label="Where you are"><a href="#/learn">Instructor hub</a>${lnPath(s).map(x => `${icon('chev')}<a href="#/learn/${x.id}">${esc(x.title)}</a>`).join('')}</nav>`;
+const lnMeta = (l, where) => [where ? esc(where) : '', lnPlay(l) || (lnGhl(l.video) && lnNeeds(l)) ? 'Video' : '', l.published ? '' : chip('Hidden', 'warn')].filter(Boolean).join(' · ');
+const lnCard = (l, where, list) => { const m = lnMeta(l, where); return `<a class="ln-card" href="#/learn/l/${l.id}">${list ? '' : lnPic(l)}<span class="ln-t">${esc(lnName(l.title))}</span>${m ? `<span class="s">${m}</span>` : ''}</a>`; };
+// pictures when most lessons have one, a plain list when they don't
+const lnShow = (ls, where = () => '') => { const pics = ls.filter(l => l.pic).length * 2 > ls.length; return pics ? `<div class="ln-grid">${ls.map(l => lnCard(l, where(l))).join('')}</div>` : `<div class="card ln-list">${ls.map(l => lnCard(l, where(l), true)).join('')}</div>`; };
+const lnAbout = s => s.about && !/^lesson \d+ of \d+$/i.test(s.about) ? s.about : ''; // left over from the course
+const lnRow = s => { const n = lnAll(s.id).length, k = lnSubs(s.id).length; return `<a class="item ln-row" href="#/learn/${s.id}"><span class="grow"><span class="t">${UX.levelDot(s.title)}${esc(lnName(s.title))}</span>${lnHid(s)}<span class="s">${k ? `${k} section${k === 1 ? '' : 's'} · ` : ''}${lnN(n)}</span></span>${icon('chev')}</a>`; };
+const lnCrumbs = s => `<nav class="ln-crumbs" aria-label="Where you are"><a href="#/learn">Lessons</a>${lnPath(s).map(x => `${icon('chev')}<a href="#/learn/${x.id}">${esc(lnName(x.title))}</a>`).join('')}</nav>`;
 const lnStep = (x, way) => x ? `<a data-swap href="#/learn/l/${x.id}" aria-label="${way} lesson: ${esc(x.title)}" title="${esc(x.title)}">${icon('chev')}</a>` : `<span aria-hidden="true">${icon('chev')}</span>`;
 SCREENS.learn = (a, b) => {
-  if (!S.learn_sections || !S.learn_lessons) { if (LN.err) return head('Instructor hub', '') + `<div class="card"><p>The lessons didn't load. Check your connection and try again.</p><button class="btn" data-act="ln-retry">Try again</button></div>`; lnLoad(); return head('Instructor hub', '') + '<div class="card"><p class="muted" style="margin:0">Opening the lessons…</p></div>'; }
-  return a === 'l' ? lnLesson(b) : a ? lnSection(a) : lnHome();
+  if (!S.learn_sections || !S.learn_lessons) { if (LN.err) return head('Lessons', '') + `<div class="card"><p>The lessons didn't load. Check your connection and try again.</p><button class="btn" data-act="ln-retry">Try again</button></div>`; lnLoad(); return head('Lessons', '') + '<div class="card"><p class="muted" style="margin:0">Opening the lessons…</p></div>'; }
+  return a === 'l' ? lnLesson(b) : a === 'c' ? lnClass(b) : a ? lnSection(a) : lnHome();
 };
 function lnHome() {
   const q = (UI.lnQ || '').toLowerCase().trim(), w = q.split(/\s+/), own = may('learn.lessons'), todo = own && UI.lnTodo, need = own ? S.learn_lessons.filter(lnNeeds) : [];
-  const name = l => lnPath(lnSec(l.section_id)).map(x => x.title).join(' › '), hit = l => { const t = (l.title + ' ' + name(l)).toLowerCase(); return w.every(x => t.includes(x)); }, inside = l => w.every(x => (l.title + ' ' + (l.body || '')).toLowerCase().includes(x));
+  const name = l => lnPath(lnSec(l.section_id)).map(x => lnName(x.title)).join(' › '), hit = l => { const t = (l.title + ' ' + name(l)).toLowerCase(); return w.every(x => t.includes(x)); }, inside = l => w.every(x => (l.title + ' ' + (l.body || '')).toLowerCase().includes(x));
   const pool = todo ? need : S.learn_lessons, first = q ? pool.filter(hit) : pool, found = q ? [...first, ...pool.filter(l => !hit(l) && inside(l))] : first;
-  return head('Instructor hub', 'Lesson plans, skills, routines and documents. Staff only.', own ? `<button class="btn" data-act="ln-sec">${icon('plus')} Add section</button>` : '') +
+  return head('Lessons', 'Lesson plans, skills, routines and documents. Staff only.', own ? `<button class="btn" data-act="ln-sec">${icon('plus')} Add section</button>` : '') +
     `<div class="row" style="margin-bottom:14px"><input id="lnQ" class="search" placeholder="Search lessons, skills and songs" value="${esc(UI.lnQ || '')}" data-input="lnQ" aria-label="Search lessons">${need.length ? `<button class="btn ${todo ? 'pri' : ''}" data-act="ln-todo" aria-pressed="${!!todo}">Needs its video (${need.length})</button>` : ''}</div>` +
-    (q || todo ? (found.length ? `<p class="muted small" role="status">${lnN(found.length)}${found.length > 60 ? ', showing the first 60' : ''}</p><div class="ln-grid">${found.slice(0, 60).map(l => lnCard(l, name(l))).join('')}</div>` : `<div class="card"><p class="empty" role="status">${q ? `Nothing found for "${esc(UI.lnQ)}".` : 'Every lesson has its video.'}</p></div>`)
-      : lnSubs(null).length ? `<div class="card"><div class="list">${lnSubs(null).map(lnRow).join('')}</div></div>` : `<div class="card">${emptyCard('learn', 'No lessons yet', own ? 'Add a section to start.' : 'Lessons show here once they are added.')}</div>`);
+    (q || todo ? (found.length ? `<p class="muted small" role="status">${lnN(found.length)}${found.length > 60 ? ', showing the first 60' : ''}</p>${lnShow(found.slice(0, 60), name)}` : `<div class="card"><p class="empty" role="status">${q ? `Nothing found for "${esc(UI.lnQ)}".` : 'Every lesson has its video.'}</p></div>`)
+      : lnSubs(null).length ? lnToday() + lnRecent(name) + lnStyles() : `<div class="card">${emptyCard('learn', 'No lessons yet', own ? 'Add a section to start.' : 'Lessons show here once they are added.')}</div>`);
+}
+// your classes today (or, until classes have their teachers, the next few), each with its lesson plans
+function lnToday() {
+  if (!canOpen('class')) return '';
+  const t = today(), d = dow(t), all = d < 6 && !closedOn(t) ? S.classes.filter(c => c.active && c.day === d).sort((a, b) => a.start_time.localeCompare(b.start_time)) : [];
+  const mine = S.classes.some(c => c.active && c.teacher_id === S.me.id), cs = mine ? all.filter(c => c.teacher_id === S.me.id) : all.filter(c => c.end_time.slice(0, 5) > nowHM()).slice(0, 4); if (!cs.length) return '';
+  return `<section class="card ln-now"><h2>${mine ? 'Your classes today' : 'Next classes'}</h2><div class="list">${cs.map(c => { const s = lnFor(c); return `<div class="item"><span class="bar" style="background:${esc(progOf(c).colour)}"></span><div class="grow"><div class="t">${fmtT(c.start_time)} ${esc(c.name)}</div><div class="s">${esc((S._age[c.age_group] || {}).name || '')}</div></div><a class="btn sm" href="#/class/${c.id}/${t}">Roll</a>${s ? `<a class="btn sm" href="#/learn/c/${c.id}">Lesson plans</a>` : ''}</div>`; }).join('')}</div></section>`;
+}
+function lnRecent(name) {
+  const l = lnSeen().map(id => S.learn_lessons.find(x => x.id === id)).filter(Boolean).slice(0, 4); if (!l.length) return '';
+  return `<section class="ln-sec"><h2>Opened last</h2><div class="card ln-list two">${l.map(x => lnCard(x, name(x), true)).join('')}</div></section>`;
+}
+function lnStyles() {
+  const top = lnSubs(null), st = top.filter(lnProg), rest = top.filter(s => !lnProg(s));
+  return (st.length ? `<section class="ln-sec"><h2>By style</h2><div class="ln-styles">${st.map(s => `<div class="card" style="--c:${esc(lnProg(s).colour || 'var(--brand)')}"><a class="ln-row" href="#/learn/${s.id}"><span class="t">${esc(lnShort(s))}</span>${lnHid(s)}${icon('chev')}</a><div class="ln-in">${lnSubs(s.id).map(x => `<a href="#/learn/${x.id}">${UX.levelDot(x.title)}${esc(lnName(x.title))}${x.published ? '' : ' ' + chip('Hidden', 'warn')}</a>`).join('') || `<span class="muted small">${lnN(lnAll(s.id).length)}</span>`}</div></div>`).join('')}</div></section>` : '') +
+    (rest.length ? `<section class="ln-sec"><h2>${st.length ? 'Routines, documents and events' : 'Sections'}</h2><div class="card"><div class="list">${rest.map(lnRow).join('')}</div></div></section>` : '');
+}
+// from a class: straight to its style, or the whole list if that style has nothing yet
+function lnClass(id) {
+  const c = cls(id), s = c && lnFor(c); if (s) return lnSection((lnSubs(s.id).find(x => x.published && /lesson plan/i.test(x.title)) || s).id);
+  return (c ? `<div class="card" style="margin-bottom:14px">There are no lesson plans for ${esc(c.name)} yet.</div>` : '') + lnHome();
 }
 function lnSection(id) {
-  const s = lnSec(id); if (!s) return gone('Section', '#/learn', 'Instructor hub');
-  const subs = lnSubs(id), ls = lnIn(id), own = may('learn.lessons');
-  return '<div class="ln-top wide">' + lnCrumbs(lnSec(s.parent_id)) + head(esc(s.title) + lnHid(s, lnSec(s.parent_id)), s.about ? esc(s.about) : lnN(lnAll(id).length),
+  const s = lnSec(id); if (!s) return gone('Section', '#/learn', 'All lessons');
+  const subs = lnSubs(id), ls = lnIn(id), own = may('learn.lessons'), near = s.parent_id ? lnSubs(s.parent_id) : [];
+  return '<div class="ln-top wide">' + lnCrumbs(lnSec(s.parent_id)) + head(esc(lnName(s.title)) + lnHid(s, lnSec(s.parent_id)), lnAbout(s) ? esc(s.about) : lnN(lnAll(id).length),
     own ? `<button class="btn" data-act="ln-show" data-t="learn_sections" data-id="${id}">${s.published ? 'Hide' : 'Show to staff'}</button><button class="btn" data-act="ln-sec" data-id="${id}">Edit</button>${s.parent_id ? '' : `<button class="btn" data-act="ln-sec" data-p="${id}">Add section</button>`}<button class="btn" data-act="ln-edit" data-s="${id}">${icon('plus')} Add lesson</button>` : '') + '</div>' +
-    (subs.length ? `<div class="card" style="margin-bottom:14px"><div class="list">${subs.map(lnRow).join('')}</div></div>` : '') + (ls.length ? `<div class="ln-grid">${ls.map(l => lnCard(l)).join('')}</div>` : subs.length ? '' : '<div class="card"><p class="empty">No lessons in here yet.</p></div>');
+    (near.length > 1 ? `<nav class="tabs ln-near" aria-label="Sections in ${esc(lnName(lnSec(s.parent_id).title))}">${near.map(x => `<a data-swap href="#/learn/${x.id}"${x.id === id ? ' class="on" aria-current="page"' : ''}>${UX.levelDot(x.title)}${esc(lnName(x.title))}</a>`).join('')}</nav>` : '') +
+    (subs.length ? `<div class="card" style="margin-bottom:14px"><div class="list">${subs.map(lnRow).join('')}</div></div>` : '') + (ls.length ? lnShow(ls) : subs.length ? '' : '<div class="card"><p class="empty">No lessons in here yet.</p></div>');
 }
 function lnLesson(id) {
-  const l = S.learn_lessons.find(x => x.id === id); if (!l) return gone('Lesson', '#/learn', 'Instructor hub');
+  const l = S.learn_lessons.find(x => x.id === id); if (!l) return gone('Lesson', '#/learn', 'All lessons');
   const s = lnSec(l.section_id), all = lnIn(l.section_id), i = all.indexOf(l), own = may('learn.lessons'), step = (x, t) => x ? `<a class="btn" data-swap href="#/learn/l/${x.id}">${t}</a>` : '<span></span>';
-  return '<div class="ln-top">' + lnCrumbs(s) + head(esc(l.title) + lnHid(l, s), all.length > 1 ? `<span class="ln-step"><span>Lesson ${i + 1} of ${all.length}</span>${lnStep(all[i - 1], 'Previous')}${lnStep(all[i + 1], 'Next')}</span>` : '', own ? `<button class="btn" data-act="ln-show" data-t="learn_lessons" data-id="${id}">${l.published ? 'Hide' : 'Show to staff'}</button><button class="btn" data-act="ln-edit" data-id="${id}">Edit</button>` : '') +
-    `</div><article class="card ln-body">${lnPlay(l) ? lnVideo(l.video) : l.pic ? `<div class="ln-vid">${lnPic(l)}</div>` : ''}${lnGhl(l.video) ? `<p><a class="btn ${lnNeeds(l) ? 'pri' : ''}" href="${esc(l.video)}" target="_blank" rel="noopener">${lnNeeds(l) ? 'Watch the video in GHL' : 'Open this lesson in GHL'}</a></p>` : lnNeeds(l) ? `<p class="muted">The video for this one isn't in the hub yet.${own ? ' Tap Edit to add its link.' : ''}</p>` : ''}${lnText(l.body)}</article>
+  lnSaw(id); const key = lnKey(l.title), plans = lnSkill(l) && key.length > 2 ? lnStyle(l).filter(x => x !== l && x.body && lnCells(x.body).some(v => lnKey(v) === key || lnKey(v.split('/')[0]) === key)) : [], lvls = canOpen('progress') ? S.skills.filter(k => k.lesson_id === id && k.page_id).map(k => (S.level_pages || []).find(p => p.id === k.page_id)).filter(Boolean) : [];
+  return '<div class="ln-top">' + lnCrumbs(s) + head(esc(lnName(l.title)) + lnHid(l, s), all.length > 1 ? `<span class="ln-step"><span>Lesson ${i + 1} of ${all.length}</span>${lnStep(all[i - 1], 'Previous')}${lnStep(all[i + 1], 'Next')}</span>` : '', (l.body && l.body.trim() ? '<button class="btn" data-act="ev-print">Print</button>' : '') + (own ? `<button class="btn" data-act="ln-show" data-t="learn_lessons" data-id="${id}">${l.published ? 'Hide' : 'Show to staff'}</button><button class="btn" data-act="ln-edit" data-id="${id}">Edit</button>` : '')) +
+    `</div><article class="card ln-body">${lnPlay(l) ? lnVideo(l.video) : l.pic ? `<div class="ln-vid">${lnPic(l)}</div>` : ''}${lnGhl(l.video) ? `<p class="ln-ghl"><a class="btn ${lnNeeds(l) ? 'pri' : 'sm'}" href="${esc(l.video)}" target="_blank" rel="noopener">${lnNeeds(l) ? 'Watch the video in GHL' : 'Open this lesson in GHL'}</a>${lnNeeds(l) ? '<span class="muted small">Opens in a new tab. Sign in there with your staff email.</span>' : ''}</p>` : lnNeeds(l) ? `<p class="muted">The video for this one isn't in the hub yet.${own ? ' Tap Edit to add its link.' : ''}</p>` : ''}${lnText(l.body, lnSkills(l))}</article>
+    ${plans.length || lvls.length ? `<section class="card ln-with">${lvls.length ? `<p><b>Level</b> ${lvls.map(p => `<a href="#/progress/l/${p.id}">${UX.level(p.level, p.programme)}</a>`).join(' ')}</p>` : ''}${plans.length ? `<p><b>In these plans</b> ${plans.map(x => `<a href="#/learn/l/${x.id}">${esc(lnName(x.title))}</a>`).join(', ')}</p>` : ''}</section>` : ''}
     <div class="row between" style="margin-top:14px">${step(all[i - 1], '‹ Previous')}${step(all[i + 1], 'Next ›')}</div>`;
 }
 Object.assign(ACT, {
@@ -4806,7 +4864,7 @@ Object.assign(ACT, {
   'obs-all': d => { OBS[d.id].open = !OBS[d.id].open; obsShow(d.id); }, 'obs-retry': d => { delete OBS[d.id]; obsShow(d.id); obsLoad(); },
 });
 Object.assign(ACT, {
-  'ln-retry': () => lnLoad(), 'ln-todo': () => { UI.lnTodo = !UI.lnTodo; draw(); },
+  'ln-retry': () => lnLoad(), 'ln-lv': d => { UI.lnLv = d.v; try { localStorage.setItem('ln-lv', d.v); } catch (e) {} UI.keepScroll = true; draw(); }, 'ln-todo': () => { UI.lnTodo = !UI.lnTodo; draw(); },
   'ln-show': d => guard(async () => { const x = S[d.t].find(y => y.id === d.id), on = !x.published; await DB.update(d.t, d.id, { published: on }); await refresh([d.t]); toast(on ? 'Staff can see it now' : 'Hidden from staff'); }),
   'ln-sec': d => { const s = d.id ? lnSec(d.id) : { parent_id: d.p || null }; modal(d.id ? 'Edit section' : 'Add section', `<form class="form" data-form="lsection" data-id="${d.id || ''}" data-p="${s.parent_id || ''}">${field('Name', inp('title', s.title, 'text', 'required maxlength="160"'), 'full')}${field('A line about it (if you like)', inp('about', s.about, 'text', 'maxlength="300"'), 'full')}<div class="full row between"><button class="btn pri">Save</button>${d.id ? `<span class="row"><button type="button" class="btn sm" data-act="ln-move" data-t="learn_sections" data-id="${d.id}" data-d="-1">Move up</button><button type="button" class="btn sm" data-act="ln-move" data-t="learn_sections" data-id="${d.id}" data-d="1">Move down</button><button type="button" class="btn sm danger" data-act="ln-del" data-t="learn_sections" data-id="${d.id}">Delete</button></span>` : ''}</div></form>`); },
   'ln-edit': d => { const l = d.id ? S.learn_lessons.find(x => x.id === d.id) : { section_id: d.s }; modal(d.id ? 'Edit lesson' : 'Add lesson', `<form class="form" data-form="lesson" data-id="${d.id || ''}" data-s="${l.section_id}">${field('Name', inp('title', l.title, 'text', 'required maxlength="160"'), 'full')}${field('Video link (YouTube, Vimeo or similar)', inp('video', l.video, 'url', 'placeholder="https://" maxlength="600"'), 'full')}${field('Text', `<textarea name="body" rows="12" maxlength="60000">${esc(l.body || '')}</textarea>`, 'full')}<p class="muted small full" style="margin:0"># starts a heading, - starts a list, **two stars** make bold.</p><div class="full row between"><button class="btn pri">Save</button>${d.id ? `<span class="row"><button type="button" class="btn sm" data-act="ln-move" data-t="learn_lessons" data-id="${d.id}" data-d="-1">Move up</button><button type="button" class="btn sm" data-act="ln-move" data-t="learn_lessons" data-id="${d.id}" data-d="1">Move down</button><button type="button" class="btn sm danger" data-act="ln-del" data-t="learn_lessons" data-id="${d.id}">Delete</button></span>` : ''}</div></form>`); },
