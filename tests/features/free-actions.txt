@@ -10,4 +10,4 @@ tt-disc pass-tab mem-hist set-tab prog-tab prog-disc r-week h-from jf-terms jt-a
  obs-all obs-retry obs-picdel fam-sec fam-kid
 tk-open tk-by
 hub-go hub-member
-ro-view ro-day ro-checks ro-fix ro-who
+ro-view ro-day ro-checks ro-fix ro-who ro-money
