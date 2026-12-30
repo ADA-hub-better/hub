@@ -38,6 +38,11 @@
       async photoUrls(paths) { if (!paths.length) return {}; const { data, error } = await sb.storage.from('photos').createSignedUrls(paths, 6 * 3600); if (error) throw new Error(error.message); const o = {}; (data || []).forEach(x => { if (x.signedUrl) o[x.path] = x.signedUrl; }); return o; },
       // the Instructor hub's lesson pictures
       async lessonPics(paths) { const { data, error } = await sb.storage.from('lessons').createSignedUrls(paths, 6 * 3600); if (error) throw new Error(error.message); return Object.fromEntries((data || []).filter(x => x.signedUrl).map(x => [x.path, x.signedUrl])); },
+      // grading videos: a private folder, for staff with the permission; each link lasts an hour
+      async gradeUp(path, file) { const { error } = await sb.storage.from('grading').upload(path, file, { contentType: file.type, cacheControl: '3600' }); if (error) throw new Error(/exceeded|too large/i.test(error.message) ? 'that video is too big. Trim it and try again.' : error.message); },
+      async gradeUrl(path) { const { data, error } = await sb.storage.from('grading').createSignedUrl(path, 3600); if (error) throw new Error(error.message); return data.signedUrl; },
+      // storage says nothing when it leaves a file alone, so look again
+      async gradeDel(path) { const g = sb.storage.from('grading'), { data, error } = await g.remove([path]); if (error) throw new Error(error.message); if (!(data || []).length && !(await g.createSignedUrl(path, 60)).error) throw new Error('the video could not be deleted'); },
       async photoDel(path) { await sb.storage.from('photos').remove([path]); },
       async rpc(n, a) { return ok(await sb.rpc(n, a)); },
       async fn(name, body) {

@@ -113,6 +113,11 @@
       const ac = sec('Acrobatics', null, 1); add(sec('Lesson plans', ac), [['Lesson plan 1', '## Skills\n\n| **Strength** | < | **Flexibility** |\n| Bridge | Sit-ups | Splits |\n\n1. Warm up\n2. Skills\n3. Cool down']]); add(sec('Pink skills', ac, 1), [['Cartwheel', '', 'https://www.youtube.com/watch?v=sample'], ['Bridge']]);
       add(sec('Next term', null, 2, false), [['Routine idea', 'Still being planned.']]); save();
     }
+    function demoGrade() { // a starting list for the sample exam
+      if (D.grading_todos) return; const ex = D.events.find(x => x.kind === 'exam');
+      D.grading_videos = D.grading_videos || []; D.grading_todos = ex ? ['Book the studio', 'Print the certificates', 'Tell families the times'].map((title, sort) => ({ id: uid(), event_id: ex.id, title, sort, done_at: null, done_by: null, created_at: now() })) : []; save();
+    }
+    const vids = {}; // sample videos stay in this tab only
     function demoParents() {
       const about = 'trial_booked_email trial_day_before trial_two_hours trial_welcome pass_welcome pass_pick hold_sign hold_remind hold_signed hold_start hold_mid hold_back cancel_sign cancel_signed cancel_earlystop cancel_sendoff change_sign makeup_owed spot_offer portal_invite level_complete'.split(' ');
       (D.automations || []).forEach(x => { if (x.marketing == null) x.marketing = x.audience !== 'staff' && !about.includes(x.key); });
@@ -281,6 +286,11 @@
         Object.assign(f, { parent_first: a.p.parent_first, parent_last: a.p.parent_last, mobile: a.p.mobile, email: a.p.email, emergency_name: a.p.emergency_name, emergency_phone: a.p.emergency_phone, source: f.source || a.p.source || null, consent_at: now() });
         Object.assign(j, { status: 'signed', signed_name: a.p_name, signed_at: now(), step: 3 }); const p = a.p; Object.assign(x, { draft: null, signature: a.p_signature, data: { parent_first: p.parent_first, parent_last: p.parent_last, mobile: p.mobile, email: p.email, emergency_name: p.emergency_name, emergency_phone: p.emergency_phone, kids: p.kids.map((k, i) => ({ name: k.first + ' ' + k.last, dob: k.dob, plan: j.kids[i].plan, photos: k.photo_ok === 'true', medical: !!k.medical })) } });
         task('Joining form signed (' + j.ref + '): ' + f.parent_first + ' ' + f.parent_last + '. Set up their payments in EFC and start the membership.', f.id); save(); return { ok: true, pay_url: j.pay_url };
+      }
+      if (n === 'portal_gradings') {
+        demoGrade(); const f = famByTok(a.p_token); if (!f) return [];
+        return D.event_entries.flatMap(n => { const s = D.students.find(x => x.id === n.student_id && x.family_id === f.id && x.status !== 'past'), e = D.events.find(x => x.id === n.event_id && x.kind === 'exam' && x.status === 'upcoming' && (!x.date || x.date >= today())); if (!s || !e) return [];
+          return [{ entry: n.id, student: s.id, event: e.name, date: e.date, level: (D.event_groups.find(g => g.id === n.group_id) || {}).name, no: s.media_ok === false, ai: false, videos: D.grading_videos.filter(v => v.student_id === s.id && v.event_id === e.id && v.source === 'family').sort((x, y) => y.created_at.localeCompare(x.created_at)).map(v => ({ at: v.created_at, result: v.result || null, feedback: v.feedback || null })) }]; });
       }
       if (n === 'portal_reports') { const f = (D.families || []).find(x => x.portal_token === a.p_token); if (!f) return []; const ids = D.students.filter(x => x.family_id === f.id).map(x => x.id);
         return (D.report_cards || []).filter(r => r.status === 'shared' && ids.includes(r.student_id)).map(r => { const e = (D.events || []).find(x => x.id === r.event_id) || {}; return { id: r.id, student: r.student_id, event: e.name, date: e.date, level: r.level, result: r.result, strengths: r.strengths, working_on: r.working_on, comment: r.comment, teacher: 'Demo', shared: r.shared_at }; }); }
@@ -470,7 +480,7 @@
     const matches = (x, m) => typeof m === 'string' ? x.id === m : Object.entries(m).every(([k, v]) => x[k] === v);
     return {
       demo: true,
-      async all(t, o) { await ready(); demoExtra(); demoParents(); demoEfc(); if (t.startsWith('learn_')) demoLearn(); return applyOpts(D[t] || [], o); },
+      async all(t, o) { await ready(); demoExtra(); demoParents(); demoEfc(); if (t.startsWith('learn_')) demoLearn(); if (t === 'grading_todos') demoGrade(); return applyOpts(D[t] || [], o); },
       async insert(t, row) { await ready(); D[t] = D[t] || []; const rows = (Array.isArray(row) ? row : [row]).map(r => defaults(t, r)); D[t].push(...rows); save(); return Array.isArray(row) ? rows : rows[0]; },
       async update(t, m, patch) { await ready(); const out = []; (D[t] || []).forEach(x => { if (matches(x, m)) { Object.assign(x, patch); out.push(x); } }); if (t === 'trials' || t === 'pass_requests') passFollow(t, out, patch); save(); return out; },
       async upsert(t, row, onConflict) {
@@ -485,6 +495,7 @@
       async photoUp(path, blob) { const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); }); const ph = JSON.parse(localStorage.getItem('demo-photos') || '{}'); ph[path] = url; localStorage.setItem('demo-photos', JSON.stringify(ph)); },
       async photoUrls(paths) { const ph = JSON.parse(localStorage.getItem('demo-photos') || '{}'); const o = {}; paths.forEach(p => { if (ph[p]) o[p] = ph[p]; }); return o; },
       async lessonPics() { return {}; },
+      async gradeUp(path, file) { vids[path] = URL.createObjectURL(file); }, async gradeUrl(path) { if (!vids[path]) throw new Error('The demo keeps videos only until the page is closed'); return vids[path]; }, async gradeDel(path) { delete vids[path]; },
       async photoDel(path) { const ph = JSON.parse(localStorage.getItem('demo-photos') || '{}'); delete ph[path]; localStorage.setItem('demo-photos', JSON.stringify(ph)); },
       async rpc(n, a) {
         await ready();
@@ -501,7 +512,7 @@
           const q = D.privacy_requests.find(x => x.id === a.p_request), fid = q.family_id, f = D.families.find(x => x.id === fid), ks = D.students.filter(x => x.family_id === fid).map(x => x.id);
           if (D.memberships.some(m => ks.includes(m.student_id) && m.status !== 'ended')) throw new Error('They still have a membership in the hub. Finish that first.');
           const agr = ['holds', 'cancellations', 'changes'].reduce((t, k) => t + (D[k] || []).filter(x => x.family_id === fid).length, 0) + D.memberships.filter(m => ks.includes(m.student_id)).length, inc = (D.incidents || []).filter(x => x.family_id === fid).length;
-          ['notes', 'tasks', 'outbox', 'checkins', 'trials', 'waitlist'].forEach(k => D[k] = (D[k] || []).filter(x => x.family_id !== fid)); ['enrolments', 'attendance', 'makeups', 'student_skills', 'event_entries', 'report_cards'].forEach(k => D[k] = (D[k] || []).filter(x => !ks.includes(x.student_id)));
+          ['notes', 'tasks', 'outbox', 'checkins', 'trials', 'waitlist'].forEach(k => D[k] = (D[k] || []).filter(x => x.family_id !== fid)); ['enrolments', 'attendance', 'makeups', 'student_skills', 'event_entries', 'report_cards', 'grading_videos'].forEach(k => D[k] = (D[k] || []).filter(x => !ks.includes(x.student_id)));
           if (f && (agr || inc)) { Object.assign(f, { email: null, mobile: null, mobile2: null, suburb: null, source: null, notes: null, status: 'past', portal_token: uid() + uid(), erased_at: now() }); D.students.filter(s => s.family_id === fid).forEach(s => Object.assign(s, { dob: null, school_year: null, medical: null, media_ok: false, photo: null, status: 'past' })); }
           else { D.students = D.students.filter(s => s.family_id !== fid); D.families = D.families.filter(x => x !== f); }
           q.kept = Object.assign({}, agr ? { agreements: agr } : {}, inc ? { incidents: inc } : {}); q.erased_at = now(); q.note = null; q.steps = Object.assign({}, q.steps, { hub: now() }); save(); return { ok: true, kept: q.kept, photos: [] };

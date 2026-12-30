@@ -16,12 +16,12 @@
 <link rel="preload" as="font" type="font/woff2" href="/fonts/nunito-v32-latin.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="/fonts/fredoka-v17-latin.woff2" crossorigin>
 <script>try{const t=localStorage.getItem('ada-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
-<script src="/a/config.265d573d.js" defer></script>
-<script src="/a/ui.966f10d7.js" defer></script>
+<script src="/a/config.6e33ee55.js" defer></script>
+<script src="/a/ui.34d00c2a.js" defer></script>
 <script src="/a/pub.7dba512a.js" defer></script>
 <script src="/a/parent.1f17456f.js" defer></script>
 <script src="/a/back.a92b3b7a.js" defer></script>
-<link rel="stylesheet" href="/a/app.ad56723f.css">
+<link rel="stylesheet" href="/a/app.edbf1314.css">
 <link rel="stylesheet" href="/a/parent.ba6a5df8.css">
 <style>
 /* the same fonts as before, from our own site */
@@ -145,11 +145,11 @@ body{background:var(--bg);font-family:Nunito,system-ui,-apple-system,"Segoe UI",
   let r = null, sess = [];
   const root = document.getElementById('root');
   const rpc = (n, a) => DB.rpc(n, Object.assign({ p_token: token }, a || {}));
-  let reports = [], levels = [];
+  let reports = [], levels = [], grads = [];
   async function load() {
-    const rep = rpc('portal_reports').catch(() => null), lvs = rpc('portal_levels').catch(() => null);
+    const rep = rpc('portal_reports').catch(() => null), lvs = rpc('portal_levels').catch(() => null), gds = rpc('portal_gradings').catch(() => null);
     try { [r, sess] = await Promise.all([rpc('portal_get'), rpc('portal_sessions', { p_days: ui.days })]); sess = sess || []; } catch (e) { r = null; }
-    reports = (await rep) || []; levels = (await lvs) || [];
+    reports = (await rep) || []; levels = (await lvs) || []; grads = (await gds) || [];
   }
   await load();
   if (!r) { root.innerHTML = '<div class="wrap">' + P.logo + '<div class="card"><h1>This link is not working</h1><p>Please open the full link from our message, or call us on 0432 997 949 and we will send a new one.</p></div></div>'; return; }
@@ -297,6 +297,7 @@ body{background:var(--bg);font-family:Nunito,system-ui,-apple-system,"Segoe UI",
         ${att.length ? `<p class="small" style="margin:4px 0">Last 12 weeks: <b>${here}</b> classes${away ? `, ${away} away` : ''}.</p><div class="pdots">${att.slice().reverse().map(a => `<i class="${a.s === 'absent' ? 'a' : a.s === 'makeup' ? 'm' : ''}" title="${esc(date(a.d) + ' ' + a.n + ': ' + a.s)}"></i>`).join('')}</div>
           <ul class="lines">${att.slice(0, 6).map(a => `<li><span>${esc(date(a.d))} · ${esc(a.n)}</span>${a.s === 'absent' ? chip('Away', '') : a.s === 'makeup' ? chip('Make-up', 'warn') : a.s === 'trial' ? chip('Trial', 'brand') : chip('Here', 'ok')}</li>`).join('')}</ul>` : '<p class="small muted">Nothing yet.</p>'}
         ${(k.shows || []).length ? `<h3 style="margin:14px 0 0">Shows & exams</h3><ul class="lines">${k.shows.map(s => `<li><span>${esc(s.event)}${s.date ? ' · ' + esc(date(s.date)) : ''}<br><span class="s">${esc(s.group)}${s.costume ? ' · ' + esc(s.costume) + (s.size ? ' (size ' + esc(s.size) + ')' : ' (size needed)') : ''}${s.venue ? ' · ' + esc(s.venue) : ''}${s.result ? ' · Result: ' + esc(s.result) : ''}</span></span>${s.fee ? (s.paid ? chip('Paid', 'ok') : chip('$' + s.fee + ' to pay', 'err')) : ''}</li>`).join('')}</ul>` : ''}
+        ${grads.filter(g => g.student === k.id).map(gradeBit).join('')}
         ${reports.filter(x => x.student === k.id).length ? `<h3 style="margin:14px 0 0">Report cards</h3>${reports.filter(x => x.student === k.id).map(x => `<details class="prc"><summary><b>${esc(x.event || 'Grading')}</b>${x.date ? ' · ' + esc(date(x.date)) : ''}${x.result ? ' · ' + esc(x.result) : ''}</summary>
           ${x.level ? `<p class="small" style="margin:6px 0"><b>Level:</b> ${esc(x.level)}</p>` : ''}${x.strengths ? `<p class="small" style="margin:6px 0"><b>What went really well</b><br>${esc(x.strengths)}</p>` : ''}${x.working_on ? `<p class="small" style="margin:6px 0"><b>What to work on next</b><br>${esc(x.working_on)}</p>` : ''}${x.comment ? `<p class="small" style="margin:6px 0"><b>From ${esc(x.teacher || 'your teacher')}</b><br>${esc(x.comment)}</p>` : ''}</details>`).join('')}` : ''}
         <h3 style="margin:14px 0 0">Health & photos</h3>
@@ -342,7 +343,7 @@ body{background:var(--bg);font-family:Nunito,system-ui,-apple-system,"Segoe UI",
   }
   // half-filled forms are kept until they are sent, so back or a tap outside loses nothing
   const dkey = f => [f.id, f.dataset.kind || '', f.dataset.k || ''].join('|');
-  ['input', 'change'].forEach(t => root.addEventListener(t, e => { const f = e.target.form, n = e.target.name; if (f && f.id && n) (drafts[dkey(f)] = drafts[dkey(f)] || {})[n] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; }, true));
+  ['input', 'change'].forEach(t => root.addEventListener(t, e => { const f = e.target.form, n = e.target.name; if (f && f.id && n && e.target.type !== 'file') (drafts[dkey(f)] = drafts[dkey(f)] || {})[n] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; }, true));
   // back: closes a game stage, the game, a pop-up, then goes to Home, and only then leaves
   const game = () => window.StarStage ? StarStage.depth() : 0;
   const depth = () => (ui.tab !== 'home' ? 1 : 0) + (ui.sheet ? 1 : 0) + game();
@@ -383,6 +384,25 @@ body{background:var(--bg);font-family:Nunito,system-ui,-apple-system,"Segoe UI",
 
   // sent twice by accident: one key per filled-in form, so the desk gets it once
   async function send(name, a, k, f) { await rpc(name, Object.assign({ p_key: P.once('me-' + k, a) }, a)); P.sent('me-' + k); delete drafts[dkey(f)]; }
+
+  // ---------- gradings coming up: send in a video, and see what the teacher said ----------
+  const gradeBit = g => `<h3 style="margin:14px 0 0">${esc(g.event)}</h3><p class="small" style="margin:4px 0 8px">${g.date ? esc(date(g.date)) + ' · ' : ''}${esc(g.level)}</p>
+    ${g.videos.length ? `<ul class="lines">${g.videos.map(v => `<li><span>Video sent ${esc(date(new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(new Date(v.at))))}${v.feedback ? `<br><span class="s" style="white-space:pre-wrap">${esc(v.feedback)}</span>` : ''}</span>${v.result ? chip(v.result === 'ready' ? 'Ready' : 'Keep practising', v.result === 'ready' ? 'ok' : 'warn') : chip('With the teacher')}</li>`).join('')}</ul>` : ''}
+    ${g.no ? '<p class="small muted">To send a practice video, first say yes to photos and videos under Health & photos.</p>' : `<button class="btn sm" data-act="gvid" data-e="${g.entry}">Send a practice video</button>`}`;
+  const gradeSheet = g => () => { const k = kids().find(x => x.id === g.student); return `<h2>Send a practice video</h2><p class="muted" style="margin:0">${esc(k.first)} · ${esc(g.level)}</p>
+    <form id="gvF" data-e="${g.entry}"><label class="pf">Video (up to 50 MB, about a minute)<input type="file" name="video" accept="video/*" required></label><label class="pf">Anything the teacher should know? (optional)<textarea name="note" rows="2" maxlength="500"></textarea></label>
+      <p class="small">Only our staff can watch it. Please film only ${esc(k.first)}.${g.ai ? ' A teacher marks it, and may ask Claude, an AI tool, to look at still pictures from it, without their name.' : ''}</p>
+      <button class="btn pri pbig">Send it</button><p class="small" id="shMsg" role="status"></p></form>`; };
+  async function gradeSend(f) {
+    const file = f.video.files[0], kind = UX.video(file); if (!kind) throw new Error('That file isn\'t a video we can play. Please send an MP4 or a phone video.');
+    if (file.size > 50 * 1048576) throw new Error('That video is over 50 MB. Please trim it, or film it in a lower quality.');
+    if (DB.demo) throw new Error('The demo doesn\'t send videos.');
+    const a = await DB.fn('grading-video', { act: 'start', token, entry: f.dataset.e, ext: kind.ext, note: f.note.value }); if (!a.ok) throw new Error(a.error);
+    await Back.uploading(new Promise((res, rej) => { const x = new XMLHttpRequest(), b = new FormData(), bad = () => rej(new Error('The video didn\'t send. Check your signal and try again.')); b.append('cacheControl', '3600'); b.append('', new Blob([file], { type: kind.type }), 'video.' + kind.ext);
+      x.upload.onprogress = e => { const m = document.getElementById('shMsg'); if (m && e.lengthComputable) m.textContent = `Sending… ${Math.round(100 * e.loaded / e.total)}%`; };
+      x.onload = () => x.status < 300 ? res() : bad(); x.onerror = bad; x.open('PUT', a.url); x.setRequestHeader('x-upsert', 'false'); x.send(b); }));
+    const d = await DB.fn('grading-video', { act: 'done', token, id: a.id }); if (!d.ok) throw new Error(d.error);
+  }
 
   // ---------- sheets ----------
   function awaySheet(x) {
@@ -489,6 +509,7 @@ body{background:var(--bg);font-family:Nunito,system-ui,-apple-system,"Segoe UI",
     if (a === 'friend') return open(friendSheet);
     if (a === 'health') { const k = kids().find(y => y.id === d.k); if (k) open(healthSheet(k)); return; }
     if (a === 'contact') return open(contactSheet);
+    if (a === 'gvid') { const g = grads.find(x => x.entry === d.e); return g && open(gradeSheet(g)); }
     if (a === 'photo') return busy(b, async () => { const yes = !!d.v; await rpc('portal_photo', { p_student: d.k, p_ok: yes }); await reload(); toast(yes ? 'Thank you! Saved as yes.' : 'Saved. We\'ll leave them out of photos.'); });
     if (a === 'prefs') return openPriv(prefSheet);
     if (a === 'erase') return openPriv(eraseSheet);
@@ -513,6 +534,7 @@ body{background:var(--bg);font-family:Nunito,system-ui,-apple-system,"Segoe UI",
     if (f.id === 'msgF') return busy(btn, async () => { const m = document.getElementById('mMsg'); try { await send('portal_message', { p_text: f.text.value }, 'msg', f); f.reset(); if (ui.sheet) { ui.sheet = null; draw(); } toast('Sent. We will get back to you soon.'); } catch (err) { if (m) { m.textContent = err.message; m.className = 'small err-t'; } } });
     if (f.id === 'hF') return UX.bad(f, [P.agree(f)], document.getElementById('shMsg')) || busy(btn, async () => { const ph = f.querySelector('[name=media_ok]:checked'); await rpc('portal_update', { p_student: f.dataset.k, p_medical: f.medical.value, p_media_ok: ph ? ph.value === 'true' : null, p_consent: P.CONSENT_V }); delete drafts[dkey(f)]; ui.sheet = null; await reload(); toast('Saved. Thank you!'); });
     if (f.id === 'pF') return busy(btn, async () => { const v = n => { const x = f.querySelector(`[name=${n}]:checked`); return x ? x.value === 'true' : null; }; await rpc('portal_prefs', { p_texts: v('texts'), p_emails: v('emails') }); delete drafts[dkey(f)]; close(); toast('Saved. Thank you!'); });
+    if (f.id === 'gvF') return busy(btn, async () => { await gradeSend(f); delete drafts[dkey(f)]; ui.sheet = null; await reload(); toast('Sent. A teacher will look at it soon.'); });
     if (f.id === 'dF') return busy(btn, async () => { await rpc('portal_delete_request', { p_note: f.note.value }); delete drafts[dkey(f)]; await openPriv(eraseSheet); });
     if (f.id === 'cF') return busy(btn, async () => { await rpc('portal_contact', { p_mobile: f.mobile.value, p_email: f.email.value }); delete drafts[dkey(f)]; ui.sheet = null; await reload(); toast('Saved. Thank you!'); });
   });
