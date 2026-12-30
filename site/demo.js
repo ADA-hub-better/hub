@@ -58,11 +58,36 @@
       });
       save();
     }
+    // a holiday camp that is on now, with children signing in, and one waiting for an owner to look at
+    function demoCamp() {
+      const add = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); }, t0 = today(), monday = d => add(d, -((new Date(d + 'T12:00:00').getDay() + 6) % 7));
+      const camp = (name, slug, days, themes, more) => { const id = uid(); D.events.push(Object.assign({ id, name, kind: 'camp', date: days[0], end_date: days[days.length - 1], venue: '9A Resolution Drive, Caringbah', status: 'upcoming', slug, preview_token: 'demo', created_at: now(), details: { theme: 'stars', cover: location.origin + '/img/trial/studio.webp', photos: ['studio', 'circus', 'acro', 'hiphop'].map(n => location.origin + '/img/trial/' + n + '.webp'), ages: '5 to 12', times: '9am to 3pm', tagline: 'Dance, acro and circus every day', about: 'A holiday week in the studio. Every day has its own theme, with dance, acro and circus, craft, games and a small show for parents on the last afternoon.', includes: 'Dance, acro and circus every day\nCraft and games\nA show for parents on the last day', bring: 'Lunch, snacks, a water bottle and comfy clothes', price_note: '$80 a day', social: ['Holiday camp is on at Ascendance.'], flyer: { headline: name, line: 'Dance, acro, circus, craft and games' } } }, more));
+        return days.map((d, i) => { const g = { id: uid(), event_id: id, name: themes[i], date: d, start_time: '09:00', end_time: '15:00', capacity: 24, fee: 80, sort: i, created_at: now() }; D.event_groups.push(g); return g; }); };
+      const start = [5, 6].includes((new Date(t0 + 'T12:00:00').getDay() + 6) % 7) ? t0 : monday(t0), days = [0, 1, 2, 3, 4].map(n => add(start, n)), gs = camp('Summer Holiday Camp', 'test-camp', days, ['Circus day', 'Hip hop day', 'Acro day', 'Musical theatre day', 'Show day'], { pack: 'live' }), kids = D.students.filter(x => x.status === 'active').slice(0, 26);
+      gs.forEach((g, i) => kids.filter((s, k) => k < 14 + i * 2 && (k + i) % 5).forEach((s, k) => { const f = D.families.find(x => x.id === s.family_id) || {}, paid = (k + i) % 6 !== 0, on = g.date === t0 && k < 7;
+        D.event_entries.push({ id: uid(), event_id: g.event_id, group_id: g.id, student_id: s.id, costume_status: 'none', paid, in_at: on ? t0 + 'T08:5' + k + ':00' : null, created_at: now() });
+        D.event_bookings.push({ id: uid(), ref: 'E' + (1000 + D.event_bookings.length), event_id: g.event_id, group_id: g.id, student_id: s.id, status: paid ? 'paid' : 'pay_at_studio', amount: 80, parent_first: f.parent_first, parent_last: f.parent_last, mobile: f.mobile, child_first: s.first, child_last: s.last, created_at: now() }); }));
+      const next = monday(add(t0, 28)); camp('Circus Week', 'circus-week', [0, 1, 2].map(n => add(next, n)), ['Aerials', 'Tumbling', 'Clowning and show'], { pack: 'review' });
+      [['Roster staff for each day', -3, 1], ['Buy supplies and check first aid', -1, 0], ['Read through medical and allergy notes', 0, 0], ['Print the roll and set up the room', 1, 0]].forEach(([title, n, done], i) => D.event_todos.push({ id: uid(), event_id: gs[0].event_id, title, due: add(t0, n), done_at: done ? now() : null, done_by: done ? D.staff[0].id : null, sort: i }));
+    }
+    const evLeft = g => g.capacity ? Math.max(0, g.capacity - D.event_entries.filter(x => x.group_id === g.id).length) : null;
+    function eventRpc(n, a) { // the public booking page and the day's changes, as the database does them
+      if (n === 'event_public') { const e = D.events.find(x => x.slug === a.p_slug); if (!e || !(e.pack === 'live' || a.p_preview && a.p_preview === e.preview_token)) return null;
+        return { id: e.id, name: e.name, kind: e.kind, date: e.date, end_date: e.end_date, venue: e.venue, live: e.pack === 'live', per_child: true, pay: false, details: e.details, sessions: D.event_groups.filter(g => g.event_id === e.id && (!g.date || g.date >= today())).sort((x, y) => (x.date || '').localeCompare(y.date || '')).map(g => ({ id: g.id, name: g.name, date: g.date, start: g.start_time, end: g.end_time, fee: g.fee, left: evLeft(g) })) }; }
+      if (n === 'event_book') { const p = a.p, e = D.events.find(x => x.slug === p.slug), ref = 'E' + (1000 + D.event_bookings.length); let total = 0; if (!e || e.pack !== 'live') throw new Error('This event is not open for booking.');
+        const f = { id: uid(), parent_first: p.parent_first, parent_last: p.parent_last, mobile: p.mobile, email: p.email, status: 'lead', created_at: now() }; D.families.push(f);
+        p.kids.forEach(k => { const s = { id: uid(), family_id: f.id, first: k.first, last: k.last || p.parent_last, medical: k.medical || null, media_ok: k.photo_ok === 'yes', status: 'trial', created_at: now() }; D.students.push(s);
+          (k.sessions || p.sessions).forEach(id => { const g = D.event_groups.find(x => x.id === id); if (evLeft(g) === 0) throw new Error(g.name + ' is full.'); total += Number(g.fee); D.event_entries.push({ id: uid(), event_id: e.id, group_id: id, student_id: s.id, costume_status: 'none', paid: false, created_at: now() }); D.event_bookings.push({ id: uid(), ref, event_id: e.id, group_id: id, student_id: s.id, status: 'pay_at_studio', amount: g.fee, parent_first: p.parent_first, parent_last: p.parent_last, mobile: p.mobile, child_first: k.first, child_last: s.last, child_age: k.age, created_at: now() }); }); });
+        save(); return { ok: true, ref, total, pay: false }; }
+      if (n === 'event_booking_status') return 'pending';
+      if (n === 'event_take_off') { const en = D.event_entries.find(x => x.id === a.p_entry), b = en ? D.event_bookings.find(x => x.group_id === en.group_id && x.student_id === en.student_id && x.status !== 'cancelled') : D.event_bookings.find(x => x.id === a.p_booking), refund = !!(en && en.paid); if (b) b.status = 'cancelled'; D.event_entries = D.event_entries.filter(x => x !== en); if (refund) D.tasks.push(defaults('tasks', { title: 'Refund or credit to check: ' + ((D.students.find(s => s.id === en.student_id) || {}).first || '') })); save(); return { ok: true, refund }; }
+      if (n === 'event_move') { const en = D.event_entries.find(x => x.id === a.p_entry), b = D.event_bookings.find(x => x.group_id === en.group_id && x.student_id === en.student_id && x.status !== 'cancelled'), g = D.event_groups.find(x => x.id === a.p_group); if (evLeft(g) === 0) throw new Error('That day is full.'); if (b) b.group_id = g.id; Object.assign(en, { group_id: g.id, in_at: null, out_at: null, out_to: null }); save(); return { ok: true }; }
+    }
     // sample concert, exam and incidents for the demo (made once)
     function demoExtra() {
       if (D.events) return;
       const day = n => { const d = new Date(Date.now() + n * 864e5); return d.toISOString().slice(0, 10); };
-      D.events = []; D.event_groups = []; D.event_entries = []; D.incidents = D.incidents || [];
+      D.events = []; D.event_groups = []; D.event_entries = []; D.event_bookings = []; D.event_todos = []; D.incidents = D.incidents || [];
       const ev = { id: uid(), name: 'End of Year Concert', kind: 'concert', date: day(12), venue: 'Sutherland Entertainment Centre', notes: 'Dress rehearsal the day before, 4pm.', status: 'upcoming', created_at: now() };
       const ex = { id: uid(), name: 'Acro exams', kind: 'exam', date: day(30), venue: 'In the studio', notes: '', status: 'upcoming', created_at: now() };
       D.events.push(ev, ex);
@@ -76,6 +101,7 @@
       const g2 = { id: uid(), event_id: ex.id, name: 'Acro Level 1', class_id: null, discipline: 'acro', level: (D.skills.find(k => k.discipline === 'acro') || {}).level || 'Level 1', costume: null, fee: 40, sort: 0, created_at: now() };
       D.event_groups.push(g2);
       D.students.filter(x => x.status === 'active').slice(3, 6).forEach(x => D.event_entries.push({ id: uid(), event_id: ex.id, group_id: g2.id, student_id: x.id, size: null, costume_status: 'none', paid: false, result: null, notes: null, created_at: now() }));
+      demoCamp();
       const kid = D.students[4], kid2 = D.students[9];
       D.incidents.push({ id: uid(), occurred_at: new Date(Date.now() - 2 * 864e5).toISOString(), student_id: kid.id, family_id: kid.family_id, class_id: picks[0] && picks[0].id, kind: 'injury', severity: 'minor', what: 'Rolled her ankle landing a cartwheel on the mat.', action: 'Ice pack for 10 minutes, sat out the rest of class. Walking fine at pick-up.', parent_told: true, parent_told_how: 'Told mum at pick-up', witnesses: 'Mia Coach', follow_up: '', status: 'closed', closed_note: 'Back in class, no issues.', by: D.staff[0].id, created_at: now() },
         { id: uid(), occurred_at: new Date(Date.now() - 3 * 36e5).toISOString(), student_id: kid2.id, family_id: kid2.family_id, class_id: picks[1] && picks[1].id, kind: 'illness', severity: 'moderate', what: 'Felt dizzy and sick halfway through class.', action: 'Sat with a teacher, water, called parent to collect early.', parent_told: true, parent_told_how: 'Phoned dad', witnesses: '', follow_up: 'Check in tomorrow how she is.', status: 'open', closed_note: null, by: D.staff[0].id, created_at: now() });
@@ -492,6 +518,7 @@
         const key = a && (a.p_key || (['pass_request', 'trial_request'].includes(n) && a.p && a.p.key)); if (key) { D.sent_keys = D.sent_keys || []; if (D.sent_keys.includes(n + key)) { const l = D.pass_requests.filter(x => x.pay_ref && x.booking_key === key); return { ok: true, again: true, plan: ((D.pass_requests || []).find(x => x.booking_key === key && !x.wait) || {}).plan_token, ...(l.length ? { ref: l[0].pay_ref, total: l[0].amount * l.length, pay: l[0].pay_status === 'pending', paid: l[0].pay_status === 'paid' } : {}) }; } }
         const pr = parentRpc(n, a || {}); if (key && pr !== undefined) { D.sent_keys.push(n + key); save(); }
         if (pr !== undefined) return pr;
+        if (n.startsWith('event_')) return eventRpc(n, a);
         if (n === 'link_me') return D.staff[0];
         if (n === 'staff_access') { const P = D.pins || {}; return Object.fromEntries(D.staff.map(x => [x.id, Object.assign({ pin: false, link: null, mine: true }, P[x.id])])); } // the demo keeps that there is a PIN, never the PIN
         if (n === 'pin_set') { D.pins = Object.assign({}, D.pins, { [a.p_staff]: { pin: true, set_at: now() } }); save(); return null; }

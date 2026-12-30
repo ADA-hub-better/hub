@@ -3,7 +3,7 @@ tt-age tt-week tt-day fam-tab mem-tab msg-tab care-tab ev-tab inc-tab rm-tab r-t
 class-open pick-family pick-go pick-efc inc-pick inc-view wl-pick auto-edit script wf-flow-pick rc-print ev-print sr-view cert-view evp-flyer
 copy-link copy-url copy-text msg-copy wl-copy ad-copy book-link
 in-box in-chan in-more in-ch in-undo mail-mode mail-pv mail-aud-reset
-hf-close hf-fam hf-efc hf-clear hf-kid hf-set hf-wk hf-preview hf-back evb-kind evb-theme evb-step pk-open pk-add pk-del
+hf-close hf-fam hf-efc hf-clear hf-kid hf-set hf-wk hf-preview hf-back evb-kind evb-theme evb-cancel evb-online evb-month evb-day evb-week evb-themes ev-filter ev-old ev-day evp-part pk-open pk-add pk-del
 pwa-install pwa-ios pwa-hide pwa-update push-open push-on push-test push-off kiosk-exit tv-exit
 ln-retry perm-sw perm-area perm-bulk perm-reset acc-open staff-boss pin-mine pin-share pin-send guard
 tt-disc pass-tab mem-hist set-tab prog-tab prog-disc r-week h-from jf-terms jt-add jt-del jt-save
