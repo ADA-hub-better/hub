@@ -19,13 +19,19 @@ window.Booking = async mode => {
   const PIC = s => key(s) === 'tinystars' ? 'tiny' : ABOUT[key(s)] ? key(s) : 'studio';
   // the pass has a price once an owner sets one; it is paid on Stripe's page when card payments are on, otherwise at the studio. A full class isn't charged for.
   const fee = () => PASS && r.pass && +r.pass.price || 0, online = () => !!(fee() && r.pass.pay), money = n => '$' + (n % 1 ? n.toFixed(2) : n), isFull = () => PASS && T.kids.some((_, i) => as(i, () => { const c = picked(); return !!(c && c.days[0] && c.days[0].full); }));
-  const kid = () => ({ name: '', year: '', medical: '' }), T = Object.assign({ step: 1, age: '', style: '', day: '', cls: '', date: '', kids: [kid()], v: {}, who: 0, sel: [] }, (P.draft.load(KEY) || {}).extra);
+  const kid = () => ({ name: '', year: '', medical: '' }), T = Object.assign({ step: 1, age: '', style: '', day: '', cls: '', date: '', kids: [kid()], v: {}, who: 0, sel: [], had: {}, spare: [] }, (P.draft.load(KEY) || {}).extra);
+  // someone who has filled in the other booking page (free trial or class pass) doesn't type it all again here
+  if (!T.v.parent && !T.kids.some(k => k.name)) { const o = (P.draft.load(PASS ? 'trial2' : 'pass2') || {}).extra; if (o) { T.v = { ...o.v, ...T.v }; if (o.kids && o.kids.some(k => k.name)) T.kids = o.kids.map(k => ({ name: k.name, year: k.year, medical: k.medical, yrs: k.yrs })); } }
   // Siblings: everyone comes to the first student's class unless they have their own in T.sel[i]. While one is being chosen, T.who says whose, and T holds theirs instead of the first student's
   const BLANK = { age: '', style: '', day: '', cls: '', date: '' }, now = () => { const o = {}; Object.keys(BLANK).forEach(k => { o[k] = T[k]; }); return o; };
-  const put = (w, done) => { if (w === T.who) return; if (T.who) { T.sel[T.who] = done ? now() : T.was; Object.assign(T, T.main); } T.who = w; if (w) { T.main = now(); T.was = T.sel[w] || null; Object.assign(T, BLANK, T.was); } month = ''; };
+  const put = (w, done) => { if (w === T.who) return; if (T.who) { T.sel[T.who] = done ? now() : T.was; Object.assign(T, T.main); } T.who = w; if (w) { T.main = now(); T.was = T.sel[w] || null; Object.assign(T, BLANK, T.was || T.kids[w].own); check(); } month = ''; };
   const as = (i, fn) => { if (!i || T.who || !T.sel[i]) return fn(); const had = now(); Object.assign(T, BLANK, T.sel[i]); try { return fn(); } finally { T.sel[i] = now(); Object.assign(T, had); } };
   const split = s => { const w = s.trim().split(/\s+/), last = w.length > 1 ? w.pop() : ''; return [w.join(' '), last]; }, first = i => split(T.kids[i].name)[0] || 'student ' + (i + 1), apart = () => T.kids.some((_, i) => i && T.sel[i]); // "Mary Jane Quill": the last word is the last name
-  const line = i => as(i, () => { const c = picked(); return T.cls ? `${T.style === ANY ? 'We\'ll help you choose' : esc(T.style)}, ${date(T.date)}${c ? ` at ${time(c.start)}` : ''}` : ''; }), yearFits = i => { if (!as(i, years).includes(T.kids[i].year)) T.kids[i].year = ''; };
+  const line = i => as(i, () => { const c = picked(); return T.cls ? `${T.style === ANY ? 'We\'ll help you choose' : esc(T.style)}, ${date(T.date)}${c ? ` at ${time(c.start)}` : ''}` : ''; }), yearFits = i => { const k = T.kids[i], l = as(i, years); if (!l.includes(k.year)) k.year = l.length === 1 ? l[0] : (k.yrs || []).find(y => l.includes(y)) || ''; return l; };
+  // changing the program or class keeps what was picked before: T.had has the class for each program, and the day and time for each class, for each student
+  const spot = () => `${T.who}|${T.age}|`, stash = () => { if (T.style) { T.had[spot()] = T.style; T.had[spot() + T.style] = { day: T.day, cls: T.cls, date: T.date }; } };
+  const recall = () => { const was = T.had[spot() + T.style]; Object.assign(T, { cls: '', date: '' }, was); month = ''; check(); const l = T.day && T.style && days()[T.day]; if (!was && l && !PASS && l.every(x => x.full)) T.day = ''; };
+  let agreed = false; // the privacy tick: kept while they change things, but ticked again for each new visit
   let month = ''; if (T.who) put(0); // left while choosing for a sibling: back to the details
   const save = () => P.draft.save(KEY, { querySelectorAll: () => [] }, T);
   const age = () => AGES.find(a => a[0] === T.age), hasAge = a => r.classes.some(c => groupsFor(a[3]).includes(c.age_group) && c.days.length);
@@ -68,7 +74,7 @@ window.Booking = async mode => {
   }
   function details() {
     const v = T.v, n = T.kids.length, own = apart(), f = (id, l, type, attr) => `<label class="f">${l}<input id="${id}" name="${id}" type="${type}" value="${esc(v[id] || '')}" ${attr}></label>`;
-    const yrs = T.kids.map((k, i) => { const l = as(i, years); if (l.length === 1) k.year = l[0]; return l; });
+    const yrs = T.kids.map((k, i) => { return yearFits(i); });
     return `${back(3)}<h1 tabindex="-1">Your details</h1><p class="lead">${own ? '' : picked() ? `${PASS ? 'First class: ' : ''}${esc(T.style)}, ${date(T.date)} at ${time(picked().start)}. ` : `Starting ${date(T.date)}. `}We'll text you to confirm.</p>
     <form id="f" class="fm" novalidate>
       ${f('parent', 'Your full name', 'text', 'autocomplete="name" placeholder="Parent or guardian"')}
@@ -91,13 +97,13 @@ window.Booking = async mode => {
   const clean = () => { const u = new URL(location.href); ['paid', 'cancelled'].forEach(x => u.searchParams.delete(x)); return u.pathname + u.search; };
   const finish = out => {
     const c = picked(), when = longDate(T.date) + (c ? ', ' + time(c.start) : ''), wait = PASS && out && out.full, paid = PASS && out && out.paid, own = apart(), me = split(T.v.parent || '')[0], plans = PASS && !wait ? T.kids.map((_, i) => i && !T.sel[i] ? null : [i, as(i, () => inWeek(T.date, picked() ? picked().start : ''))]).filter(x => x && x[1].length) : [], from = T.date, names = T.kids.map(k => split(k.name)[0]), who = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0], style = T.style;
-    const keep = { v: T.v }; P.draft.drop(KEY);
+    const keep = { v: T.v }; P.draft.save(KEY, { querySelectorAll: () => [] }, keep); // the parent's details stay for another booking
     show(`<div class="main2 end done" style="max-width:640px;margin:0 auto">${STAR}<h1>Thanks, ${esc(me)}. ${wait ? 'We\'ll be in touch' : 'See you in class'}</h1><p class="lead">${wait ? `${own ? 'One of those classes' : `That ${esc(style)} class`} is full, so ${esc(who)} ${names.length > 1 ? 'are' : 'is'} down for the waitlist. We'll text you with another time to start the pass.` : !PASS ? `We've saved a spot for ${esc(who)} and we'll text you to confirm.` : c ? `${paid ? 'Your payment is in. ' : ''}We have your class pass booking for ${esc(who)} and we'll text you to confirm.` : `${paid ? 'Your payment is in. ' : ''}We have your class pass booking for ${esc(who)}. We'll be in touch to help you choose a first class.`}</p>
       <div class="sum tick"><dl>${own ? T.kids.map((k, i) => `<div><dt>${PASS ? 'First' : 'Class'}</dt><dd>${esc(first(i))}<br><span class="none">${line(i)}${PASS && !wait ? `<br>Pass: ${as(i, () => span(T.date))}` : ''}</span></dd></div>`).join('') : `${c ? `<div><dt>${PASS ? 'First' : 'Class'}</dt><dd>${esc(style)}</dd></div>` : ''}<div><dt>${c ? 'When' : 'Start'}</dt><dd>${when}</dd></div>${PASS && !wait ? `<div><dt>Pass</dt><dd>${span(from)}</dd></div>` : ''}`}${paid || (out && out.total) ? `<div><dt>${paid ? 'Paid' : 'To pay'}</dt><dd>${money(fee() * T.kids.length)}${paid ? ' by card' : ' at the studio'}</dd></div>` : ''}<div><dt>Where</dt><dd>${esc(where)}<br><a target="_blank" rel="noopener" href="${map}">Get directions</a></dd></div><div><dt>Bring</dt><dd>Comfy sports clothes, hair tied up and a water bottle</dd></div></dl></div>
       ${plans.map(([i, plan]) => `<details class="week"><summary>See every class on ${own ? `${esc(first(i))}'s` : 'that'} week</summary>${plan.map(([d, cs]) => `<h3>${longDate(d)}</h3><ul>${cs.map(x => `<li><b>${time(x.start)}</b><span>${esc(x.name)}${x.full ? ' (full)' : ''}</span></li>`).join('')}</ul>`).join('')}</details>`).join('')}
       <button type="button" class="btn" id="again">Book another child</button></div>`);
     document.querySelector('.end h1').tabIndex = -1; document.querySelector('.end h1').focus({ preventScroll: true });
-    $('again').addEventListener('click', () => { P.draft.save(KEY, { querySelectorAll: () => [] }, keep); location.replace(clean()); });
+    $('again').addEventListener('click', () => location.replace(clean()));
   };
   // back from Stripe. The address proves nothing: ask the server whether the payment is in
   const paidRef = PASS && qs.get('paid'), notPaid = PASS && qs.get('cancelled');
@@ -119,7 +125,7 @@ window.Booking = async mode => {
   const draw = focus => {
     const n = T.step; $('bk').toggleAttribute('data-s', n > 1); if (n > 1) $('bk').dataset.s = n;
     $('steps').innerHTML = STEPS.map((s, i) => `<li><button type="button" class="st ${i + 1 < n ? 'ok' : ''}" data-step="${i + 1}" ${i + 1 === n ? 'aria-current="step"' : ''} ${i + 1 !== n && !can(i + 1) ? 'disabled' : ''}><b>${s}</b></button></li>`).join('');
-    view.innerHTML = V[n](); side(); save();
+    view.innerHTML = V[n](); if (n === 4) view.querySelector('[name=consent]').checked = agreed; side(); save();
     if (focus) { const h = view.querySelector('h1'); h.focus({ preventScroll: true }); if ($('bk').getBoundingClientRect().top < 0) $('bk').scrollIntoView(); }
   };
   // each step is a page to the phone's back button
@@ -136,13 +142,13 @@ window.Booking = async mode => {
   view.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.back) go(+d.back);
     else if (d.own) go(1, +d.own);
-    else if (d.same) { T.sel[d.same] = null; yearFits(+d.same); draw(); $('own' + d.same).focus(); }
-    else if (d.age) { if (T.age !== d.age) { T.age = d.age; if (!T.who) T.kids.forEach((k, i) => { if (!T.sel[i]) k.year = ''; }); T.day = T.cls = T.date = month = ''; if (!(PASS && T.style === ANY) && !styles().includes(T.style)) T.style = ''; } const s = styles(); if (one()) T.style = s[0]; else if (!T.style) T.style = s.find(x => key(x) === want) || ''; go(one() || (want && key(T.style) === want) ? 3 : 2); }
-    else if (d.style) { if (T.style !== d.style) { T.style = d.style; T.day = T.cls = T.date = month = ''; } go(3); }
+    else if (d.same) { T.kids[d.same].own = T.sel[d.same]; T.sel[d.same] = null; draw(); $('own' + d.same).focus(); }
+    else if (d.age) { if (T.age !== d.age) { stash(); T.age = d.age; const s = styles(), ok = x => (PASS && x === ANY) || s.includes(x); T.style = one() ? s[0] : [T.had[spot()], T.had[T.who + '|like'], s.find(x => key(x) === want)].find(ok) || ''; recall(); } go(one() || (want && key(T.style) === want) ? 3 : 2); }
+    else if (d.style) { if (T.style !== d.style) { stash(); T.style = d.style; recall(); } T.had[T.who + '|like'] = T.style; go(3); }
     else if (d.m) { month = addM(month, +d.m); $('cal').innerHTML = cal(); const x = $(b.id); (x.disabled ? $(b.id === 'mPrev' ? 'mNext' : 'mPrev') : x).focus(); }
     else if (d.day) { T.day = d.day; if (T.date !== d.day) T.cls = T.date = ''; $('cal').innerHTML = cal(); $('slots').innerHTML = slots(); $('d-' + d.day).focus({ preventScroll: true }); side(); save(); const s = $('slots').getBoundingClientRect(); if (s.bottom > innerHeight) $('slots').scrollIntoView({ block: 'end', behavior: UX.still() ? 'auto' : 'smooth' }); }
-    else if (d.c) { T.cls = d.c; T.date = T.day; const w = T.who; put(0, true); T.kids.forEach((_, i) => { if (w ? i === w : !T.sel[i]) yearFits(i); }); go(4); if (w) $('kc' + w).scrollIntoView({ block: 'center' }); } });
-  view.addEventListener('input', e => { const x = e.target, d = x.dataset; if (d.k) T.kids[d.i][d.k] = x.value; else if (x.name === 'count') { while (T.kids.length < +x.value) T.kids.push(kid()); T.kids.length = +x.value; T.sel.length = Math.min(T.sel.length, +x.value); draw(); view.querySelector('[name=count]:checked').focus(); } else if (x.name && !['consent', 'website'].includes(x.name)) T.v[x.name] = x.value; save(); });
+    else if (d.c) { T.cls = d.c; T.date = T.day; const w = T.who; put(0, true); go(4); if (w) $('kc' + w).scrollIntoView({ block: 'center' }); } });
+  view.addEventListener('input', e => { const x = e.target, d = x.dataset; if (d.k) { const k = T.kids[d.i]; k[d.k] = x.value; if (d.k === 'year') k.yrs = x.value ? [x.value, ...(k.yrs || []).filter(y => y !== x.value)] : []; } else if (x.name === 'count') { const n = +x.value; T.kids.slice(n).forEach((k, i) => { T.spare[n + i] = { k, s: T.sel[n + i] || null }; }); while (T.kids.length < n) { const i = T.kids.length, o = T.spare[i] || { k: kid() }; T.kids.push(o.k); T.sel[i] = o.s || null; } T.kids.length = n; T.sel.length = Math.min(T.sel.length, n); draw(); view.querySelector('[name=count]:checked').focus(); } else if (x.name === 'consent') agreed = x.checked; else if (x.name && !['consent', 'website'].includes(x.name)) T.v[x.name] = x.value; save(); });
   view.addEventListener('submit', e => {
     e.preventDefault(); const f = e.target, msg = $('msg'), v = T.v, bad = [], yn = (n, id, w) => f.querySelector(`[name=${n}]:checked`) ? null : [$(id), w];
     bad.push(!f.parent.value.trim() ? [f.parent, 'Please add your name.'] : !split(f.parent.value)[1] ? [f.parent, 'Please add your first and last name.'] : null, P.noMobile(f.mobile), P.blank(f.email, 'Please add your email.') || P.noEmail(f.email));
