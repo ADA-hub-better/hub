@@ -12,4 +12,4 @@ tk-open tk-by
 gd-retry gv-use gv-aion
 cal-retry cal-year cal-set cal-mo cal-early cal-close cal-day cal-open
 hub-go hub-member
-ro-view ro-day ro-checks ro-fix
+ro-view ro-day ro-checks ro-fix ro-who ro-money
