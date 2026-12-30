@@ -12,7 +12,8 @@ const run = (who, sql, setup = '') => { const r = spawnSync('psql', ['-XqAt', '-
 const yes = (...a) => { const r = run(...a); assert.ok(r.ok, r.err); return r.out; }, no = (...a) => assert.equal(run(...a).ok, false, a[1] + ' was allowed');
 
 let web, b; before(async () => { execFileSync(fileURLToPath(new URL('../security/db.sh', import.meta.url)), { env, stdio: 'ignore' }); web = await serve(); b = await chromium.launch(); }); after(async () => { await b?.close(); web?.close(); });
-const DAY = `(now() at time zone 'Australia/Sydney')::date + 14`, KIDS = [U('c1'), U('c2')], day = `create temp table t as select ${DAY} d; grant select on t to public;`;
+// two weeks away, and never a Sunday: there are no classes then
+const DAY = `(now() at time zone 'Australia/Sydney')::date + 14 + (extract(isodow from now() at time zone 'Australia/Sydney') = 7)::int`, KIDS = [U('c1'), U('c2')], day = `create temp table t as select ${DAY} d; grant select on t to public;`;
 const ready = `${day} update private_types set price = 7777; insert into private_times (staff_id, date, start_time, end_time) values ('${STAFF.teacher}', ${DAY}, '12:00', '14:00');`;
 const book = (at = '12:00', o = {}) => `select private_book('${o.who || STAFF.teacher}', (select id from private_types where mins = ${o.mins || 45}), ${o.day || '(select d from t)'}, '${at}', '${o.kid || KIDS[0]}', 'Splits')`;
 const taken = ready + `insert into private_bookings (id, staff_id, student_id, type_name, date, start_time, end_time, price) values ('${U('91')}', '${STAFF.teacher}', '${KIDS[0]}', '45 minutes', ${DAY}, '12:00', '12:45', 7777), ('${U('92')}', '${STAFF.desk}', '${KIDS[1]}', '45 minutes', ${DAY}, '12:00', '12:45', 7777);`;
@@ -25,7 +26,7 @@ test('a time that isn\'t free is refused', () => {
   const why = (re, at, o, setup = ready) => { const r = run('desk', book(at, o), setup); assert.equal(r.ok, false, String(re)); assert.match(r.err, re); };
   why(/isn't free/, '13:30'); why(/isn't free/, '11:45'); why(/isn't free/, '12:30', {}, taken); why(/isn't free/, '12:00', { who: STAFF.desk }); why(/from the list/, '12:05'); why(/from the list/, '23:30');
   yes('desk', book('12:45'), taken); yes('desk', book('12:00'), taken + `update private_bookings set status = 'cancelled';`); yes('desk', `${book()}; ${book('12:45', { kid: KIDS[1] })}`, ready); no('desk', `${book()}; ${book('12:15', { kid: KIDS[1] })}`, ready);
-  why(/24 hours/, '12:00', { day: '(select d - 14 from t)' }, ready + `update private_times set date = date - 14;`);
+  why(/24 hours/, '12:00', { day: `(now() at time zone 'Australia/Sydney')::date` }, ready + `update private_times set date = (now() at time zone 'Australia/Sydney')::date;`);
   why(/closed/, '12:00', {}, ready + `insert into settings select 'closures', jsonb_build_array(jsonb_build_object('name', 'Break', 'from', d, 'to', d)) from t on conflict (key) do update set value = excluded.value;`);
   why(/isn't free/, '12:00', {}, ready + `insert into classes (name, day, start_time, end_time, teacher_id) select 'Acro', extract(isodow from d) - 1, '12:30', '13:30', '${STAFF.teacher}' from t;`);
   // once that week's classes are rostered, the roster says who is teaching, not the usual teacher
@@ -84,7 +85,7 @@ test('classes, closures and short notice are left out of the times', async () =>
   await p.reload(); await p.waitForSelector('.pv-day'); await p.locator('[data-act=pv-type]', { hasText: '30' }).click(); assert.deepEqual(await p.locator('[data-act=pv-slot]').allInnerTexts(), ['9:00am', '10:00am', '10:15am', '10:30am']); assert.match(await p.locator('#main').innerText(), /30 minutes · \$40/); await shot(p, 'pv-owner'); assert.deepEqual(p.errs, []); await p.context().close();
 });
 test('a teacher rostered on a class can\'t be booked over it', async () => {
-  const p = await open('owner', '#/privates'); await data(p, clean + `const me = D.staff[0].id, d = '${far(6)}'; D.private_times.push({ id: 'a', staff_id: me, date: d, start_time: '09:00:00', end_time: '11:00:00' }); Object.assign(D.classes[0], { active: true, day: (new Date(d + 'T12:00').getDay() + 6) % 7, start_time: '09:30:00', end_time: '10:30:00' }); D.shifts.push({ id: 's', staff_id: me, date: d, start_time: '09:00:00', end_time: '12:00:00', status: 'published', class_ids: [D.classes[0].id] });`);
+  const p = await open('owner', '#/privates'); await data(p, clean + `const me = D.staff[0].id, d = '${far(new Date().getDay() === 1 ? 5 : 6)}'; D.private_times.push({ id: 'a', staff_id: me, date: d, start_time: '09:00:00', end_time: '11:00:00' }); Object.assign(D.classes[0], { active: true, day: (new Date(d + 'T12:00').getDay() + 6) % 7, start_time: '09:30:00', end_time: '10:30:00' }); D.shifts.push({ id: 's', staff_id: me, date: d, start_time: '09:00:00', end_time: '12:00:00', status: 'published', class_ids: [D.classes[0].id] });`);
   await p.reload(); await p.waitForSelector('.pv-day'); await p.locator('[data-act=pv-type]', { hasText: '30' }).click(); assert.deepEqual(await p.locator('[data-act=pv-slot]').allInnerTexts(), ['9:00am', '10:30am']); assert.deepEqual(p.errs, []); await p.context().close();
 });
 test('the sample lessons, the teacher\'s My Day card, and prices for the owner', async () => {
