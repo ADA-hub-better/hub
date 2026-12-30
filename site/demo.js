@@ -497,7 +497,7 @@
         if (n === 'staff_access') { const P = D.pins || {}; return Object.fromEntries(D.staff.map(x => [x.id, Object.assign({ pin: false, link: null, mine: true }, P[x.id])])); } // the demo keeps that there is a PIN, never the PIN
         if (n === 'pin_set') { D.pins = Object.assign({}, D.pins, { [a.p_staff]: { pin: true, set_at: now() } }); save(); return null; }
         if (n === 'pin_link') { D.pins = Object.assign({}, D.pins, { [a.p_staff]: Object.assign({}, (D.pins || {})[a.p_staff], { link: new Date(Date.now() + 3 * 864e5).toISOString() }) }); save(); return 'demo'.repeat(12); }
-        if (n.startsWith('roster_')) { // the same steps as 0068_roster.sql
+        if (n.startsWith('roster_')) { // the same steps as 0072_roster.sql
           D.roster_weeks = D.roster_weeks || []; const me = D.staff[0].id, wk = a.p_week, end = wk && new Date(Date.parse(wk + 'T12:00:00Z') + 6 * 864e5).toISOString().slice(0, 10), st = x => x.status || 'published', move = (from, to) => { const l = D.shifts.filter(x => st(x) === from && x.date >= wk && x.date <= end); if (!l.length) throw new Error('There is nothing to do for this week.'); l.forEach(x => { x.status = to; }); return l.length; }, note = o => { let w = D.roster_weeks.find(x => x.week === wk); if (!w) D.roster_weeks.push(w = { week: wk }); Object.assign(w, o); }; let k = 0;
           if (n === 'roster_submit') { k = move('draft', 'review'); note({ note: a.p_note, submitted_by: me, submitted_at: now(), decision: null, decision_note: null }); }
           if (n === 'roster_back') { k = move('review', 'draft'); if (a.p_note) note({ decision: 'back', decision_note: a.p_note, decided_by: me, decided_at: now() }); }

@@ -2634,7 +2634,7 @@ SCREENS.roster = week => {
 FORMS.te = async (f, v) => { const at = (d, t) => t ? new Date(d + 'T' + t).toISOString() : null; const out = at(v.date, v.out); if (out && out <= at(v.date, v.in)) throw new Error('Clock out must be after clock in.'); await DB.update('time_entries', f.dataset.id, { clock_in: at(v.date, v.in), clock_out: out, note: blank(v.note) }); closeModal(); await refresh(['time_entries']); };
 // ---------- the roster: who is on each class (30 Dec 2026, Tate) ----------
 // Build the week, submit it, a reviewer approves it (it goes into Deputy, still hidden), then they publish it. The steps are database functions
-// (0068_roster.sql); staff only ever get published shifts. A change to an approved or published shift is a second row that 'replaces' it.
+// (0072_roster.sql); staff only ever get published shifts. A change to an approved or published shift is a second row that 'replaces' it.
 const RO = { at: 0 }, RO_SEE = 'roster.shifts:read|roster.submit|roster.review', RO_EDIT = 'roster.shifts|roster.review';
 const RO_ST = { draft: ['Draft', 'warn'], review: ['In review', 'brand'], approved: ['Approved', 'ok'], published: ['Published', ''] };
 const roSt = x => x.status || 'published', roCls = x => x.class_ids || [], hm5 = t => String(t).slice(0, 5), roSet = () => setting('roster') || {}, roWho = id => (S._staff[id] || {}).name || 'Someone';
