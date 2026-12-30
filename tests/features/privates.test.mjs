@@ -28,6 +28,9 @@ test('a time that isn\'t free is refused', () => {
   why(/24 hours/, '12:00', { day: '(select d - 14 from t)' }, ready + `update private_times set date = date - 14;`);
   why(/closed/, '12:00', {}, ready + `insert into settings select 'closures', jsonb_build_array(jsonb_build_object('name', 'Break', 'from', d, 'to', d)) from t on conflict (key) do update set value = excluded.value;`);
   why(/isn't free/, '12:00', {}, ready + `insert into classes (name, day, start_time, end_time, teacher_id) select 'Acro', extract(isodow from d) - 1, '12:30', '13:30', '${STAFF.teacher}' from t;`);
+  // once that week's classes are rostered, the roster says who is teaching, not the usual teacher
+  const cls = `insert into classes (id, name, day, start_time, end_time, teacher_id) select '${U('97')}', 'Acro', extract(isodow from d) - 1, '12:30', '13:30', null from t;`, on = (who, st = 'published') => cls + `insert into shifts (staff_id, date, start_time, end_time, class_ids, status) select '${who}', d, '12:00', '14:00', '{${U('97')}}', '${st}' from t;`;
+  why(/isn't free/, '12:00', {}, ready + on(STAFF.teacher)); yes('desk', book(), ready + on(STAFF.teacher, 'draft')); yes('desk', book(), ready + on(STAFF.desk) + `update classes set teacher_id = '${STAFF.teacher}';`);
   why(/length again/, '12:00', {}, ready + 'update private_types set active = false;'); why(/staff list/, '12:00', {}, ready + `update staff set active = false where id = '${STAFF.teacher}';`);
 });
 test('teachers only see and mark their own; cancelling and paid are the office\'s', () => {
@@ -64,7 +67,7 @@ const as = (p, role) => p.evaluate(role => { const k = Object.keys(localStorage)
 const shot = (p, n) => process.env.SHOTS && p.screenshot({ path: `${process.env.SHOTS}/${n}.png`, fullPage: true }), fits = async p => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'wider than the screen');
 const data = (p, fn) => p.evaluate(fn => { const k = Object.keys(localStorage).find(x => x.startsWith('ascendance-hub-demo')), D = JSON.parse(localStorage.getItem(k)); const out = new Function('D', fn)(D); localStorage.setItem(k, JSON.stringify(D)); return out; }, fn);
 const far = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const clean = `D.private_times = []; D.private_bookings = []; D.classes.forEach(c => c.teacher_id = null); D.settings = D.settings.filter(x => x.key !== 'closures');`;
+const clean = `D.private_times = []; D.private_bookings = []; D.shifts = []; D.classes.forEach(c => c.teacher_id = null); D.settings = D.settings.filter(x => x.key !== 'closures');`;
 test('on a phone: a teacher adds free times, the office books one, then marks it done and paid', async () => {
   const p = await open('teacher', '#/privates', { width: 390, height: 844 }); await data(p, clean); await p.reload(); await p.waitForSelector('nav'); p.on('dialog', d => d.accept());
   assert.equal(await p.locator('.tabs button').count(), 2); await p.click('[data-act=pv-tab][data-v=times]'); await p.click('[data-act=pv-time-new]'); assert.equal(await p.locator('[data-form=pv-time] [name=staff_id]').count(), 0);
@@ -79,6 +82,10 @@ test('on a phone: a teacher adds free times, the office books one, then marks it
 test('classes, closures and short notice are left out of the times', async () => {
   const p = await open('owner', '#/privates'); await data(p, clean + `const me = D.staff[0].id, w = (new Date('${far(6)}T12:00').getDay() + 6) % 7; for (const d of ['${far(0)}', '${far(6)}', '${far(8)}']) D.private_times.push({ id: d, staff_id: me, date: d, start_time: '09:00:00', end_time: '11:00:00' }); Object.assign(D.classes[0], { active: true, teacher_id: me, day: w, start_time: '09:30:00', end_time: '10:00:00' }); D.settings.push({ key: 'closures', value: [{ name: 'Break', from: '${far(8)}', to: '${far(8)}' }] });`);
   await p.reload(); await p.waitForSelector('.pv-day'); await p.locator('[data-act=pv-type]', { hasText: '30' }).click(); assert.deepEqual(await p.locator('[data-act=pv-slot]').allInnerTexts(), ['9:00am', '10:00am', '10:15am', '10:30am']); assert.match(await p.locator('#main').innerText(), /30 minutes · \$40/); await shot(p, 'pv-owner'); assert.deepEqual(p.errs, []); await p.context().close();
+});
+test('a teacher rostered on a class can\'t be booked over it', async () => {
+  const p = await open('owner', '#/privates'); await data(p, clean + `const me = D.staff[0].id, d = '${far(6)}'; D.private_times.push({ id: 'a', staff_id: me, date: d, start_time: '09:00:00', end_time: '11:00:00' }); Object.assign(D.classes[0], { active: true, day: (new Date(d + 'T12:00').getDay() + 6) % 7, start_time: '09:30:00', end_time: '10:30:00' }); D.shifts.push({ id: 's', staff_id: me, date: d, start_time: '09:00:00', end_time: '12:00:00', status: 'published', class_ids: [D.classes[0].id] });`);
+  await p.reload(); await p.waitForSelector('.pv-day'); await p.locator('[data-act=pv-type]', { hasText: '30' }).click(); assert.deepEqual(await p.locator('[data-act=pv-slot]').allInnerTexts(), ['9:00am', '10:30am']); assert.deepEqual(p.errs, []); await p.context().close();
 });
 test('the sample lessons, the teacher\'s My Day card, and prices for the owner', async () => {
   const p = await open('teacher', '#/today'); await data(p, `D.private_bookings.forEach(x => x.staff_id = D.staff[0].id);`); await p.reload(); await p.waitForSelector('h2:has-text("Your private lessons")'); await shot(p, 'pv-myday');

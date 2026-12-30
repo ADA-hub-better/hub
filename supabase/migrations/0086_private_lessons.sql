@@ -79,7 +79,11 @@ begin
   if exists (select 1 from settings, jsonb_array_elements(case when jsonb_typeof(value) = 'array' then value else '[]' end) c where key = 'closures' and p_date::text between c ->> 'from' and c ->> 'to') then raise exception 'The studio is closed that day.'; end if;
   if not exists (select 1 from private_times where staff_id = p_staff and date = p_date and start_time <= p_start and end_time >= fin)
     or exists (select 1 from private_bookings where staff_id = p_staff and date = p_date and status <> 'cancelled' and start_time < fin and end_time > p_start)
-    or exists (select 1 from classes where teacher_id = p_staff and active and day = extract(isodow from p_date) - 1 and start_time < fin and end_time > p_start) then
+    -- their classes: from the published roster (0072), or the usual teacher in a week with no classes rostered yet. The same as takers() in site/app.js.
+    or exists (select 1 from classes c where c.active and c.day = extract(isodow from p_date) - 1 and c.start_time < fin and c.end_time > p_start and case
+      when exists (select 1 from shifts where date between date_trunc('week', p_date)::date and date_trunc('week', p_date)::date + 5 and status = 'published' and replaces is null and class_ids <> '{}')
+        then exists (select 1 from shifts where date = p_date and staff_id = p_staff and status = 'published' and replaces is null and c.id = any(class_ids))
+      else c.teacher_id = p_staff end) then
     raise exception 'That time isn''t free any more. Choose another.'; end if;
   insert into private_bookings (staff_id, student_id, type_name, date, start_time, end_time, price, notes, booked_by) values (p_staff, p_student, ty.name, p_date, p_start, fin, ty.price, nullif(btrim(p_notes), ''), who) returning id into new_id;
   if p_staff is distinct from who then insert into tasks (title, family_id, assigned_to, created_by)

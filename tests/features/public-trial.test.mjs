@@ -36,7 +36,9 @@ describe('the page', () => {
   const run = (name, fn, o = devices['iPhone SE']) => it(name, async () => { const c = await b.newContext(o), p = await c.newPage(), errs = []; p.setDefaultTimeout(6000); p.on('pageerror', e => errs.push(e.message));
     p.shot = async n => { assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'too wide: ' + n); if (SHOT) await p.screenshot({ path: `${SHOT}/${n}.png`, fullPage: true }); };
     try { await p.goto(web.url + '/trial/?demo=1'); await p.waitForSelector('.go'); await fn(p); assert.deepEqual(errs, []); } finally { await c.close(); } });
-  const day = async (p, n = 1) => { if (await p.locator('button.dy:not(:disabled)').count() <= n) await p.click('#mNext'); await p.locator('button.dy:not(:disabled)').nth(n).click(); };
+  // Saturday classes take every age, so the page asks different questions: leave them out, or these tests would depend on the day they run
+  const weekdays = p => p.locator('button.dy:not(:disabled)').evaluateAll(l => l.map(x => x.dataset.day).filter(d => new Date(d + 'T12:00:00').getDay() !== 6));
+  const day = async (p, n = 1) => { let l = await weekdays(p); if (l.length <= n) { await p.click('#mNext'); l = await weekdays(p); } await p.click(`button.dy[data-day="${l[n]}"]`); };
   const pick = async (p, age, style, n) => { await p.click(`[data-age=${age}]`); if (style) await p.click(`[data-style="${style}"]`); await day(p, n); await p.locator('.sl:not(:disabled)').first().click(); await p.waitForSelector('#f'); };
   const count = (p, n) => p.check(`[name=count][value="${n}"]`, { force: true }), yn = (p, n, v) => p.check(`[name=${n}][value=${v}]`, { force: true });
   const parent = async p => { await p.fill('#parent', 'Kim Quill'); await p.fill('#mobile', '0422 000 111'); await p.fill('#email', 'kim@example.com'); await yn(p, 'photo_ok', false); await yn(p, 'marketing_ok', false); await p.check('[name=consent]'); };
