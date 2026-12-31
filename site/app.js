@@ -3073,7 +3073,7 @@ const onTeam = p => !!p && (p.active || roCan(p)); // works here: someone who ca
 const roReviewer = () => S._staff[roSet().reviewer], roMine = () => may('roster.review') && (!roReviewer() || roSet().reviewer === S.me.id);
 const roClasses = d => closedOn(d) ? [] : S.classes.filter(c => c.active && c.day === dow(d));
 /** Events, parties and studio dates from the calendar, as things people can be put on. An event with two separate sessions in a day is two of them. Its id is 'event@start'. */
-const RO_AREAS = { class: ['area_class', 'Classes', /teach|class|instruct|coach/i], event: ['area_event', 'Parties and events', /part(y|ies)|event/i], holiday: ['area_holiday', 'Holiday program', /holiday|camp/i], show: ['area_show', 'Concerts and gradings', /concert|grading|exam/i], other: ['area_other', 'Admin and other shifts', /admin|office|reception|desk/i] };
+const RO_AREAS = { class: ['area_class', 'Classes', /teach|class|instruct|coach/i], event: ['area_event', 'Parties and events', /part(y|ies)|event|night out|open day/i], holiday: ['area_holiday', 'Holiday program', /holiday|camp/i], show: ['area_show', 'Concerts and gradings', /concert|grading|exam/i], other: ['area_other', 'Admin and other shifts', /admin|office|reception|desk|enrol/i] };
 const RO_EV = { camp: 'holiday', workshop: 'holiday', concert: 'show', exam: 'show', competition: 'show', rehearsal: 'show', staff: 'other' }, RO_ITEMS = ['studio', 'rehearsal', 'staff'];
 let roEvC = {};
 function roEvAll() {
