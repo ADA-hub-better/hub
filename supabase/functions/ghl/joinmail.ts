@@ -13,7 +13,7 @@ export function joinMail(j: Row, parentFirst: string, studio: Row, url: string):
   const card = kids.map((k) => {
     const [plan, ...more] = s(k.plan).split(": "), classes = (Array.isArray(k.classes) ? k.classes : []).map((c) => { const i = s(c).lastIndexOf(", "); return i > 0 ? [s(c).slice(0, i), s(c).slice(i + 2)] : [s(c), ""]; });
     return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px;border:1px solid ${LINE};border-radius:14px;border-collapse:separate"><tr><td style="padding:20px 22px;font:15px/1.5 ${F};color:${INK}">
-<div style="color:${SOFT}">For ${esc(tidyName(s(k.name).split(/\s+/)[0]))}</div>
+<div style="color:${SOFT}">For ${esc(tidyName(tidyName(k.name).split(/\s+/)[0]))}</div>
 <div style="font:bold 24px/1.25 ${F};color:${PLUM};margin:2px 0 0">${esc(plan)}</div>${more.length ? `<div>${esc(more.join(": "))}</div>` : ""}${classes.length ? `
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:14px 0 0">${classes.map(([c, t]) => `<tr><td valign="top" style="padding:9px 10px 9px 0;border-top:1px solid ${LINE};font:bold 15px/1.45 ${F};color:${INK}">${esc(c)}</td><td valign="top" align="right" style="padding:9px 0;border-top:1px solid ${LINE};font:15px/1.45 ${F};color:${SOFT}">${esc(t)}</td></tr>`).join("")}</table>` : ""}</td></tr></table>`;
   }).join("");
