@@ -5,6 +5,7 @@
 // Secrets (Supabase, Edge Functions, Secrets): DEPUTY_HOST, such as yourstudio.au.deputy.com, and DEPUTY_TOKEN. Never in the site or this repository.
 // Only someone who may review the roster can call the rest. Hourly rates go straight into staff_pay, which only people with roster.money can read, and are never sent back or logged.
 import { createClient, SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import { noteEvent, shiftNote } from "./note.js";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -143,16 +144,19 @@ const AREAS: Record<string, [string, RegExp]> = { class: ["area_class", /teach|c
 const EV: Record<string, string> = { camp: "holiday", workshop: "holiday", concert: "show", exam: "show", competition: "show", rehearsal: "show", staff: "other" };
 const areaOf = (cfg: Row, k: string) => { const l = (cfg.areas ?? []) as Row[], hit = l.filter((a) => AREAS[k][1].test(a.name)); return Number(cfg[AREAS[k][0]] || (l.length === 1 ? l[0].id : hit.length === 1 ? hit[0].id : 0)) || 0; };
 
+const hm = (t: unknown) => s(t).slice(0, 5), later = (t: unknown) => { const [h, m] = hm(t).split(":").map(Number), e = Math.min(1439, h * 60 + m + 120); return `${String(Math.floor(e / 60)).padStart(2, "0")}:${String(e % 60).padStart(2, "0")}`; }; // a party has no end time: two hours
+
 async function send(db: SupabaseClient, user: SupabaseClient, week: string, live: boolean) {
   const today = local(Date.now()).date, inWeek = (await must(db.from("shifts").select("*").gte("date", week).lte("date", plus(week, 6)).in("status", ["approved", "published"]))) as Row[];
   const cfg = ((await must(db.from("settings").select("value").eq("key", "roster").maybeSingle())) as Row | null)?.value ?? {};
   const people = new Map(((await must(db.from("deputy_people").select("deputy_id, staff_id, active").not("staff_id", "is", null))) as Row[]).filter((p) => p.active).map((p) => [p.staff_id, Number(p.deputy_id)]));
-  const cls = new Map(((await must(db.from("classes").select("id, name, start_time"))) as Row[]).map((c) => [c.id, c]));
+  const cls = new Map(((await must(db.from("classes").select("id, name, start_time, end_time"))) as Row[]).map((c) => [c.id, c]));
   const evIds = [...new Set(inWeek.flatMap((x) => x.event_ids ?? []))], ev = new Map<string, Row>();
   if (evIds.length) { // events, parties (no family name goes to Deputy) and calendar dates
-    for (const e of (await must(db.from("events").select("id, name, kind").in("id", evIds))) as Row[]) ev.set(e.id, { name: e.name, area: EV[e.kind] ?? "event" });
-    for (const e of (await must(db.from("parties").select("id").in("id", evIds))) as Row[]) ev.set(e.id, { name: "Birthday party", area: "event" });
-    for (const e of (await must(db.from("calendar_items").select("id, title, kind").in("id", evIds))) as Row[]) ev.set(e.id, { name: e.title, area: EV[e.kind] ?? "event" });
+    for (const e of (await must(db.from("events").select("id, name, kind, date").in("id", evIds))) as Row[]) ev.set(e.id, { name: noteEvent(e.name, e.kind), area: EV[e.kind] ?? "event", date: e.date, times: [] });
+    for (const g of (await must(db.from("event_groups").select("event_id, date, start_time, end_time").in("event_id", evIds).not("start_time", "is", null).not("end_time", "is", null))) as Row[]) ev.get(g.event_id)?.times.push([g.date ?? ev.get(g.event_id)!.date, hm(g.start_time), hm(g.end_time)]);
+    for (const e of (await must(db.from("parties").select("id, date, start_time").in("id", evIds))) as Row[]) ev.set(e.id, { name: "Birthday party", area: "event", times: e.start_time ? [[e.date, hm(e.start_time), later(e.start_time)]] : [] });
+    for (const e of (await must(db.from("calendar_items").select("id, title, kind, start_time, end_time").in("id", evIds))) as Row[]) ev.set(e.id, { name: noteEvent(e.title, e.kind), area: EV[e.kind] ?? "event", times: e.start_time ? [[null, hm(e.start_time), e.end_time ? hm(e.end_time) : later(e.start_time)]] : [] });
   }
   const was = new Map<string, Row>(); const ids = inWeek.map((x) => x.replaces).filter(Boolean); if (ids.length) for (const o of (await must(db.from("shifts").select("id, deputy_id, status").in("id", ids))) as Row[]) was.set(o.id, o);
   const done: string[] = [], failed: Row[] = []; let sent = 0;
@@ -167,7 +171,9 @@ async function send(db: SupabaseClient, user: SupabaseClient, week: string, live
       if (x.removing) { if (id) { let r: Row | null = null; try { r = await dep(`/resource/Roster/${id}`); } catch (e) { if ((e as { code?: number }).code !== 404) throw e; } if (r?.MatchedByTimesheet) throw new Error("Someone has already clocked on to this shift in Deputy, so it can't be removed there"); if (r) await dep("/supervise/roster/discard", { intRosterArray: [Number(id)] }); } }
       else {
         const emp = people.get(x.staff_id), evs = (x.event_ids ?? []).map((i: string) => ev.get(i)).filter(Boolean) as Row[], own = Number(((cfg.areas ?? []) as Row[]).find((a) => Number(a.id) === Number(x.deputy_area))?.id) || 0, area = own || areaOf(cfg, x.class_ids.length ? "class" : evs[0]?.area ?? (x.event_ids?.length ? "event" : "other")); if (!emp) throw new Error("not linked to a person in Deputy"); if (!area) throw new Error("No Deputy area fits this shift. Pick one on the shift, or in Roster, Set up");
-        const note = [...x.class_ids.map((c: string) => cls.get(c)).filter(Boolean).sort((a: Row, b: Row) => s(a.start_time).localeCompare(s(b.start_time))).map((c: Row) => `${s(c.start_time).slice(0, 5)} ${c.name}`), ...evs.map((e) => e.name), x.note].filter(Boolean).join(", ").slice(0, 500);
+        const a = hm(x.start_time), b = hm(x.end_time), at = (e: Row) => (e.times as string[][]).filter(([d, p, q]) => (!d || d === x.date) && p < b && a < q);
+        const jobs = [...x.class_ids.map((c: string) => cls.get(c)).filter(Boolean).map((c: Row) => ({ name: c.name, start: hm(c.start_time), end: hm(c.end_time) })), ...evs.map((e) => { const l = at(e); return { name: e.name, ev: true, start: l.map((v) => v[1]).sort()[0], end: l.map((v) => v[2]).sort().pop() }; })];
+        const note = shiftNote({ date: x.date, start: a, end: b, jobs, what: ((cfg.areas ?? []) as Row[]).find((v) => Number(v.id) === area)?.name, note: x.note }, cfg.notes).slice(0, 2000);
         id = await put(x, id, emp, area, note, live || catchUp);
       }
       await must(db.from("shifts").update({ deputy_id: x.removing ? null : id, deputy_at: new Date().toISOString(), deputy_error: null }).eq("id", x.id)); sent++; if (x.status === "approved") done.push(x.id);
