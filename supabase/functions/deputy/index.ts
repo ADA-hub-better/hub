@@ -55,14 +55,15 @@ async function leave(db: SupabaseClient, link: Map<number, string>) {
 }
 /** Titles, by Deputy person. The job title, or the position typed on their profile. Only these are asked for. */
 async function titles() {
-  const out = new Map<number, string>(); let cursor = "";
+  const out = new Map<number, string>(); let cursor = "", shape = "";
   for (let i = 0; i < 40; i++) {
     const r = await fetch(`https://${HOST}/api/management/v2/employees?fieldMask=id,jobTitle,position${cursor ? "&cursor=" + encodeURIComponent(cursor) : ""}`, { headers: { Authorization: `Bearer ${TOKEN}`, Accept: "application/json" }, redirect: "manual" });
     if (!r.ok) { await r.body?.cancel(); throw new Error(`titles ${r.status}`); }
     const j = await r.json() as Row, l = (Array.isArray(j) ? j : Object.values(j ?? {}).find(Array.isArray)) as Row[] | undefined; if (!l) throw new Error("titles: no list in " + Object.keys(j ?? {}).join().slice(0, 80));
-    for (const e of l) { const t = s(e.jobTitle?.name ?? (typeof e.jobTitle === "string" ? e.jobTitle : "")).trim() || s(typeof e.position === "string" ? e.position : e.position?.name).trim(); if (Number(e.id)) out.set(Number(e.id), t.slice(0, 80)); }
+    for (const x of l) { const e = (x?.data && typeof x.data === "object" ? x.data : x) as Row, t = s(e.jobTitle?.name ?? (typeof e.jobTitle === "string" ? e.jobTitle : "")).trim() || s(typeof e.position === "string" ? e.position : e.position?.name).trim(); let id = Number(e.id ?? e.Id ?? x.id) || 0; if (!id) try { id = Number(atob(s(e.id ?? x.id)).split(":").pop()) || 0; } catch { /* not that kind */ } if (id) out.set(id, t.slice(0, 80)); if (!shape) shape = Object.entries(e).map(([k, v]) => `${k}:${v === null ? "null" : typeof v === "object" ? "{" + Object.keys(v as Row).join() + "}" : typeof v}`).join(" ").slice(0, 300); }
     const next = s(j.nextCursor ?? j.pagination?.nextCursor ?? j.meta?.nextCursor); if (!next || next === cursor) break; cursor = next;
   }
+  if (![...out.values()].some(Boolean)) throw new Error(`titles: ${out.size} people, none with one. Fields: ${shape || "none"}`); // field names only, never what is in them
   return out;
 }
 /** What each person is trained in and still holds, by name only: never the certificate, dates or comments. */
@@ -73,7 +74,7 @@ async function trained() {
 }
 /** Each person has one title in Deputy, and their other roles are under training: together, who the roster offers for classes, events and the rest. Either is left as it was if Deputy won't say. */
 async function teams(db: SupabaseClient) {
-  const ask = async <T>(p: Promise<T>) => { try { return await p; } catch (e) { console.log("deputy teams " + s((e as Error).message).slice(0, 160)); return null; } };
+  const ask = async <T>(p: Promise<T>) => { try { return await p; } catch (e) { console.log("deputy teams " + s((e as Error).message).slice(0, 400)); return null; } };
   const known = (await must(db.from("deputy_people").select("deputy_id, name, role, training"))) as Row[], [t, tr] = [await ask(titles()), await ask(trained())]; if (!known.length || (!t && !tr)) return;
   const rows = known.map((p) => { const k = Number(p.deputy_id); return { deputy_id: k, name: p.name, role: t ? t.get(k) || null : p.role, training: tr ? tr.get(k) ?? [] : p.training }; });
   await ask(must(db.from("deputy_people").upsert(rows)) as Promise<unknown>);
@@ -140,7 +141,7 @@ async function put(x: Row, id: number | null, emp: number, area: number, note: s
 }
 
 // Which Deputy area a shift belongs in. The one picked in Set up, or the one whose name fits. The same rule is in site/app.js (RO_AREAS, roArea).
-const AREAS: Record<string, [string, RegExp]> = { class: ["area_class", /teach|class|instruct|coach/i], event: ["area_event", /part(y|ies)|event/i], holiday: ["area_holiday", /holiday|camp/i], show: ["area_show", /concert|grading|exam/i], other: ["area_other", /admin|office|reception|desk/i] };
+const AREAS: Record<string, [string, RegExp]> = { class: ["area_class", /teach|class|instruct|coach/i], event: ["area_event", /part(y|ies)|event|night out|open day/i], holiday: ["area_holiday", /holiday|camp/i], show: ["area_show", /concert|grading|exam/i], other: ["area_other", /admin|office|reception|desk|enrol/i] };
 const EV: Record<string, string> = { camp: "holiday", workshop: "holiday", concert: "show", exam: "show", competition: "show", rehearsal: "show", staff: "other" };
 const areaOf = (cfg: Row, k: string) => { const l = (cfg.areas ?? []) as Row[], hit = l.filter((a) => AREAS[k][1].test(a.name)); return Number(cfg[AREAS[k][0]] || (l.length === 1 ? l[0].id : hit.length === 1 ? hit[0].id : 0)) || 0; };
 
