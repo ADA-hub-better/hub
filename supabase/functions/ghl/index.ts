@@ -7,6 +7,8 @@
 //  - Marketing messages carry a way out (Reply STOP, or an unsubscribe link) and are checked against the opted-out lists as they go.
 // The token lives only in the Supabase secret GHL_TOKEN. GHL still sends everything; nothing is sent from anywhere else.
 import { createClient, SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import { shell, words } from "./brand.ts";
+import { joinMail } from "./joinmail.ts";
 
 const BASE = "https://services.leadconnectorhq.com";
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
@@ -125,7 +127,6 @@ async function sendEmail(contactId: string, subject: string, html: string, text:
   if (r.code >= 300) throw new NotSent(r);
   return s(r.body.emailMessageId ?? r.body.messageId ?? r.body.id);
 }
-const textToHtml = (t: string) => `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#222">${esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>').replace(/\n/g, "<br>")}</div>`;
 
 // ---------- the Inbox sync (from AMA OS textsSync) ----------
 const AUTO_SRC = /workflow|campaign|bulk|automation|trigger|drip|sequence/i;
@@ -359,7 +360,7 @@ async function isMarketing(db: SupabaseClient, m: Msg) { // when in doubt, yes: 
   const { data } = await db.from("automations").select("marketing, audience").eq("key", m.automation).maybeSingle();
   return !data || (data.audience === "family" && data.marketing !== false);
 }
-async function deliver(db: SupabaseClient, m: Msg, marketing: boolean, unsubUrl: string): Promise<string> {
+async function deliver(db: SupabaseClient, m: Msg, marketing: boolean, unsubUrl: string, nice = ""): Promise<string> {
   if (!m.to_addr) throw new Error(m.channel === "sms" ? "No mobile on file." : "No email on file.");
   const name = s(m.to_name);
   if (m.channel === "sms") {
@@ -371,10 +372,10 @@ async function deliver(db: SupabaseClient, m: Msg, marketing: boolean, unsubUrl:
   if (m.family_id) { const { data: f } = await db.from("families").select("mobile").eq("id", m.family_id).maybeSingle(); phone = s(f?.mobile); }
   if (marketing && !m.unsub_token) throw new Error("This email has no unsubscribe link, so it wasn't sent.");
   const link = marketing ? `${unsubUrl}?t=${m.unsub_token}` : "";
-  const html = textToHtml(m.body) + (link ? `<p style="font:12px Arial,sans-serif;color:#6b6380;margin:22px 0 0">You are getting this because your family has been to Ascendance Academy. <a href="${link}" style="color:#6b6380">Unsubscribe from these emails</a></p>` : "");
+  const html = nice && !link ? nice : shell(words(m.body), await setting(db, "studio"), { foot: link ? `<br>You are getting this because your family has been to Ascendance Academy.<br><a href="${link}" style="color:#6b6380">Unsubscribe from these emails</a>` : "" });
   return await sendEmail(await contactForEmail(m.to_addr, name, phone), m.subject || "Ascendance Academy", html, m.body + (link ? "\n\nUnsubscribe: " + link : ""));
 }
-async function sendRow(db: SupabaseClient, m: Msg, by: string | null, unsubUrl: string, auto = false) {
+async function sendRow(db: SupabaseClient, m: Msg, by: string | null, unsubUrl: string, auto = false, nice = "") {
   const marketing = await isMarketing(db, m);
   if (marketing) { // checked again as it goes: they may have opted out since it was prepared
     const { data: out, error } = await db.rpc("opted_out", { p_channel: m.channel, p_addr: m.to_addr ?? "" });
@@ -390,7 +391,7 @@ async function sendRow(db: SupabaseClient, m: Msg, by: string | null, unsubUrl: 
     .eq("id", m.id).in("status", ["queued", "failed"]).select("id");
   if (!claimed?.length) { await db.rpc("usage_done", { p_id: use.id, p_ok: false }); return { id: m.id, ok: false, error: "Already sent or skipped." }; }
   try {
-    const gid = await counted(db, use, () => deliver(db, m, marketing, unsubUrl));
+    const gid = await counted(db, use, () => deliver(db, m, marketing, unsubUrl, nice));
     await db.from("outbox").update({ ghl_id: gid || null }).eq("id", m.id);
     return { id: m.id, ok: true };
   } catch (e) {
@@ -442,17 +443,16 @@ async function dailyBuild(db: SupabaseClient, studio: Row, hubBase: string) {
     [unsigned, "forms not signed after 2 days", "#/memberships"], [incOpen, "open incidents", "#/incidents"], [accepted, "waitlist spots accepted: enrol them", "#/timetable"], [reChanges, "re-enrolment changes or leavers since yesterday", "#/reenrol"],
     [partyEnq, "party enquiries to follow up", "#/parties"], [low.length, "shop items running low", "#/shop"]] as [number, string, string][]).filter((x) => x[0] > 0);
   const row = (a: string, b: string) => `<tr><td style="padding:6px 0;color:#4f4563">${a}</td><td style="padding:6px 0;text-align:right;font-weight:700">${b}</td></tr>`;
-  const sec = (h: string, inner: string) => `<h2 style="font-size:17px;margin:24px 0 8px;color:#5f3aa6">${h}</h2>${inner}`;
-  const html = `<div style="background:#faf7ff;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#1f1830"><div style="max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:24px 26px;border:1px solid #e3d6f7">
-    <div style="font-size:13px;color:#7d7391">${esc(s(studio.name) || "Ascendance Academy")} · daily summary</div><h1 style="font-size:24px;margin:4px 0 0">${fmt(t)}</h1>
+  const sec = (h: string, inner: string) => `<h2 style="font-size:17px;margin:24px 0 8px;color:#742083">${h}</h2>${inner}`;
+  const html = shell(`<div style="font-size:14px;color:#6b6380">Daily summary</div><h1 style="font-size:24px;margin:4px 0 0">${fmt(t)}</h1>
     ${sec(need.length ? "Needs you today" : "All clear", need.length ? `<table style="width:100%;border-collapse:collapse;font-size:15px">${need.map(([k, l, h]) => `<tr><td style="padding:7px 0"><a href="${hubBase}/${h}" style="color:#1f1830;text-decoration:none"><b style="display:inline-block;min-width:34px;color:#b8323a">${k}</b>${l}</a></td></tr>`).join("")}</table>` : '<p style="margin:0;color:#4f4563">Nothing is waiting. Enjoy the day!</p>')}
     ${sec("Yesterday", `<table style="width:100%;border-collapse:collapse;font-size:15px">${row("Students in class", String(att))}${row("Marked away (make-up owed)", String(away))}${row("New families", String(fams))}${row("Class passes booked", String(passes))}${row("New memberships", String(joined))}${row("Holds", String(holds))}${row("Cancellations", String(cancels))}${incY ? row("Incidents", String(incY)) : ""}</table>`)}
     ${sec("Today", `<p style="margin:0 0 6px;font-size:15px">${(cls ?? []).length ? `${(cls ?? []).length} classes, from ${tm((cls as Row[])[0].start_time)}` : "No classes today"} · ${students} students training</p>
       ${(parties ?? []).length ? `<p style="margin:0;font-size:15px"><b>Parties this week:</b> ${(parties as Row[]).map((p) => `${esc(s(p.child_name) || "Party")}${p.child_age ? " (" + p.child_age + ")" : ""} ${fmt(s(p.date))}${p.start_time ? " " + tm(p.start_time) : ""}`).join(", ")}</p>` : ""}
       ${(evs ?? []).length ? `<p style="margin:6px 0 0;font-size:15px"><b>Coming up:</b> ${(evs as Row[]).map((e) => `${esc(s(e.name))} ${fmt(s(e.date))}`).join(", ")}</p>` : ""}
       ${low.length ? `<p style="margin:6px 0 0;font-size:15px"><b>Low stock:</b> ${low.map((p) => `${esc(s(p.name))}${p.size ? " " + esc(s(p.size)) : ""} (${p.stock})`).join(", ")}</p>` : ""}`)}
-    <p style="margin:26px 0 0"><a href="${hubBase}/#/today" style="background:#7e54c6;color:#fff;text-decoration:none;padding:11px 18px;border-radius:9px;font-weight:700;display:inline-block">Open the hub</a></p>
-    <p style="font-size:12px;color:#7d7391;margin:18px 0 0">Sent by the Ascendance Hub every morning at 7am. Turn it off in Settings, Studio.</p></div></div>`;
+    <p style="margin:26px 0 0"><a href="${hubBase}/#/today" style="background:#d11a68;color:#fff;text-decoration:none;padding:13px 22px;border-radius:12px;font-weight:700;display:inline-block">Open the hub</a></p>
+    <p style="font-size:12px;color:#7d7391;margin:18px 0 0">Sent by the Ascendance Hub every morning at 7am. Turn it off in Settings, Studio.</p>`, studio);
   const text = `${fmt(t)}\n\n${need.length ? "Needs you today:\n" + need.map(([k, l]) => `- ${k} ${l}`).join("\n") : "All clear."}\n\nYesterday: ${att} in class, ${passes} class passes booked, ${joined} new memberships, ${cancels} cancellations.\n\n${hubBase}`;
   return { html, text, subject: `${need.length ? need.reduce((a, x) => a + x[0], 0) + " things need you" : "All clear"} · ${fmt(t)}` };
 }
@@ -640,7 +640,8 @@ Deno.serve(async (req) => {
       } else if (ch === "email") {
         const { data: lastIn } = await db.from("msg_messages").select("subject, email_id").eq("conv_id", t.id).eq("channel", "email").order("at", { ascending: false }).limit(1).maybeSingle();
         subject = s(body.subject).trim() || (lastIn?.subject ? (/^re:/i.test(s(lastIn.subject)) ? s(lastIn.subject) : "Re: " + s(lastIn.subject)) : "Ascendance Academy");
-        gid = await counted(db, await claimUse(db, "email", s(me) || null, false), () => sendEmail(s(t.contact_id), subject, textToHtml(text), text, s(lastIn?.email_id) || undefined));
+        const html = shell(words(text), await setting(db, "studio"));
+        gid = await counted(db, await claimUse(db, "email", s(me) || null, false), () => sendEmail(s(t.contact_id), subject, html, text, s(lastIn?.email_id) || undefined));
       } else return json({ ok: false, error: "That channel can't be sent from the hub." }, 400);
       const { data: who } = await db.from("staff").select("name").eq("id", me).maybeSingle();
       const id = gid || "hub-" + crypto.randomUUID();
@@ -667,10 +668,16 @@ Deno.serve(async (req) => {
       if (act === "email" && !subject) return json({ ok: false, error: "Add a subject." }, 400);
       const { data: f } = await db.from("families").select("id, parent_first, parent_last, mobile, email").eq("id", s(body.family_id)).maybeSingle();
       if (!f) return json({ ok: false, error: "Family not found." }, 404);
+      let nice = ""; // a joining link goes out as a proper email, made from the saved form; the words above are the plain copy
+      if (act === "email" && body.join) {
+        const { data: j } = await db.from("joins").select("token, kids, weekly, due, due_note, facts").eq("id", s(body.join)).eq("family_id", f.id).eq("status", "open").maybeSingle();
+        if (!j) return json({ ok: false, error: "That joining link has been replaced or finished." }, 404);
+        nice = joinMail(j, s(f.parent_first), await setting(db, "studio"), `${hubBase}/j/${s(j.token)}`);
+      }
       const { data: row, error } = await db.from("outbox").insert({ family_id: f.id, channel: act === "text" ? "sms" : "email", to_name: [f.parent_first, f.parent_last].filter(Boolean).join(" "),
         to_addr: act === "text" ? f.mobile : f.email, subject: act === "email" ? subject : null, body: act === "text" ? smsClean(text) : text, status: "queued" }).select(OUTCOLS).single();
       if (error || !row) return json({ ok: false, error: error?.message ?? "Could not save the message." });
-      const r = await sendRow(db, row as Msg, (me as string | null) ?? null, unsubUrl);
+      const r = await sendRow(db, row as Msg, (me as string | null) ?? null, unsubUrl, false, nice);
       if (!r.ok && "limit" in r) await db.from("outbox").delete().eq("id", s(row.id)).eq("status", "queued"); // the form is still open with their words, so don't leave a second copy
       return json(r);
     }

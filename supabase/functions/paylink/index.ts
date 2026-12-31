@@ -4,7 +4,7 @@
 //  - POST {act:"state", t}: the joining page, while EFC's page is open: has EFC finished their sign-up? (pay_link_state, 0090)
 //  - POST {act:"tick", cron}: the database timer. Families who paid after shutting the page, and children to enrol in EFC (0096, enrol.ts).
 //  - POST {act:"packages"} (staff who can see Settings, EFC): what the studio sells in EFC, to match to the hub's memberships.
-// The joining fee goes in the first payment, so nothing is taken at sign-up. EFC's own send is never used: the page shows the link.
+// The joining fee goes in the first payment, or is EFC's sign-up fee, paid on the spot, when they start more than 2 weeks away (0100). EFC's own send is never used: the page shows the link.
 // Needs a key (EFC_KEY) that may read members and packages, and add members, notes and sign-ups.
 import { catalog, type Cat, enrolChild } from "./enrol.ts";
 const BASES = ["https://api.efcaquila.com/version/1", "https://api.efcaquila.net/version/1"]; // a key works on one of them
@@ -83,11 +83,11 @@ Deno.serve(async (req) => {
       await rpc("pay_link_save", { p_id: id, p_member: member });
     }
     const M = `${at}/members/${encodeURIComponent(member)}`;
-    const r = await efc("POST", M + "/sign-up", { packageId: c.package, signUpFee: 0, firstPaymentDate: c.first_on, firstPaymentAmount: c.first_pay, followingPaymentAmount: c.weekly }), got = (r.body ?? {}) as Row, link = s(got.url);
+    const r = await efc("POST", M + "/sign-up", { packageId: c.package, signUpFee: Number(c.sign_fee) || 0, firstPaymentDate: c.first_on, firstPaymentAmount: c.first_pay, followingPaymentAmount: c.weekly }), got = (r.body ?? {}) as Row, link = s(got.url);
     if (r.code >= 300 || !/^https:\/\/[^\s"<>]+$/.test(link)) throw new Error(`EFC sign-up ${r.code} ${r.text}`);
     await rpc("pay_link_save", { p_id: id, p_member: member, p_url: link, p_until: Number.isNaN(Date.parse(s(got.expiresAt))) ? null : got.expiresAt });
     try { const n = await efc("POST", M + "/notes", { content: c.note }); if (n.code === 400 || n.code === 422) await efc("POST", M + "/notes", { text: c.note }); } catch { /* the link matters more than the note */ }
-    return json({ ok: true, url: link, first_pay: c.first_pay, first_on: c.first_on, weekly: c.weekly });
+    return json({ ok: true, url: link, sign_fee: Number(c.sign_fee) || 0, first_pay: c.first_pay, first_on: c.first_on, weekly: c.weekly });
   } catch (e) { // the family sees "we'll be in touch", and the office still has its to-do
     const error = (e as Error).message; console.log("paylink " + error); if (id) await rpc("pay_link_save", { p_id: id, p_member: member || null, p_error: error }).catch(() => null);
     return json({ ok: true, url: null });
