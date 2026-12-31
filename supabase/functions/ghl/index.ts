@@ -140,7 +140,7 @@ function chanOf(type: string) {
   if (/SMS|MMS/.test(u) || u === "2") return "sms";
   return "";
 }
-const stripHtml = (h: string) => h.replace(/<(style|script)[\s\S]*?<\/\1>/gi, "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|tr|li|h\d)>/gi, "\n")
+const stripHtml = (h: string) => h.replace(/<(style|script|head)\b[\s\S]*?<\/\1>|<div style="display:none[\s\S]*?<\/div>/gi, "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|tr|li|h\d)>/gi, "\n")
   .replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
   .replace(/\n{3,}/g, "\n\n").trim();
 /** An email reply without the quoted email underneath it. */
