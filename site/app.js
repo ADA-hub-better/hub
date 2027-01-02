@@ -132,6 +132,7 @@ const PERMS = [
   ['prints', 'Print requests', [['requests', 'Print requests', 'rw', 'wr-'], ['approve', 'Approve or decline', 'w', '---'], ['order', 'Mark ordered and received', 'w', 'w--']]],
   ['privates', 'Private lessons', [['book', 'Everyone\'s lessons, free times and prices: book, cancel, mark paid', 'rw', 'ww-'], ['mine', 'Their own lessons and free times', 'w', 'www'], ['types', 'Lesson lengths and prices', 'w', 'w--']]],
   ['problems', 'Report a problem', [['report', 'Report a problem or an idea', 'w', 'www'], ['handle', 'Everyone\'s reports: read and reply', 'rw', 'w--']]],
+  ['leave', 'Leave', [['request', 'Ask for leave or mark dates unavailable, and see their own balance and requests', 'w', 'www'], ['manage', 'Staff agreed days, employment details and everyone\'s balances', 'rw', '---']]],
   ['settings', 'Settings', [
     ['studio', 'Studio details and daily email', 'rw', 'w--'], ['closures', 'Studio closures', 'rw', 'w--'], ['staff', 'Staff logins', 'rw', 'w--'], ['plans', 'Membership plans and prices', 'rw', 'w--'],
     ['scripts', 'Call scripts', 'rw', 'w--'], ['checklists', 'Checklists', 'rw', 'w--'], ['efc', 'EFC connection', 'rw', 'w--'], ['ghl', 'GHL connection', 'rw', 'w--'], ['privacy', 'Privacy requests', 'rw', 'w--'], ['certs', 'Staff certificates', 'rw', 'w--']]],
